@@ -19,13 +19,17 @@
     "closed",
     "shake_0",
     "shake_1",
-    "burst"
+    "burst",
+    "closed_up",
+    "shake_0_up",
+    "shake_1_up",
+    "burst_up"
   ],
   "required_alpha": true,
   "owner": "AI-authored vehicle enemy and set-piece art (fan-concept layer: Goblin Murder Dozer; runtime role IP-neutral large pursuit machine and its stop frame)",
   "tool_version": "LibreSprite=1.3 / Aseprite-compatible",
   "provenance": {
-    "origin": "DOZ-02 rear gate of room 3, one 32 x 32 tile stacked up the lane: closed, shaking and burst",
+    "origin": "DOZ-02 rear gate of room 3, one 32 x 32 tile stacked up the lane: closed, shaking and burst; the bottom tile carries the bar and hasp, the _up frames (the upper tiles) do not",
     "generator": "Design and hero keys: DOZ-02 design step; the remaining frames: DOZ-02 execution step; both the deterministic output of scripts/author_dozer_doz02.py built on the DOZ-01 construction (scripts/author_dozer_doz01.py) and the GOB-01 goblin pixels (crew frames). No image-model raster output, no tracing, no resampling. Independent review pending",
     "generated_art": true,
     "input_reference_ids": [
@@ -61,6 +65,30 @@
       {
         "index": 3,
         "tag": "burst",
+        "ticks": null,
+        "duration_ms": 100
+      },
+      {
+        "index": 4,
+        "tag": "closed_up",
+        "ticks": null,
+        "duration_ms": 100
+      },
+      {
+        "index": 5,
+        "tag": "shake_0_up",
+        "ticks": 3,
+        "duration_ms": 50
+      },
+      {
+        "index": 6,
+        "tag": "shake_1_up",
+        "ticks": 3,
+        "duration_ms": 50
+      },
+      {
+        "index": 7,
+        "tag": "burst_up",
         "ticks": null,
         "duration_ms": 100
       }

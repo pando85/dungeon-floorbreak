@@ -10,7 +10,8 @@
 
 use super::*;
 use dungeon_floorbreak::dozer_art::{
-    FX_Z, MAX_SPRITES, Sheet as DozerSheet, SpriteDraw, WEDGE_TINT, Z_BACK, Z_FRONT, draw,
+    FX_Z, MAX_SPRITES, Sheet as DozerSheet, SpriteDraw, WEDGE_TINT, Z_BACK, Z_FRONT, Z_REMNANT_HIT,
+    draw,
 };
 use dungeon_floorbreak::env_kit::ATLAS_ASSET_PREFIX;
 
@@ -157,6 +158,8 @@ fn depth(art: &DozerArt, s: &SpriteDraw, slot: usize) -> f32 {
         FX_Z => art.fx_z,
         Z_BACK => art.back_z,
         Z_FRONT => art.front_z,
+        // DOZFU-AD3: half a rig step over the wheel and the yoke (z 7), under the tumbled riders (z 9).
+        Z_REMNANT_HIT => art.rig_z + 7.5 * RIG_Z_STEP,
         z => art.rig_z + f32::from(z) * RIG_Z_STEP,
     };
     base + slot as f32 * 0.00001

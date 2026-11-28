@@ -373,6 +373,18 @@
      "piece": "arch_chain",
      "x": 432,
      "y": 384
+    },
+    {
+     "layer": "prop",
+     "piece": "torch_wall",
+     "x": 608,
+     "y": 448
+    },
+    {
+     "layer": "backwall_decal",
+     "piece": "torch_pool_b_m",
+     "x": 504,
+     "y": 364
     }
    ],
    "backwall_fill": [
@@ -395,6 +407,19 @@
      "piece": "heat_scorch_floor_a",
      "x": 128,
      "y": 561
+    },
+    {
+     "layer": "prop",
+     "piece": "torch_wall",
+     "x": 536,
+     "y": 448,
+     "frame_offset": 1
+    },
+    {
+     "layer": "backwall_decal",
+     "piece": "torch_pool_b_m",
+     "x": 432,
+     "y": 364
     }
    ],
    "parallax": {}

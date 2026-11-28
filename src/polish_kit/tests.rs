@@ -171,10 +171,11 @@ fn the_dressing_does_not_change_the_state_hash() {
 // ------------------------------------------------------------------ the dressing blocks
 
 /// POLISH-A3: every `remove_at` entry matches exactly one composer piece (`dress_with` reports zero
-/// unmatched), and the dozer's two removals are the bricked bay's sill and chain.
+/// unmatched), and the dozer's four removals are the bricked bay's sill and chain and (DOZFU-AD1) the sconce
+/// behind the wreck with its floor pool.
 #[test]
 fn every_remove_at_matches_exactly_one_piece() {
-    for (room_id, want) in [(DOZER_ROOM, 2), (MASTERY_ROOM, 0)] {
+    for (room_id, want) in [(DOZER_ROOM, 4), (MASTERY_ROOM, 0)] {
         let d = dressing(room_id);
         assert_eq!(d.remove_at.len(), want, "{room_id}");
         let layout = dressed_layout(room_id);
@@ -191,6 +192,19 @@ fn every_remove_at_matches_exactly_one_piece() {
     };
     assert!(!has("arch_threshold", 416, 544) && has("arch_threshold", 416, 272));
     assert!(!has("arch_chain", 432, 384) && has("arch_chain", 432, 112));
+    // DOZFU-AD1 (F4): the sconce that burned behind the disabled tub moved 72 px left with its pool.
+    let on = |layer: &str, piece: &str, x: i64, y: i64| {
+        layout["piece_layers"][layer]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["piece"] == piece && p["x"] == x && p["y"] == y)
+    };
+    assert!(!on("prop", "torch_wall", 608, 448) && on("prop", "torch_wall", 536, 448));
+    assert!(
+        !on("backwall_decal", "torch_pool_b_m", 504, 364)
+            && on("backwall_decal", "torch_pool_b_m", 432, 364)
+    );
 }
 
 /// POLISH-A4: every placement lies inside the room, on its own piece's layer, and a placement in

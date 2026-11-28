@@ -299,7 +299,11 @@
         "closed": "dormant and every state before the rumble",
         "shake_0": "approaching, alternate with shake_1 every 3 ticks",
         "shake_1": "approaching",
-        "burst": "from the emergence on"
+        "burst": "from the emergence on",
+        "closed_up": "the same states for every tile above the bottom one: no bar, no hasp (DOZFU-AD4)",
+        "shake_0_up": "upper tiles",
+        "shake_1_up": "upper tiles",
+        "burst_up": "upper tiles"
       },
       "solid": false
     },

@@ -207,7 +207,15 @@ fn the_room_pieces_are_atlas_sprites() {
         room_pieces(&d, 0, &mut pieces);
         let gate: Vec<_> = pieces.iter().filter(|p| p.sheet == Sheet::Gate).collect();
         assert_eq!(gate.len(), 8, "{state:?}");
-        assert!(gate.iter().all(|t| t.frame == gate_frame && t.z == Z_BACK));
+        // DOZFU-AD4: the bottom tile carries the bar, every tile above it is the bar-free `_up` frame.
+        assert!(gate.iter().all(|t| t.z == Z_BACK));
+        assert_eq!(gate[0].frame, gate_frame, "{state:?}: the bottom tile");
+        assert!(
+            gate[1..]
+                .iter()
+                .all(|t| t.frame == gate_frame + GATE_UP_OFFSET),
+            "{state:?}: the upper tiles"
+        );
         let height: u32 = gate.iter().map(|t| t.visible().1).sum();
         assert_eq!(
             height, LANE_H_PX as u32,
@@ -997,4 +1005,38 @@ fn the_shore_wedge_fits_the_decor_rect() {
         "no sprite above the decor rect: {}",
         top - 580
     );
+}
+
+/// DOZFU-AD3 (F6): after the frame lands on the machine the `landed_hit` remnant is drawn in the layer just
+/// above the jammed wheel (the rig's `z` 7) and below the tumbled riders (`Z_TUMBLE`) and the effects; a missed
+/// frame's `landed` remnant stays behind everything.
+#[test]
+fn the_hit_remnant_is_drawn_over_the_jammed_wheel() {
+    use crate::dozer_fixtures::frame::{brace_pilot, brace_release_r};
+    let r = root();
+    let (mut st, _) = brace_pilot(&r, brace_release_r(&r).unwrap()).unwrap();
+    let mut seen = 0;
+    for _ in 0..600 {
+        let world = &st.sim.scene.world;
+        let drawn = draw(
+            &st.sim.combat,
+            [world.hero.x, world.donut_body.x],
+            st.tick(),
+        )
+        .unwrap();
+        for s in drawn
+            .sprites
+            .iter()
+            .filter(|s| s.sheet == Sheet::StopRemnant)
+        {
+            if s.frame == 1 {
+                assert_eq!(s.z, Z_REMNANT_HIT, "tick {}", st.tick());
+                seen += 1;
+            } else {
+                assert_eq!(s.z, Z_BACK, "a miss stays behind");
+            }
+        }
+        st.step(RawInput::NONE);
+    }
+    assert!(seen > 0, "the hit remnant was drawn");
 }

@@ -54,6 +54,46 @@
           6
         ]
       ]
+    },
+    "closed_up": {
+      "playback": "once",
+      "contact": "free",
+      "frames": [
+        [
+          4,
+          6
+        ]
+      ]
+    },
+    "shake_0_up": {
+      "playback": "once",
+      "contact": "free",
+      "frames": [
+        [
+          5,
+          3
+        ]
+      ]
+    },
+    "shake_1_up": {
+      "playback": "once",
+      "contact": "free",
+      "frames": [
+        [
+          6,
+          3
+        ]
+      ]
+    },
+    "burst_up": {
+      "playback": "once",
+      "contact": "free",
+      "frames": [
+        [
+          7,
+          6
+        ]
+      ]
     }
   },
   "rules": {

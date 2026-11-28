@@ -214,7 +214,8 @@ impl Sheet {
             | Self::Buffer => 1,
             Self::HullDamage | Self::FrontCabDamage | Self::FrontTubDamage | Self::Haul => 3,
             Self::Slump | Self::StopRemnant | Self::Lintel => 2,
-            Self::StopShadow | Self::StopGlance | Self::StopBrace | Self::Gate => 4,
+            Self::StopShadow | Self::StopGlance | Self::StopBrace => 4,
+            Self::Gate => 8,
             Self::StopFrame => 5,
             Self::Tumble => 6,
             Self::Tread => 9,
@@ -428,6 +429,9 @@ pub const LANE_H_PX: i32 = 228;
 pub const GATE_SHAKE_TICKS: u64 = 3;
 /// The gate tile's side: eight of them stack to the lane ceiling (the last is cropped).
 pub const GATE_TILE_PX: i32 = 32;
+/// DOZFU-AD4: the gate atlas holds the four states of the bottom tile (bar and hasp), then the same four without
+/// the bar for every tile above; an upper tile is its state frame plus this.
+pub const GATE_UP_OFFSET: u8 = 4;
 
 /// DR-D (INT DOZER-ROOM): the hit-spark plays star, burst, fade, 2 ticks each
 /// (the rig's `timing`).
@@ -454,6 +458,10 @@ pub const Z_FRONT: u8 = 101;
 /// DOZ-02: a rider in the air or on the floor after the tumble draws over every rig part (the
 /// wheel and the yoke, z 7).
 pub const Z_TUMBLE: u8 = 9;
+/// DOZFU-AD3 (F6): the `landed_hit` remnant lies in front of the jammed wheel and the bent yoke (rig `z` 7) and
+/// behind the tumbled riders and the effects: the presenter draws it at the depth half a step above the wheel
+/// (`z` 7.5), below every hero (the rig band sits under the actors).
+pub const Z_REMNANT_HIT: u8 = 102;
 
 /// One atlas sprite: its sheet and frame, its bottom-left corner (world px,
 /// y up) and its draw order (the rig's z, or [`Z_BACK`] / [`Z_FRONT`] for the room pieces).
@@ -1026,7 +1034,10 @@ pub fn room_pieces(d: &Dozer, tick: u64, out: &mut Vec<SpriteDraw>) {
     };
     let mut bottom = floor;
     while bottom < floor + LANE_H_PX {
-        let mut tile = SpriteDraw::new(Sheet::Gate, frame, GATE_X.0, bottom, Z_BACK);
+        // DOZFU-AD4 (F7): only the bottom tile carries the bar and the hasp; every tile above it is the bar-free
+        // variant of the same state (the `_up` frames, 4 further along the row).
+        let up = if bottom == floor { 0 } else { GATE_UP_OFFSET };
+        let mut tile = SpriteDraw::new(Sheet::Gate, frame + up, GATE_X.0, bottom, Z_BACK);
         let over = bottom + GATE_TILE_PX - (floor + LANE_H_PX);
         if over > 0 {
             tile.crop_top = over as u8;
@@ -1215,7 +1226,7 @@ pub fn frame_sprites(
                 Sheet::StopRemnant,
                 u8::from(hit),
                 (r.x, bottom(r)),
-                Z_BACK,
+                if hit { Z_REMNANT_HIT } else { Z_BACK },
             ));
         }
         // The landing dust at both beam ends: two steam puffs each, 6 ticks apart.
