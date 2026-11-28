@@ -7,6 +7,7 @@ Status:
 - **Design keys:** drawn (spec section 6). Routing score 4 of 4, Hard (spec section 1).
 - **Silhouette gate:** **PASS with notes** (an independent Claude Opus agent who did not draw the keys; verdict below and in spec section 11).
 - **Execution:** done (Claude Sonnet): every frame of spec section 4, the export, the tests, this evidence and the wiring in `src/dozer_art.rs`; room 3 is at milestone `setpiece`. Questions for the designer: spec section 13 (DZ2-Q1 to DZ2-Q4).
+- **DOZ-02-FU (F4 to F7, [spec section 15](../../02-art/doz-02-dozer-damage-spec.md)):** every `doz02_bevy_*` still, the contact sheets, the key sheet, the lit after scene, the state diagram and the reversal GIFs were regenerated after the sconce, crack, crumple, remnant-layer and gate-tile touch-ups; before and after pairs are in [`../doz-02-fu/`](../doz-02-fu/README.md).
 - **Review:** pending, independent. **Owner art and game-feel review:** pending.
 
 ## Silhouette gate

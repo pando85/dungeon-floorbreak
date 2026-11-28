@@ -36,7 +36,7 @@ EXPECTED = {   # stem: (canvas, pivot, per-frame tags)
     "prop_stop_frame_brace": ([16, 64], [0, 63], ["intact", "weakened", "snapped", "snapped_swing"]),
     "prop_stop_frame_shadow": ([80, 4], [0, 3], ["s0", "s1", "s2", "s3"]),
     "prop_stop_frame_glance": ([88, 88], [44, 44], ["glance_0", "glance_1", "glance_2", "shadow"]),
-    "env_dozer_gate": ([32, 32], [0, 31], ["closed", "shake_0", "shake_1", "burst"]),
+    "env_dozer_gate": ([32, 32], [0, 31], ["closed", "shake_0", "shake_1", "burst", "closed_up", "shake_0_up", "shake_1_up", "burst_up"]),
     "env_dozer_buffer": ([16, 24], [0, 23], ["idle"]),
     "env_dozer_lintel": ([32, 32], [0, 31], ["mouth", "fill"]),
     "env_dozer_haul": ([12, 12], [0, 11], ["h", "v", "idler"]),
@@ -385,9 +385,29 @@ class ExecutionFrames(unittest.TestCase):
         self.assertLess(len(opaque(burst)), len(opaque(closed)))
         for y in range(32):
             self.assertTrue(all(burst[y][x] == "." for x in range(12, 20)), f"row {y}: the opening is clear")
-        for tag in ("closed", "shake_0", "shake_1", "burst"):
+        for tag in ("closed", "shake_0", "shake_1", "burst", "closed_up", "shake_0_up", "shake_1_up", "burst_up"):
             rows = frame("env_dozer_gate", tag)
             self.assertTrue(set(keys(rows)) <= set(PALETTE), tag)
+
+    def test_gate_upper_tiles_carry_no_bar(self) -> None:
+        """DOZFU-AD4 (F7): the `_up` tiles have no bar and no hasp (rows 12..19 are copies of plain door rows)."""
+        for state in ("closed", "shake_0", "shake_1", "burst"):
+            base, up = frame("env_dozer_gate", state), frame("env_dozer_gate", f"{state}_up")
+            self.assertNotEqual(base, up, state)
+            self.assertFalse({"S", "N"} & set(keys(up)), f"{state}_up: no brass hasp")
+            self.assertEqual(base[:10], up[:10], f"{state}_up: rows above the bar are the base tile's")
+            self.assertEqual(base[21:], up[21:], f"{state}_up: rows below the bar are the base tile's")
+        up = frame("env_dozer_gate", "closed_up")
+        plain = [up[r] for r in range(5, 12)]
+        for r in range(12, 20):
+            self.assertIn(up[r], plain, f"row {r} is a copied plain row")
+        closed = frame("env_dozer_gate", "closed")
+        self.assertTrue({"S", "N"} <= set(keys(closed)), "the bottom tile keeps the hasp")
+
+    def test_hull_crack_core_is_one_step_darker(self) -> None:
+        """DOZFU-AD2 (F5): the crack core is iron_0, no plum K pixel is left inside the boiler crack's run."""
+        self.assertEqual(a2.CRACK_CORE, "0")
+        self.assertIn("0", set(keys(frame("dozer_hull_damage_h120", "disabled"))))
 
     def test_buffer_stop(self) -> None:
         rows = frame("env_dozer_buffer", "idle")

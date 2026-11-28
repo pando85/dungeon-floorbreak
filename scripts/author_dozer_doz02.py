@@ -129,6 +129,12 @@ def line_pts(p0, p1) -> list[tuple[int, int]]:
 
 # ------------------------------------------------------------------ hull body damage (item 3)
 
+# DOZFU-AD2 (F5): the hull crack core is iron_0, one ramp step darker than the plum outline key K it used before
+# (K #1b1124, iron_0 #121220); no new colour, no outline shape changes.
+CRACK_CORE = "0"
+# DOZFU-AD2 (F5): the one-step-lighter key of each ramp, for the 1 px light rim on the tub crumple.
+RIM_STEP = {"0": "1", "1": "2", "2": "3", "3": "4", "4": "5", "5": "6", "6": "7"}
+
 def hull_damaged() -> list[list[str]]:
     """The hull body with the disabled overlays, level (the DOZ-01 canvas and pivot)."""
     w, h, ox, fy = ad.hull_canvas(1.0)
@@ -164,13 +170,14 @@ def hull_damaged() -> list[list[str]]:
     for (xa, ya), (xb, yb) in zip(crack, crack[1:]):
         for c, r in line_pts(rs.to_px(xa, ya), rs.to_px(xb, yb)):
             if rs.pid[r][c] in boiler:
-                rs.key[r][c] = "K"
-                if rs.pid[r][c - 1] in boiler and rs.key[r][c - 1] != "K":
+                rs.key[r][c] = CRACK_CORE
+                if rs.pid[r][c - 1] in boiler and rs.key[r][c - 1] != CRACK_CORE:
                     rs.key[r][c - 1] = "5"
-                if rs.pid[r][c + 1] in boiler and rs.key[r][c + 1] != "K":
+                if rs.pid[r][c + 1] in boiler and rs.key[r][c + 1] != CRACK_CORE:
                     rs.key[r][c + 1] = "1"
     # the split widens at the seam (the steam leak), and a sprung rivet beside it
-    for x, y, k in ((79.5, 91.5, "K"), (80.5, 91.5, "K"), (80.5, 90.5, "K"), (81.5, 91.5, "1"), (78.5, 92.5, "6")):
+    for x, y, k in ((79.5, 91.5, CRACK_CORE), (80.5, 91.5, CRACK_CORE), (80.5, 90.5, CRACK_CORE), (81.5, 91.5, "1"),
+                    (78.5, 92.5, "6")):
         rs.put(x, y, k, boiler)
     rs.put(83.5, 88.5, "1", boiler)
     # cab dent: a shallow dish in the rear cab plate (shadowed upper-left wall, lit lower-right lip)
@@ -254,6 +261,13 @@ def front_damage_frames(name: str) -> tuple[list[list[list[str]]], tuple[int, in
                 rows[top + 3][c] = "5" if c % 3 else "4"
         rows = outline([["." if k == "K" and _bare(rows, x, y) else k for x, k in enumerate(r)]
                         for y, r in enumerate(rows)])
+        # DOZFU-AD2 (F5): a 1 px light rim on the crumple's upper edge: the first lit pixel under the top outline
+        # of each crumpled column goes one ramp step lighter (outline shapes unchanged).
+        for c in range(w - 22, w - 7):
+            top = next(r for r in range(len(rows)) if rows[r][c] != ".")
+            under = next((r for r in range(top + 1, len(rows)) if rows[r][c] not in "K."), None)
+            if under is not None and under <= top + 2 and rows[under][c] in RIM_STEP:
+                rows[under][c] = RIM_STEP[rows[under][c]]
     top, bottom = FRONT_PAD[name]
     rows = pad(rows, top, bottom)
     ax = box["anchor"][0]
@@ -779,7 +793,10 @@ GATE_TILE = 32
 DUST = (("5", "4"), ("4", "5"))
 
 
-def gate_tile(state: str) -> list[list[str]]:
+GATE_PLAIN_ROWS = (5, 6, 7, 8, 9, 10, 11)    # DOZFU-AD4 (F7): the plain upright door rows copied over the bar and hasp
+
+
+def gate_tile(state: str, upper: bool = False) -> list[list[str]]:
     """The rear gate, one 32 x 32 tile (stacked up the lane): two riveted iron doors on a centre seam, a cross
     bar with a brass hasp, rust runs. ``shake_0`` / ``shake_1`` move the doors 1 px left / right (the jambs stay)
     and shake dust loose; ``burst`` shows the doors bent outward at the jambs and the bar snapped."""
@@ -801,13 +818,20 @@ def gate_tile(state: str) -> list[list[str]]:
     for r in (4, 26):                                            # rivet rows
         for c in (5, 10, 21, 26):
             doors[r][c] = "7"
-    for r in range(12, 20):                                      # the cross bar
-        for c in range(2, n - 2):
-            doors[r][c] = {12: "K", 13: "5", 14: "4", 15: "3", 16: "3", 17: "2", 18: "1", 19: "K"}[r]
-    for c in range(13, 19):                                      # the brass hasp
-        for r in range(13, 19):
-            doors[r][c] = "K" if c in (13, 18) or r in (13, 18) else ("S" if (c + r) % 2 else "N")
-    doors[15][15] = doors[15][16] = "K"
+    if upper:
+        # DOZFU-AD4 (F7): the upper tiles of the stack carry no bar and no hasp: rows 12..19 are copies of the plain
+        # upright rows above them (no new drawing), so only the bottom tile reads as the barred gate.
+        plain = [doors[r][:] for r in GATE_PLAIN_ROWS]
+        for i, r in enumerate(range(12, 20)):
+            doors[r] = plain[i % len(plain)][:]
+    else:
+        for r in range(12, 20):                                  # the cross bar
+            for c in range(2, n - 2):
+                doors[r][c] = {12: "K", 13: "5", 14: "4", 15: "3", 16: "3", 17: "2", 18: "1", 19: "K"}[r]
+        for c in range(13, 19):                                  # the brass hasp
+            for r in range(13, 19):
+                doors[r][c] = "K" if c in (13, 18) or r in (13, 18) else ("S" if (c + r) % 2 else "N")
+        doors[15][15] = doors[15][16] = "K"
     for r in range(20, 31):                                      # rust runs below the bar
         for c in (6, 7):
             doors[r][c] = "W" if r < 27 else "E"
@@ -827,6 +851,8 @@ def gate_tile(state: str) -> list[list[str]]:
                 out[r][c] = "2" if c == lean2 + 1 else ("3" if c < n - 3 else "1")
             out[r][lean2] = "K"
         for r in range(12, 20):                                  # the snapped bar: two stubs, ragged ends
+            if upper:
+                break                                            # DOZFU-AD4: no bar stubs on the upper tiles
             for c in range(1, 10 + (r % 3)):
                 out[r][c] = {12: "K", 13: "5", 14: "4", 15: "3", 16: "3", 17: "2", 18: "1", 19: "K"}[r]
             for c in range(n - 10 - ((r + 1) % 3), n - 1):
@@ -1027,7 +1053,8 @@ STEMS = {
                                "DOZ-02 rear glance, 88 x 88: the press beam striking the rear deck, tipping off "
                                "behind the exhaust (0, 15 and 35 degrees, redrawn column by column) and its shadow"),
     "env_dozer_gate": ("env_dozer_gate_v0", "prop_animation", ENV_DIR,
-                       "DOZ-02 rear gate of room 3, one 32 x 32 tile stacked up the lane: closed, shaking and burst"),
+                       "DOZ-02 rear gate of room 3, one 32 x 32 tile stacked up the lane: closed, shaking and burst; the bottom tile carries the bar and hasp, the "
+                       "_up frames (the upper tiles) do not"),
     "env_dozer_buffer": ("env_dozer_buffer_v0", "prop_animation", ENV_DIR,
                          "DOZ-02 drawn buffer stop of room 3, 16 x 24 (never a solid)"),
     "env_dozer_lintel": ("env_dozer_lintel_v0", "prop_animation", ENV_DIR,
@@ -1052,7 +1079,7 @@ FRAME_TICKS: dict[str, list[int | None]] = {
     "prop_stop_frame_brace": [HOLD, HOLD, 8, 8],
     "prop_stop_frame_shadow": [8, 8, 7, 7],
     "prop_stop_frame_glance": [4, 4, 6, HOLD],
-    "env_dozer_gate": [HOLD, 3, 3, HOLD],
+    "env_dozer_gate": [HOLD, 3, 3, HOLD, HOLD, 3, 3, HOLD],
     "env_dozer_buffer": [HOLD],
     "env_dozer_lintel": [HOLD, HOLD],
     "env_dozer_haul": [HOLD, HOLD, HOLD],
@@ -1099,8 +1126,10 @@ def build_grids() -> dict[str, dict]:
         "prop_stop_frame_glance", "glance",
         [glance_beam(d, GLANCE_DROP0 if d == 0 else 0) for d in GLANCE_DEG] + [glance_shadow()], GLANCE_CANVAS,
         GLANCE_PIVOT, ["glance_0", "glance_1", "glance_2", "shadow"])
-    gate_tags = ["closed", "shake_0", "shake_1", "burst"]
-    grids["env_dozer_gate"] = _grid("env_dozer_gate", "gate", [gate_tile(t) for t in gate_tags],
+    gate_states = ["closed", "shake_0", "shake_1", "burst"]
+    gate_tags = gate_states + [f"{t}_up" for t in gate_states]     # DOZFU-AD4: the bar-free upper tiles follow
+    grids["env_dozer_gate"] = _grid("env_dozer_gate", "gate",
+                                    [gate_tile(t) for t in gate_states] + [gate_tile(t, True) for t in gate_states],
                                     (GATE_TILE, GATE_TILE), (0, GATE_TILE - 1), gate_tags)
     grids["env_dozer_buffer"] = _grid("env_dozer_buffer", "buffer", [buffer_stop()], BUFFER_CANVAS, BUFFER_PIVOT,
                                       ["idle"])
@@ -1209,7 +1238,9 @@ def damage_contract(grids: dict[str, dict]) -> dict:
                      "lane ceiling (228 px; the last tile is cropped)", "x": [0, 32],
                      "frames": {"closed": "dormant and every state before the rumble", "shake_0": "approaching, "
                                 "alternate with shake_1 every 3 ticks", "shake_1": "approaching",
-                                "burst": "from the emergence on"}, "solid": False},
+                                "burst": "from the emergence on", "closed_up": "the same states for every tile above "
+                                "the bottom one: no bar, no hasp (DOZFU-AD4)", "shake_0_up": "upper tiles",
+                                "shake_1_up": "upper tiles", "burst_up": "upper tiles"}, "solid": False},
             "buffer": {"atlas": "env_dozer_buffer", "size_px": list(BUFFER_CANVAS), "x": [1008, 1024],
                        "anchor": "the pivot pixel on the walking line at x 1008", "solid": False},
             "lintel": {"atlas": "env_dozer_lintel", "tile_px": LINTEL_TILE, "frames": ["mouth", "fill"],

@@ -69,7 +69,10 @@ class PolishKit(unittest.TestCase):
         mastery = {p["piece"] for p in kit["mastery"]["place"]}
         self.assertFalse({"arch_threshold", "arch_chain"} & mastery)
         removed = {(p["piece"], p["x"], p["y"]) for p in kit["dozer"]["remove_at"]}
-        self.assertEqual(removed, {("arch_threshold", 416, 544), ("arch_chain", 432, 384)})
+        self.assertEqual(removed, {("arch_threshold", 416, 544), ("arch_chain", 432, 384),
+                                   ("torch_wall", 608, 448), ("torch_pool_b_m", 504, 364)})
+        placed = {(p["piece"], p["x"], p["y"]) for p in kit["dozer"]["place"]}
+        self.assertTrue({("torch_wall", 536, 448), ("torch_pool_b_m", 432, 364)} <= placed)
 
     def test_juicer_exit_lintel_is_the_last_gym_placement_on_the_doors_top_row(self):
         gym = load(KITS / "floor01_gym_kit.json")
