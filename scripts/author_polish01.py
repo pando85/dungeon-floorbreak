@@ -88,11 +88,20 @@ DOZER = block(
     remove_at=[
         put("structure", "arch_threshold", 416, 544),
         put("structure", "arch_chain", 432, 384),
+        # DOZFU-AD1 (DOZ-02-FU F4): the sconce (and its pool) whose flame burned over the disabled tub moves
+        # away from the wreck, see `place`
+        put("prop", "torch_wall", 608, 448),
+        put("backwall_decal", "torch_pool_b_m", 504, 364),
     ],
     backwall_fill=[{"x": 384, "y": 352, "w": 208, "h": 208}],
     place=[
         put("backwall_decal", "wall_cavity", 456, 424),
         put("structure", "heat_scorch_floor_a", 128, 561),
+        # DOZFU-AD1: 72 px left on the 8 px sconce grid, the smallest step that puts the flame's glow box (radius
+        # 44) 8 px clear of the tub's bounding box at the fixed disable position (x 597..662); same flame phase,
+        # the pool follows (x - 104, y - 84)
+        {**put("prop", "torch_wall", 536, 448), "frame_offset": 1},
+        put("backwall_decal", "torch_pool_b_m", 432, 364),
     ],
 )
 
