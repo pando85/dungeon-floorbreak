@@ -1385,6 +1385,43 @@ def aft_groove_rings() -> Pix:
     return c
 
 
+# ----------------------------------------------------------------------------------------- CAMP-IDLE-01 breath frames
+# CAMPI-AD1: each figure gains one derived "breath" frame (copied pixels only, no new colour). The rows from the
+# shoulders up (the top 40 % of the figure's opaque rows, rounded) rise by 1 px; the vacated row takes the neighbouring
+# torso pixels (the row below the cut); the feet and the prop contact stay fixed: a column in FIXED_COLS (the sentry's
+# spear, the map figure's reaching arm and hand on the table) never moves. The breath canvas is one row taller than
+# the rest frame (a 1 px headroom) and the presenter draws it 1 px higher, so every pixel keeps its rest-frame x and y
+# except the lifted ones.
+BREATH_SUFFIX = "_breath"
+BREATH_TOP_FRACTION = 0.4
+FIXED_COLS = {"camp_figure_sentry": 5, "camp_figure_map": 5}     # columns < this stay put
+
+
+def breath_cut(img: Pix) -> int:
+    """The first row that does NOT lift: the top BREATH_TOP_FRACTION of the opaque rows lift."""
+    rows = [y for y in range(img.h) if any(p is not None for p in img.px[y])]
+    return rows[0] + int(BREATH_TOP_FRACTION * len(rows) + 0.5)
+
+
+def breath_of(img: Pix, fixed_cols: int = 0) -> Pix:
+    cut = breath_cut(img)
+    out = Pix(img.w, img.h + 1)
+    for y in range(img.h):
+        for x in range(img.w):
+            px = img.px[y][x]
+            if px is None:
+                continue
+            lifts = y < cut and x >= fixed_cols
+            out.px[y if lifts else y + 1][x] = px
+    for x in range(fixed_cols, img.w):                           # the vacated row: the torso row below the cut
+        out.px[cut][x] = img.px[cut][x]
+    return out
+
+
+def _breath(fig: str):
+    return lambda: breath_of(globals()[fig](), FIXED_COLS.get(fig, 0))
+
+
 # ----------------------------------------------------------------------------------------- atlases
 def _pack(pieces: list, width: int, pad: int = 0):
     """Shelf packing, left to right: a piece's rect holds exactly its pixels (a key stays byte-identical)."""
@@ -1417,7 +1454,9 @@ ATLASES = {
     "floor01_camp_figures": {"stem": "camp_figure", "width": 112, "pieces": [
         ("camp_figure_sentry", camp_figure_sentry), ("camp_figure_repair", camp_figure_repair),
         ("camp_figure_seated", camp_figure_seated), ("camp_figure_map", camp_figure_map),
-        ("camp_toy_cart", camp_toy_cart), ("camp_map_table", camp_map_table)]},
+        ("camp_toy_cart", camp_toy_cart), ("camp_map_table", camp_map_table),
+        *[(f + BREATH_SUFFIX, _breath(f)) for f in ("camp_figure_sentry", "camp_figure_repair",
+                                                    "camp_figure_seated", "camp_figure_map")]]},
     "floor01_camp_wall": {"stem": "camp_wall", "width": 128, "pieces": [
         ("camp_motifs", camp_motifs), ("camp_chalk_tally", camp_chalk_tally), ("camp_chalk_floor", camp_chalk_floor)]},
     "floor01_aft_wreck": {"stem": "aft_wreck", "width": 160, "pieces": [
@@ -1521,6 +1560,9 @@ def piece_entry(pid: str, atlas: str, rect: list) -> dict:
              "grammar": ["A"]}
     if layer == "backwall_decal":
         entry["decal"] = True
+    if pid.endswith(BREATH_SUFFIX):
+        entry["anchor_name"] = ("top_left, drawn 1 px above the rest figure's placement by the presenter "
+                                "(CAMP-IDLE-01); never placed by the dressing")
     if pid in PRESENTER_PIECES:
         entry["state_of"] = {"group": "aft_heavy_bag", "state": pid.rsplit("_", 1)[1]}
     return entry

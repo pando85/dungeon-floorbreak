@@ -1096,3 +1096,64 @@ fn the_punch_pilot_hits_the_bag_and_the_presenter_swings() {
     assert!(edges >= 3, "{edges} rising edges");
     assert!(swung_after_entry, "the presenter swings on a hit");
 }
+
+// ------------------------------------------------------------------ CAMP-IDLE-01: the figures' breath
+
+fn breathing_ticks(phase: u64, ticks: std::ops::Range<u64>) -> Vec<u64> {
+    ticks.filter(|t| figure_breathing(phase, *t)).collect()
+}
+
+#[test]
+fn each_figure_breathes_24_ticks_of_a_96_tick_cycle_at_its_own_phase() {
+    assert_eq!(BREATH_REST_TICKS + BREATH_TICKS, 96);
+    for (_, _, phase) in FIGURE_BREATH {
+        // Every cycle holds exactly 24 breath ticks, and the pattern repeats.
+        assert_eq!(breathing_ticks(phase, 0..96).len(), 24);
+        assert_eq!(
+            breathing_ticks(phase, 0..96),
+            breathing_ticks(phase, 96..192)
+                .iter()
+                .map(|t| t - 96)
+                .collect::<Vec<_>>()
+        );
+    }
+    // The sentry (phase 0) breathes on ticks 72..96 of each cycle.
+    assert_eq!(breathing_ticks(0, 0..96), (72..96).collect::<Vec<_>>());
+    // The phases differ, so the four never breathe in unison.
+    let phases: Vec<u64> = FIGURE_BREATH.iter().map(|f| f.2).collect();
+    assert_eq!(phases, [0, 31, 55, 79]);
+    for t in 0..96 {
+        let on = FIGURE_BREATH
+            .iter()
+            .filter(|f| figure_breathing(f.2, t))
+            .count();
+        assert!(on < 4, "tick {t}: all four figures breathe together");
+    }
+    // The documented evidence ticks: two figures on the breath frame at 92, none at 68.
+    let count = |t| {
+        FIGURE_BREATH
+            .iter()
+            .filter(|f| figure_breathing(f.2, t))
+            .count()
+    };
+    assert_eq!((count(92), count(68)), (2, 0));
+}
+
+#[test]
+fn the_breath_pieces_exist_are_one_row_taller_and_are_never_placed() {
+    let rects = figure_rects(&root()).unwrap();
+    let dressing = camp_dressing(&root()).unwrap();
+    for ((rest, breath, _), (r, b)) in FIGURE_BREATH.iter().zip(rects) {
+        assert_eq!((b[2], b[3]), (r[2], r[3] + 1), "{breath}");
+        assert!(
+            dressing.place.iter().any(|p| p.piece == *rest),
+            "{rest} stays placed"
+        );
+        assert!(
+            dressing.place.iter().all(|p| p.piece != *breath),
+            "{breath} must not be placed"
+        );
+    }
+    assert_eq!(figure_index("camp_figure_map"), Some(3));
+    assert_eq!(figure_index("camp_hearth"), None);
+}

@@ -1,0 +1,3 @@
+camp_two_breathing tick=281 sentry=breath repair=rest seated=rest map=breath
+camp_none_breathing tick=260 sentry=rest repair=rest seated=rest map=rest
+camp_sentry_breathing tick=170 sentry=breath repair=rest seated=rest map=rest

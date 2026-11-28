@@ -193,6 +193,94 @@
    ]
   },
   {
+   "id": "camp_figure_sentry_breath",
+   "atlas": "floor01_camp_figures",
+   "rect": [
+    44,
+    48,
+    20,
+    49
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left, drawn 1 px above the rest figure's placement by the presenter (CAMP-IDLE-01); never placed by the dressing",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "camp_figure_repair_breath",
+   "atlas": "floor01_camp_figures",
+   "rect": [
+    64,
+    48,
+    24,
+    37
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left, drawn 1 px above the rest figure's placement by the presenter (CAMP-IDLE-01); never placed by the dressing",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "camp_figure_seated_breath",
+   "atlas": "floor01_camp_figures",
+   "rect": [
+    88,
+    48,
+    20,
+    31
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left, drawn 1 px above the rest figure's placement by the presenter (CAMP-IDLE-01); never placed by the dressing",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "camp_figure_map_breath",
+   "atlas": "floor01_camp_figures",
+   "rect": [
+    0,
+    97,
+    20,
+    47
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left, drawn 1 px above the rest figure's placement by the presenter (CAMP-IDLE-01); never placed by the dressing",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
    "id": "camp_motifs",
    "atlas": "floor01_camp_wall",
    "rect": [
