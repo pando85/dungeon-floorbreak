@@ -270,5 +270,53 @@ pub fn bag_rects(root: &Path) -> Result<[[i32; 4]; 5], String> {
     Ok(out)
 }
 
+// ------------------------------------------------------------------ the figures' breath (CAMP-IDLE-01)
+
+/// The camp figures that breathe: the rest piece the dressing places, its derived breath piece
+/// (one row taller, drawn 1 px higher) and the figure's fixed phase offset in ticks (CAMPI-AD2).
+pub const FIGURE_BREATH: [(&str, &str, u64); 4] = [
+    ("camp_figure_sentry", "camp_figure_sentry_breath", 0),
+    ("camp_figure_repair", "camp_figure_repair_breath", 31),
+    ("camp_figure_seated", "camp_figure_seated_breath", 55),
+    ("camp_figure_map", "camp_figure_map_breath", 79),
+];
+/// Ticks of the rest frame in one breath cycle.
+pub const BREATH_REST_TICKS: u64 = 72;
+/// Ticks of the breath frame in one breath cycle (the cycle is 96 ticks).
+pub const BREATH_TICKS: u64 = 24;
+
+/// Whether the figure with phase offset `phase` shows its breath frame at scene tick `tick`: a
+/// pure function of the tick (presentation only, so the window and the headless run agree).
+pub fn figure_breathing(phase: u64, tick: u64) -> bool {
+    (tick + phase) % (BREATH_REST_TICKS + BREATH_TICKS) >= BREATH_REST_TICKS
+}
+
+/// The index into [`FIGURE_BREATH`] of a placed piece id, if it is one of the four figures.
+pub fn figure_index(piece: &str) -> Option<usize> {
+    FIGURE_BREATH.iter().position(|(rest, _, _)| *rest == piece)
+}
+
+/// The rest and breath atlas rectangles `[x, y, w, h]` of the four figures.
+pub type FigureRects = [([i32; 4], [i32; 4]); 4];
+
+/// The atlas rectangles `[x, y, w, h]` of each figure's rest and breath pieces (the order of
+/// [`FIGURE_BREATH`]), from the camp contract.
+pub fn figure_rects(root: &Path) -> Result<FigureRects, String> {
+    let contract = load_contract(root, CAMP_CONTRACT).map_err(|e| e.to_string())?;
+    let find = |id: &str| {
+        contract
+            .pieces
+            .iter()
+            .find(|p| p.id == id)
+            .map(|p| p.rect)
+            .ok_or_else(|| format!("the camp contract has no piece {id}"))
+    };
+    let mut out = [([0; 4], [0; 4]); 4];
+    for (slot, (rest, breath, _)) in out.iter_mut().zip(FIGURE_BREATH) {
+        *slot = (find(rest)?, find(breath)?);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests;

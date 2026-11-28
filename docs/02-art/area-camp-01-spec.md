@@ -297,14 +297,14 @@ Adopted under the owner's go-with-all authorization (AGENTS.md, design defaults 
 | CAMP-AD9 | No fluorescent tube in the niche | it would float with no ceiling, and it would make the bag a set piece |
 | CAMP-AD10 | The wreck panel reuses the gym mirror glass, its reflections darkened to `gal` 2/3 | provenance (the same room family) and the reading: torn-off glass no longer reflects the lit room |
 | CAMP-AD11 | The bag body is drawn over the sim's hit rect {624, 516, 32, 64}: at rest its cap and body cover x 626..654, y 510..569 | what you hit is what you see |
-| CAMP-AD12 | No crate-repositioning animation and no idle animation of the figures in this order | beat 3 is an animation candidate; static figures are cheaper and safer at the first art pass |
+| CAMP-AD12 | No crate-repositioning animation and no idle animation of the figures in this order (the figures' breath is CAMP-IDLE-01, CAMPI-AD1..AD4 below) | beat 3 is an animation candidate; static figures are cheaper and safer at the first art pass |
 | CAMP-AD13 | No audio | the bag's clang and the fire's crackle belong to a REST audio order |
 
 | Id | Open question | Owner of the answer |
 | --- | --- | --- |
 | CAMP-Q1 | REST-Q2: which survivors appear, with names, lines or native sprites? Until then the four figures stay anonymous (CAMP-AD3) | owner and narrative review |
 | CAMP-Q2 | Beat 3: should a survivor reposition the crates after the party passes (a bounded presentation-only animation of `ring_crates_b`)? | owner game-feel review |
-| CAMP-Q3 | Should the figures breathe or shift (two-frame idles), and the sentry turn its head when the heroes pass? | owner game-feel review |
+| CAMP-Q3 | Should the figures breathe or shift (two-frame idles), and the sentry turn its head when the heroes pass? **Answered by CAMP-IDLE-01 (CAMPI-AD1..AD4 below): breathing yes; the head turn stays out (CAMPI-Q1).** The owner game-feel review of the breath is pending | owner game-feel review |
 | CAMP-Q4 | REST-Q6 (combat half): should the bag do anything in the sim (a hit counter, a stronger gauntlet reaction)? CAMP-AD7 adds only the presentation sway | combat design |
 | CAMP-Q5 | The bag's clang, the trailing weight clang of section C, the fire's crackle and the camp's quiet ambience | REST audio order |
 | CAMP-Q6 | Should the aftermath niche show a fallen fluorescent tube on the floor instead of none (CAMP-AD9)? | owner art review |
@@ -350,3 +350,21 @@ The twelve executor pieces (E) are `camp_figure_repair`, `camp_figure_seated`, `
 | CAMP-AD26 | Review R2: no chalk pixel lies on a pier plinth's face. The chalk marks sit on the visible floor between the plinths; a mark that must cross a plinth's columns (both blink-lane ticks and some arrowheads) is drawn on rows 573..576, just in front of it, a small deviation from "the deck's back half"; chalk is `stone` 8 over a 1 px `mortar` under-stroke, strokes at most 3 px tall | the chalk read as painted on a vertical stone face, and was nearly invisible on the warm-lit floor |
 
 Gate recommendations adopted for the open questions (CAMP-Q1..6): Q1 the four figures stay anonymous and faceless until a separate narrative and art order after the REST-Q2 review; Q2 no crate animation in this order (a bounded, presentation-only drag of `ring_crates_b` may follow the owner's static-camp review); Q3 no idles (if wanted later: a 1 px two-frame breathing idle for the seated and map figures only; no sentry head turn); Q4 the sim stays inert on Floor 01 and the bag's presentation sway satisfies the "usable" half of REST-C-02 (a stronger reaction needs wider r3/l3 frames, a key change); Q5 no audio; Q6 no fallen tube (CAMP-AD9 stands).
+
+## CAMP-IDLE-01: the figures breathe (answer to CAMP-Q3)
+
+Route C (derived variants of the approved figures, no new drawing). Design note by Claude Opus, executed by Claude Sonnet; independent art-director review by Claude Opus. Evidence: [`docs/evidence/camp-idle-01/`](../evidence/camp-idle-01/README.md).
+
+| Id | Adopted default |
+| --- | --- |
+| CAMPI-AD1 | Each of the four figures (sentry, repair, seated, map) gains one derived breath frame: the rows from the shoulders up (the top 40 % of the figure's opaque rows, rounded) shift up by 1 px. The vacated row takes the neighbouring torso pixels (the row below the cut); the feet and any prop contact stay fixed. Only copied pixels, no new colour. Implementation detail: a column that is a prop or the table contact never moves (the sentry's spear, the map figure's reaching arm and hand: columns 0..4), so only the head and shoulders rise. The breath piece is one row taller than the rest piece (`camp_figure_*_breath`, 1 px of headroom) and the presenter draws it 1 px higher; the dressing never places it. Generator: `scripts/author_camp01.py` (`breath_of`) |
+| CAMPI-AD2 | Timing: rest 72 ticks, breath 24 ticks (a 96-tick cycle). Fixed phase offsets: sentry 0, repair 31, seated 55, map 79 ticks, so the four never breathe in unison. The frame is a pure function of the scene tick (`camp_kit::figure_breathing`), so the window hash equals the headless hash. Consequence of the phases: the only two figures that ever share a breath are the sentry and the map figure (ticks 89..95 of a cycle), 650 px apart |
+| CAMPI-AD3 | No sentry head turn and no repair-figure redraw (CAMPI-Q1 and CAMPI-Q2). CAMP-AD3 (anonymous, faceless, never heroic) still holds |
+| CAMPI-AD4 | Reduced motion (`--hud-reduced-motion` or `FLOORBREAK_HUD_REDUCED_MOTION`, the presenter reads `HudSettings`): the figures stay on the rest frame |
+
+| Id | Open question | Owner of the answer |
+| --- | --- | --- |
+| CAMPI-Q1 | Should the sentry turn its head when the heroes pass (a redrawn head frame, a design change)? | owner game-feel review |
+| CAMPI-Q2 | Should the repair figure get a redrawn mending motion (the cord hand) instead of a breath lift? | owner art review |
+
+Presentation only: the sim, every hash and every headless golden are unchanged (the kit contract gains four presenter pieces appended to the figures atlas; no rest piece moved).

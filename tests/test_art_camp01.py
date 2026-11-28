@@ -25,7 +25,9 @@ SIZES = {
     (128, 16), "camp_chalk_tally": (24, 40), "camp_figure_map": (20, 46), "camp_figure_repair": (24, 36),
     "camp_figure_seated": (20, 30), "camp_figure_sentry": (20, 48), "camp_fire_0": (20, 26), "camp_fire_1":
     (20, 26), "camp_fire_2": (20, 26), "camp_fire_3": (20, 26), "camp_hearth": (96, 64), "camp_map_table":
-    (44, 30), "camp_motifs": (48, 48), "camp_toy_cart": (18, 12)
+    (44, 30), "camp_motifs": (48, 48), "camp_toy_cart": (18, 12),
+    "camp_figure_sentry_breath": (20, 49), "camp_figure_repair_breath": (24, 37),
+    "camp_figure_seated_breath": (20, 31), "camp_figure_map_breath": (20, 47),
 }
 # The twelve key frames: frozen at the silhouette gate (gate/measurements.txt `KEY` lines). A key change is a design change.
 KEY_SHA = {
@@ -309,6 +311,37 @@ class CampKitTest(unittest.TestCase):
             # the sim rect {624, 516, 32, 64} is canvas x 4..35, y 66..129 (placed at (620, 450))
             self.assertLessEqual(min(body), 6 + max(0, dx), dx)
             self.assertEqual([x for x in range(camp.BAG_W) if f.get(x, 0)], hook, "the hook row is fixed")
+
+    def test_the_breath_frames_are_the_rest_frames_with_the_shoulders_up_lifted_one_pixel(self):
+        """CAMPI-AD1: copied pixels only; below the cut every pixel keeps its rest x and y; above it the pixels of the
+        moving columns rise 1 px; the vacated row is the torso row below the cut; the feet row is unchanged."""
+        for rest_id in camp.FIGURES:
+            rest, breath = self.pieces[rest_id], self.pieces[rest_id + camp.BREATH_SUFFIX]
+            fixed = camp.FIXED_COLS.get(rest_id, 0)
+            cut = camp.breath_cut(rest)
+            self.assertEqual((breath.w, breath.h), (rest.w, rest.h + 1), rest_id)
+            rows = [y for y in range(rest.h) if any(rest.px[y])]
+            self.assertEqual(cut - rows[0], round(0.4 * len(rows)), rest_id)
+            # the breath canvas row r + 1 is the rest row r (the screen row, the breath piece is drawn 1 px higher)
+            for y in range(rest.h):
+                for x in range(rest.w):
+                    if y >= cut or x < fixed:
+                        self.assertEqual(breath.px[y + 1][x], rest.px[y][x], (rest_id, x, y))
+                    elif y < cut - 1:
+                        self.assertEqual(breath.px[y][x], rest.px[y][x], (rest_id, x, y))
+            for x in range(fixed, rest.w):                        # the vacated row copies the torso row below
+                self.assertEqual(breath.px[cut][x], rest.px[cut][x], (rest_id, x))
+            self.assertEqual(breath.px[rest.h], rest.px[rest.h - 1], rest_id)      # the feet stay put
+            used = {p for row in breath.px for p in row if p}
+            self.assertTrue(used <= {p for row in rest.px for p in row if p}, f"{rest_id}: a new colour")
+
+    def test_the_breath_pieces_are_presenter_pieces_never_placed(self):
+        ids = {p["id"] for p in load(CAMP_CONTRACT)["pieces"]}
+        placed = {p["piece"] for p in placements("camp", "rest_camp")}
+        for fig in camp.FIGURES:
+            self.assertIn(fig + camp.BREATH_SUFFIX, ids)
+            self.assertNotIn(fig + camp.BREATH_SUFFIX, placed)
+            self.assertIn(fig, placed)
 
     def test_the_sway_table_is_the_rust_presenters(self):
         text = RUST.read_text(encoding="utf-8")

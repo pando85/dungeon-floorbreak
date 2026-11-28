@@ -118,3 +118,66 @@ pub(super) fn sync_bag_art(
         *visibility = Visibility::Inherited;
     }
 }
+
+/// CAMP-IDLE-01: marks a placed camp figure sprite (the kit spawns it at its rest frame). The
+/// presenter swaps its atlas rect for the breath frame and lifts it 1 px (CAMPI-AD1).
+#[derive(Component)]
+pub(super) struct FigureSprite {
+    index: usize,
+    base_y: f32,
+}
+
+/// The marker of a placed kit piece, when it is one of the four breathing figures.
+pub(super) fn figure_marker(piece: &str, base_y: f32) -> Option<FigureSprite> {
+    camp::figure_index(piece).map(|index| FigureSprite { index, base_y })
+}
+
+/// The atlas rects of the four figures' rest and breath frames, and the reduced-motion setting.
+#[derive(Resource)]
+pub(super) struct FigureArt {
+    rects: camp::FigureRects,
+    reduced_motion: bool,
+}
+
+/// Arm the figures' breath in the camp (CAMPI-AD1, AD2, AD4). A missing contract piece leaves the
+/// figures on their rest frame.
+pub(super) fn spawn_figures(commands: &mut Commands, reduced_motion: bool) {
+    let root = std::env::current_dir().unwrap_or_default();
+    match camp::figure_rects(&root) {
+        Ok(rects) => {
+            commands.insert_resource(FigureArt {
+                rects,
+                reduced_motion,
+            });
+            println!(
+                "CAMP_ART drawn: the four camp figures breathe (rest 72 ticks, breath 24 ticks, own phase each; \
+                 reduced motion {}; prototype art, owner review pending)",
+                if reduced_motion {
+                    "on: rest frame only"
+                } else {
+                    "off"
+                }
+            );
+        }
+        Err(e) => println!("CAMP_ART figures stay at rest: {e}"),
+    }
+}
+
+/// Show each figure's frame, a pure function of the scene tick. Presentation only.
+pub(super) fn sync_figure_art(
+    sim: Res<Sim>,
+    art: Option<Res<FigureArt>>,
+    mut sprites: Query<(&FigureSprite, &mut Sprite, &mut Transform)>,
+) {
+    let Some(art) = art else {
+        return;
+    };
+    let tick = sim.0.world.tick;
+    for (figure, mut sprite, mut transform) in &mut sprites {
+        let (rest, breath) = art.rects[figure.index];
+        let phase = camp::FIGURE_BREATH[figure.index].2;
+        let up = !art.reduced_motion && camp::figure_breathing(phase, tick);
+        sprite.rect = Some(atlas_rect(if up { breath } else { rest }));
+        transform.translation.y = figure.base_y + if up { 1.0 } else { 0.0 };
+    }
+}

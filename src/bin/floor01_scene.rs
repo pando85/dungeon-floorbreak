@@ -5133,7 +5133,11 @@ fn run_window(
                 corral_art::sync_corral_art,
                 corral_art::sync_partition_art,
                 corral_art::sync_partition_burst,
-                (fastfood_art::sync_fastfood_art, camp_art::sync_bag_art),
+                (
+                    fastfood_art::sync_fastfood_art,
+                    camp_art::sync_bag_art,
+                    camp_art::sync_figure_art,
+                ),
                 (
                     sync_act1_door,
                     sync_act1_chase,
@@ -5352,6 +5356,10 @@ fn setup(
         ));
         if piece.frames.len() > 1 {
             entity.insert(torch_component(piece));
+        }
+        // CAMP-IDLE-01: the camp figures' breath (`camp_art`).
+        if let Some(marker) = camp_art::figure_marker(&piece.piece, to_world_y(height, piece.y)) {
+            entity.insert(marker);
         }
         // AREA-GYM-01: the exit door's state pair (`gym_art`).
         if let Some(marker) = gym_art::marker(&piece.piece) {
@@ -5874,7 +5882,9 @@ fn setup(
                     );
                 }
             }
-            f01_rest::RestRoom::Camp => {}
+            f01_rest::RestRoom::Camp => {
+                camp_art::spawn_figures(&mut commands, args.hud_settings.reduced_motion);
+            }
             f01_rest::RestRoom::Aftermath => {
                 if let Some((_, bag)) = handles
                     .iter()
