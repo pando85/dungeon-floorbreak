@@ -133,6 +133,9 @@ def validate_table(t: dict, name: str) -> dict:
     if t["wired"] not in ("legacy", "generic"):
         raise ValueError(f"{name}: wired must be legacy or generic")
     refuse_if_excluded(t["species"])
+    variant = t.get("variant")
+    if variant is not None and not ({"of", "index"} <= set(variant) and variant["of"] != t["species"]):
+        raise ValueError(f"{name}: variant must be {{\"of\": <species>, \"index\": <n>}} naming another species")
     return t
 
 
@@ -161,9 +164,20 @@ def in_range(v: int, rng: list) -> bool:
     return (lo is None or v >= lo) and (hi is None or v <= hi)
 
 
+def line_side(line: list, x: int, y: int) -> int:
+    """Sign of ``y`` against the line through (x0, y0) and (x1, y1) (x1 > x0), in integers: positive = below it
+    (larger y), zero = on it, negative = above it."""
+    x0, y0, x1, y1 = line
+    return (y - y0) * (x1 - x0) - (y1 - y0) * (x - x0)
+
+
 def box_holds(box: dict, x: int, y: int, key: str) -> bool:
+    """A box: inclusive ``x`` and ``y`` ranges, optional ``keys``, and optional lines ``below`` (y on or under the line
+    [x0, y0, x1, y1]) and ``above`` (y on or over it): a diagonal cut that follows the silhouette."""
     return (in_range(x, box.get("x", [None, None])) and in_range(y, box.get("y", [None, None]))
-            and ("keys" not in box or key in box["keys"]))
+            and ("keys" not in box or key in box["keys"])
+            and ("below" not in box or line_side(box["below"], x, y) >= 0)
+            and ("above" not in box or line_side(box["above"], x, y) <= 0))
 
 
 def rule_holds(rule: dict, x: int, y: int, key: str) -> bool:
@@ -193,11 +207,15 @@ class Cut:
         self.body = merged
         self.auto = "rules" not in table
         self.rest = table.get("rest", "torso_upper")
+        # Each generated part one 8-connected component (SLICE-AD7), unless the table says otherwise: the legacy
+        # troglodyte tables keep their small islands (byte-identical sheets) and the fallback bands keep a pair of legs.
+        self.connected = table.get("connected", table["wired"] != "legacy" and "rules" in table)
         self.out_dir = ROOT / table.get("out_dir", "assets/source/characters/generic_blast/death")
         self.owner = assign_parts(self)
         self.parts = parts_of(self)
         if "torso_upper" not in self.parts:
             raise ValueError(f"{self.species}: no torso_upper part (the burst leaves from it)")
+        self.variant = table.get("variant")
         self.cell = cell_of(self.parts)
         self.gag = table.get("gag")
         self.flags = dict(PART_FLAGS)
@@ -250,7 +268,66 @@ def assign_parts(cut: Cut) -> dict:
                     break
             else:
                 out[(x, y)] = cut.rest
-    return heal(out)
+    out = heal(out)
+    if cut.auto:
+        out = name_torso(out)
+    if cut.connected:
+        out = connect(out)
+    return out
+
+
+def name_torso(owner: dict) -> dict:
+    """The burst leaves from ``torso_upper``. A fallback whose middle band is empty drops it cleanly: the largest
+    surviving part takes the id (a single surviving band is the torso)."""
+    sizes = Counter(owner.values())
+    if "torso_upper" in sizes or not sizes:
+        return owner
+    best = max(sorted(sizes), key=lambda k: sizes[k])
+    return {p: ("torso_upper" if o == best else o) for p, o in owner.items()}
+
+
+def components(owner: dict, part: str) -> list[list]:
+    """The 8-connected components of ``part``, largest first (ties by first pixel)."""
+    todo = {p for p, o in owner.items() if o == part}
+    out = []
+    for start in sorted(todo):
+        if start not in todo:
+            continue
+        comp, stack = [], [start]
+        todo.discard(start)
+        while stack:
+            x, y = stack.pop()
+            comp.append((x, y))
+            for dx, dy in NEIGHBOURS8:
+                q = (x + dx, y + dy)
+                if q in todo:
+                    todo.discard(q)
+                    stack.append(q)
+        out.append(sorted(comp))
+    return sorted(out, key=lambda c: (-len(c), c[0]))
+
+
+def connect(owner: dict) -> dict:
+    """Make every part one connected component: each smaller piece of a split part goes to the neighbouring part it
+    touches most (a piece touching no other part is left, the source frame itself being split there)."""
+    for _ in range(64):
+        changed = False
+        for part in sorted(set(owner.values())):
+            for comp in components(owner, part)[1:]:
+                votes: dict = {}
+                for x, y in comp:
+                    for dx, dy in NEIGHBOURS8:
+                        q = (x + dx, y + dy)
+                        if q in owner and owner[q] != part:
+                            votes[owner[q]] = votes.get(owner[q], 0) + 1
+                if votes:
+                    best = max(sorted(votes), key=lambda k: votes[k])
+                    for c in comp:
+                        owner[c] = best
+                    changed = True
+        if not changed:
+            break
+    return owner
 
 
 def heal(owner: dict) -> dict:
@@ -541,7 +618,7 @@ def config(cut: Cut, kind: str) -> dict:
         "grid": rel(g), "manifest": rel(man),
         "frame_size": grid["canvas"], "pivot": grid["pivot"], "contact_row": None, "tick_hz": 60, "hold_ms": 100,
         "facing": "right",
-        "rules": {"max_colors": 20, "max_isolated_per_frame": 0,
+        "rules": {"max_colors": cut.t.get("max_colors", 20), "max_isolated_per_frame": 0,
                   "max_orphans_per_frame": max(rep["orphan_count_per_frame"]),
                   "canvas_margin": [0, 0, 0, 0], "unique_frames": True, "holes": False},
         "tags": {x["name"]: {"playback": "hold", "contact": "free", "frames": [[x["from"], None]]}
@@ -571,8 +648,11 @@ def registry(cuts: dict[str, Cut]) -> dict:
     for cut in cuts.values():
         if cut.t["wired"] != "generic":
             continue
-        rows.append({"species": cut.species, "stem": cut.stem, "finish": exploded_finish(cut.species),
-                     "tables": cut.explosion_tables()})
+        row = {"species": cut.species, "stem": cut.stem, "finish": exploded_finish(cut.species),
+               "tables": cut.explosion_tables()}
+        if cut.variant:
+            row["costume_of"], row["costume"] = cut.variant["of"], cut.variant["index"]
+        rows.append(row)
     return {
         "format": "blast-species-v1",
         "comment": ("Generated by scripts/author_blast_parts.py from assets/data/death/blast_cuts/. The species the "
@@ -586,14 +666,22 @@ def registry(cuts: dict[str, Cut]) -> dict:
 def overlay(cuts: dict[str, Cut]) -> dict:
     """The profile rows: a point blank blast plays ``<species>_exploded``. A species the global file has gets the recipe
     in front of its own; any other species is added, and every other defeat takes its (artless) fallback."""
-    known = {s["id"] for s in load(GLOBAL_PROFILES)["species"]}
+    base_profiles = {s["id"]: s for s in load(GLOBAL_PROFILES)["species"]}
+    known = set(base_profiles)
     recipe = lambda sp: {"kind": "exploded", "finish": exploded_finish(sp), "causes": ["blast"],  # noqa: E731
                          "min_force": "catastrophic"}
     first, added = [], []
     for cut in cuts.values():
         if cut.t["wired"] != "generic":
             continue
-        if cut.species in known:
+        if cut.variant:
+            # A costume variant (SLICE-AD7) is its own species key (the slot hook picks it by spawn parity): the blast row
+            # first, then every recipe and the fallback of the species it is a costume of.
+            base = base_profiles[cut.variant["of"]]
+            added.append({"id": cut.species, "body_material": base["body_material"],
+                          "fallback_finish": base["fallback_finish"],
+                          "recipes": [recipe(cut.species)] + copy.deepcopy(base["recipes"])})
+        elif cut.species in known:
             first.append({"id": cut.species, "recipes_first": [recipe(cut.species)]})
         else:
             added.append({"id": cut.species, "body_material": "organic",
@@ -660,7 +748,7 @@ def contact(cuts: dict[str, Cut], out: Path, scale: int = 4) -> None:
         x = pad
         h = max(t[3] for t in tiles) * scale
         for name, cels, w, hh, pal in tiles:
-            draw.rectangle([x, y + label_h, x + w * scale - 1, y + label_h + hh * scale - 1], fill=(40, 34, 52))
+            draw.rectangle([x, y + label_h, x + w * scale - 1, y + label_h + hh * scale - 1], fill=(92, 86, 108))
             for layer in ("body", "prop", "gore"):
                 for (px, py), ch in pix_of(cels[layer]).items():
                     draw.rectangle([x + px * scale, y + label_h + py * scale, x + px * scale + scale - 1,

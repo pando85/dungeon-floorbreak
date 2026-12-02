@@ -1,7 +1,7 @@
 {
  "format": "pixelart-asset-v1",
  "asset_id": "tuskling-death-pose",
- "title": "GENERIC-BLAST-SLICER Tuskling death reference pose (docs/03-tech/generic-blast-slicer.md); 1 frame",
+ "title": "GENERIC-BLAST-SLICER Tuskling tux death reference pose (docs/03-tech/generic-blast-slicer.md); 1 frame",
  "grid": "assets/source/characters/swine/tusklings/death/tuskling_death_pose.grid.json",
  "manifest": "assets/manifests/tuskling_death_pose.json",
  "frame_size": [

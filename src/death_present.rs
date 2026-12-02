@@ -9098,6 +9098,38 @@ mod tests {
         }
     }
 
+    /// SLICE-AD7: the Tuskling's costume picks its break-up set by the spawn parity `tusk_art` uses for the atlas: an
+    /// odd-index (gown) Tuskling bursts into gown pieces, an even-index (tux) one into tux pieces.
+    #[test]
+    fn slicer_an_odd_index_tuskling_bursts_into_gown_pieces_and_an_even_one_into_tux_pieces() {
+        let tux = generic_variant("tuskling").unwrap();
+        let gown = generic_variant("tuskling_gown").unwrap();
+        assert_ne!(tux, gown);
+        let probe = generic_presenter(GorePreset::Full);
+        assert_ne!(
+            probe.sheets_of(tux).parts.rgba,
+            probe.sheets_of(gown).parts.rgba,
+            "the two costumes have their own pieces"
+        );
+        for index in 0..6u8 {
+            let species = crate::tusk_art::death_species(index);
+            let want = if index % 2 == 1 { gown } else { tux };
+            let mut p = generic_presenter(GorePreset::Full);
+            let target = crate::tuskling::target_id(index);
+            let event = defeat(40, target, BLAST_PB, ForceTier::Catastrophic);
+            p.begin_species_death(&event, species, 300.0, 100.0, false, Some(target), None);
+            for _ in 0..40 {
+                p.step(&[], obs(&[]));
+            }
+            assert_eq!(p.deaths[0].variant, want, "index {index}");
+            assert!(p.live_parts() > 0 && p.hides(target), "index {index}");
+            assert!(
+                p.parts().all(|(_, part)| part.variant == want),
+                "index {index}: only its costume's pieces"
+            );
+        }
+    }
+
     #[test]
     fn slicer_without_the_art_a_registry_species_blast_draws_nothing() {
         let mut p = trog_presenter(GorePreset::Full);

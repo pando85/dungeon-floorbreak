@@ -151,6 +151,81 @@ class SlicerTests(unittest.TestCase):
             cut = bp.Cut(bp.auto_table("probe", str(path.relative_to(ROOT)), None))
         self.assertEqual(list(cut.parts), ["head", "torso_upper", "leg_near"])
 
+    def test_the_fallback_with_an_empty_middle_band_drops_it_cleanly(self):
+        """No error: the two surviving bands stay, the largest takes the torso id the burst leaves from."""
+        rows = ["." * 8] * 24
+        rows[0:3] = ["..Km...."] * 3                  # the head band
+        rows[22:24] = ["..KmmK.."] * 2                # the legs band; rows 8 to 15 (the torso band) stay empty
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            grid = {"format": "pixel-grid-v1", "canvas": [8, 24], "pivot": [4, 23],
+                    "palette": [{"key": "K", "name": "outline", "rgba": "#101010ff"},
+                                {"key": "m", "name": "skin", "rgba": "#80a040ff"}],
+                    "layers": ["body"], "frames": [{"duration_ms": 100, "cels": {"body": rows}}],
+                    "tags": [{"name": "idle", "from": 0, "to": 0, "direction": "forward"}]}
+            path = Path(tmp) / "gap.grid.json"
+            path.write_text(json.dumps(grid), encoding="utf-8")
+            cut = bp.Cut(bp.auto_table("gap", str(path.relative_to(ROOT)), None))
+        self.assertEqual(sorted(cut.parts), ["head", "torso_upper"])
+        self.assertEqual(retiled(cut), cut.body)
+        self.assertEqual(cut.explosion_tables()["4"], ["head", "torso_upper"])
+        # A one-row sprite is a single part, the torso.
+        self.assertEqual(bp.name_torso({(0, 0): "head", (1, 0): "head"}), {(0, 0): "torso_upper", (1, 0): "torso_upper"})
+
+    def test_every_part_of_a_generated_species_is_one_connected_piece_and_none_reads_as_a_brick(self):
+        """SLICE-AD7: the species with ``connected`` cut tables (not the legacy troglodytes, whose sheets keep their
+        small islands byte for byte) have one 8-connected component per part, cut along the silhouette: no part of
+        any size is a solid block of its bounding box."""
+        checked = 0
+        for species, cut in bp.build().items():
+            if not cut.connected:
+                self.assertEqual(cut.t["wired"], "legacy", species)
+                continue
+            checked += 1
+            for pid in cut.parts:
+                self.assertEqual(len(bp.components(cut.owner, pid)), 1, f"{species} {pid} is split")
+                x0, y0, x1, y1 = cut.parts[pid]["bbox"]
+                fill = len(cut.parts[pid]["pix"]) / ((x1 - x0 + 1) * (y1 - y0 + 1))
+                if len(cut.parts[pid]["pix"]) >= 60:
+                    self.assertLessEqual(fill, 0.85, f"{species} {pid} is a brick ({fill:.2f})")
+                    self.assertGreaterEqual(min(x1 - x0, y1 - y0) + 1, 7, f"{species} {pid} is a strip")
+        self.assertGreaterEqual(checked, 2)
+        # The troglodytes keep the islands they always had.
+        self.assertTrue(any(len(bp.components(c.owner, pid)) > 1
+                            for c in bp.build(list(TROGS)).values() for pid in c.parts))
+
+    def test_connect_joins_a_stray_piece_to_the_part_it_touches_most(self):
+        owner = {(0, 0): "a", (1, 0): "a", (2, 0): "a", (3, 0): "b", (4, 0): "b", (5, 0): "b", (6, 0): "a"}
+        fixed = bp.connect(dict(owner))
+        self.assertEqual(fixed[(6, 0)], "b")
+        self.assertEqual({k: v for k, v in fixed.items() if k != (6, 0)}, {k: v for k, v in owner.items() if k != (6, 0)})
+
+    def test_a_costume_variant_is_its_own_species_with_the_base_species_recipes(self):
+        """SLICE-AD7: the gown Tuskling is a second cut table (``variant``) on the gown grid with its own gib colours; its
+        runtime species key is its own (the slot hook picks it by spawn parity) and its profile keeps every recipe of the
+        tux."""
+        cuts = bp.build(["tuskling", "tuskling_gown"])
+        tux, gown = cuts["tuskling"], cuts["tuskling_gown"]
+        self.assertIsNone(tux.variant)
+        self.assertEqual(gown.variant, {"of": "tuskling", "index": 1})
+        self.assertEqual(tux.t["rules"], gown.t["rules"], "the same part rules")
+        self.assertIn("tusk_01_gown", gown.t["source"]["grid"])
+        self.assertNotEqual(tux.body, gown.body)
+        self.assertEqual(sorted(tux.parts), sorted(gown.parts))
+        # The gown's own colours: the rag gib is the red gown, not the tux's black cloth.
+        self.assertEqual(bp.recolour_maps(gown)["rag"], {"r": "r", "t": "r", "u": "g"})
+        self.assertEqual(bp.recolour_maps(tux)["rag"], {"r": "n", "t": "n", "u": "o"})
+        reg = {r["species"]: r for r in json.loads(REGISTRY_TEXT())["species"]}
+        self.assertEqual((reg["tuskling_gown"]["costume_of"], reg["tuskling_gown"]["costume"]), ("tuskling", 1))
+        self.assertEqual(reg["tuskling_gown"]["finish"], "tuskling_gown_exploded")
+        overlay = json.loads(bp.OVERLAY.read_text(encoding="utf-8"))
+        row = {r["id"]: r for r in overlay["add_species"]}["tuskling_gown"]
+        base = {s["id"]: s for s in json.loads(bp.GLOBAL_PROFILES.read_text(encoding="utf-8"))["species"]}["tuskling"]
+        self.assertEqual(row["recipes"][0]["finish"], "tuskling_gown_exploded")
+        self.assertEqual(row["recipes"][1:], base["recipes"])
+        self.assertEqual(row["fallback_finish"], base["fallback_finish"])
+        with self.assertRaises(ValueError):
+            bp.validate_table({**gown.t, "variant": {"of": "tuskling_gown", "index": 1}}, "self-variant")
+
     def test_an_excluded_species_is_refused(self):
         banned = bp.exclusions()
         self.assertEqual(set(banned), {"pile_boss", "rolling_brute", "slime"})

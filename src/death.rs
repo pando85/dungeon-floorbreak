@@ -1790,8 +1790,13 @@ mod tests {
                 (true, false, false) => DeathProfiles::cf02(),
                 _ => DeathProfiles::builtin(),
             };
-            // The blast rows add no species; they only put a recipe in front of one the profiles have.
-            assert_eq!(profiles.species.len(), base.species.len());
+            // The blast rows add only the costume variants of a registry species (the gown Tuskling); every other one is a
+            // recipe in front of a species the profiles have.
+            let added = crate::gore::blast_species()
+                .iter()
+                .filter(|s| base.species(&s.species).is_none())
+                .count();
+            assert_eq!(profiles.species.len(), base.species.len() + added);
             for species in &profiles.species {
                 let id = species.id.as_str();
                 if id.ends_with("_mock") {

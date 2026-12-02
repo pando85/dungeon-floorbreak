@@ -98,7 +98,8 @@ impl SlotEnemy for TuskEnemy {
             x: self.tusk.x,
             ground_y: self.tusk.foot_y,
             facing: self.tusk.facing,
-            species: SPECIES,
+            // SLICE-AD7: the costume's own break-up set, picked by the spawn parity the art uses.
+            species: crate::tusk_art::death_species(self.tusk.index),
         })
     }
 
@@ -981,6 +982,30 @@ mod tests {
             rig.x_of(HeroId::Donut)
         );
         assert_eq!(rig.tally.hero_hits, 0, "the roll hit nobody");
+    }
+
+    /// SLICE-AD7: the death-species hook picks the costume's break-up set by the spawn parity the art uses: an
+    /// even-index Tuskling is the tux, an odd-index one the gown (both kinds of the same room).
+    #[test]
+    fn the_death_species_follows_the_spawn_parity_of_the_costume() {
+        let mut rig = room(60.0, 80.0);
+        offer(&mut rig, &[CRASH]);
+        assert_eq!(spawned(&rig), 2);
+        let species_of = |rig: &Rig, index: u8| {
+            rig.sim
+                .combat
+                .slot_death_body(target_id(index))
+                .map(|b| b.species)
+        };
+        assert_eq!(species_of(&rig, 0), Some("tuskling"));
+        assert_eq!(species_of(&rig, 1), Some("tuskling_gown"));
+        for index in 0..=5u8 {
+            assert_eq!(
+                crate::tusk_art::death_species(index) == crate::tusk_art::SPECIES_GOWN,
+                crate::tusk_art::atlas(index).ends_with("tusk_01_gown.png"),
+                "{index}: the species and the atlas share one rule"
+            );
+        }
     }
 
     #[test]

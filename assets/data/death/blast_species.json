@@ -25,6 +25,32 @@
           "leg_near"
         ]
       }
+    },
+    {
+      "species": "tuskling_gown",
+      "stem": "tuskling_gown",
+      "finish": "tuskling_gown_exploded",
+      "tables": {
+        "2": [
+          "head",
+          "torso_upper"
+        ],
+        "3": [
+          "head",
+          "torso_upper",
+          "arm_near",
+          "leg_near"
+        ],
+        "4": [
+          "head",
+          "torso_upper",
+          "torso_lower",
+          "arm_near",
+          "leg_near"
+        ]
+      },
+      "costume_of": "tuskling",
+      "costume": 1
     }
   ]
 }

@@ -2,7 +2,7 @@
  "format": "blast-cuts-v1",
  "species": "tuskling",
  "stem": "tuskling",
- "label": "Tuskling",
+ "label": "Tuskling tux",
  "wired": "generic",
  "work_order": "GENERIC-BLAST-SLICER",
  "spec": "docs/03-tech/generic-blast-slicer.md",
@@ -25,19 +25,43 @@
  "rules": [
   {
    "part": "head",
-   "x": [
-    22,
-    null
-   ],
-   "y": [
-    null,
-    27
+   "any": [
+    {
+     "x": [
+      22,
+      null
+     ],
+     "y": [
+      null,
+      23
+     ]
+    },
+    {
+     "x": [
+      24,
+      null
+     ],
+     "y": [
+      null,
+      24
+     ]
+    },
+    {
+     "x": [
+      26,
+      null
+     ],
+     "y": [
+      null,
+      26
+     ]
+    }
    ]
   },
   {
    "part": "arm_near",
    "x": [
-    28,
+    27,
     null
    ],
    "y": [
@@ -47,20 +71,24 @@
   },
   {
    "part": "leg_near",
-   "y": [
-    35,
+   "x": [
+    17,
     null
+   ],
+   "below": [
+    17,
+    35,
+    30,
+    32
    ]
   },
   {
    "part": "torso_lower",
-   "x": [
-    null,
-    27
-   ],
-   "y": [
-    28,
-    null
+   "below": [
+    9,
+    29,
+    26,
+    24
    ]
   }
  ],
