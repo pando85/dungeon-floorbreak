@@ -1,0 +1,164 @@
+{
+ "format": "pixelart-asset-v1",
+ "asset_id": "brute-blown-parts",
+ "title": "BRUTE-BLOWN parts sheet (docs/02-art/brute-blown-spec.md); 13 frames",
+ "grid": "assets/source/enemies/brute_boss_f01/brute_blown_parts.grid.json",
+ "manifest": "assets/manifests/brute_blown_parts.json",
+ "frame_size": [
+  64,
+  64
+ ],
+ "pivot": [
+  32,
+  32
+ ],
+ "contact_row": null,
+ "tick_hz": 60,
+ "hold_ms": 100,
+ "facing": "right",
+ "rules": {
+  "max_colors": 20,
+  "max_isolated_per_frame": 0,
+  "max_orphans_per_frame": 27,
+  "canvas_margin": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "unique_frames": true,
+  "holes": false
+ },
+ "tags": {
+  "head": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     0,
+     null
+    ]
+   ]
+  },
+  "hump": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     1,
+     null
+    ]
+   ]
+  },
+  "gut": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     2,
+     null
+    ]
+   ]
+  },
+  "arm_near": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     3,
+     null
+    ]
+   ]
+  },
+  "fist_near": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     4,
+     null
+    ]
+   ]
+  },
+  "fist_far": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     5,
+     null
+    ]
+   ]
+  },
+  "head_dead": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     6,
+     null
+    ]
+   ]
+  },
+  "gib_flesh_a": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     7,
+     null
+    ]
+   ]
+  },
+  "gib_flesh_b": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     8,
+     null
+    ]
+   ]
+  },
+  "gib_boil": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     9,
+     null
+    ]
+   ]
+  },
+  "gib_bone": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     10,
+     null
+    ]
+   ]
+  },
+  "gib_links": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     11,
+     null
+    ]
+   ]
+  },
+  "drop_blood": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     12,
+     null
+    ]
+   ]
+  }
+ }
+}
