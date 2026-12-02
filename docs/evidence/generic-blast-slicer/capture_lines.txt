@@ -1,0 +1,2 @@
+BLASTSLICER_STILL name=tuskling_default_kick pilot=bos_kick tick=388 lab=none size=640x360 window_hash=8152a1182ce6f486 headless_hash=8152a1182ce6f486 hash_match=yes passes_byte_identical=yes sha256=6ea2fc2c15730cbfbd9291bb679361b88a4e5b47332d93301baf6263dc2aca1f
+BLASTSLICER_STILL name=tuskling_blast_lab pilot=bos_kick tick=388 lab=--death-lab-blast size=640x360 window_hash=8152a1182ce6f486 headless_hash=8152a1182ce6f486 hash_match=yes passes_byte_identical=yes sha256=4eac12662d0816d6dce6fb47c29f2df90e56eee11e50a9fc434b213514af391d

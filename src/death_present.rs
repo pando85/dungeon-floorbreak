@@ -40,10 +40,11 @@ use crate::elemental_finish::{
 use crate::feel::{GROUND_FRICTION, KNOCK_GRAVITY};
 use crate::goblin::GoblinMode;
 use crate::gore::{
-    BRUTE_VARIANT, Cf02GoreBudget, DEATH_VARIANTS, DeathArt, ENGINEER_VARIANT, GorePreset,
-    LLAMA_VARIANT, Mass, PartClass, PartThrow, PresentationRng, PresetSheets, Settle, Sheet,
-    SpinClass, TROG_FIRST_VARIANT, TROG_KINDS, Ttl, keeps_stream_item, lowest_below_centre,
-    part_center_for_anchor, pose_anchor_world, rest_angle, scale_count,
+    BRUTE_VARIANT, Cf02GoreBudget, DEATH_VARIANTS, DeathArt, ENGINEER_VARIANT,
+    GENERIC_FIRST_VARIANT, GorePreset, LLAMA_VARIANT, Mass, PartClass, PartThrow, PresentationRng,
+    PresetSheets, Settle, Sheet, SpinClass, TROG_FIRST_VARIANT, TROG_KINDS, Ttl, blast_species,
+    keeps_stream_item, lowest_below_centre, part_center_for_anchor, pose_anchor_world, rest_angle,
+    scale_count,
 };
 use crate::hud::{DefeatFinish, FinishRecord};
 use crate::llama::{LLAMA_HALF_HEIGHT, LlamaMode};
@@ -453,6 +454,15 @@ pub fn trog_variant(species: &str) -> Option<usize> {
         .map(|i| TROG_FIRST_VARIANT + i)
 }
 
+/// GENERIC-BLAST-SLICER: the death-set variant of a species of the generic blast registry
+/// (`gore::blast_species`), `None` for any other species.
+pub fn generic_variant(species: &str) -> Option<usize> {
+    blast_species()
+        .iter()
+        .position(|s| s.species == species)
+        .map(|i| GENERIC_FIRST_VARIANT + i)
+}
+
 /// BRUTE-BLOWN: the species key of the Floor 1 boss (`brute_boss`), whose dynamite finish `brute_blown` has its
 /// own death set ([`BRUTE_VARIANT`]).
 pub const BRUTE_SPECIES: &str = "brute_boss";
@@ -489,6 +499,9 @@ struct SpeciesSets {
     trogs: [Option<SpeciesDeath>; TROG_KINDS],
     /// BRUTE-BLOWN: the boss' break-up parts, at [`BRUTE_VARIANT`].
     brute: Option<SpeciesDeath>,
+    /// GENERIC-BLAST-SLICER: the registry species' break-up parts, at `GENERIC_FIRST_VARIANT + index` (empty until the
+    /// run loads them).
+    generic: Vec<Option<SpeciesDeath>>,
 }
 
 impl SpeciesSets {
@@ -501,6 +514,10 @@ impl SpeciesSets {
                 self.trogs[v - TROG_FIRST_VARIANT].as_ref()
             }
             BRUTE_VARIANT => self.brute.as_ref(),
+            v if v >= GENERIC_FIRST_VARIANT => self
+                .generic
+                .get(v - GENERIC_FIRST_VARIANT)
+                .and_then(Option::as_ref),
             _ => None,
         }
     }
@@ -1073,8 +1090,50 @@ const BRUTE_EXPLOSION_TABLE_BASE: ExplosionTable = ExplosionTable {
     throat: "gut",
 };
 
+/// GENERIC-BLAST-SLICER: the explosion tables of the registry species, built once from the registry's part lists
+/// (`gore::blast_species`): the troglodytes' construction (the goblin rows with the species' own part ids; preset 1
+/// keeps the sprite and throws only the rags). The part-id strings are leaked once, for the life of the process, to
+/// fit the `'static` table fields.
+fn generic_tables() -> &'static [[ExplosionTable; 4]] {
+    static TABLES: std::sync::OnceLock<Vec<[ExplosionTable; 4]>> = std::sync::OnceLock::new();
+    TABLES.get_or_init(|| {
+        blast_species()
+            .iter()
+            .map(|s| {
+                let parts_at = |preset: &str| -> &'static [&'static str] {
+                    let ids: Vec<&'static str> =
+                        s.tables.get(preset).map_or_else(Vec::new, |ids| {
+                            ids.iter()
+                                .map(|id| &*Box::leak(id.clone().into_boxed_str()))
+                                .collect()
+                        });
+                    Box::leak(ids.into_boxed_slice())
+                };
+                [
+                    ExplosionTable {
+                        parts: &[],
+                        ..EXPLOSION_TABLES[0]
+                    },
+                    ExplosionTable {
+                        parts: parts_at("2"),
+                        ..EXPLOSION_TABLES[1]
+                    },
+                    ExplosionTable {
+                        parts: parts_at("3"),
+                        ..EXPLOSION_TABLES[2]
+                    },
+                    ExplosionTable {
+                        parts: parts_at("4"),
+                        ..EXPLOSION_TABLES[3]
+                    },
+                ]
+            })
+            .collect()
+    })
+}
+
 /// The explosion table of a death set `variant` (goblin A or B, the llama, the
-/// Engineer, a troglodyte or the boss) at `preset`.
+/// Engineer, a troglodyte, the boss or a generic blast species) at `preset`.
 pub fn explosion_table_of(variant: usize, preset: GorePreset) -> &'static ExplosionTable {
     let at = preset.level() as usize - 1;
     match variant {
@@ -1083,6 +1142,11 @@ pub fn explosion_table_of(variant: usize, preset: GorePreset) -> &'static Explos
         BRUTE_VARIANT => &BRUTE_EXPLOSION_TABLES[at],
         v if (TROG_FIRST_VARIANT..TROG_FIRST_VARIANT + TROG_KINDS).contains(&v) => {
             &TROG_EXPLOSION_TABLES[v - TROG_FIRST_VARIANT][at]
+        }
+        v if v >= GENERIC_FIRST_VARIANT
+            && let Some(row) = generic_tables().get(v - GENERIC_FIRST_VARIANT) =>
+        {
+            &row[at]
         }
         _ => explosion_table(preset),
     }
@@ -1191,6 +1255,8 @@ impl Finish {
             // BRUTE-BLOWN: the boss' dynamite finish throws its own cut parts (the explosion script with the
             // boss' set and table, `BRUTE_EXPLOSION_TABLES`); the remnant is drawn by the boss art.
             "brute_blown" => Self::Exploded,
+            // GENERIC-BLAST-SLICER: the exploded finish of a registry species throws its own cut parts.
+            id if blast_species().iter().any(|s| s.finish == id) => Self::Exploded,
             _ => Self::NoArt,
         }
     }
@@ -1643,6 +1709,8 @@ pub struct DeathPresenter {
     profiles: &'static DeathProfiles,
     /// TROG-FX-01: the troglodyte death art is loaded (the profiles then carry the three troglodyte rows).
     trog_profiles: bool,
+    /// GENERIC-BLAST-SLICER: the generic blast species' death art is loaded (the profiles then carry their blast rows).
+    blast_profiles: bool,
     /// The species key of the goblin targets (tests swap it to check a species
     /// without art); the llama's is [`LLAMA_SPECIES`].
     species: &'static str,
@@ -1691,6 +1759,9 @@ pub struct DeathPresenter {
     lab_engineer: Option<Finish>,
     /// TROG-FX-01 evidence lab (`--death-lab-trog`): every troglodyte defeat plays this finish, whatever its cause.
     lab_trog: Option<Finish>,
+    /// GENERIC-BLAST-SLICER evidence lab (`--death-lab-blast`): every defeat of a registry species plays its exploded
+    /// finish, whatever its cause.
+    lab_blast: bool,
     /// ENV-FINISH-ELEMENTAL: the scalded and dissolved sheets of the goblin and the llama (`with_elemental`). Without
     /// them no finish of these kinds is ever selected and every frame drawn is what it was before.
     elemental: Option<ElementalSets>,
@@ -1734,6 +1805,7 @@ impl DeathPresenter {
             sets: SpeciesSets::default(),
             profiles: DeathProfiles::builtin(),
             trog_profiles: false,
+            blast_profiles: false,
             species: GOBLIN_SPECIES,
             engineers: Vec::new(),
             preset,
@@ -1767,6 +1839,7 @@ impl DeathPresenter {
             lab_edge: false,
             lab_engineer: None,
             lab_trog: None,
+            lab_blast: false,
             elemental: None,
             reduced_motion: false,
             lab_elemental: None,
@@ -1776,7 +1849,13 @@ impl DeathPresenter {
     /// The profile set of the overlays this presenter has: the cf02 overlay, the troglodyte rows and the
     /// elemental rows, merged in front of the global profiles (one cached set per combination).
     fn refresh_profiles(&mut self) {
-        self.profiles = if self.elemental.is_some() {
+        self.profiles = if self.blast_profiles {
+            DeathProfiles::with_blast(
+                self.slam_overlay,
+                self.trog_profiles,
+                self.elemental.is_some(),
+            )
+        } else if self.elemental.is_some() {
             DeathProfiles::with_elemental(self.slam_overlay, self.trog_profiles)
         } else if self.trog_profiles {
             DeathProfiles::with_trogs(self.slam_overlay)
@@ -1877,6 +1956,37 @@ impl DeathPresenter {
         Ok(self)
     }
 
+    /// GENERIC-BLAST-SLICER: add the death art of every species of the generic blast registry
+    /// (`gore::blast_species`, in registry order) and their blast profile rows (`DeathProfiles::with_blast`). A point
+    /// blank blast throws the species' own cut parts at gore presets 2 to 4; every other defeat is unchanged. Without
+    /// it those species play the finishes they always played.
+    pub fn with_blast_species(mut self, arts: Vec<Arc<DeathArt>>) -> Result<Self, String> {
+        if arts.len() != blast_species().len() {
+            return Err(format!(
+                "{} generic blast arts, expected {}",
+                arts.len(),
+                blast_species().len()
+            ));
+        }
+        let mut sets = Vec::with_capacity(arts.len());
+        for (index, art) in arts.into_iter().enumerate() {
+            if art.variant != GENERIC_FIRST_VARIANT + index {
+                return Err("a generic blast death art has the wrong variant".into());
+            }
+            let sheets = art.compose(self.preset)?;
+            sets.push(Some(SpeciesDeath { art, sheets }));
+        }
+        self.sets.generic = sets;
+        self.blast_profiles = true;
+        self.refresh_profiles();
+        Ok(self)
+    }
+
+    /// Whether the run has the generic blast species' death art, and how many sets it has (zero without it).
+    pub fn generic_sets(&self) -> usize {
+        self.sets.generic.iter().flatten().count()
+    }
+
     /// ENV-FINISH-ELEMENTAL: add the six scalded and dissolved sheets (goblin A, goblin B and the llama, in
     /// [`sheet_index`] order) and the profile rows that select them: a lethal steam hit scalds a goblin or a llama and
     /// a lethal acid hit dissolves it. Without it both play the ordinary knockback and down, as before.
@@ -1973,6 +2083,13 @@ impl DeathPresenter {
     /// TROG-FX-01 evidence lab: play `finish` for every troglodyte defeat (`Finish::lab_trog`). Presentation only.
     pub fn with_lab_trog(mut self, finish: Finish) -> Self {
         self.lab_trog = Some(finish);
+        self
+    }
+
+    /// GENERIC-BLAST-SLICER evidence lab: every defeat of a species of the generic blast registry plays its exploded
+    /// finish. Presentation only.
+    pub fn with_lab_blast(mut self) -> Self {
+        self.lab_blast = true;
         self
     }
 
@@ -2543,6 +2660,17 @@ impl DeathPresenter {
             && let Some(lab) = self.lab_trog
         {
             finish = lab;
+        }
+        // GENERIC-BLAST-SLICER: a registry species' exploded finish plays its own set; its other finishes keep
+        // the variant they always had (none).
+        if self.lab_blast && generic_variant(species).is_some() {
+            finish = Finish::Exploded;
+        }
+        if variant.is_none()
+            && finish == Finish::Exploded
+            && let Some(v) = generic_variant(species).filter(|v| self.sets.of(*v).is_some())
+        {
+            variant = Some(v);
         }
         // BRUTE-BLOWN: the boss' dynamite finish breaks the body up with the boss' own set (presets 2 to 4); at
         // preset 1 (no break-up), or without that set, the boss plays the `brute_ko_timber` staging as before.
@@ -8774,6 +8902,271 @@ mod tests {
         let goblins = [goblin_at(484.0)];
         let mut a = cf02_presenter(GorePreset::Full);
         let mut b = trog_presenter(GorePreset::Full);
+        for p in [&mut a, &mut b] {
+            p.step(
+                &[defeat(60, 0, DefeatCause::Melee, ForceTier::Heavy)],
+                obs(&goblins),
+            );
+            for _ in 1..30 {
+                p.step(&[], obs(&goblins));
+            }
+        }
+        let key = |p: &DeathPresenter| {
+            p.parts()
+                .map(|(_, part)| (part.meta, part.x.to_bits(), part.y.to_bits()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(key(&a), key(&b));
+    }
+
+    // ================================================= GENERIC-BLAST-SLICER ====
+
+    const GENERIC_SLOT: u32 = crate::scene_enemy::SLOT_ID_MIN + 0x500;
+
+    fn generic_arts() -> Vec<Arc<DeathArt>> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        (0..blast_species().len())
+            .map(|k| Arc::new(DeathArt::load_generic(root, k).unwrap()))
+            .collect()
+    }
+
+    /// The presenter the floor run builds (cf02, troglodytes, generic blast species).
+    fn generic_presenter(preset: GorePreset) -> DeathPresenter {
+        trog_presenter(preset)
+            .with_blast_species(generic_arts())
+            .unwrap()
+    }
+
+    fn generic_defeat(
+        p: &mut DeathPresenter,
+        species: &str,
+        cause: DefeatCause,
+        force: ForceTier,
+        ticks: u64,
+    ) {
+        let event = defeat(40, GENERIC_SLOT, cause, force);
+        p.begin_species_death(
+            &event,
+            species,
+            300.0,
+            100.0,
+            false,
+            Some(GENERIC_SLOT),
+            None,
+        );
+        for _ in 0..ticks {
+            p.step(&[], obs(&[]));
+        }
+    }
+
+    #[test]
+    fn slicer_every_registry_species_has_a_profile_row_a_death_set_and_a_table() {
+        assert!(!blast_species().is_empty());
+        let p = generic_presenter(GorePreset::Full);
+        assert_eq!(p.generic_sets(), blast_species().len());
+        for (index, entry) in blast_species().iter().enumerate() {
+            let variant = GENERIC_FIRST_VARIANT + index;
+            assert_eq!(generic_variant(&entry.species), Some(variant));
+            let blast = p
+                .profiles
+                .select(&entry.species, BLAST_PB, ForceTier::Catastrophic);
+            assert_eq!(blast.finish, entry.finish);
+            assert_eq!(blast.finish, format!("{}_exploded", entry.species));
+            assert_eq!(Finish::from_id(blast.finish), Finish::Exploded);
+            assert_eq!(p.art_of(variant).variant, variant);
+        }
+        assert_eq!(generic_variant("goblin"), None);
+        assert_eq!(generic_variant("trog_basher"), None);
+        // A run without the generic art keeps the profiles it always had.
+        let plain = trog_presenter(GorePreset::Full);
+        assert_eq!(plain.generic_sets(), 0);
+        assert_eq!(
+            plain
+                .profiles
+                .select("tuskling", BLAST_PB, ForceTier::Catastrophic)
+                .finish,
+            "tuskling_down"
+        );
+    }
+
+    #[test]
+    fn slicer_the_parts_of_every_table_exist_in_the_sheet_and_fit_its_cell() {
+        let p = generic_presenter(GorePreset::Full);
+        for (index, entry) in blast_species().iter().enumerate() {
+            let variant = GENERIC_FIRST_VARIANT + index;
+            let art = p.art_of(variant);
+            let sheets = p.sheets_of(variant);
+            for preset in GorePreset::ALL {
+                let table = explosion_table_of(variant, preset);
+                let listed = entry.tables.get(&preset.level().to_string());
+                assert_eq!(
+                    table.parts.len(),
+                    listed.map_or(0, Vec::len),
+                    "{} {preset:?}",
+                    entry.species
+                );
+                for id in table.parts {
+                    let at = art
+                        .part_index(id)
+                        .unwrap_or_else(|| panic!("{} {preset:?}: no part {id}", entry.species));
+                    assert!(art.parts[at].frame0_origin.is_some(), "{id}");
+                }
+                for (id, _) in table.gibs {
+                    assert!(art.part_index(id).is_some(), "gib {id}");
+                }
+                for id in table.rag_ids {
+                    assert!(art.part_index(id).is_some(), "rag {id}");
+                }
+                assert!(art.part_index(table.torso).is_some(), "torso");
+            }
+            for meta in &art.parts {
+                let bbox = sheets.parts.bbox[meta.frame].expect("a non-empty cut");
+                assert!(
+                    bbox.left >= 1
+                        && bbox.top >= 1
+                        && bbox.right < art.part_cell.0
+                        && bbox.bottom < art.part_cell.1,
+                    "{} {}: {bbox:?}",
+                    entry.species,
+                    meta.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn slicer_a_point_blank_blast_throws_the_species_own_parts_and_hides_its_slot() {
+        for preset in GorePreset::ALL {
+            for (index, entry) in blast_species().iter().enumerate() {
+                let mut p = generic_presenter(preset);
+                generic_defeat(
+                    &mut p,
+                    &entry.species,
+                    BLAST_PB,
+                    ForceTier::Catastrophic,
+                    40,
+                );
+                let variant = GENERIC_FIRST_VARIANT + index;
+                let ids = set_part_ids(&p);
+                for part in explosion_table_of(variant, preset).parts {
+                    assert!(
+                        count(&ids, part) >= 1,
+                        "{} {preset:?} {part}: {ids:?}",
+                        entry.species
+                    );
+                }
+                assert!(
+                    p.parts().all(|(_, part)| part.variant == variant),
+                    "{} {preset:?}",
+                    entry.species
+                );
+                p.step(&[], obs(&[]));
+                assert_eq!(
+                    p.hides(GENERIC_SLOT),
+                    preset >= GorePreset::Reduced,
+                    "{} {preset:?}",
+                    entry.species
+                );
+                assert!(!p.hides(GENERIC_SLOT + 1));
+            }
+        }
+    }
+
+    #[test]
+    fn slicer_every_other_defeat_of_a_registry_species_is_unchanged() {
+        // A jab, a kick and a ring blast play the finish the species had before the slicer (the Tuskling's `down`
+        // frames are drawn by its room art: no extra piece), in no generic set.
+        for entry in blast_species() {
+            for (cause, force) in [
+                (DefeatCause::Melee, ForceTier::Routine),
+                (DefeatCause::Melee, ForceTier::Heavy),
+                (BLAST_RING, ForceTier::Heavy),
+            ] {
+                let mut with = generic_presenter(GorePreset::Full);
+                let mut without = trog_presenter(GorePreset::Full);
+                generic_defeat(&mut with, &entry.species, cause, force, 20);
+                generic_defeat(&mut without, &entry.species, cause, force, 20);
+                assert_eq!(
+                    with.deaths.first().map(|d| (d.finish, d.variant)),
+                    without.deaths.first().map(|d| (d.finish, d.variant)),
+                    "{} {cause:?}",
+                    entry.species
+                );
+                assert!(!with.hides(GENERIC_SLOT), "{}", entry.species);
+                assert_eq!(with.live_parts(), without.live_parts(), "{}", entry.species);
+            }
+        }
+    }
+
+    /// SLICE-AD7: the Tuskling's costume picks its break-up set by the spawn parity `tusk_art` uses for the atlas: an
+    /// odd-index (gown) Tuskling bursts into gown pieces, an even-index (tux) one into tux pieces.
+    #[test]
+    fn slicer_an_odd_index_tuskling_bursts_into_gown_pieces_and_an_even_one_into_tux_pieces() {
+        let tux = generic_variant("tuskling").unwrap();
+        let gown = generic_variant("tuskling_gown").unwrap();
+        assert_ne!(tux, gown);
+        let probe = generic_presenter(GorePreset::Full);
+        assert_ne!(
+            probe.sheets_of(tux).parts.rgba,
+            probe.sheets_of(gown).parts.rgba,
+            "the two costumes have their own pieces"
+        );
+        for index in 0..6u8 {
+            let species = crate::tusk_art::death_species(index);
+            let want = if index % 2 == 1 { gown } else { tux };
+            let mut p = generic_presenter(GorePreset::Full);
+            let target = crate::tuskling::target_id(index);
+            let event = defeat(40, target, BLAST_PB, ForceTier::Catastrophic);
+            p.begin_species_death(&event, species, 300.0, 100.0, false, Some(target), None);
+            for _ in 0..40 {
+                p.step(&[], obs(&[]));
+            }
+            assert_eq!(p.deaths[0].variant, want, "index {index}");
+            assert!(p.live_parts() > 0 && p.hides(target), "index {index}");
+            assert!(
+                p.parts().all(|(_, part)| part.variant == want),
+                "index {index}: only its costume's pieces"
+            );
+        }
+    }
+
+    #[test]
+    fn slicer_without_the_art_a_registry_species_blast_draws_nothing() {
+        let mut p = trog_presenter(GorePreset::Full);
+        for entry in blast_species() {
+            let event = defeat(40, GENERIC_SLOT, BLAST_PB, ForceTier::Catastrophic);
+            p.begin_species_death(
+                &event,
+                &entry.species,
+                300.0,
+                100.0,
+                false,
+                Some(GENERIC_SLOT),
+                None,
+            );
+        }
+        for _ in 0..30 {
+            p.step(&[], obs(&[]));
+        }
+        assert!(p.deaths.iter().all(|d| d.finish == Finish::NoArt));
+        assert_eq!(p.live_parts(), 0);
+        assert!(!p.hides(GENERIC_SLOT));
+    }
+
+    #[test]
+    fn slicer_the_presenter_is_deterministic_and_the_sets_do_not_move_the_goblin_digest() {
+        let species = blast_species()[0].species.clone();
+        let run = || {
+            let mut p = generic_presenter(GorePreset::Full);
+            generic_defeat(&mut p, &species, BLAST_PB, ForceTier::Catastrophic, 60);
+            p.parts()
+                .map(|(_, part)| (part.meta, part.x.to_bits(), part.y.to_bits()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(run(), run());
+        let goblins = [goblin_at(484.0)];
+        let mut a = trog_presenter(GorePreset::Full);
+        let mut b = generic_presenter(GorePreset::Full);
         for p in [&mut a, &mut b] {
             p.step(
                 &[defeat(60, 0, DefeatCause::Melee, ForceTier::Heavy)],

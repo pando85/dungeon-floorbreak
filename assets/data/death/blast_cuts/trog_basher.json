@@ -1,0 +1,106 @@
+{
+ "format": "blast-cuts-v1",
+ "wired": "legacy",
+ "work_order": "TROG-FX-01",
+ "spec": "docs/02-art/trog-fx-01-spec.md",
+ "variant_tag": "TROG",
+ "script": "scripts/author_trogfx01.py",
+ "family": "Floor 1 troglodyte",
+ "source_label": "TROG",
+ "palette_id": "trog-death-floor01-v0",
+ "material": "troglodyte_flesh",
+ "reference_ids": [
+  "assets/concept/floor-01/enemies/floor01-troglodyte-family-approved.png"
+ ],
+ "out_dir": "assets/source/characters/troglodyte/death",
+ "species": "trog_basher",
+ "stem": "trog_basher",
+ "label": "Basher",
+ "source": {
+  "grid": "assets/source/characters/troglodyte/basher/trog_02.grid.json",
+  "frame": 0,
+  "layers": [
+   "body"
+  ]
+ },
+ "rules": [
+  {
+   "part": "head",
+   "x": [
+    38,
+    null
+   ],
+   "y": [
+    null,
+    45
+   ]
+  },
+  {
+   "part": "arm_near",
+   "x": [
+    63,
+    null
+   ],
+   "y": [
+    56,
+    null
+   ]
+  },
+  {
+   "part": "arm_far",
+   "x": [
+    51,
+    null
+   ],
+   "y": [
+    58,
+    null
+   ]
+  },
+  {
+   "part": "leg_far",
+   "x": [
+    null,
+    31
+   ],
+   "y": [
+    62,
+    null
+   ]
+  },
+  {
+   "part": "leg_near",
+   "x": [
+    36,
+    50
+   ],
+   "y": [
+    72,
+    null
+   ]
+  },
+  {
+   "part": "torso_lower",
+   "y": [
+    58,
+    null
+   ]
+  }
+ ],
+ "rest": "torso_upper",
+ "recolour": {
+  "skin": {
+   "a": "d",
+   "s": "s",
+   "m": "m",
+   "l": "l",
+   "K": "K",
+   "w": "w"
+  },
+  "rag": {
+   "r": "c",
+   "t": "c",
+   "u": "C"
+  }
+ }
+}

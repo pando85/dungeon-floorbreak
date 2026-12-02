@@ -23,12 +23,32 @@ pub const FRAMES: u32 = 16;
 pub const FRAME: (u32, u32) = (56, 40);
 pub const PIVOT: (u32, u32) = (22, 39);
 
+/// Whether the Tuskling of spawn index `index` wears the gown (the costume alternates by spawn parity: even tux, odd
+/// gown). The one rule of the atlas and of the death species below.
+pub const fn is_gown(index: u8) -> bool {
+    !index.is_multiple_of(2)
+}
+
 /// The atlas of the costume of spawn index `index` (even tux, odd gown).
 pub const fn atlas(index: u8) -> &'static str {
-    if index.is_multiple_of(2) {
-        "generated/art/tusk_01.png"
-    } else {
+    if is_gown(index) {
         "generated/art/tusk_01_gown.png"
+    } else {
+        "generated/art/tusk_01.png"
+    }
+}
+
+/// The death species of the tux and the gown Tuskling: the profile and break-up set a defeat plays
+/// (GENERIC-BLAST-SLICER, SLICE-AD7: the gown bursts into gown pieces).
+pub const SPECIES_TUX: &str = "tuskling";
+pub const SPECIES_GOWN: &str = "tuskling_gown";
+
+/// The death species of the Tuskling of spawn index `index`, by the same parity as [`atlas`].
+pub const fn death_species(index: u8) -> &'static str {
+    if is_gown(index) {
+        SPECIES_GOWN
+    } else {
+        SPECIES_TUX
     }
 }
 

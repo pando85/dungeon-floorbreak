@@ -126,6 +126,8 @@ The llama rows equal the goblin rows with `llama_*` ids. `src/death.rs` pins eve
 
 Crush, shear and the shore block have no troglodyte recipe because no troglodyte room has such a cause, so they take the fallback.
 
+GENERIC-BLAST-SLICER: any species can get an `exploded` row from a cut table alone; the generated overlay `species_death_profiles_blast.json` (today the Tuskling) and the exclusions are in [generic-blast-slicer.md](generic-blast-slicer.md).
+
 A heavy ring blast (`Explosion { point_blank: false }`, force heavy) has no blast recipe and degrades along its ladder to the blunt class, so under the overlay it also selects `goblin_slammed` (degraded, played as the flung pose). That is the one non-melee row the overlay changes; a test pins it.
 
 **Pose from events (presentation only).** The profile says "slammed"; `death::slam_pose_for(events, target)` picks one of three poses from the events of the defeat's own tick: a `WallSlam` of that goblin gives `WallCrumple`, else a `Hit` of `Stomp` or `DiveStomp` on it gives `Stomped`, else `Flung` (the lethal kick). The pose is stored nowhere authoritative and mixed into no hash.
