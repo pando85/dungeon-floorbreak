@@ -144,12 +144,17 @@ impl BossBlown {
 
 /// Whether the boss was down (stunned by a wall crash, or pinned under a rack) when he was defeated at
 /// `defeat_tick`: the log holds a crash whose stun had not ended, or a crushing rack landing whose pin had not
-/// ended. Pure; a presentation read of the event log.
+/// ended. Only the events of the current attempt count: the log spans earlier attempts and the tick numbers restart
+/// with each, so everything up to the last `Restart` is ignored. Pure; a presentation read of the event log.
 pub fn downed_at_defeat(boss: &Boss, events: &[CombatEvent], defeat_tick: u64) -> bool {
     let data = boss.data();
     let stun = u64::from(data.crash.stun_by_phase.into_iter().max().unwrap_or(0));
     let pin = u64::from(data.rack.pin_ticks);
-    events.iter().any(|event| match *event {
+    let this_attempt = events
+        .iter()
+        .rposition(|event| matches!(event, CombatEvent::Restart { .. }))
+        .map_or(events, |restart| &events[restart + 1..]);
+    this_attempt.iter().any(|event| match *event {
         CombatEvent::BossCrash { tick, .. } => tick <= defeat_tick && defeat_tick < tick + stun,
         CombatEvent::RackLanded {
             tick,
@@ -1587,6 +1592,68 @@ mod tests {
             crushed: false,
         };
         assert!(!downed_at_defeat(&boss, &[empty_landing], 100));
+        // The log spans attempts and the ticks restart: a crash or a pin of an earlier attempt never counts.
+        let restart = CombatEvent::Restart {
+            tick: 70,
+            deaths: 1,
+        };
+        assert!(
+            !downed_at_defeat(&boss, &[crash, restart], 100),
+            "crash, restart"
+        );
+        assert!(
+            !downed_at_defeat(&boss, &[pinned, restart], 100),
+            "pin, restart"
+        );
+        assert!(
+            downed_at_defeat(&boss, &[crash, restart, crash], 100),
+            "a crash of the new attempt still counts"
+        );
+    }
+
+    /// A crash in attempt 1, a restart, then a dynamite kill in attempt 2 (ticks restart): the legs stand.
+    #[test]
+    fn a_crash_of_an_earlier_attempt_does_not_put_the_new_attempts_remnant_on_the_floor() {
+        let art = blown_art();
+        let boss = defeated_boss();
+        let events = [
+            CombatEvent::BossCrash { tick: 50, wall: 1 },
+            CombatEvent::Restart {
+                tick: 70,
+                deaths: 1,
+            },
+            dynamite_kill(100),
+        ];
+        let downed = downed_at_defeat(&boss, &events, 100);
+        assert!(!downed);
+        let b = BossBlown {
+            downed,
+            ..blown(GorePreset::Full, false)
+        };
+        let list = draws(
+            &art,
+            &boss,
+            FxCtx {
+                events: &events,
+                now: 100,
+                gait: Gait::default(),
+                gore_full: true,
+                blown: Some(b),
+            },
+        );
+        let body = list.iter().find(|d| d.layer == Layer::Body).unwrap();
+        assert_eq!(
+            (body.sheet, body.frame),
+            (SheetId::Blown, 0),
+            "standing legs"
+        );
+        assert_eq!(count_tag(&art, &list, SheetId::Vfx, "floor_dust", 0), 0);
+        assert_eq!(b.camera_kick(100), (-6, 0), "no thump at X");
+        assert_eq!(
+            blown_blast_point(300.0, 100.0, Some(310.0), downed).1,
+            100.0 + BLOWN_BLAST_HEIGHT_PX,
+            "the blast point is not lowered"
+        );
     }
 
     fn defeated_boss() -> Boss {

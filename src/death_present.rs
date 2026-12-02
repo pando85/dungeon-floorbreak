@@ -9246,9 +9246,23 @@ mod tests {
 
     #[test]
     fn brute_preset_two_mutes_the_gore_and_preset_four_shows_it() {
-        // AT7: preset 2 draws no `R` and no `P` (the red and the wet highlight become the dark blood).
+        // AT7: preset 2 draws no `R` and no `P` (the red and the wet highlight become the dark blood). The pose sheet
+        // is the one the boss art draws the remnant from (`floor01_scene` uploads it in place of the full-gore
+        // export), so it has the exported atlas' cells: five 160 x 136 frames in one row.
         let reduced = brute_presenter(GorePreset::Reduced);
         let sheets = reduced.sheets_of(BRUTE_VARIANT);
+        assert_eq!(
+            (
+                sheets.poses.cell_w,
+                sheets.poses.cell_h,
+                sheets.poses.frames
+            ),
+            (160, 136, 5)
+        );
+        assert!(
+            colour_pixels(&sheets.poses, [0x6e, 0x1a, 0x22]) > 0,
+            "the remnant keeps B"
+        );
         for sheet in [&sheets.parts, &sheets.poses] {
             assert_eq!(colour_pixels(sheet, [0xb8, 0x32, 0x2e]), 0, "R");
             assert_eq!(colour_pixels(sheet, [0xe2, 0x43, 0x4b]), 0, "P");
@@ -9259,6 +9273,18 @@ mod tests {
         );
         let full = brute_presenter(GorePreset::Full);
         let sheets = full.sheets_of(BRUTE_VARIANT);
+        assert!(
+            colour_pixels(&sheets.poses, [0xb8, 0x32, 0x2e]) > 0,
+            "R on the remnant at preset 4"
+        );
+        assert_eq!(
+            gore_pixels(
+                &brute_presenter(GorePreset::Off)
+                    .sheets_of(BRUTE_VARIANT)
+                    .poses
+            ),
+            0
+        );
         assert!(colour_pixels(&sheets.parts, [0xb8, 0x32, 0x2e]) > 0, "R");
         assert!(colour_pixels(&sheets.parts, [0xe2, 0x43, 0x4b]) > 0, "P");
     }

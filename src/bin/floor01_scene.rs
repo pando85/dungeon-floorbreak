@@ -78,8 +78,8 @@ use dungeon_floorbreak::{
     corridor::{CorridorWorld, Scenario, SceneSim},
     death_present::{
         DeathPresenter, DrawLayer, FLOOR_DECAL_POOL_CAPACITY, FLOOR_DECAL_POOL_SLOTS, Finish,
-        PART_POOL_CAPACITY, PART_POOL_SLOTS, SLOT_Z_STEP, WALL_DECAL_POOL_CAPACITY,
-        WALL_DECAL_POOL_SLOTS, blast_vfx_frame, charge_draw_frame, draw_z, explosion_table,
+        PART_POOL_CAPACITY, PART_POOL_SLOTS, WALL_DECAL_POOL_CAPACITY, WALL_DECAL_POOL_SLOTS,
+        blast_vfx_frame, charge_draw_frame, draw_z, explosion_table,
     },
     demo::{self, SelectAction, SelectControl},
     donut_art, donut_fixtures,
@@ -3941,6 +3941,14 @@ const BOSS_Z_OFFSET: f32 = 0.06;
 const BOSS_Z_FLOOR: f32 = -0.4;
 const BOSS_Z_BACK: f32 = -0.2;
 const BOSS_Z_FRONT: f32 = 0.075;
+/// BRUTE-BLOWN (BBLOWN-AD9), relative to the actors' plane: the boss' flying pieces sort in front of his front
+/// layer (+0.075, whose effects add at most 0.004), under Carl (+0.1) with every slot's bias; his settled
+/// pieces sit above the boss pool's floor band (-0.4) and the other debris (-0.4), under the remnant (+0.06) and the
+/// burst over the debris (-0.30).
+/// The pool slot bias of these pieces is 0.00002 a slot (at most 0.0064 over the 320 slots), so the bands hold.
+const BOSS_BLOWN_FLYING_Z: f32 = 0.082;
+const BOSS_BLOWN_SLOT_Z_STEP: f32 = 0.00002;
+const BOSS_BLOWN_SETTLED_Z: f32 = -0.35;
 
 /// Asset path of the HUD atlas when its art is exported (the loading
 /// watchdog waits for it like for every other atlas).
@@ -6241,7 +6249,6 @@ fn setup(
         if let Some(art) = boss_art.0.as_ref() {
             let mut textures = BossTextures::default();
             for sheet in art.sheets() {
-                let texture: Handle<Image> = asset_server.load(sheet.asset.clone());
                 let layout = layouts.add(TextureAtlasLayout::from_grid(
                     UVec2::new(sheet.frame_size.0 as u32, sheet.frame_size.1 as u32),
                     sheet.count as u32,
@@ -6249,7 +6256,35 @@ fn setup(
                     None,
                     None,
                 ));
-                combat_handles.push((sheet.asset.clone(), texture.clone()));
+                // BRUTE-BLOWN (AT7): the remnant is drawn from the presenter's composed pose sheet of the
+                // gore preset (preset 2 mutes `R` and `P`, preset 1 hides the gore layer), not from the
+                // full-gore export, when the run has the boss set; the cells and the frame order are the same.
+                let composed = death
+                    .0
+                    .as_ref()
+                    .filter(|presenter| sheet.id == SheetId::Blown && presenter.has_brute())
+                    .map(|presenter| &presenter.sheets_of(BRUTE_VARIANT).poses)
+                    .filter(|poses| {
+                        (poses.cell_w, poses.cell_h, poses.frames)
+                            == (sheet.frame_size.0, sheet.frame_size.1, sheet.count)
+                    });
+                let texture: Handle<Image> = if let Some(poses) = composed {
+                    images.add(Image::new(
+                        Extent3d {
+                            width: poses.width() as u32,
+                            height: poses.cell_h as u32,
+                            depth_or_array_layers: 1,
+                        },
+                        TextureDimension::D2,
+                        poses.rgba.clone(),
+                        TextureFormat::Rgba8UnormSrgb,
+                        RenderAssetUsages::default(),
+                    ))
+                } else {
+                    let texture = asset_server.load(sheet.asset.clone());
+                    combat_handles.push((sheet.asset.clone(), texture.clone()));
+                    texture
+                };
                 textures.0[sheet.id as usize] = Some((texture, layout));
             }
             if let Some((texture, layout)) = textures.0[SheetId::Base as usize].clone() {
@@ -9567,10 +9602,14 @@ fn sync_death_visuals(
                 Some(part) => {
                     // BRUTE-BLOWN (BBLOWN-AD9): the boss' flying pieces draw over his remnant, once settled they
                     // draw behind it so the pile never hides the legs.
-                    let z = if part.variant == BRUTE_VARIANT && !part.is_resting() {
-                        actor_z + BOSS_Z_OFFSET + 0.005 + slot as f32 * SLOT_Z_STEP
-                    } else {
-                        draw_z(DrawLayer::Debris, slot, actor_z, look.wall_z)
+                    let z = match (part.variant == BRUTE_VARIANT, part.is_resting()) {
+                        (true, false) => {
+                            actor_z + BOSS_BLOWN_FLYING_Z + slot as f32 * BOSS_BLOWN_SLOT_Z_STEP
+                        }
+                        (true, true) => {
+                            actor_z + BOSS_BLOWN_SETTLED_Z + slot as f32 * BOSS_BLOWN_SLOT_Z_STEP
+                        }
+                        _ => draw_z(DrawLayer::Debris, slot, actor_z, look.wall_z),
                     };
                     transform.translation = Vec3::new(part.x.round(), part.y.round(), z);
                     transform.rotation = Quat::from_rotation_z(part.angle_deg.to_radians());
@@ -10753,6 +10792,29 @@ fn view_trace(kit: &EnvKit, args: &Args, actors: &Actors, root: &Path) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// BBLOWN-AD9: the boss' flying pieces sort in front of his front layer and under Carl, his settled pieces over
+    /// the boss pool's floor band and under his remnant, whatever the pool slot.
+    #[test]
+    fn the_blown_boss_pieces_keep_their_z_bands_for_every_pool_slot() {
+        let top = (PART_POOL_SLOTS - 1) as f32 * BOSS_BLOWN_SLOT_Z_STEP;
+        // The boss' front layer adds the pool's index bias (at most `BOSS_FX_POOL` sprites).
+        let front_max = BOSS_Z_FRONT + BOSS_FX_POOL as f32 * 0.0001;
+        assert!(BOSS_BLOWN_FLYING_Z > front_max);
+        assert!(BOSS_BLOWN_FLYING_Z + top < CARL_Z_OFFSET);
+        let pool_max = BOSS_Z_FLOOR + BOSS_FX_POOL as f32 * 0.0001;
+        assert!(BOSS_BLOWN_SETTLED_Z > pool_max, "over the boss pool");
+        assert!(
+            BOSS_BLOWN_SETTLED_Z + top < BOSS_Z_OFFSET,
+            "under the remnant"
+        );
+        let debris_max = -dungeon_floorbreak::death_present::DEBRIS_BELOW_ACTORS
+            + PART_POOL_SLOTS as f32 * dungeon_floorbreak::death_present::SLOT_Z_STEP;
+        assert!(
+            BOSS_BLOWN_SETTLED_Z > debris_max,
+            "over the ordinary debris band"
+        );
+    }
 
     /// LLAMA-02 gate ruling 13.1, the blocker of the PR B review: the stone is
     /// drawn over the crushed llama only if it is on the actors render layer
