@@ -1,0 +1,211 @@
+{
+  "format": "pixelart-asset-v1",
+  "asset_id": "elem-goblin-a-dissolved-h36",
+  "title": "ENV-FINISH-ELEMENTAL goblin dissolved A sheet (docs/02-art/env-finish-elemental-spec.md): 10 frames, 2 frozen keys",
+  "grid": "assets/source/characters/goblin/death/goblin_a_dissolved_h36.grid.json",
+  "manifest": "assets/manifests/goblin_a_dissolved_h36.json",
+  "frame_size": [
+    64,
+    56
+  ],
+  "pivot": [
+    28,
+    55
+  ],
+  "contact_row": 55,
+  "tick_hz": 60,
+  "hold_ms": 100,
+  "facing": "right",
+  "tags": {
+    "dissolve_sink": {
+      "playback": "once",
+      "contact": "grounded",
+      "frames": [
+        [
+          0,
+          6
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          8
+        ],
+        [
+          3,
+          12
+        ],
+        [
+          4,
+          12
+        ],
+        [
+          5,
+          12
+        ]
+      ]
+    },
+    "dissolved_residue": {
+      "playback": "hold",
+      "contact": "grounded",
+      "frames": [
+        [
+          6,
+          12
+        ]
+      ]
+    },
+    "dissolved_bubbles": {
+      "playback": "loop",
+      "contact": "grounded",
+      "frames": [
+        [
+          7,
+          16
+        ],
+        [
+          8,
+          16
+        ]
+      ]
+    },
+    "dissolved_settled": {
+      "playback": "hold",
+      "contact": "grounded",
+      "frames": [
+        [
+          9,
+          null
+        ]
+      ]
+    }
+  },
+  "roles": {},
+  "rules": {
+    "max_colors": 20,
+    "max_isolated_per_frame": 0,
+    "max_orphans_per_frame": 0,
+    "canvas_margin": [
+      1,
+      0,
+      1,
+      0
+    ],
+    "unique_frames": true,
+    "holes": {
+      "connectivity": 8,
+      "allow": [
+        {
+          "frames": [
+            0
+          ],
+          "pixels": [
+            [
+              16,
+              28
+            ],
+            [
+              17,
+              28
+            ],
+            [
+              17,
+              29
+            ],
+            [
+              17,
+              30
+            ],
+            [
+              18,
+              29
+            ],
+            [
+              18,
+              31
+            ]
+          ],
+          "reason": "inherited verbatim from the approved GOB-01 frame 16 (hurt): the gaps between the raised arm, the head and the club, moved one column right with the frame (margin)"
+        },
+        {
+          "frames": [
+            0
+          ],
+          "pixels": [
+            [
+              21,
+              32
+            ],
+            [
+              21,
+              33
+            ],
+            [
+              22,
+              33
+            ],
+            [
+              22,
+              34
+            ],
+            [
+              23,
+              34
+            ]
+          ],
+          "reason": "inherited verbatim from the approved GOB-01 frame 16 (hurt): the gaps between the raised arm, the head and the club, moved one column right with the frame (margin)"
+        }
+      ]
+    },
+    "manifest_tick_rows": "elemental_finish.frames",
+    "manifest_tick_hz": "elemental_finish.tick_hz",
+    "frozen_keys": {
+      "fixture": "tests/fixtures/elemental_goblin_dissolved_keys.json",
+      "frames": [
+        3,
+        6
+      ],
+      "layers": [
+        "body",
+        "weapon",
+        "acid",
+        "gore"
+      ]
+    },
+    "layers_disjoint": [
+      [
+        "body",
+        "weapon",
+        "acid"
+      ]
+    ],
+    "bbox": [
+      {
+        "id": "grounded-on-the-pivot-row",
+        "frames": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "bottom": 55
+      }
+    ]
+  },
+  "review": {
+    "strip_tags": [
+      "dissolve_sink",
+      "dissolved_residue",
+      "dissolved_bubbles",
+      "dissolved_settled"
+    ]
+  }
+}

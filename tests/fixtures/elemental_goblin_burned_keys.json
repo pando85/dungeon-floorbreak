@@ -1,0 +1,18 @@
+{
+  "format": "pixelart-keys-v1",
+  "asset_id": "elem-goblin-a-burned-h36",
+  "layers": [
+    "body",
+    "weapon",
+    "gore",
+    "steam"
+  ],
+  "keys": {
+    "2": {
+      "sha256": "1303ad6a1ba3c447e033407418aefc717349ed357be3e34728c20053a92ffb64"
+    },
+    "4": {
+      "sha256": "d6b4f2c1e2e67a2fb6c93905a396c9967d54da351f2daaeb03176eb943e77c53"
+    }
+  }
+}

@@ -38,6 +38,11 @@ const CF02_OVERLAY_JSON: &str =
 const TROG_OVERLAY_JSON: &str =
     include_str!("../assets/data/death/species_death_profiles_trog.json");
 
+/// ENV-FINISH-ELEMENTAL: the goblin and llama scalded and dissolved recipes (`recipes_first` only), embedded like
+/// the other overlays.
+const ELEMENTAL_OVERLAY_JSON: &str =
+    include_str!("../assets/data/death/species_death_profiles_elemental.json");
+
 /// What kind of lethal contact it was, coarser than [`DefeatCause`]: profiles
 /// speak in classes so a new cause maps onto an existing recipe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -51,6 +56,10 @@ pub enum CauseClass {
     Shear,
     /// DEATH-D: an explosion.
     Blast,
+    /// ENV-FINISH-ELEMENTAL: a steam jet's scald (a boiled body, not a thrown one).
+    Scald,
+    /// ENV-FINISH-ELEMENTAL: an acid pool's dissolve (a body eaten into a residue pool).
+    Dissolve,
 }
 
 impl CauseClass {
@@ -64,16 +73,16 @@ impl CauseClass {
             DefeatCause::Explosion { .. } => &[Self::Blast, Self::Blunt],
             // BOIL-B wire (BOILBC-AD4), refined by ENV-FINISH-A (ENVF-AD1, AD2): a falling
             // mass, a pile slide and a vehicle wheel crush (a slide buries, a wheel rolls
-            // over), a drum blasts, steam and acid play the ordinary blunt finish (see
-            // `excluded_kinds`).
+            // over), a drum blasts. ENV-FINISH-ELEMENTAL: steam scalds and acid dissolves where
+            // a species has the recipe; every other species falls to the ordinary blunt finish
+            // (see `excluded_kinds`).
             DefeatCause::Environment { class, .. } => match class {
                 crate::env_hazard::HazardClass::FallingMass
                 | crate::env_hazard::HazardClass::Slide
                 | crate::env_hazard::HazardClass::Wheel => &[Self::Crush, Self::Blunt],
                 crate::env_hazard::HazardClass::Blast => &[Self::Blast, Self::Blunt],
-                crate::env_hazard::HazardClass::Steam | crate::env_hazard::HazardClass::Acid => {
-                    &[Self::Blunt]
-                }
+                crate::env_hazard::HazardClass::Steam => &[Self::Scald, Self::Blunt],
+                crate::env_hazard::HazardClass::Acid => &[Self::Dissolve, Self::Blunt],
             },
         }
     }
@@ -116,6 +125,10 @@ pub enum RecipeKind {
     Decapitated,
     /// DEATH-D: only `blast` causes (and at least heavy force).
     Exploded,
+    /// ENV-FINISH-ELEMENTAL: only `scald` causes (any lethal steam hit: no force minimum).
+    Burned,
+    /// ENV-FINISH-ELEMENTAL: only `dissolve` causes (any lethal acid hit: no force minimum).
+    Dissolved,
     /// Not a recipe a file can declare: reported when no recipe matched.
     #[serde(skip)]
     Fallback,
@@ -148,6 +161,8 @@ impl Recipe {
             RecipeKind::Slammed => Some(CauseClass::Blunt),
             RecipeKind::Decapitated => Some(CauseClass::Shear),
             RecipeKind::Exploded => Some(CauseClass::Blast),
+            RecipeKind::Burned => Some(CauseClass::Scald),
+            RecipeKind::Dissolved => Some(CauseClass::Dissolve),
             RecipeKind::Fallback => None,
         }
     }
@@ -306,6 +321,27 @@ impl DeathProfiles {
         cell.get_or_init(|| {
             base.with_overlay(TROG_OVERLAY_JSON)
                 .expect("embedded troglodyte death overlay")
+        })
+    }
+
+    /// ENV-FINISH-ELEMENTAL: the goblin and llama scald and dissolve recipes in front of whichever profiles the
+    /// presenter has: the global ones (`cf02` and `trogs` both false), the cf02 overlaid ones, the troglodyte ones,
+    /// or both. One cached set per combination; no source file changes.
+    pub fn with_elemental(cf02: bool, trogs: bool) -> &'static Self {
+        static CELLS: [OnceLock<DeathProfiles>; 4] = [
+            OnceLock::new(),
+            OnceLock::new(),
+            OnceLock::new(),
+            OnceLock::new(),
+        ];
+        let base = match (cf02, trogs) {
+            (false, false) => Self::builtin(),
+            (true, false) => Self::cf02(),
+            (c, true) => Self::with_trogs(c),
+        };
+        CELLS[usize::from(cf02) + 2 * usize::from(trogs)].get_or_init(|| {
+            base.with_overlay(ELEMENTAL_OVERLAY_JSON)
+                .expect("embedded elemental death overlay")
         })
     }
 
@@ -853,13 +889,14 @@ mod tests {
     #[test]
     fn env_finish_a_ladders_for_all_six_hazard_classes() {
         use crate::env_hazard::HazardClass as H;
-        use CauseClass::{Blast, Blunt, Crush};
+        use CauseClass::{Blast, Blunt, Crush, Dissolve, Scald};
         assert_eq!(CauseClass::ladder(env(H::FallingMass)), [Crush, Blunt]);
         assert_eq!(CauseClass::ladder(env(H::Blast)), [Blast, Blunt]);
         assert_eq!(CauseClass::ladder(env(H::Wheel)), [Crush, Blunt]);
         assert_eq!(CauseClass::ladder(env(H::Slide)), [Crush, Blunt]);
-        assert_eq!(CauseClass::ladder(env(H::Steam)), [Blunt]);
-        assert_eq!(CauseClass::ladder(env(H::Acid)), [Blunt]);
+        // ENV-FINISH-ELEMENTAL (ELEM-AT7): steam scalds and acid dissolves, then the blunt rung.
+        assert_eq!(CauseClass::ladder(env(H::Steam)), [Scald, Blunt]);
+        assert_eq!(CauseClass::ladder(env(H::Acid)), [Dissolve, Blunt]);
         for h in [H::Steam, H::Acid] {
             assert_eq!(
                 CauseClass::excluded_kinds(env(h)),
@@ -873,9 +910,11 @@ mod tests {
         assert!(CauseClass::excluded_kinds(MELEE).is_empty());
     }
 
-    /// ENVF-AD3: a heavy acid or steam defeat of a goblin and of a llama never plays a slammed
-    /// finish (the cf02 overlay gives the goblin one; the llama has one in the global file),
-    /// while a heavy melee defeat still does.
+    /// ENVF-AD3, updated by ENV-FINISH-ELEMENTAL (ELEM-AT10): a heavy acid or steam defeat of a
+    /// goblin and of a llama never plays a slammed finish (the cf02 overlay gives the goblin one;
+    /// the llama has one in the global file), while a heavy melee defeat still does. Without the
+    /// elemental overlay they play the ordinary knockback and down (now the second rung of the
+    /// ladder, so `degraded`); with it a goblin and a llama play `Burned` or `Dissolved`.
     #[test]
     fn heavy_acid_and_steam_never_select_a_slammed_finish() {
         use crate::env_hazard::HazardClass as H;
@@ -886,6 +925,24 @@ mod tests {
                         let s = profiles.select(species, env(h), force);
                         assert_ne!(s.kind, RecipeKind::Slammed, "{species} {h:?} {force:?}");
                         assert_eq!(s.kind, RecipeKind::KnockbackDown, "{species} {h:?}");
+                        assert!(s.degraded && !s.fallback, "{species} {h:?}: the blunt rung");
+                    }
+                }
+            }
+        }
+        for profiles in [
+            DeathProfiles::with_elemental(false, false),
+            DeathProfiles::with_elemental(true, false),
+            DeathProfiles::with_elemental(true, true),
+        ] {
+            for species in ["goblin", "llama"] {
+                for (h, kind) in [
+                    (H::Steam, RecipeKind::Burned),
+                    (H::Acid, RecipeKind::Dissolved),
+                ] {
+                    for force in [ForceTier::Heavy, ForceTier::Catastrophic] {
+                        let s = profiles.select(species, env(h), force);
+                        assert_eq!(s.kind, kind, "{species} {h:?} {force:?}");
                         assert!(!s.degraded && !s.fallback);
                     }
                 }
@@ -908,6 +965,131 @@ mod tests {
             cf02.select("llama", env(H::Steam), ForceTier::Heavy).finish,
             "llama_down"
         );
+        let elemental = DeathProfiles::with_elemental(true, true);
+        assert_eq!(
+            elemental
+                .select("goblin", env(H::Acid), ForceTier::Heavy)
+                .finish,
+            "goblin_dissolved"
+        );
+        assert_eq!(
+            elemental
+                .select("llama", env(H::Steam), ForceTier::Heavy)
+                .finish,
+            "llama_burned"
+        );
+        // A heavy melee defeat still slams, with the overlay too.
+        assert_eq!(
+            elemental.select("goblin", MELEE, ForceTier::Heavy).kind,
+            RecipeKind::Slammed
+        );
+    }
+
+    /// ELEM-AT7: a goblin and a llama select `burned` and `dissolved` through the overlay at every
+    /// force, with the finish ids of the spec.
+    #[test]
+    fn a_goblin_and_a_llama_scald_and_dissolve_at_every_force() {
+        use crate::env_hazard::HazardClass as H;
+        let profiles = DeathProfiles::with_elemental(false, false);
+        for force in [
+            ForceTier::Routine,
+            ForceTier::Heavy,
+            ForceTier::Catastrophic,
+        ] {
+            for (species, burned, dissolved) in [
+                ("goblin", "goblin_burned", "goblin_dissolved"),
+                ("llama", "llama_burned", "llama_dissolved"),
+            ] {
+                let steam = profiles.select(species, env(H::Steam), force);
+                assert_eq!((steam.finish, steam.kind), (burned, RecipeKind::Burned));
+                let acid = profiles.select(species, env(H::Acid), force);
+                assert_eq!((acid.finish, acid.kind), (dissolved, RecipeKind::Dissolved));
+                assert!(!steam.degraded && !acid.degraded && !steam.fallback && !acid.fallback);
+            }
+        }
+    }
+
+    /// ELEM-AT7: every other species, and every profile set without the overlay, plays exactly the
+    /// finish it plays today for steam and acid (the blunt rung: same id as the species' own blunt
+    /// recipe or fallback), and `excluded_kinds` still blocks `Slammed`.
+    #[test]
+    fn other_species_and_profiles_without_the_overlay_keep_the_finish_of_today() {
+        use crate::env_hazard::HazardClass as H;
+        for (cf02, trogs) in [(false, false), (true, false), (false, true), (true, true)] {
+            let base = match (cf02, trogs) {
+                (false, false) => DeathProfiles::builtin(),
+                (true, false) => DeathProfiles::cf02(),
+                (c, true) => DeathProfiles::with_trogs(c),
+            };
+            let overlaid = DeathProfiles::with_elemental(cf02, trogs);
+            for species in &base.species {
+                for h in [H::Steam, H::Acid] {
+                    for force in [
+                        ForceTier::Routine,
+                        ForceTier::Heavy,
+                        ForceTier::Catastrophic,
+                    ] {
+                        let before = base.select(&species.id, env(h), force);
+                        let after = overlaid.select(&species.id, env(h), force);
+                        if species.id == "goblin" || species.id == "llama" {
+                            assert!(
+                                matches!(after.kind, RecipeKind::Burned | RecipeKind::Dissolved),
+                                "{} {h:?}",
+                                species.id
+                            );
+                            continue;
+                        }
+                        assert_eq!(before, after, "{} {h:?} {force:?}", species.id);
+                        assert_ne!(before.kind, RecipeKind::Slammed, "{}", species.id);
+                        // Today's finish: the first blunt recipe the species has that is not slammed
+                        // (steam and acid never throw a body), else its own fallback.
+                        let today = species
+                            .recipes
+                            .iter()
+                            .find(|r| {
+                                r.accepts(CauseClass::Blunt, force) && r.kind != RecipeKind::Slammed
+                            })
+                            .map_or(species.fallback_finish.as_str(), |r| r.finish.as_str());
+                        assert_eq!(before.finish, today, "{} {h:?} {force:?}", species.id);
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            CauseClass::excluded_kinds(env(H::Steam)),
+            [RecipeKind::Slammed]
+        );
+        assert_eq!(
+            CauseClass::excluded_kinds(env(H::Acid)),
+            [RecipeKind::Slammed]
+        );
+    }
+
+    /// ELEM-AT7: `required_class` rejects a `burned` recipe listing another class and the reverse.
+    #[test]
+    fn a_burned_or_dissolved_recipe_lists_only_its_own_cause_class() {
+        let file = |kind: &str, cause: &str| {
+            format!(
+                r#"{{"schema_version": 2, "generic_fallback_finish": "g", "species": [
+                  {{"id": "x", "body_material": "organic", "fallback_finish": "x_down",
+                    "recipes": [{{"kind": "{kind}", "finish": "f", "causes": ["{cause}"], "min_force": "routine"}}]}}]}}"#
+            )
+        };
+        assert!(DeathProfiles::from_json(&file("burned", "scald")).is_ok());
+        assert!(DeathProfiles::from_json(&file("dissolved", "dissolve")).is_ok());
+        for (kind, cause) in [
+            ("burned", "blunt"),
+            ("burned", "dissolve"),
+            ("dissolved", "scald"),
+            ("dissolved", "blast"),
+            ("knockback_down", "scald"),
+            ("crushed", "dissolve"),
+        ] {
+            assert!(
+                DeathProfiles::from_json(&file(kind, cause)).is_err(),
+                "{kind} with {cause}"
+            );
+        }
     }
 
     /// ENVF-AD1, AD2: a wheel and a slide play the crushed finish where the species has one

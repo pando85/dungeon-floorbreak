@@ -25,7 +25,7 @@ Finish selection is presentation only: it is read by the Bevy presenters (`death
 
 | ID | Question | Size |
 | --- | --- | --- |
-| ENVF-Q1 | ENV-FINISH-ELEMENTAL: give steam and acid kills their own `burned` and `dissolved` cause classes with dedicated art (needs top-tier keys). | L |
+| ENVF-Q1 | ENV-FINISH-ELEMENTAL: give steam and acid kills their own `burned` and `dissolved` cause classes with dedicated art (needs top-tier keys). | answered by [ENV-FINISH-ELEMENTAL](../02-art/env-finish-elemental-spec.md): `Scald` and `Dissolve` classes, the ladders `[Scald, Blunt]` and `[Dissolve, Blunt]`, goblin and llama sheets, on by default; every other species still plays the blunt finish (now the second rung, so `degraded`) |
 
 ## Tests
 

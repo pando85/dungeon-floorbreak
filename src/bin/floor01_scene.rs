@@ -85,6 +85,7 @@ use dungeon_floorbreak::{
     donut_art, donut_fixtures,
     donut_mana::{DonutSetup, StartState},
     donut_prog::{self, DonutProgFlags, DonutProgTuning},
+    elemental_finish::{ELEMENTAL_SHEETS, ElementalArt},
     env_kit::{
         EnvKit, IRect, PieceDraw, animation_frame, parallax_copies, parallax_start, to_world_y,
     },
@@ -281,6 +282,14 @@ struct Args {
     /// defeat (`DeathPresenter::with_lab_trog`; the pilots kill them with jabs, and a point blank blast is not in the
     /// pilots). Presentation only: the simulation, its log and its hash are untouched. Not a recording run.
     death_lab_trog: Option<Finish>,
+    /// ENV-FINISH-ELEMENTAL: `--no-elemental-finishes` turns the scalded (steam) and dissolved (acid) finishes of the
+    /// goblin and the llama off (ELEM-AD8, ELEM-Q1: they are on by default). Without them a steam or acid kill plays
+    /// the ordinary knockback and down, frame for frame what it was before. Presentation only.
+    no_elemental_finishes: bool,
+    /// Evidence lab (ENV-FINISH-ELEMENTAL, `--death-lab-elemental burned|dissolved`): the presenter plays this finish for
+    /// every goblin and llama defeat (`DeathPresenter::with_lab_elemental`; the pilots kill them with jabs). Presentation
+    /// only: the simulation, its log and its hash are untouched. Not a recording run.
+    death_lab_elemental: Option<Finish>,
     /// HUD-HYBRID-A-01: draw a labelled HUD preview fixture. Presentation
     /// only: it never reaches the simulation, the combat state or a replay.
     hud_preview: Option<HudPreview>,
@@ -573,6 +582,7 @@ impl Args {
             && !self.death_lab_edge
             && self.death_lab_engineer.is_none()
             && self.death_lab_trog.is_none()
+            && self.death_lab_elemental.is_none()
             && !self.audience_probe
             && self.list_fixtures.is_none()
     }
@@ -1601,6 +1611,8 @@ fn parse_args_full(
         death_lab_edge: false,
         death_lab_engineer: None,
         death_lab_trog: None,
+        no_elemental_finishes: false,
+        death_lab_elemental: None,
         hud_preview: None,
         glyphs: None,
         hud_settings,
@@ -1938,6 +1950,16 @@ fn parse_args_full(
                 parsed.death_lab_trog = Some(Finish::lab_trog(value).ok_or_else(|| {
                     format!("bad --death-lab-trog {value:?} (expected exploded or down)")
                 })?);
+            }
+            "--no-elemental-finishes" => parsed.no_elemental_finishes = true,
+            "--death-lab-elemental" => {
+                let value = iter.next().ok_or("--death-lab-elemental needs a finish")?;
+                parsed.death_lab_elemental =
+                    Some(Finish::lab_elemental(value).ok_or_else(|| {
+                        format!(
+                            "bad --death-lab-elemental {value:?} (expected burned or dissolved)"
+                        )
+                    })?);
             }
             "--camera" => {
                 let value = iter.next().ok_or("--camera needs a mode")?;
@@ -2506,6 +2528,22 @@ fn death_presenter(root: &Path, args: &Args) -> Result<DeathPresenter, String> {
             .try_into()
             .map_err(|_| "the troglodyte death arts do not number three".to_string())?,
     )?;
+    // ENV-FINISH-ELEMENTAL: the scalded and dissolved sheets of the goblin and the llama, on by default (ELEM-Q1).
+    let death = if args.no_elemental_finishes {
+        death
+    } else {
+        let sheets = ElementalArt::load_all(root)?
+            .into_iter()
+            .map(Arc::new)
+            .collect();
+        death
+            .with_elemental(sheets)?
+            .with_reduced_motion(args.hud_settings.reduced_motion)
+    };
+    let death = match args.death_lab_elemental {
+        Some(finish) => death.with_lab_elemental(finish),
+        None => death,
+    };
     let death = if args.death_lab_edge {
         death.with_lab_edge()
     } else {
@@ -4371,6 +4409,10 @@ enum DeathPiece {
     Pose(usize),
     /// The death pose of llama `index` (replaces its LLAMA-01 sprite).
     LlamaPose(usize),
+    /// ENV-FINISH-ELEMENTAL: the scalded or dissolved sheet of goblin `index` (replaces its GOB-01 sprite).
+    Elemental(usize),
+    /// ENV-FINISH-ELEMENTAL: the scalded or dissolved sheet of llama `index` (replaces its LLAMA-01 sprite).
+    LlamaElemental(usize),
     /// A launched part or blood drop (pool slot).
     Part(usize),
     /// A floor decal; `second` is the right cell of a two-cell pool.
@@ -4442,6 +4484,11 @@ struct DeathLook {
     pose_spec: ActorSpec,
     /// The llama's death-pose frame (96 x 72, pivot (44, 71)).
     llama_pose_spec: ActorSpec,
+    /// ENV-FINISH-ELEMENTAL: the composed scalded and dissolved sheets and their atlas layouts, in
+    /// `elemental_finish::sheet_index` order (empty without the elemental art). The frames share the death poses' canvas
+    /// and pivot, so `pose_spec` and `llama_pose_spec` place them.
+    elemental_images: Vec<Handle<Image>>,
+    elemental_layouts: Vec<Handle<TextureAtlasLayout>>,
     /// z of the `backwall_decal` layer.
     wall_z: f32,
 }
@@ -6496,6 +6543,31 @@ fn setup(
                 );
             }
         }
+        // ENV-FINISH-ELEMENTAL: the six scalded and dissolved sheets and one hidden sprite per goblin and llama.
+        let mut elemental_images: Vec<Handle<Image>> = Vec::new();
+        let mut elemental_layouts: Vec<Handle<TextureAtlasLayout>> = Vec::new();
+        if presenter.has_elemental() {
+            for index in 0..ELEMENTAL_SHEETS {
+                if let Some(sheet) = presenter.elemental_sheet(index) {
+                    elemental_images.push(image_of(sheet));
+                    elemental_layouts.push(layout_of(sheet));
+                }
+            }
+            for index in 0..combat.0.as_ref().map_or(0, |c| c.enemies.len()) {
+                piece(
+                    DeathPiece::Elemental(index),
+                    sprite_of(&elemental_images[0], &elemental_layouts[0]),
+                    layers_of("actors"),
+                );
+            }
+            for index in 0..combat.0.as_ref().map_or(0, |c| c.llamas.len()) {
+                piece(
+                    DeathPiece::LlamaElemental(index),
+                    sprite_of(&elemental_images[2], &elemental_layouts[2]),
+                    layers_of("actors"),
+                );
+            }
+        }
         for slot in 0..PART_POOL_SLOTS {
             piece(
                 DeathPiece::Part(slot),
@@ -6528,6 +6600,8 @@ fn setup(
             poses_images,
             parts_images,
             parts_layouts,
+            elemental_images,
+            elemental_layouts,
             pose_spec: ActorSpec {
                 name: "goblin_death",
                 width: presenter.art().pose_frame_size.0,
@@ -9325,6 +9399,7 @@ fn sync_death_visuals(
     // DR-C: a rider carried by the Dozer is parked off the view and not drawn.
     let hide_goblin = |index: usize| {
         presenter.pose_of(index as u32).is_some()
+            || presenter.elemental_of(index as u32).is_some()
             || !presenter.draws_goblin(index as u32)
             || state.is_carried(index)
     };
@@ -9344,7 +9419,10 @@ fn sync_death_visuals(
     let goblin_count = state.enemies.len();
     for (llama, mut visibility, mut sprite) in &mut llamas {
         let target = (goblin_count + llama.index) as u32;
-        *visibility = if presenter.pose_of(target).is_some() || !presenter.draws_goblin(target) {
+        *visibility = if presenter.pose_of(target).is_some()
+            || presenter.elemental_of(target).is_some()
+            || !presenter.draws_goblin(target)
+        {
             Visibility::Hidden
         } else {
             Visibility::Inherited
@@ -9424,6 +9502,38 @@ fn sync_death_visuals(
                         *visibility = Visibility::Inherited;
                     }
                     None => *visibility = Visibility::Hidden,
+                }
+            }
+            DeathPiece::Elemental(index) | DeathPiece::LlamaElemental(index) => {
+                let (target, spec) = if matches!(*piece, DeathPiece::Elemental(_)) {
+                    (index as u32, look.pose_spec)
+                } else {
+                    ((goblin_count + index) as u32, look.llama_pose_spec)
+                };
+                match presenter.elemental_of(target) {
+                    Some(view) if view.sheet < look.elemental_images.len() => {
+                        let (cx, cy) = actor_center(spec, view.foot_x, view.ground_y, view.flip);
+                        transform.translation = Vec3::new(
+                            cx,
+                            cy,
+                            actor_z + GOBLIN_LYING_Z_OFFSET - target as f32 * GOBLIN_Z_STEP,
+                        );
+                        sprite.flip_x = view.flip;
+                        use_sheet(
+                            &mut sprite,
+                            &look.elemental_images[view.sheet],
+                            &look.elemental_layouts[view.sheet],
+                        );
+                        sprite.color = if state.flash(target as usize, tick) {
+                            FLASH_TINT
+                        } else {
+                            Color::WHITE
+                        }
+                        .with_alpha(view.alpha);
+                        set_atlas(&mut sprite, view.frame);
+                        *visibility = Visibility::Inherited;
+                    }
+                    _ => *visibility = Visibility::Hidden,
                 }
             }
             DeathPiece::Part(slot) => match presenter.part_at(slot) {
@@ -11527,6 +11637,27 @@ mod tests {
         );
         assert!(
             args(&["--death-lab-trog", "down"]).unwrap().death_lab_trog == Some(Finish::Knockback)
+        );
+        // ENV-FINISH-ELEMENTAL: on by default; one off switch; the evidence lab names burned or dissolved.
+        assert!(!args(&[]).unwrap().no_elemental_finishes);
+        assert!(
+            args(&["--no-elemental-finishes"])
+                .unwrap()
+                .no_elemental_finishes
+        );
+        assert!(args(&["--death-lab-elemental"]).is_err());
+        assert!(args(&["--death-lab-elemental", "slammed_stomped"]).is_err());
+        assert!(
+            args(&["--death-lab-elemental", "burned"])
+                .unwrap()
+                .death_lab_elemental
+                == Some(Finish::Burned)
+        );
+        assert!(
+            args(&["--death-lab-elemental", "dissolved"])
+                .unwrap()
+                .death_lab_elemental
+                == Some(Finish::Dissolved)
         );
         // ENG-02: the Engineer evidence lab names one of the six finishes and is never a recording run.
         assert!(args(&["--death-lab-engineer"]).is_err());

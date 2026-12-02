@@ -1,0 +1,565 @@
+{
+  "format": "pixelart-asset-v1",
+  "asset_id": "elem-goblin-b-burned-h36",
+  "title": "ENV-FINISH-ELEMENTAL goblin burned B sheet (docs/02-art/env-finish-elemental-spec.md): 8 frames, 2 frozen keys",
+  "grid": "assets/source/characters/goblin/death/goblin_b_burned_h36.grid.json",
+  "manifest": "assets/manifests/goblin_b_burned_h36.json",
+  "frame_size": [
+    64,
+    56
+  ],
+  "pivot": [
+    28,
+    55
+  ],
+  "contact_row": 55,
+  "tick_hz": 60,
+  "hold_ms": 100,
+  "facing": "right",
+  "tags": {
+    "scald_contact": {
+      "playback": "once",
+      "contact": "grounded",
+      "frames": [
+        [
+          0,
+          6
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          12
+        ],
+        [
+          3,
+          6
+        ]
+      ]
+    },
+    "scalded_remains": {
+      "playback": "hold",
+      "contact": "grounded",
+      "frames": [
+        [
+          4,
+          12
+        ]
+      ]
+    },
+    "scalded_steam": {
+      "playback": "loop",
+      "contact": "grounded",
+      "frames": [
+        [
+          5,
+          12
+        ],
+        [
+          6,
+          12
+        ]
+      ]
+    },
+    "scalded_cooled": {
+      "playback": "hold",
+      "contact": "grounded",
+      "frames": [
+        [
+          7,
+          null
+        ]
+      ]
+    }
+  },
+  "roles": {},
+  "rules": {
+    "max_colors": 20,
+    "max_isolated_per_frame": 0,
+    "max_orphans_per_frame": 0,
+    "canvas_margin": [
+      1,
+      0,
+      1,
+      0
+    ],
+    "unique_frames": true,
+    "holes": {
+      "connectivity": 8,
+      "allow": [
+        {
+          "frames": [
+            0
+          ],
+          "pixels": [
+            [
+              17,
+              30
+            ],
+            [
+              18,
+              29
+            ],
+            [
+              18,
+              31
+            ]
+          ],
+          "reason": "inherited verbatim from the approved GOB-01 frame 16 (hurt): the gaps between the raised arm, the head and the club, moved one column right with the frame (margin)"
+        },
+        {
+          "frames": [
+            0
+          ],
+          "pixels": [
+            [
+              21,
+              32
+            ],
+            [
+              21,
+              33
+            ],
+            [
+              22,
+              33
+            ],
+            [
+              22,
+              34
+            ],
+            [
+              23,
+              34
+            ]
+          ],
+          "reason": "inherited verbatim from the approved GOB-01 frame 16 (hurt): the gaps between the raised arm, the head and the club, moved one column right with the frame (margin)"
+        },
+        {
+          "frames": [
+            1
+          ],
+          "pixels": [
+            [
+              17,
+              35
+            ],
+            [
+              18,
+              34
+            ],
+            [
+              18,
+              36
+            ]
+          ],
+          "reason": "inherited from the approved GOB-01 frame 16 (hurt): the gap between the raised arm and the club, folded with the buckle"
+        },
+        {
+          "frames": [
+            2
+          ],
+          "pixels": [
+            [
+              22,
+              31
+            ],
+            [
+              22,
+              32
+            ],
+            [
+              23,
+              32
+            ],
+            [
+              23,
+              33
+            ],
+            [
+              24,
+              31
+            ]
+          ],
+          "reason": "frozen design key scald_kneel (spec section 5, K): negative space between the kneeling figure, the club and the steam bank; fixing it is a design change, not an execution one"
+        },
+        {
+          "frames": [
+            2
+          ],
+          "pixels": [
+            [
+              39,
+              37
+            ],
+            [
+              39,
+              38
+            ],
+            [
+              40,
+              36
+            ]
+          ],
+          "reason": "frozen design key scald_kneel (spec section 5, K): negative space between the kneeling figure, the club and the steam bank; fixing it is a design change, not an execution one"
+        },
+        {
+          "frames": [
+            2
+          ],
+          "pixels": [
+            [
+              39,
+              40
+            ]
+          ],
+          "reason": "frozen design key scald_kneel (spec section 5, K): negative space between the kneeling figure, the club and the steam bank; fixing it is a design change, not an execution one"
+        },
+        {
+          "frames": [
+            2
+          ],
+          "pixels": [
+            [
+              36,
+              49
+            ],
+            [
+              37,
+              49
+            ],
+            [
+              38,
+              49
+            ],
+            [
+              39,
+              49
+            ],
+            [
+              39,
+              50
+            ],
+            [
+              39,
+              51
+            ],
+            [
+              40,
+              50
+            ],
+            [
+              40,
+              51
+            ],
+            [
+              40,
+              52
+            ],
+            [
+              41,
+              50
+            ],
+            [
+              41,
+              51
+            ],
+            [
+              41,
+              52
+            ],
+            [
+              42,
+              51
+            ]
+          ],
+          "reason": "frozen design key scald_kneel (spec section 5, K): negative space between the kneeling figure, the club and the steam bank; fixing it is a design change, not an execution one"
+        },
+        {
+          "frames": [
+            2
+          ],
+          "pixels": [
+            [
+              20,
+              52
+            ],
+            [
+              20,
+              53
+            ],
+            [
+              21,
+              50
+            ],
+            [
+              21,
+              51
+            ],
+            [
+              21,
+              52
+            ],
+            [
+              21,
+              53
+            ],
+            [
+              22,
+              50
+            ],
+            [
+              22,
+              51
+            ],
+            [
+              22,
+              52
+            ],
+            [
+              22,
+              53
+            ],
+            [
+              23,
+              50
+            ],
+            [
+              23,
+              51
+            ],
+            [
+              23,
+              52
+            ],
+            [
+              23,
+              53
+            ],
+            [
+              24,
+              50
+            ],
+            [
+              24,
+              51
+            ],
+            [
+              24,
+              52
+            ],
+            [
+              24,
+              53
+            ],
+            [
+              25,
+              50
+            ],
+            [
+              25,
+              51
+            ],
+            [
+              25,
+              52
+            ],
+            [
+              25,
+              53
+            ],
+            [
+              26,
+              50
+            ],
+            [
+              26,
+              51
+            ],
+            [
+              26,
+              52
+            ],
+            [
+              27,
+              50
+            ],
+            [
+              27,
+              51
+            ],
+            [
+              27,
+              52
+            ],
+            [
+              28,
+              50
+            ],
+            [
+              28,
+              51
+            ],
+            [
+              28,
+              52
+            ],
+            [
+              29,
+              50
+            ],
+            [
+              29,
+              51
+            ],
+            [
+              29,
+              52
+            ],
+            [
+              30,
+              50
+            ],
+            [
+              30,
+              51
+            ],
+            [
+              30,
+              52
+            ],
+            [
+              31,
+              50
+            ],
+            [
+              31,
+              51
+            ],
+            [
+              31,
+              52
+            ],
+            [
+              32,
+              50
+            ],
+            [
+              32,
+              51
+            ],
+            [
+              33,
+              50
+            ],
+            [
+              33,
+              51
+            ],
+            [
+              34,
+              50
+            ],
+            [
+              34,
+              51
+            ]
+          ],
+          "reason": "frozen design key scald_kneel (spec section 5, K): negative space between the kneeling figure, the club and the steam bank; fixing it is a design change, not an execution one"
+        },
+        {
+          "frames": [
+            3
+          ],
+          "pixels": [
+            [
+              39,
+              50
+            ],
+            [
+              40,
+              50
+            ],
+            [
+              40,
+              51
+            ],
+            [
+              41,
+              51
+            ],
+            [
+              41,
+              52
+            ],
+            [
+              41,
+              53
+            ],
+            [
+              42,
+              52
+            ],
+            [
+              42,
+              53
+            ]
+          ],
+          "reason": "inherited verbatim from the approved GOB-01 frame 23 (crawl-up): the gap under the bent knee (the ENG-02 allowlist rules the same pocket intended)"
+        }
+      ]
+    },
+    "manifest_tick_rows": "elemental_finish.frames",
+    "manifest_tick_hz": "elemental_finish.tick_hz",
+    "frozen_keys": {
+      "fixture": "tests/fixtures/elemental_goblin_burned_keys.json",
+      "frames": [
+        2,
+        4
+      ],
+      "layers": [
+        "body",
+        "weapon",
+        "gore",
+        "steam"
+      ]
+    },
+    "layers_disjoint": [
+      [
+        "body",
+        "weapon",
+        "steam"
+      ],
+      [
+        "accessory",
+        "steam"
+      ]
+    ],
+    "bbox": [
+      {
+        "id": "grounded-on-the-pivot-row",
+        "frames": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "bottom": 55
+      }
+    ]
+  },
+  "review": {
+    "strip_tags": [
+      "scald_contact",
+      "scalded_remains",
+      "scalded_steam",
+      "scalded_cooled"
+    ]
+  }
+}

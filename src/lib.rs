@@ -66,6 +66,7 @@ pub mod donut_prog_fixtures;
 pub mod dozer;
 pub mod dozer_art;
 pub mod dozer_fixtures;
+pub mod elemental_finish;
 pub mod encounter;
 #[cfg(test)]
 pub(crate) mod encounter_physics;

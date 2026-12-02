@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "id": "goblin_a_dissolved_h36_candidate_v1",
+  "type": "character_animation",
+  "source_path": "assets/source/characters/goblin/death/goblin_a_dissolved_h36.ase",
+  "grid_source": "assets/source/characters/goblin/death/goblin_a_dissolved_h36.grid.json",
+  "output_atlas": "generated/art/goblin_a_dissolved_h36.png",
+  "output_metadata": "generated/art/goblin_a_dissolved_h36.json",
+  "palette_id": "goblin-death-floor01-v0",
+  "frame_size": [
+    64,
+    56
+  ],
+  "pivot": [
+    28,
+    55
+  ],
+  "animation_tags": [
+    "dissolve_sink",
+    "dissolved_residue",
+    "dissolved_bubbles",
+    "dissolved_settled"
+  ],
+  "required_alpha": true,
+  "owner": "AI-authored enemy animation (fan-concept layer: common Floor 1 goblin; runtime role IP-neutral small melee enemy)",
+  "tool_version": "LibreSprite=1.3 / Aseprite-compatible",
+  "provenance": {
+    "origin": "ENV-FINISH-ELEMENTAL dissolved finish (docs/02-art/env-finish-elemental-spec.md sections 2 and 5): the frames marked key are the committed design keys (assets/source/characters/goblin/elemental_keys/goblin_a_dissolved_keys.grid.json) copied pixel for pixel; the in-betweens are derived by scripts/author_elemental_finish.py from the approved GOB-01 frames and those keys with the keys' own stamps, ramps and palettes (the GOB-02 / LLAMA-02 death palettes and the HZB-AD1 dfx_acid ramp)",
+    "generator": "Design: Claude Opus (ENV-FINISH-ELEMENTAL spec and keys). Execution: Claude Sonnet (in-betweens, export, validators, wiring). Independent review: pending (Claude Opus). No image-model output, no tracing",
+    "generated_art": true,
+    "input_reference_ids": [
+      "floor-01-opening-concept-references-v1"
+    ]
+  },
+  "license": "Fan-concept art published under owner-reported scope ART-PUBLICATION-ALL-V1; no public reuse license; no game/asset-pack distribution rights",
+  "review_status": "prototype_fixture_unapproved",
+  "elemental_finish": {
+    "spec": "docs/02-art/env-finish-elemental-spec.md",
+    "species": "goblin",
+    "effect": "dissolved",
+    "variant": "A",
+    "tick_hz": 60,
+    "hold_preview_ms": 100,
+    "facing": "right",
+    "mirror": "x' = 56 - x around the pivot column",
+    "status": "executor pass complete; independent review pending",
+    "layers": [
+      "body",
+      "weapon",
+      "acid",
+      "gore"
+    ],
+    "preset_layer": "gore",
+    "always_shown_layers": [
+      "body",
+      "weapon",
+      "accessory",
+      "acid",
+      "molten"
+    ],
+    "default_preset": 4,
+    "key_frames": [
+      3,
+      6
+    ],
+    "key_fixture": "tests/fixtures/elemental_goblin_dissolved_keys.json",
+    "key_source": "assets/source/characters/goblin/elemental_keys/goblin_a_dissolved_keys.grid.json",
+    "key_source_frames": {
+      "3": 0,
+      "6": 1
+    },
+    "playback": {
+      "dissolve_sink": "once",
+      "dissolved_residue": "hold",
+      "dissolved_bubbles": "loop",
+      "dissolved_settled": "hold"
+    },
+    "frames": [
+      {
+        "index": 0,
+        "name": "dissolve_splash",
+        "tag": "dissolve_sink",
+        "ticks": 6,
+        "duration_ms": 100,
+        "author": "derived",
+        "derived_from": "GOB-01 frame 16 (hurt) with an acid splash at the feet and a 20 px pool"
+      },
+      {
+        "index": 1,
+        "name": "dissolve_down_first",
+        "tag": "dissolve_sink",
+        "ticks": 8,
+        "duration_ms": 133,
+        "author": "derived",
+        "derived_from": "GOB-01 frame 20 (down, first) in a 40 px pool, waterline band at the feet, the club of GOB-01 frame 22 (the club never moves in the dissolve)"
+      },
+      {
+        "index": 2,
+        "name": "dissolve_settling",
+        "tag": "dissolve_sink",
+        "ticks": 8,
+        "duration_ms": 133,
+        "author": "derived",
+        "derived_from": "GOB-01 frame 21 settling into a 56 px pool"
+      },
+      {
+        "index": 3,
+        "name": "dissolve_slump",
+        "tag": "dissolve_sink",
+        "ticks": 12,
+        "duration_ms": 200,
+        "author": "key"
+      },
+      {
+        "index": 4,
+        "name": "dissolve_melt_mid",
+        "tag": "dissolve_sink",
+        "ticks": 12,
+        "duration_ms": 200,
+        "author": "derived",
+        "derived_from": "key 0 (GOB-01 frame 22) with the pool two rows higher, the band 4 rows, cheek bone, ribs and shin through"
+      },
+      {
+        "index": 5,
+        "name": "dissolve_melt_late",
+        "tag": "dissolve_sink",
+        "ticks": 12,
+        "duration_ms": 200,
+        "author": "derived",
+        "derived_from": "key 1 with the last flesh on the mound, a larger rag and fewer bubbles"
+      },
+      {
+        "index": 6,
+        "name": "dissolved_residue",
+        "tag": "dissolved_residue",
+        "ticks": 12,
+        "duration_ms": 200,
+        "author": "key"
+      },
+      {
+        "index": 7,
+        "name": "dissolved_bubbles_a",
+        "tag": "dissolved_bubbles",
+        "ticks": 16,
+        "duration_ms": 267,
+        "author": "derived",
+        "derived_from": "key 1 with bubbles and glints moved (acid layer only)"
+      },
+      {
+        "index": 8,
+        "name": "dissolved_bubbles_b",
+        "tag": "dissolved_bubbles",
+        "ticks": 16,
+        "duration_ms": 267,
+        "author": "derived",
+        "derived_from": "key 1 with bubbles and glints moved again (acid layer only)"
+      },
+      {
+        "index": 9,
+        "name": "dissolved_settled",
+        "tag": "dissolved_settled",
+        "ticks": null,
+        "duration_ms": 100,
+        "author": "derived",
+        "derived_from": "key 1, quiet surface: no bubbles, one glint"
+      }
+    ],
+    "timeline": {
+      "start_tag": "dissolve_sink",
+      "remains_tag": "dissolved_residue",
+      "remains_hold_ticks": 12,
+      "loop_tag": "dissolved_bubbles",
+      "loop_ticks": 240,
+      "loop_frame_ticks": 16,
+      "end_tag": "dissolved_settled",
+      "reduced_motion": "no loop: after the remains frame's first hold (12 ticks) the sheet jumps to dissolved_settled; the first tag still plays (it is the death, not ambient motion)"
+    },
+    "scene_hurt_frame": 16,
+    "gore_layer": "the gore layer holds the blood and raw skin: hidden at preset 1, muted (R and P to B) at preset 2; steam, acid, molten, bones and the accessory are shown at every preset"
+  }
+}

@@ -33,13 +33,16 @@ use crate::combat_anim::goblin_variant;
 use crate::combat_scene::CombatState;
 use crate::corridor::SceneSim;
 use crate::death::{DeathProfiles, SlamPose, slam_pose_for};
+use crate::elemental_finish::{
+    ELEMENTAL_SHEETS, ElementalArt, ElementalKind, set_of_variant, sheet_index,
+};
 use crate::feel::{GROUND_FRICTION, KNOCK_GRAVITY};
 use crate::goblin::GoblinMode;
 use crate::gore::{
     Cf02GoreBudget, DEATH_VARIANTS, DeathArt, ENGINEER_VARIANT, GorePreset, LLAMA_VARIANT, Mass,
-    PartClass, PartThrow, PresentationRng, PresetSheets, Settle, SpinClass, TROG_FIRST_VARIANT,
-    TROG_KINDS, Ttl, keeps_stream_item, lowest_below_centre, part_center_for_anchor,
-    pose_anchor_world, rest_angle, scale_count,
+    PartClass, PartThrow, PresentationRng, PresetSheets, Settle, Sheet, SpinClass,
+    TROG_FIRST_VARIANT, TROG_KINDS, Ttl, keeps_stream_item, lowest_below_centre,
+    part_center_for_anchor, pose_anchor_world, rest_angle, scale_count,
 };
 use crate::hud::{DefeatFinish, FinishRecord};
 use crate::llama::{LLAMA_HALF_HEIGHT, LlamaMode};
@@ -1012,6 +1015,12 @@ pub enum Finish {
     /// CF02-I; until then the GOB-01 knockback sprite stays and only the gore
     /// baseline (Q43) differs.
     GoblinSlammed(SlamPose),
+    /// ENV-FINISH-ELEMENTAL (a lethal steam hit): the scalded body, a pose override like `Crushed` drawn from the
+    /// `burned` sheet of the species ([`DeathPresenter::elemental_of`]); no blood script, no parts.
+    Burned,
+    /// ENV-FINISH-ELEMENTAL (a lethal acid hit): the body dissolving into a residue pool, drawn from the `dissolved`
+    /// sheet of the species; no blood script, no parts.
+    Dissolved,
     /// A finish without art: nothing is drawn.
     NoArt,
 }
@@ -1039,6 +1048,9 @@ impl Finish {
             "llama_decapitated" => Self::Decapitated,
             "llama_exploded" => Self::Exploded,
             "goblin_exploded" => Self::Exploded,
+            // ENV-FINISH-ELEMENTAL: the scalded and dissolved finishes of the goblin and the llama.
+            "goblin_burned" | "llama_burned" => Self::Burned,
+            "goblin_dissolved" | "llama_dissolved" => Self::Dissolved,
             // ENG-02: the Engineer's own finishes play the goblin scripts with the
             // Engineer set (the flat pot under the block, the potted head, the pot
             // and the wrench as parts).
@@ -1091,6 +1103,25 @@ impl Finish {
         })
     }
 
+    /// ENV-FINISH-ELEMENTAL evidence lab (`--death-lab-elemental`): the finish a goblin or a llama plays for a lab
+    /// `name` (`burned` or `dissolved`).
+    pub fn lab_elemental(name: &str) -> Option<Self> {
+        Some(match name {
+            "burned" => Self::Burned,
+            "dissolved" => Self::Dissolved,
+            _ => return None,
+        })
+    }
+
+    /// The elemental sheet kind of the finish, `None` for every other finish.
+    pub const fn elemental_kind(self) -> Option<ElementalKind> {
+        match self {
+            Self::Burned => Some(ElementalKind::Burned),
+            Self::Dissolved => Some(ElementalKind::Dissolved),
+            _ => None,
+        }
+    }
+
     /// Whether the finish replaces the goblin sprite with a death pose.
     pub const fn has_pose(self) -> bool {
         matches!(self, Self::Crushed | Self::Decapitated | Self::Slammed)
@@ -1113,7 +1144,12 @@ impl Finish {
             }),
             // S: pose 6 (6 ticks), S+6: pose 7, hold.
             Self::Slammed => Some(if age < 6 { 6 } else { 7 }),
-            Self::Knockback | Self::Exploded | Self::GoblinSlammed(_) | Self::NoArt => None,
+            Self::Knockback
+            | Self::Exploded
+            | Self::GoblinSlammed(_)
+            | Self::Burned
+            | Self::Dissolved
+            | Self::NoArt => None,
         }
     }
 }
@@ -1187,6 +1223,31 @@ pub struct PoseView {
     /// bottom-centre anchor is drawn, directly above this enemy and below every
     /// player actor. `None`: the goblin order (the block behind).
     pub hazard_anchor: Option<(f32, f32)>,
+}
+
+/// ENV-FINISH-ELEMENTAL: the scalded or dissolved sheet a dead goblin or llama is drawn with instead of its sprite,
+/// at the body's position and facing (the contact row on `ground_y`, the pivot column on `foot_x`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ElementalView {
+    pub target: u32,
+    /// Index of the sheet in [`ELEMENTAL_SHEETS`] order ([`sheet_index`]).
+    pub sheet: usize,
+    pub kind: ElementalKind,
+    /// Index into the sheet's frames.
+    pub frame: usize,
+    pub foot_x: f32,
+    pub ground_y: f32,
+    pub flip: bool,
+    /// The death variant whose canvas and pivot apply (0 = goblin A, 1 = B, [`LLAMA_VARIANT`]).
+    pub variant: usize,
+    /// 1 until the corpse starts to retire, then fading to 0.
+    pub alpha: f32,
+}
+
+/// ENV-FINISH-ELEMENTAL: the six sheets and their composed pixels for the presenter's preset.
+struct ElementalSets {
+    arts: Vec<Arc<ElementalArt>>,
+    sheets: Vec<Sheet>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1512,6 +1573,14 @@ pub struct DeathPresenter {
     lab_engineer: Option<Finish>,
     /// TROG-FX-01 evidence lab (`--death-lab-trog`): every troglodyte defeat plays this finish, whatever its cause.
     lab_trog: Option<Finish>,
+    /// ENV-FINISH-ELEMENTAL: the scalded and dissolved sheets of the goblin and the llama (`with_elemental`). Without
+    /// them no finish of these kinds is ever selected and every frame drawn is what it was before.
+    elemental: Option<ElementalSets>,
+    /// ENV-FINISH-ELEMENTAL (ELEM-AT9): the steam and bubble loops do not play (`HudSettings::reduced_motion`).
+    reduced_motion: bool,
+    /// ENV-FINISH-ELEMENTAL evidence lab (`--death-lab-elemental`): every goblin and llama defeat plays this finish,
+    /// whatever its cause (a jab pilot can show both).
+    lab_elemental: Option<Finish>,
 }
 
 impl DeathPresenter {
@@ -1579,7 +1648,24 @@ impl DeathPresenter {
             lab_edge: false,
             lab_engineer: None,
             lab_trog: None,
+            elemental: None,
+            reduced_motion: false,
+            lab_elemental: None,
         })
+    }
+
+    /// The profile set of the overlays this presenter has: the cf02 overlay, the troglodyte rows and the
+    /// elemental rows, merged in front of the global profiles (one cached set per combination).
+    fn refresh_profiles(&mut self) {
+        self.profiles = if self.elemental.is_some() {
+            DeathProfiles::with_elemental(self.slam_overlay, self.trog_profiles)
+        } else if self.trog_profiles {
+            DeathProfiles::with_trogs(self.slam_overlay)
+        } else if self.slam_overlay {
+            DeathProfiles::cf02()
+        } else {
+            DeathProfiles::builtin()
+        };
     }
 
     /// LLAMA-DEATH-WIRE evidence lab: read every `ShoreBlock` defeat as a
@@ -1611,12 +1697,8 @@ impl DeathPresenter {
     pub fn with_cf02(mut self, tuning: &'static Cf02Tuning) -> Self {
         self.cf02 = Some(tuning);
         if tuning.on(tuning.q36_death_overlay) {
-            self.profiles = if self.trog_profiles {
-                DeathProfiles::with_trogs(true)
-            } else {
-                DeathProfiles::cf02()
-            };
             self.slam_overlay = true;
+            self.refresh_profiles();
         }
         self.gore_budget = Cf02GoreBudget::from_tuning(tuning);
         self
@@ -1672,8 +1754,84 @@ impl DeathPresenter {
             self.sets.trogs[index] = Some(SpeciesDeath { art, sheets });
         }
         self.trog_profiles = true;
-        self.profiles = DeathProfiles::with_trogs(self.slam_overlay);
+        self.refresh_profiles();
         Ok(self)
+    }
+
+    /// ENV-FINISH-ELEMENTAL: add the six scalded and dissolved sheets (goblin A, goblin B and the llama, in
+    /// [`sheet_index`] order) and the profile rows that select them: a lethal steam hit scalds a goblin or a llama and
+    /// a lethal acid hit dissolves it. Without it both play the ordinary knockback and down, as before.
+    pub fn with_elemental(mut self, arts: Vec<Arc<ElementalArt>>) -> Result<Self, String> {
+        if arts.len() != ELEMENTAL_SHEETS {
+            return Err(format!(
+                "{} elemental sheets, expected {ELEMENTAL_SHEETS}",
+                arts.len()
+            ));
+        }
+        let mut sheets = Vec::with_capacity(arts.len());
+        for (index, art) in arts.iter().enumerate() {
+            if sheet_index(art.kind, art.set) != index {
+                return Err(format!("elemental sheet {index} is not at its index"));
+            }
+            sheets.push(art.compose(self.preset)?);
+        }
+        self.elemental = Some(ElementalSets { arts, sheets });
+        self.refresh_profiles();
+        Ok(self)
+    }
+
+    /// ENV-FINISH-ELEMENTAL (ELEM-AT9): skip the steam and bubble loops (`HudSettings::reduced_motion`).
+    #[must_use]
+    pub fn with_reduced_motion(mut self, reduced_motion: bool) -> Self {
+        self.reduced_motion = reduced_motion;
+        self
+    }
+
+    /// ENV-FINISH-ELEMENTAL evidence lab: play `finish` (`Burned` or `Dissolved`) for every goblin and llama defeat.
+    /// Presentation only: the events the simulation logged and hashed are untouched.
+    #[must_use]
+    pub fn with_lab_elemental(mut self, finish: Finish) -> Self {
+        self.lab_elemental = Some(finish);
+        self
+    }
+
+    /// Whether the run has the elemental sheets (and so selects the scalded and dissolved finishes).
+    pub fn has_elemental(&self) -> bool {
+        self.elemental.is_some()
+    }
+
+    /// The composed sheet `index` ([`sheet_index`]) for the adapter's image, `None` without the elemental art.
+    pub fn elemental_sheet(&self, index: usize) -> Option<&Sheet> {
+        self.elemental.as_ref().and_then(|e| e.sheets.get(index))
+    }
+
+    /// The scalded and dissolved bodies in progress or settled. Presentation only.
+    pub fn elemental_views(&self) -> impl Iterator<Item = ElementalView> + '_ {
+        self.deaths.iter().filter_map(|d| {
+            let kind = d.finish.elemental_kind()?;
+            if d.target == SYNTHETIC_TARGET {
+                return None;
+            }
+            let elemental = self.elemental.as_ref()?;
+            let sheet = sheet_index(kind, set_of_variant(d.variant)?);
+            let age = self.clock.saturating_sub(d.start);
+            Some(ElementalView {
+                target: d.target,
+                sheet,
+                kind,
+                frame: elemental.arts[sheet].frame_at(age, self.reduced_motion),
+                foot_x: d.foot_x,
+                ground_y: d.ground_y,
+                flip: d.flip,
+                variant: d.variant,
+                alpha: self.death_alpha(d),
+            })
+        })
+    }
+
+    /// The elemental sheet override of goblin or llama `target`, if it has one: its own sprite is not drawn.
+    pub fn elemental_of(&self, target: u32) -> Option<ElementalView> {
+        self.elemental_views().find(|v| v.target == target)
     }
 
     /// TROG-FX-01 evidence lab: play `finish` for every troglodyte defeat (`Finish::lab_trog`). Presentation only.
@@ -2288,6 +2446,19 @@ impl DeathPresenter {
             && let Some(lab) = self.lab_engineer
         {
             finish = lab;
+        }
+        // ENV-FINISH-ELEMENTAL evidence lab: a goblin or a llama of a run with the sheets plays the lab finish.
+        if self.elemental.is_some()
+            && set_of_variant(variant).is_some()
+            && let Some(lab) = self.lab_elemental
+        {
+            finish = lab;
+        }
+        // A scalded or dissolved finish needs its sheet: without it the ordinary knockback and down plays.
+        if finish.elemental_kind().is_some()
+            && (self.elemental.is_none() || set_of_variant(variant).is_none())
+        {
+            finish = Finish::Knockback;
         }
         self.note_finish(tick, target, finish);
         let flip = facing < 0;
@@ -2989,6 +3160,7 @@ impl DeathPresenter {
                     }
                     Finish::Slammed => self.script_slam(&mut death, age),
                     Finish::Exploded => self.script_explode(&mut death, age),
+                    Finish::Burned | Finish::Dissolved => self.script_elemental(&mut death),
                     Finish::NoArt => {}
                 }
             }
@@ -2998,6 +3170,19 @@ impl DeathPresenter {
         let clock = self.clock;
         self.deaths
             .retain(|d| d.target != SYNTHETIC_TARGET || clock <= d.start + d.done_after.max(150));
+    }
+
+    /// ENV-FINISH-ELEMENTAL: a scalded or dissolved body has no script of pieces: no blood drops, no splats, no gibs
+    /// and no parts (the sheet carries its own blood and bones, ELEM-AD7). Only the tick the corpse counts as settled
+    /// (the sheet's last frame is held) is set.
+    fn script_elemental(&self, d: &mut Death) {
+        if let (Some(kind), Some(set), Some(elemental)) = (
+            d.finish.elemental_kind(),
+            set_of_variant(d.variant),
+            self.elemental.as_ref(),
+        ) {
+            d.done_after = elemental.arts[sheet_index(kind, set)].settle_ticks(self.reduced_motion);
+        }
     }
 
     /// Whether part `id` of `variant`'s set exists and the preset draws it.
@@ -8367,5 +8552,296 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(key(&a), key(&b));
+    }
+
+    // ------------------------------------------------- ENV-FINISH-ELEMENTAL ----
+
+    fn elemental_arts() -> Vec<Arc<ElementalArt>> {
+        ElementalArt::load_all(&root())
+            .unwrap()
+            .into_iter()
+            .map(Arc::new)
+            .collect()
+    }
+
+    /// The presenter the game builds with the elemental sheets and the llama.
+    fn elemental_presenter(preset: GorePreset) -> DeathPresenter {
+        llama_presenter(preset)
+            .with_elemental(elemental_arts())
+            .unwrap()
+    }
+
+    fn env_cause(class: crate::env_hazard::HazardClass) -> DefeatCause {
+        DefeatCause::Environment {
+            player: None,
+            prop: 0,
+            class,
+        }
+    }
+
+    /// Defeat goblin 0 and goblin 1 (variants A and B) and llama (target 2) by `cause`, run `ticks` ticks.
+    fn elemental_run(mut p: DeathPresenter, cause: DefeatCause, ticks: u64) -> DeathPresenter {
+        let goblins = [goblin_at(484.0), goblin_at(560.0)];
+        let llamas = [llama_at(660.0)];
+        let events = [
+            defeat(10, 0, cause, ForceTier::Heavy),
+            defeat(10, 1, cause, ForceTier::Heavy),
+            defeat(10, 2, cause, ForceTier::Heavy),
+        ];
+        p.step(&events, lobs(&goblins, &llamas));
+        for _ in 1..ticks {
+            p.step(&[], lobs(&goblins, &llamas));
+        }
+        p
+    }
+
+    /// ELEM-AT7 (presenter side), ELEM-AD7: a steam kill scalds a goblin (A and B) and a llama and an acid kill
+    /// dissolves them, each from the sheet of its own set, drawn where the body stood; no blood script runs (no drops,
+    /// no splats, no parts) and the sprite is replaced (`elemental_of`).
+    #[test]
+    fn a_steam_kill_scalds_and_an_acid_kill_dissolves_without_a_blood_script() {
+        use crate::elemental_finish::ElementalKind::{Burned, Dissolved};
+        use crate::env_hazard::HazardClass::{Acid, Steam};
+        for (class, kind) in [(Steam, Burned), (Acid, Dissolved)] {
+            let p = elemental_run(elemental_presenter(GorePreset::Full), env_cause(class), 3);
+            for (target, set) in [(0u32, 0usize), (1, 1), (2, 2)] {
+                let view = p.elemental_of(target).expect("the elemental sheet");
+                assert_eq!(view.kind, kind, "{class:?} {target}");
+                assert_eq!(view.sheet, sheet_index(kind, set), "{class:?} {target}");
+                assert_eq!(view.frame, 0, "the sheet starts on its first frame");
+                assert_eq!(view.alpha, 1.0);
+                assert!(view.flip, "facing left is flipped");
+                assert!(p.pose_of(target).is_none(), "not a death pose");
+            }
+            assert_eq!(p.elemental_of(0).unwrap().foot_x, 484.0);
+            assert_eq!(p.elemental_of(1).unwrap().foot_x, 560.0);
+            assert_eq!(p.elemental_of(2).unwrap().foot_x, 660.0);
+            assert_eq!(p.elemental_of(2).unwrap().variant, LLAMA_VARIANT);
+            // Run the whole sheet: nothing is ever launched or left on the floor.
+            let p = elemental_run(elemental_presenter(GorePreset::Full), env_cause(class), 400);
+            assert_eq!(
+                p.live_parts(),
+                0,
+                "{class:?}: no parts, gibs or blood drops"
+            );
+            assert_eq!(p.live_floor_decals(), 0, "{class:?}: no splats");
+            assert_eq!(p.live_wall_decals(), 0, "{class:?}: no wall spatter");
+            assert_eq!(p.stats.parts_spawned, 0);
+            assert!(
+                p.finish_notices().is_empty(),
+                "no notice headline (ELEM-Q3)"
+            );
+        }
+    }
+
+    /// The frame drawn is the art's timeline of the ticks since the defeat, and the corpse settles when the sheet stops
+    /// changing.
+    #[test]
+    fn the_elemental_frame_follows_the_art_timeline_and_the_corpse_settles() {
+        let mut p = elemental_presenter(GorePreset::Full);
+        let goblins = [goblin_at(484.0)];
+        p.step(
+            &[defeat(
+                10,
+                0,
+                env_cause(crate::env_hazard::HazardClass::Steam),
+                ForceTier::Routine,
+            )],
+            obs(&goblins),
+        );
+        let art = p.elemental.as_ref().unwrap().arts[0].clone();
+        for age in 0..300u64 {
+            assert_eq!(
+                p.elemental_of(0).unwrap().frame,
+                art.frame_at(age, false),
+                "age {age}"
+            );
+            assert_eq!(
+                p.finish_active(0),
+                age < art.settle_ticks(false),
+                "age {age}"
+            );
+            p.step(&[], obs(&goblins));
+        }
+        assert_eq!(
+            p.elemental_of(0).unwrap().frame,
+            7,
+            "the cooled frame is held"
+        );
+    }
+
+    /// ELEM-AT9: with reduced motion the steam loop never plays and the corpse settles sooner.
+    #[test]
+    fn reduced_motion_lands_on_the_cooled_frame_in_the_presenter() {
+        let goblins = [goblin_at(484.0)];
+        let mut frames = Vec::new();
+        for reduced in [false, true] {
+            let mut p = elemental_presenter(GorePreset::Full).with_reduced_motion(reduced);
+            p.step(
+                &[defeat(
+                    10,
+                    0,
+                    env_cause(crate::env_hazard::HazardClass::Steam),
+                    ForceTier::Heavy,
+                )],
+                obs(&goblins),
+            );
+            let mut run = vec![p.elemental_of(0).unwrap().frame];
+            for _ in 1..120 {
+                p.step(&[], obs(&goblins));
+                run.push(p.elemental_of(0).unwrap().frame);
+            }
+            frames.push(run);
+        }
+        assert!(
+            frames[0].contains(&5) && frames[0].contains(&6),
+            "the wisps drift"
+        );
+        assert!(
+            !frames[1].contains(&5) && !frames[1].contains(&6),
+            "no wisp frame under reduced motion"
+        );
+        assert_eq!(frames[1][29], 3, "the death plays (30 ticks)");
+        assert_eq!(frames[1][30], 4, "then the remains hold");
+        assert_eq!(frames[1][42], 7, "then the cooled frame");
+        assert_eq!(frames[1][119], 7);
+    }
+
+    /// ELEM-AT8: without the elemental sheets (the `--no-elemental-finishes` path) a steam or acid kill plays the
+    /// ordinary knockback and down and adds its blood exactly as before: no elemental view, the knockback script's
+    /// parts, and the same parts as a presenter that was never given the sheets.
+    #[test]
+    fn without_the_sheets_a_steam_or_acid_kill_plays_the_ordinary_knockback() {
+        use crate::env_hazard::HazardClass::{Acid, Steam};
+        for class in [Steam, Acid] {
+            let plain = elemental_run(llama_presenter(GorePreset::Full), env_cause(class), 120);
+            assert_eq!(plain.elemental_views().count(), 0);
+            assert!(!plain.has_elemental());
+            assert!(
+                plain.deaths.iter().all(|d| d.finish == Finish::Knockback),
+                "{class:?}"
+            );
+            assert!(
+                plain.stats.parts_spawned > 0,
+                "the knockback adds blood at preset 4"
+            );
+            // With the sheets the same kills spawn nothing, and the sprite is replaced.
+            let with = elemental_run(elemental_presenter(GorePreset::Full), env_cause(class), 120);
+            assert_eq!(with.stats.parts_spawned, 0);
+            assert!(with.elemental_of(0).is_some());
+            // The other causes are untouched by the overlay: a jab spawns the very same parts.
+            let jab = |p: DeathPresenter| {
+                let p = elemental_run(p, DefeatCause::Melee, 60);
+                p.parts()
+                    .map(|(_, part)| (part.meta, part.x.to_bits(), part.y.to_bits()))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                jab(llama_presenter(GorePreset::Full)),
+                jab(elemental_presenter(GorePreset::Full))
+            );
+        }
+    }
+
+    /// ELEM-AT7 (presenter side): every other species falls to the ordinary finish: no elemental view.
+    #[test]
+    fn a_species_without_the_recipe_keeps_the_ordinary_finish() {
+        use crate::env_hazard::HazardClass::{Acid, Steam};
+        for species in ["skeleton_mock", "slime_mock", "tuskling"] {
+            for class in [Steam, Acid] {
+                let mut p = elemental_presenter(GorePreset::Full);
+                p.species = species;
+                let goblins = [goblin_at(484.0)];
+                p.step(
+                    &[defeat(10, 0, env_cause(class), ForceTier::Heavy)],
+                    obs(&goblins),
+                );
+                assert!(p.elemental_of(0).is_none(), "{species} {class:?}");
+            }
+        }
+        // The Engineer plays his own ordinary finish.
+        let p = DeathProfiles::with_elemental(true, true);
+        let s = p.select(
+            "goblin_engineer",
+            env_cause(crate::env_hazard::HazardClass::Acid),
+            ForceTier::Heavy,
+        );
+        assert_eq!(s.finish, "engineer_knockback_down");
+    }
+
+    /// The preset touches only the composed gore layer: the sheet, the frames and the timeline are the same at every
+    /// preset (steam, acid and molten are never hidden: `elemental_finish` tests).
+    #[test]
+    fn the_elemental_timeline_is_the_same_at_every_preset() {
+        let goblins = [goblin_at(484.0)];
+        let mut runs = Vec::new();
+        for preset in GorePreset::ALL {
+            let mut p = elemental_presenter(preset);
+            p.step(
+                &[defeat(
+                    10,
+                    0,
+                    env_cause(crate::env_hazard::HazardClass::Acid),
+                    ForceTier::Heavy,
+                )],
+                obs(&goblins),
+            );
+            let mut run = vec![p.elemental_of(0).unwrap().frame];
+            for _ in 1..300 {
+                p.step(&[], obs(&goblins));
+                run.push(p.elemental_of(0).unwrap().frame);
+            }
+            assert!(
+                p.elemental_sheet(3).is_some(),
+                "the composed sheet is there at {preset:?}"
+            );
+            runs.push(run);
+        }
+        assert!(runs.windows(2).all(|w| w[0] == w[1]));
+    }
+
+    /// ELEM-AT5 (presenter side): the sheet is drawn where the body stood: the foot and the facing of the defeat tick,
+    /// and the sheet frame is the death pose's canvas and pivot (so the contact row is the pivot row).
+    #[test]
+    fn the_elemental_sheet_keeps_the_pivot_of_the_death_poses() {
+        let p = elemental_presenter(GorePreset::Full);
+        for (variant, set) in [(0usize, 0usize), (1, 1), (LLAMA_VARIANT, 2)] {
+            for kind in [ElementalKind::Burned, ElementalKind::Dissolved] {
+                let art = &p.elemental.as_ref().unwrap().arts[sheet_index(kind, set)];
+                let pose = p.art_of(variant);
+                assert_eq!(art.frame_size, pose.pose_frame_size, "{variant} {kind:?}");
+                assert_eq!(art.pivot, pose.pose_pivot, "{variant} {kind:?}");
+            }
+        }
+    }
+
+    /// The evidence lab: with the sheets, every goblin and llama defeat plays the lab finish, whatever its cause; without
+    /// them the lab changes nothing.
+    #[test]
+    fn the_elemental_lab_plays_the_finish_for_any_cause_and_needs_the_sheets() {
+        let goblins = [goblin_at(484.0)];
+        let mut p = elemental_presenter(GorePreset::Full).with_lab_elemental(Finish::Dissolved);
+        p.step(
+            &[defeat(10, 0, DefeatCause::Melee, ForceTier::Routine)],
+            obs(&goblins),
+        );
+        let view = p.elemental_of(0).expect("a jab dissolves in the lab");
+        assert_eq!(view.kind, ElementalKind::Dissolved);
+        let mut plain = llama_presenter(GorePreset::Full).with_lab_elemental(Finish::Dissolved);
+        plain.step(
+            &[defeat(10, 0, DefeatCause::Melee, ForceTier::Routine)],
+            obs(&goblins),
+        );
+        assert!(plain.elemental_of(0).is_none());
+        assert!(plain.deaths.iter().all(|d| d.finish == Finish::Knockback));
+        assert_eq!(Finish::lab_elemental("burned"), Some(Finish::Burned));
+        assert_eq!(Finish::lab_elemental("dissolved"), Some(Finish::Dissolved));
+        assert_eq!(Finish::lab_elemental("down"), None);
+        for id in ["goblin_burned", "llama_burned"] {
+            assert_eq!(Finish::from_id(id), Finish::Burned);
+        }
+        for id in ["goblin_dissolved", "llama_dissolved"] {
+            assert_eq!(Finish::from_id(id), Finish::Dissolved);
+        }
     }
 }

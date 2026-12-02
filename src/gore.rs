@@ -681,6 +681,35 @@ impl GridFile {
     }
 }
 
+/// ENV-FINISH-ELEMENTAL: one pixel-grid source (a scalded or dissolved sheet) that [`SheetSource::compose`] turns into
+/// a [`Sheet`] per preset with the same code as the death poses: the `gore` layer is hidden at preset 1 and its `R` and
+/// `P` become `B` at preset 2; every other layer (`steam`, `acid`, `molten`, `accessory`, the bones on `body`) is drawn
+/// at every preset.
+#[derive(Debug)]
+pub struct SheetSource(GridFile);
+
+impl SheetSource {
+    /// Parse the text of a `*.grid.json`.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        serde_json::from_str(text)
+            .map(Self)
+            .map_err(|e| e.to_string())
+    }
+
+    /// The canvas size of a frame.
+    pub fn canvas(&self) -> (i32, i32) {
+        (self.0.canvas[0], self.0.canvas[1])
+    }
+
+    pub fn frame_count(&self) -> usize {
+        self.0.frames.len()
+    }
+
+    pub fn compose(&self, preset: GorePreset) -> Result<Sheet, String> {
+        self.0.compose(preset)
+    }
+}
+
 /// The GOB-02-DEATH art data: pose anchors, part spawn metadata and the two
 /// pixel-grid sources the sheets are composed from.
 #[derive(Debug)]
