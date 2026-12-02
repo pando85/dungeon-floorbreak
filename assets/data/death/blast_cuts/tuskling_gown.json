@@ -112,6 +112,8 @@
    "u": "g"
   }
  },
- "max_colors": 21,
- "max_colors_note": "the gown sprite itself uses 18 palette keys; with the three blood keys of the wound rim that is 21 (the family limit is 20)"
+ "remap_keys": {
+  "P": "B"
+ },
+ "remap_keys_note": "the gown sprite uses 18 palette keys; with the three blood keys that is 21 and the limit is 20, so the wet pool shade P folds into B in this parts sheet (the pool decals stay the shared goblin set)"
 }

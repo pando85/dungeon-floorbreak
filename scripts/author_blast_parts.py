@@ -492,6 +492,9 @@ def parts_grid(cut: Cut) -> dict:
                     "gore": rows_of(gore, (cell, cell))}
         else:
             cels = generic_cels(cut, pid)
+        remap = cut.t.get("remap_keys")
+        if remap:   # SLICE-AD8: fold a key into another in this parts sheet only (the gown sheet's 20-colour limit)
+            cels = {layer: ["".join(remap.get(ch, ch) for ch in row) for row in rows] for layer, rows in cels.items()}
         for rows in cels.values():
             keys |= {ch for row in rows for ch in row if ch != "."}
         frames.append({"duration_ms": 100, "cels": cels})

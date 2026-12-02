@@ -286,6 +286,19 @@ class SlicerTests(unittest.TestCase):
             self.assertEqual(reg["tables"], cut.explosion_tables())
             self.assertEqual(reg["finish"], f"{species}_exploded")
 
+    def test_no_generated_sheet_overrides_the_twenty_colour_limit(self):
+        """SLICE-AD8: the gown sheet folds the wet blood shade P into B rather than raising the limit."""
+        for species, cut in bp.build().items():
+            for kind in bp.ROLES:
+                cfg = json.loads(cut.paths(kind)[2].read_text(encoding="utf-8"))
+                self.assertEqual(cfg["rules"]["max_colors"], 20, f"{species} {kind}")
+                grid = json.loads(cut.paths(kind)[0].read_text(encoding="utf-8"))
+                self.assertLessEqual(len(grid["palette"]), 20, f"{species} {kind}")
+        gown = json.loads(bp.build(["tuskling_gown"])["tuskling_gown"].paths("parts")[0].read_text(encoding="utf-8"))
+        self.assertNotIn("P", {p["key"] for p in gown["palette"]})
+        tux = json.loads(bp.build(["tuskling"])["tuskling"].paths("parts")[0].read_text(encoding="utf-8"))
+        self.assertIn("P", {p["key"] for p in tux["palette"]}, "the tux sheet keeps its own keys")
+
     def test_the_toolkit_validators_pass_on_every_generated_config(self):
         for species, cut in bp.build().items():
             if cut.t["wired"] != "generic":
