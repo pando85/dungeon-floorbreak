@@ -26,7 +26,7 @@ Sources: `assets/source/characters/goblin/elemental_keys/` and `assets/source/ch
 | `goblin_a_burned_keys` | 0 | `scald_kneel` | GOB-01 frame 24 (kneel on the club) | Skin boiled one ramp step paler, eyes cooked white (`e` to `w`), white blister beads, raw patches (gore), steam wrapped round the knees, five wisps off head, shoulder and arm. |
 | `goblin_a_burned_keys` | 1 | `scalded_remains` | GOB-01 frame 25 (corpse) | The corpse boiled pale and blistered, raw patches (gore), five wisps rising. The pineapple club lies where it fell. |
 | `goblin_a_dissolved_keys` | 0 | `dissolve_slump` | GOB-01 frame 22 (down) | The down pose 2 px into a bubbling pool; the acid creeps up the body (a 2 px waterline band), shin, cheek and rib bone showing through holes, drips, blood clouding the pool (gore). |
-| `goblin_a_dissolved_keys` | 1 | `dissolved_residue` | GOB-01 frame 25 (corpse), parts | A residue pool with a low mound, the skull, three bowed ribs, a rag scrap and skin shreds. The pineapple club is untouched. |
+| `goblin_a_dissolved_keys` | 1 | `dissolved_residue` | GOB-01 frame 25 (corpse), parts | A residue pool with a low mound, the skull, three bowed ribs, a rag scrap and skin shreds. The pineapple club stays where the slump key (GD1) holds it, sunk to the pool surface (ELEM-AD10). |
 | `llama_burned_keys` | 0 | `scald_rear` | LLAMA-01 frame 11 (hurt, reared) | The coat sodden (light fur one step darker), bald sloughed patches (body) with raw skin and weeping (gore), the gland venting a hot dribble (molten), a steam puff from the mouth, a steam bank round the legs, wisps. |
 | `llama_burned_keys` | 1 | `scalded_remains` | LLAMA-01 frame 14 (down) | Down, sodden and sloughed, the gland drained into a crusting dribble at the mouth (molten), five wisps rising. |
 | `llama_dissolved_keys` | 0 | `dissolve_slump` | LLAMA-01 frame 14 (down) | Down in a pool, waterline band, a rib cage hole, a neck vertebra, the gland hissing in the acid (molten), bubbles, blood in the pool (gore). |
@@ -59,7 +59,7 @@ At most 20 colours per atlas, every one from an approved palette. Keys used by t
 | Atlas | Keys | Sources |
 | --- | --- | --- |
 | goblin burned (20) | `K s m l r t u w o R y F G H V v B P ; /` | GOB-02 death palette minus `a` (the pallor shifts it to `s`) and `x` (remapped to `r` rag_dark on the club, like the CF02 slammed sheet, which has no `x`), plus `;` steam_0 `#9c9cae` and `/` steam_1 `#c6c8d4` from DOZ-01 `dozer_smoke` |
-| goblin dissolved (18) | `K a s m l t w F G H V v B P $ & ' (` | GOB-02 death palette subset plus `$` acid_0_deep `#0d3034`, `&` acid_2_mid `#197a7e`, `'` acid_3_light `#2eb2a8`, `(` acid_4_lit `#78e2d4` (accent) from HZB-AD1 `dfx_acid` |
+| goblin dissolved (A 19, B 20) | A: `K a s m l t u v w F G H V B P $ & ' (`; B adds `R` (the headband) | GOB-02 death palette subset plus `$` acid_0_deep `#0d3034`, `&` acid_2_mid `#197a7e`, `'` acid_3_light `#2eb2a8`, `(` acid_4_lit `#78e2d4` (accent) from HZB-AD1 `dfx_acid` |
 | llama burned (18) | `K a s m l p h T t o g r R O B P ; /` | LLAMA-02 death palette subset plus the two steam keys |
 | llama dissolved (18) | `K a s m l L p T e r R O B P $ & ' (` | LLAMA-02 death palette subset plus the four acid keys |
 
@@ -74,7 +74,7 @@ Ticks at 60 Hz. **K** = frozen key (pixel-identical to the committed key grid; f
 | # | Tag | Role | Content | Ticks |
 | --- | --- | --- | --- | --- |
 | 0 | `scald_contact` | I | GOB-01 frame 16 (hurt) with the steam bank engulfing the legs and the first pallor (skin `m` to `l` only on the face and hands) | 6 |
-| 1 | `scald_contact` | I | between 16 and 24: knees buckling, full pallor, eyes turning (`e` and `w` mixed) | 6 |
+| 1 | `scald_contact` | I | between 16 and 24: knees buckling, full pallor, eyes turning (`e` and `w` mixed); the club let go and moved about half of the way to its planted place in key 0 | 6 |
 | 2 | `scald_contact` | K | key 0 `scald_kneel` | 12 |
 | 3 | `scald_contact` | I | between 24 and 25: toppling sideways off the club | 6 |
 | 4 | `scalded_remains` | K | key 1 | hold |
@@ -86,7 +86,7 @@ Ticks at 60 Hz. **K** = frozen key (pixel-identical to the committed key grid; f
 | # | Tag | Role | Content | Ticks |
 | --- | --- | --- | --- | --- |
 | 0 | `dissolve_sink` | I | GOB-01 frame 16 (hurt) with an acid splash at the feet and a 20 px pool | 6 |
-| 1 | `dissolve_sink` | I | GOB-01 frame 20 (down, first) in a 40 px pool, waterline band at the feet | 8 |
+| 1 | `dissolve_sink` | I | GOB-01 frame 20 (down, first) in a 40 px pool, waterline band at the feet; the club is the slump key's (frame 22) | 8 |
 | 2 | `dissolve_sink` | I | GOB-01 frame 21 settling into the pool | 8 |
 | 3 | `dissolve_sink` | K | key 0 `dissolve_slump` | 12 |
 | 4 | `dissolve_sink` | I | melt mid: the body 2 px lower, the band 4 px, skull and two ribs through | 12 |
@@ -175,7 +175,7 @@ Ladder rows after the change (the ENV-FINISH-A table, extended):
 | ELEM-AT5 | The contact row of every frame is the pivot row; the sheet starts at the body's position on the defeat tick, with no pop (the first frame's bbox overlaps the last drawn enemy frame's bbox by at least 80 %). |
 | ELEM-AT6 | `steam`, `acid` and `molten` are drawn at every preset; the preset 2 remap touches only `gore`. |
 | ELEM-AT7 | Unit tests: the two new ladders; `required_class` rejects a `burned` recipe listing another class (and the reverse); a goblin and a llama select `burned` / `dissolved` through the overlay at every force; every other species, and the profiles without the overlay, select exactly the finish of today for steam and acid (same id, `degraded` true); `excluded_kinds` still blocks `Slammed`. |
-| ELEM-AT8 | Without `--elemental-finishes` the presenter draws byte-identical frames to today in an existing pilot (a capture comparison or a presenter-state test). |
+| ELEM-AT8 | With `--no-elemental-finishes` the presenter draws byte-identical frames to today in an existing pilot (a capture comparison or a presenter-state test). |
 | ELEM-AT9 | Reduced motion skips the steam and bubble loops and lands on the cooled or settled frame; a test pins it. |
 | ELEM-AT10 | No golden, replay hash, eval log or `MANIFEST_HASH` changes; `cargo test` passes with the updated `heavy_acid_and_steam_never_select_a_slammed_finish` (now: never `Slammed`; goblin and llama play `Burned` / `Dissolved` with the overlay and `KnockbackDown` without it). |
 
@@ -192,6 +192,7 @@ Ladder rows after the change (the ENV-FINISH-A table, extended):
 | ELEM-AD7 | No blood script, parts or gibs for these finishes; the pineapple club survives the acid. | The finish is the sheet; the club gag is the tone. |
 | ELEM-AD8 | **On by default**; `--no-elemental-finishes` is the off switch (orchestrator override of the original default-off, owner rule "everything on main, on by default"). | The owner reviews game feel after merge and can switch it off or change values in a follow-up. |
 | ELEM-AD9 | `goblin_engineer` and the troglodytes fall back (no derived art in this order). | Keeps the order small; a later order can derive them from these keys. |
+| ELEM-AD10 | The club never moves in the dissolve: the pineapple club of both goblin dissolved sheets stays at the slump key's position and pixels (GOB-01 frame 22, x 44 to 56) from frame 1 to the residue, never drifting (the 46 to 44 drift of frame 20 is gone) and never reappearing whole; it sinks only where the rising acid covers it, so the residue pool is as wide as the slump's (x 3 to 62) and the club shows only above its surface (design decision of the orchestrator after the independent review). | Review finding: the club jumped from x 46 to 44 and came back whole beside the pool. |
 
 ## 11. Open questions
 
@@ -223,3 +224,6 @@ Executed by Claude Sonnet (`scripts/author_elemental_finish.py all|contact [--ch
 - **Holes**: the toolkit rule runs at connectivity 8 with an explicit allowlist of the sealed pockets that are inherited from approved frames (GOB-01 16 and 23, the llama's legs under the new pool) or sit inside a frozen key (the steam banks of `scald_kneel` and `scald_rear`); every entry carries its reason. Small sealed pockets (4 px or less) the folds of an in-between left are closed.
 - **Closure (ELEM-AT4)** is tested as: with gore hidden, every gore pixel lies over a drawn pixel of another layer (the sprite is complete without it, silhouettes equal at presets 1 to 4), no `P` or `b` is drawn and `B` only as the B headband. The approved source frames themselves have non-`K` rim pixels, so a strict `K` rim rule would fail them.
 - **Evidence stills** use the lab flag (no pilot reaches a real steam or acid kill): `docs/evidence/env-finish-elemental/README.md`.
+- **ELEM-AD10, the club never moves in the dissolve** (review fix). In both goblin dissolved sheets the pineapple club is GOB-01 frame 22's club (x 44 to 56) on frames 1 to 9, cut only where the acid covers it: frames 1 to 3 show it as the slump key does, frames 4 to 9 sunk to the pool surface (rows 47 to 50, 33 px). The residue key (GD2) was re-keyed to that club and its pool widened to the slump's x 3 to 62 so no club pixel reappears beside it; the key grid, the frozen-key fixture and the evidence were regenerated. Frame 0 keeps the club in the hand (frame 16), the only jump.
+- **Burned frame 1 buckle** (review fix): the 5 px shift is replaced by the knees buckling with the club let go and moved half of the way to its planted position in key 0 (9 columns and 4 rows of the squashed frame 16 club pixels, no new colour).
+- **Evidence GIFs** (section 12, item 5): the four finishes at 1x and 3x, `docs/evidence/env-finish-elemental/gif_*`, written by `python3 scripts/author_elemental_finish.py gifs`.

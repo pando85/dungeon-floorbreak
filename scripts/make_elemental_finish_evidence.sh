@@ -5,7 +5,7 @@
 # so the stills use the evidence lab `--death-lab-elemental burned|dissolved`, which plays that finish for the jab
 # kills of the existing pilots: the boiler room (steam), the hazards room (acid) and the llama fixture.
 # Output: still_<name>_640x360.png, capture_lines.txt (one ELEMFIN_STILL line per still) and SHA256SUMS (with the
-# contact sheets written by `python3 scripts/author_elemental_finish.py contact`).
+# contact sheets and GIFs written by `python3 scripts/author_elemental_finish.py contact|gifs`).
 #   BIN=<floor01_scene> (default ./target/debug/floor01_scene)   OUT=<evidence dir>   needs xvfb-run, flock and
 #   the exported atlases (bash scripts/export_assets.sh).
 set -euo pipefail
@@ -58,4 +58,4 @@ for spec in "${stills[@]}"; do
   echo "ELEMFIN_STILL name=$name flags=\"$flags\" lab=--death-lab-elemental=$lab tick=$tick size=640x360 window_hash=$wh headless_hash=$hh hash_match=$match passes_byte_identical=$identical sha256=$(sha256sum "$f1" | cut -d' ' -f1)" | tee -a "$out/capture_lines.txt"
   [[ "$match" == yes && "$identical" == yes ]] || { echo "still $name failed its checks" >&2; exit 1; }
 done
-(cd "$out" && sha256sum ./*.png ./capture_lines.txt | sed 's# \./# #' > SHA256SUMS)
+(cd "$out" && sha256sum ./*.png ./*.gif ./capture_lines.txt | sed 's# \./# #' > SHA256SUMS)

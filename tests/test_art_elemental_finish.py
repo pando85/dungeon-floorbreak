@@ -229,8 +229,12 @@ class PresetTests(unittest.TestCase):
                     if layer == GORE:
                         continue
                     used = set(cels(g, n, layer).values())
-                    if layer != "accessory":
-                        self.assertFalse(used & set("RP") - {"R"} or used & {"P"}, f"{key} {n} {layer}")
+                    # The preset 2 remap turns the gore keys R and P into B on the gore layer only. P is gore-only,
+                    # so no other layer holds it; R is also a plain colour of the molten layer, the red band and
+                    # the scalded body (raw flesh), which preset 2 leaves alone, but never of steam, acid or the club.
+                    self.assertNotIn("P", used, f"{key} {n} {layer}: P is gore-only")
+                    if layer in ("steam", "acid", "weapon"):
+                        self.assertNotIn("R", used, f"{key} {n} {layer}: R is not a key of this layer")
 
 
 class FirstFrameTests(unittest.TestCase):

@@ -137,15 +137,20 @@ def g_burned_0(v: str) -> dict[str, Pix]:
     return shift_layers(out, 1)
 
 
+BUCKLE_CLUB_STEP = (9, 4)  # columns, rows
 BUCKLE_16 = [49, 50, 51, 40, 38]  # the rows GOB-01 frame 16 loses when the knees give way (body drops 5 px)
 
 
 def g_burned_1(v: str) -> dict[str, Pix]:
     """I 1 scald_contact (between 16 and 24): GOB-01 frame 16 with the knees buckled (5 rows folded out of the waist,
-    shin and torso, feet kept on row 55), full pallor, blisters and raw patches, the eyes turning white."""
+    shin and torso, feet kept on row 55), full pallor, blisters and raw patches, the eyes turning white. The club has
+    left the hand and moved half of the way toward its planted position in key 0 (ELEM-AD10 keeps it still afterwards
+    only in the dissolve; here it is still travelling)."""
     s = {n: squash(p, BUCKLE_16) for n, p in goblin_src(v, 16).items()}
     body = ek.remap(s["body"], {"x": "r"})
-    weapon = ek.remap(s["weapon"], {"x": "r"})
+    # The club is let go and travels half of the way to where key 0 plants it (about half of the 1 to 19 column travel
+    # and of the row travel): the squashed frame 16 club pixels moved as a whole, no new colour.
+    weapon = ek.shift(ek.remap(s["weapon"], {"x": "r"}), *BUCKLE_CLUB_STEP)
     body, gore = ek.scald(
         body, ek.G_PALLOR, ek.SKIN_G,
         raw=[(ek.RAW_A, 17, 33), (ek.RAW_C, 24, 35), (ek.RAW_B, 30, 37), (ek.RAW_C, 19, 43), (ek.RAW_D, 20, 52)],
@@ -233,13 +238,13 @@ def pool_acid(pool_kw: dict, bubbles=(), drips=(), extra: Pix | None = None) -> 
 
 
 def g_dissolve(v: str, frame: int, pool_kw: dict, band: int, stamps=(), bubbles=(), drips=(), gore=(),
-               acc_clear=()) -> dict[str, Pix]:
+               acc_clear=(), club_frame: int | None = None) -> dict[str, Pix]:
     """A dissolve frame built from GOB-01 ``frame``: the pool, the acid wetting the body up to ``band`` rows above the
     surface (``G_WET``), ``stamps`` (bone showing through, ``(rows, x, y)``) over the wet body, bubbles and drips on
     the acid layer, blood ``gore`` stamps kept to the pool. Body and club are cut where the acid lies."""
     s = goblin_src(v, frame)
     body = ek.remap(s["body"], D_REMAP)
-    weapon = ek.remap(s["weapon"], D_WEAPON_REMAP)
+    weapon = ek.remap(goblin_src(v, club_frame)["weapon"] if club_frame else s["weapon"], D_WEAPON_REMAP)
     acid = pool_acid(pool_kw, bubbles, drips)
     body = ek.waterline(body, ek.surface_of(acid), band, ek.G_WET)
     bone: Pix = {}
@@ -271,9 +276,10 @@ def g_dissolved_0(v: str) -> dict[str, Pix]:
 
 
 def g_dissolved_1(v: str) -> dict[str, Pix]:
-    """I 1 dissolve_sink: GOB-01 frame 20 (down, first) in a 40 px pool, the band 2 rows at the feet."""
+    """I 1 dissolve_sink: GOB-01 frame 20 (down, first) in a 40 px pool, the band 2 rows at the feet; the club is the
+    slump key's (frame 22), so it never moves again (ELEM-AD10)."""
     return g_dissolve(v, 20, dict(x0=7, x1=46, top=53, bottom=55, glints=(15, 38), ripples=((10, 54, 4),)), 2,
-                      bubbles=[(22, 50, False)], gore=[(["BB"], 18, 54)])
+                      bubbles=[(22, 50, False)], gore=[(["BB"], 18, 54)], club_frame=22)
 
 
 def g_dissolved_2(v: str) -> dict[str, Pix]:
@@ -303,11 +309,12 @@ def g_residue(v: str, glints=G_RESIDUE_GLINTS, bubbles=G_RESIDUE_BUBBLES, ripple
     body, club, acid and gore equal key 1. ``flesh`` (``(rows, x, y)`` skin shreds) and a larger ``rag`` stamp make the
     melt-late frame; variant B wears its red band across the skull."""
     g = GA
-    pine = ek.cel(g, 25, "weapon")
-    acid = ek.pool(3, 50, 51, 55, glints=glints, ripples=ripples)
+    pine = ek.cel(g, 22, "weapon")   # the club never moves in the dissolve (ELEM-AD10): the slump key's club
+    acid = ek.pool(3, 62, 51, 55, glints=glints, ripples=ripples)
     mound = {(x, y): ("'" if y == 48 else ("$" if x in (13, 39) else "&")) for x in range(13, 40)
              for y in range(48, 51) if not (y == 48 and (x < 16 or x > 36))}
     acid.update(mound)
+    pine = {xy: c for xy, c in pine.items() if xy not in acid}   # the foot of the club lies under the acid
     ribs = ek.bones([ek.rib(22, 43, 7, "w"), ek.rib(27, 42, 8, "w"), ek.rib(32, 44, 6, "w")])
     body = ek.stamp(ek.GOBLIN_SKULL, 9, 45) | ribs | ek.stamp(rag or [".KKK", "KtuK", "KutK"], 40, 49)
     body.update(ek.stamp(["sm", "ms"], 17, 50) | ek.stamp(["ms", ".s"], 37, 50) | ek.stamp(["ss"], 26, 52))
@@ -571,7 +578,7 @@ def accents_of(kind: str) -> set:
 # (name, tag, ticks, author, derived_from) per frame; ticks None is a state-driven hold
 GOBLIN_BURNED_ROWS = [
     ("scald_contact_a", "scald_contact", 6, "derived", "GOB-01 frame 16 (hurt) with the steam bank engulfing the legs and the first pallor (skin m to l on the face and neck only)"),
-    ("scald_contact_b", "scald_contact", 6, "derived", "GOB-01 frame 16 with the knees buckled (5 rows folded out, feet on row 55), full pallor, blisters, raw patches, the near eye turning (e and w)"),
+    ("scald_contact_b", "scald_contact", 6, "derived", "GOB-01 frame 16 with the knees buckled (5 rows folded out, feet on row 55), the club let go and moved half of the way to its planted place, full pallor, blisters, raw patches, the near eye turning (e and w)"),
     ("scald_kneel", "scald_contact", 12, "key", None),
     ("scald_topple", "scald_contact", 6, "derived", "GOB-01 frame 23 (the approved crawl-up pose, toppling off the club) scalded, the pineapple club already where frame 25 leaves it"),
     ("scalded_remains", "scalded_remains", 12, "key", None),
@@ -581,7 +588,7 @@ GOBLIN_BURNED_ROWS = [
 ]
 GOBLIN_DISSOLVED_ROWS = [
     ("dissolve_splash", "dissolve_sink", 6, "derived", "GOB-01 frame 16 (hurt) with an acid splash at the feet and a 20 px pool"),
-    ("dissolve_down_first", "dissolve_sink", 8, "derived", "GOB-01 frame 20 (down, first) in a 40 px pool, waterline band at the feet"),
+    ("dissolve_down_first", "dissolve_sink", 8, "derived", "GOB-01 frame 20 (down, first) in a 40 px pool, waterline band at the feet, the club of GOB-01 frame 22 (the club never moves in the dissolve)"),
     ("dissolve_settling", "dissolve_sink", 8, "derived", "GOB-01 frame 21 settling into a 56 px pool"),
     ("dissolve_slump", "dissolve_sink", 12, "key", None),
     ("dissolve_melt_mid", "dissolve_sink", 12, "derived", "key 0 (GOB-01 frame 22) with the pool two rows higher, the band 4 rows, cheek bone, ribs and shin through"),
@@ -1106,16 +1113,64 @@ def write_contact_sheets(out_dir: Path) -> None:
         print(f"wrote {rel(path)}")
 
 
+GIF_TICK_MS = 1000 / 60      # the fixed update is 60 ticks a second
+GIF_HOLD_TICKS = 90          # a hold frame with no tick count (the last frame) is shown this long
+GIF_SHEETS = {"goblin_scalded": "goblin_a_burned", "goblin_dissolved": "goblin_a_dissolved",
+              "llama_scalded": "llama_burned", "llama_dissolved": "llama_dissolved"}
+
+
+def gif_timeline(key: str) -> list[tuple[int, int]]:
+    """``(frame, ticks)`` in playing order: the once frames and the keys with their manifest ticks, the two loop frames
+    alternating for the loop length (ELEM-AD6), then the last hold frame."""
+    rows = SHEETS[key]["rows"]
+    loop_ticks = STEAM_LOOP_TICKS if SHEETS[key]["effect"] == "burned" else BUBBLE_LOOP_TICKS
+    out: list[tuple[int, int]] = []
+    loop = [i for i, r in enumerate(rows) if PLAYBACK[r[1]] == "loop"]
+    for i, r in enumerate(rows):
+        ticks = r[2] or GIF_HOLD_TICKS
+        if i in loop:
+            if i == loop[0]:
+                n = loop_ticks // r[2]
+                out += [(loop[k % len(loop)], r[2]) for k in range(n)]
+            continue
+        out.append((i, ticks))
+    return out
+
+
+def write_gifs(out_dir: Path) -> None:
+    """The four finishes (goblin variant A and the llama, scalded and dissolved) as GIFs at 1x and 3x, preset 4, the
+    ticks of the manifests at 60 ticks a second (spec section 12, item 5)."""
+    from PIL import Image
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, key in GIF_SHEETS.items():
+        grid = load(SHEETS[key]["grid"])
+        line = gif_timeline(key)
+        for scale in (1, 3):
+            frames = []
+            for f, _ in line:
+                tile = render_frame(grid, f, 4).convert("RGB")
+                frames.append(tile.resize((tile.width * scale, tile.height * scale), Image.NEAREST))
+            ms = [max(20, round(t * GIF_TICK_MS / 10) * 10) for _, t in line]
+            path = out_dir / f"gif_{name}_x{scale}.gif"
+            frames[0].save(path, save_all=True, append_images=frames[1:], duration=ms, loop=0, optimize=False,
+                           disposal=1)
+            print(f"wrote {rel(path)}")
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("command", choices=["all", "contact"])
+    parser.add_argument("command", choices=["all", "contact", "gifs"])
     parser.add_argument("--check", action="store_true", help="compare instead of writing")
     parser.add_argument("--out", type=Path, default=ROOT / "docs/evidence/env-finish-elemental",
                         help="contact: the evidence directory")
     args = parser.parse_args(argv)
     if args.command == "contact":
         write_contact_sheets(args.out)
+        return 0
+    if args.command == "gifs":
+        write_gifs(args.out)
         return 0
     return check_all() if args.check else (write_all() or 0)
 

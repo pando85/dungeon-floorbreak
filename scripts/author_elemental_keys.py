@@ -384,13 +384,15 @@ GOBLIN_RIBS = [
 
 def goblin_dissolved_end() -> dict[str, Pix]:
     """KEY GD2 dissolved_residue (hold): a pool with a sludge mound; the skull half sunk, the ribs sticking up, a rag
-    scrap afloat. The pineapple club lies beside it, untouched."""
+    scrap afloat. The pineapple club stays exactly where the slump key (GD1, GOB-01 frame 22) holds it, its foot sunk
+    in the pool: the club never moves in the dissolve (ELEM-AD10)."""
     g = load(GOBLIN_A)
-    pine = cel(g, 25, "weapon")
-    acid = pool(3, 50, 51, 55, glints=(8, 27, 41), ripples=((10, 53, 5), (30, 54, 6), (42, 53, 3)))
+    pine = cel(g, 22, "weapon")
+    acid = pool(3, 62, 51, 55, glints=(8, 27, 41), ripples=((10, 53, 5), (30, 54, 6), (42, 53, 3)))
     mound = {(x, y): ("'" if y == 48 else ("$" if x in (13, 39) else "&")) for x in range(13, 40)
              for y in range(48, 51) if not (y == 48 and (x < 16 or x > 36))}
     acid.update(mound)
+    pine = {xy: c for xy, c in pine.items() if xy not in acid}   # the foot of the club lies under the acid
     ribs = bones([rib(22, 43, 7, "w"), rib(27, 42, 8, "w"), rib(32, 44, 6, "w")])
     body = stamp(GOBLIN_SKULL, 9, 45) | ribs | stamp([".KKK", "KtuK", "KutK"], 40, 49)
     body.update(stamp(["sm", "ms"], 17, 50) | stamp(["ms", ".s"], 37, 50) | stamp(["ss"], 26, 52))   # skin shreds in the soup
