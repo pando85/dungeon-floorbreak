@@ -27,6 +27,7 @@
 use std::sync::Arc;
 
 use crate::blast::{BLAST_CENTRE_DY, BlastCharge};
+use crate::boss_art::{BossBlown, blown_away, blown_blast_point, downed_at_defeat};
 use crate::cf02::Cf02Tuning;
 use crate::combat::{CombatEvent, DefeatCause, ENEMY_HALF_HEIGHT, ForceTier};
 use crate::combat_anim::goblin_variant;
@@ -39,9 +40,9 @@ use crate::elemental_finish::{
 use crate::feel::{GROUND_FRICTION, KNOCK_GRAVITY};
 use crate::goblin::GoblinMode;
 use crate::gore::{
-    Cf02GoreBudget, DEATH_VARIANTS, DeathArt, ENGINEER_VARIANT, GorePreset, LLAMA_VARIANT, Mass,
-    PartClass, PartThrow, PresentationRng, PresetSheets, Settle, Sheet, SpinClass,
-    TROG_FIRST_VARIANT, TROG_KINDS, Ttl, keeps_stream_item, lowest_below_centre,
+    BRUTE_VARIANT, Cf02GoreBudget, DEATH_VARIANTS, DeathArt, ENGINEER_VARIANT, GorePreset,
+    LLAMA_VARIANT, Mass, PartClass, PartThrow, PresentationRng, PresetSheets, Settle, Sheet,
+    SpinClass, TROG_FIRST_VARIANT, TROG_KINDS, Ttl, keeps_stream_item, lowest_below_centre,
     part_center_for_anchor, pose_anchor_world, rest_angle, scale_count,
 };
 use crate::hud::{DefeatFinish, FinishRecord};
@@ -452,6 +453,33 @@ pub fn trog_variant(species: &str) -> Option<usize> {
         .map(|i| TROG_FIRST_VARIANT + i)
 }
 
+/// BRUTE-BLOWN: the species key of the Floor 1 boss (`brute_boss`), whose dynamite finish `brute_blown` has its
+/// own death set ([`BRUTE_VARIANT`]).
+pub const BRUTE_SPECIES: &str = "brute_boss";
+
+/// BRUTE-BLOWN: the finish id of the boss' dynamite kill and of the knockout it falls back to.
+const BRUTE_BLOWN_FINISH: &str = "brute_blown";
+const BRUTE_KO_TIMBER_FINISH: &str = "brute_ko_timber";
+
+/// What the boss' defeat adds to the event: where the charge was and whether he was already down.
+#[derive(Debug, Clone, Copy)]
+struct BossBlast {
+    charge_x: Option<f32>,
+    downed: bool,
+}
+
+/// What `observe` hands the boss' death beyond the event: the blast charges and whether he was down.
+struct BossDefeatContext<'a> {
+    charges: &'a [BlastCharge],
+    downed: bool,
+}
+
+/// Whether the boss was down (crash stun or pinned) at the defeat `event` (see [`downed_at_defeat`]).
+fn boss_downed(boss: &crate::boss::Boss, log: &[CombatEvent], event: &CombatEvent) -> bool {
+    matches!(*event, CombatEvent::EnemyDefeated { tick, target, .. }
+        if target == crate::boss::BOSS_ENEMY_ID && downed_at_defeat(boss, log, tick))
+}
+
 /// The species sets of a presenter, after the two goblin variants.
 #[derive(Default)]
 struct SpeciesSets {
@@ -459,6 +487,8 @@ struct SpeciesSets {
     engineer: Option<SpeciesDeath>,
     /// TROG-FX-01: the Pygmy, the Basher and the Virtuoso, at `TROG_FIRST_VARIANT + index`.
     trogs: [Option<SpeciesDeath>; TROG_KINDS],
+    /// BRUTE-BLOWN: the boss' break-up parts, at [`BRUTE_VARIANT`].
+    brute: Option<SpeciesDeath>,
 }
 
 impl SpeciesSets {
@@ -470,6 +500,7 @@ impl SpeciesSets {
             v if (TROG_FIRST_VARIANT..TROG_FIRST_VARIANT + TROG_KINDS).contains(&v) => {
                 self.trogs[v - TROG_FIRST_VARIANT].as_ref()
             }
+            BRUTE_VARIANT => self.brute.as_ref(),
             _ => None,
         }
     }
@@ -961,13 +992,95 @@ pub static TROG_EXPLOSION_TABLES: [[ExplosionTable; 4]; TROG_KINDS] = [
     ],
 ];
 
+/// BRUTE-BLOWN: the Floor 1 boss' dynamite break-up (spec section 7), its own table and not the goblin's, the
+/// llama's or a troglodyte's. Preset 1 has no break-up (the boss plays the `brute_ko_timber` staging), preset 2 throws
+/// the head, the hump and the near fist with three drops and the chain links, preset 3 adds the far fist, flesh and
+/// boil gibs and six drops, preset 4 every cut, five kinds of gib and twelve drops. The cuts leave from the cell
+/// centre of `gut` (the trunk), no rags fly, no floor pool is grown from a torso piece (the boss' own `blood_pool`
+/// effect plays under the stump) and the preset 4 punch-up of the goblin (a doubled burst, a flash, extra wall
+/// spatters) is not used.
+pub static BRUTE_EXPLOSION_TABLES: [ExplosionTable; 4] = [
+    ExplosionTable {
+        parts: &[],
+        gibs: &[],
+        rags: 0,
+        drops: 0,
+        drop_splat_cap: 0,
+        part_stain_cap: 0,
+        pools: 0,
+        pool_scale: 1.0,
+        extra_wall_spatters: 0,
+        burst_scale: 1.0,
+        flash_ticks: 0,
+        torso: "gut",
+        rag_ids: &[],
+        molten_drops: 0,
+        throat: "gut",
+    },
+    ExplosionTable {
+        parts: &["head", "hump", "fist_near"],
+        gibs: &[("gib_links", 2)],
+        drops: 3,
+        drop_splat_cap: 3,
+        part_stain_cap: 3,
+        ..BRUTE_EXPLOSION_TABLE_BASE
+    },
+    ExplosionTable {
+        parts: &["head", "hump", "fist_near", "fist_far"],
+        gibs: &[
+            ("gib_flesh_a", 2),
+            ("gib_flesh_b", 2),
+            ("gib_boil", 2),
+            ("gib_links", 2),
+        ],
+        drops: 6,
+        drop_splat_cap: 6,
+        part_stain_cap: 4,
+        ..BRUTE_EXPLOSION_TABLE_BASE
+    },
+    ExplosionTable {
+        parts: &["head", "hump", "gut", "arm_near", "fist_near", "fist_far"],
+        gibs: &[
+            ("gib_flesh_a", 3),
+            ("gib_flesh_b", 3),
+            ("gib_boil", 3),
+            ("gib_bone", 2),
+            ("gib_links", 2),
+        ],
+        drops: 12,
+        drop_splat_cap: 10,
+        part_stain_cap: 6,
+        ..BRUTE_EXPLOSION_TABLE_BASE
+    },
+];
+
+/// The shared fields of the boss' rows with parts (no rag, no pool, no punch-up).
+const BRUTE_EXPLOSION_TABLE_BASE: ExplosionTable = ExplosionTable {
+    parts: &[],
+    gibs: &[],
+    rags: 0,
+    drops: 0,
+    drop_splat_cap: 0,
+    part_stain_cap: 0,
+    pools: 0,
+    pool_scale: 1.0,
+    extra_wall_spatters: 0,
+    burst_scale: 1.0,
+    flash_ticks: 0,
+    torso: "gut",
+    rag_ids: &[],
+    molten_drops: 0,
+    throat: "gut",
+};
+
 /// The explosion table of a death set `variant` (goblin A or B, the llama, the
-/// Engineer or a troglodyte) at `preset`.
+/// Engineer, a troglodyte or the boss) at `preset`.
 pub fn explosion_table_of(variant: usize, preset: GorePreset) -> &'static ExplosionTable {
     let at = preset.level() as usize - 1;
     match variant {
         LLAMA_VARIANT => &LLAMA_EXPLOSION_TABLES[at],
         ENGINEER_VARIANT => &ENGINEER_EXPLOSION_TABLES[at],
+        BRUTE_VARIANT => &BRUTE_EXPLOSION_TABLES[at],
         v if (TROG_FIRST_VARIANT..TROG_FIRST_VARIANT + TROG_KINDS).contains(&v) => {
             &TROG_EXPLOSION_TABLES[v - TROG_FIRST_VARIANT][at]
         }
@@ -1075,6 +1188,9 @@ impl Finish {
             "trog_pygmy_exploded" | "trog_basher_exploded" | "trog_virtuoso_exploded" => {
                 Self::Exploded
             }
+            // BRUTE-BLOWN: the boss' dynamite finish throws its own cut parts (the explosion script with the
+            // boss' set and table, `BRUTE_EXPLOSION_TABLES`); the remnant is drawn by the boss art.
+            "brute_blown" => Self::Exploded,
             _ => Self::NoArt,
         }
     }
@@ -1536,6 +1652,8 @@ pub struct DeathPresenter {
     preset: GorePreset,
     /// The finish id chosen for the boss' defeat (HUD-DEBT-03).
     boss_finish: Option<String>,
+    /// BRUTE-BLOWN: the boss' dynamite break-up, once it played (read by the boss art and the camera).
+    boss_blown: Option<BossBlown>,
     /// AUDFIN-AD3: the finishes chosen for the latest defeats that have their own notice
     /// headline (read by the HUD through [`Self::finish_notices`]). Presentation only.
     finish_log: Vec<FinishRecord>,
@@ -1620,6 +1738,7 @@ impl DeathPresenter {
             engineers: Vec::new(),
             preset,
             boss_finish: None,
+            boss_blown: None,
             finish_log: Vec::new(),
             clock: 0,
             attempt: 0,
@@ -1834,6 +1953,23 @@ impl DeathPresenter {
         self.elemental_views().find(|v| v.target == target)
     }
 
+    /// BRUTE-BLOWN: add the Floor 1 boss' break-up art (the six upper-body cuts, `head_dead`, the gibs and the blood
+    /// drop; the standing remnant is drawn by the boss art). Without it a dynamite kill of the boss plays the
+    /// `brute_ko_timber` staging, exactly as before the finish existed.
+    pub fn with_brute(mut self, art: Arc<DeathArt>) -> Result<Self, String> {
+        if art.variant != BRUTE_VARIANT {
+            return Err("the boss death art has the wrong variant".into());
+        }
+        let sheets = art.compose(self.preset)?;
+        self.sets.brute = Some(SpeciesDeath { art, sheets });
+        Ok(self)
+    }
+
+    /// Whether the run has the boss' break-up art.
+    pub fn has_brute(&self) -> bool {
+        self.sets.brute.is_some()
+    }
+
     /// TROG-FX-01 evidence lab: play `finish` for every troglodyte defeat (`Finish::lab_trog`). Presentation only.
     pub fn with_lab_trog(mut self, finish: Finish) -> Self {
         self.lab_trog = Some(finish);
@@ -1909,6 +2045,7 @@ impl DeathPresenter {
     /// Forget every piece and death (a restart). The attempt counter is kept.
     pub fn clear(&mut self) {
         self.boss_finish = None;
+        self.boss_blown = None;
         self.finish_log.clear();
         self.deaths.clear();
         self.retired.clear();
@@ -2188,6 +2325,10 @@ impl DeathPresenter {
                     boss.x,
                     boss.floor_y(),
                     boss.facing < 0,
+                    BossDefeatContext {
+                        charges: &combat.charges,
+                        downed: boss_downed(boss, &combat.events, event),
+                    },
                 );
             }
         }
@@ -2205,6 +2346,7 @@ impl DeathPresenter {
                     body.ground_y,
                     body.facing < 0,
                     Some(target),
+                    None,
                 );
             }
         }
@@ -2312,6 +2454,10 @@ impl DeathPresenter {
     ///
     /// BOS-AD31: the species is the boss data's (`brute_boss` for the Juicer);
     /// the Ball's `rolling_brute` has no profile and plays the generic fallback.
+    ///
+    /// BRUTE-BLOWN: a dynamite kill of `brute_boss` plays `brute_blown` (the break-up parts of its own set; the
+    /// remnant and the floor effects are the boss art's) and records the [`BossBlown`] the boss art and the camera
+    /// read. The charge's position comes from `ctx`.
     fn begin_boss_death(
         &mut self,
         event: &CombatEvent,
@@ -2319,10 +2465,43 @@ impl DeathPresenter {
         x: f32,
         ground_y: f32,
         flip: bool,
+        ctx: BossDefeatContext<'_>,
     ) {
-        if matches!(event, CombatEvent::EnemyDefeated { target, .. } if *target == crate::boss::BOSS_ENEMY_ID)
-            && let Some(id) = self.begin_species_death(event, species, x, ground_y, flip, None)
+        let CombatEvent::EnemyDefeated {
+            tick,
+            target,
+            cause,
+            ..
+        } = *event
+        else {
+            return;
+        };
+        if target != crate::boss::BOSS_ENEMY_ID {
+            return;
+        }
+        let charge_x = match cause {
+            DefeatCause::Explosion { charge, .. } => ctx.charges.get(charge as usize).map(|c| c.x),
+            _ => None,
+        };
+        let blast = BossBlast {
+            charge_x,
+            downed: ctx.downed,
+        };
+        if let Some(id) =
+            self.begin_species_death(event, species, x, ground_y, flip, None, Some(blast))
         {
+            if id == BRUTE_BLOWN_FINISH
+                && species == BRUTE_SPECIES
+                && (self.preset == GorePreset::Off || self.sets.brute.is_some())
+            {
+                self.boss_blown = Some(BossBlown {
+                    tick,
+                    away: blown_away(x, charge_x, if flip { -1 } else { 1 }),
+                    charge_x,
+                    downed: ctx.downed,
+                    preset: self.preset,
+                });
+            }
             self.boss_finish = Some(id);
         }
     }
@@ -2335,6 +2514,7 @@ impl DeathPresenter {
     /// TROG-FX-01: a troglodyte's death plays its own set (`trog_variant`), and a point blank
     /// blast that replaces its body at gore presets 2 to 4 hides the sprite of the slot enemy
     /// `slot` (`hides`), like an exploded goblin.
+    #[allow(clippy::too_many_arguments)]
     fn begin_species_death(
         &mut self,
         event: &CombatEvent,
@@ -2343,6 +2523,7 @@ impl DeathPresenter {
         ground_y: f32,
         flip: bool,
         slot: Option<u32>,
+        blast: Option<BossBlast>,
     ) -> Option<String> {
         let CombatEvent::EnemyDefeated {
             tick,
@@ -2357,14 +2538,33 @@ impl DeathPresenter {
         let selection = self.profiles.select(species, cause, force);
         let finish_id = selection.finish.to_owned();
         let mut finish = Finish::from_id(&finish_id);
-        let variant = trog_variant(species).filter(|v| self.sets.of(*v).is_some());
+        let mut variant = trog_variant(species).filter(|v| self.sets.of(*v).is_some());
         if variant.is_some()
             && let Some(lab) = self.lab_trog
         {
             finish = lab;
         }
-        self.note_finish(tick, target, finish);
-        let start = self.spawn_synthetic_in(finish, variant, x, ground_y, flip, tick);
+        // BRUTE-BLOWN: the boss' dynamite finish breaks the body up with the boss' own set (presets 2 to 4); at
+        // preset 1 (no break-up), or without that set, the boss plays the `brute_ko_timber` staging as before.
+        let mut impact = None;
+        let blown = species == BRUTE_SPECIES && finish_id == BRUTE_BLOWN_FINISH;
+        if blown {
+            if self.preset == GorePreset::Off || self.sets.brute.is_none() {
+                finish = Finish::from_id(BRUTE_KO_TIMBER_FINISH);
+            } else {
+                variant = Some(BRUTE_VARIANT);
+                let blast = blast.unwrap_or(BossBlast {
+                    charge_x: None,
+                    downed: false,
+                });
+                impact = Some(blown_blast_point(x, ground_y, blast.charge_x, blast.downed));
+            }
+        }
+        // The boss' finish has no notice headline (it never had one), the others keep theirs.
+        if !blown {
+            self.note_finish(tick, target, finish);
+        }
+        let start = self.spawn_synthetic_in(finish, variant, x, ground_y, flip, tick, impact);
         if let (Some(slot), Some(start), Finish::Exploded) = (slot, start, finish)
             && variant.is_some()
             && self.preset >= GorePreset::Reduced
@@ -2397,6 +2597,13 @@ impl DeathPresenter {
     /// The finish id chosen for the boss' defeat, if it fell.
     pub fn boss_finish(&self) -> Option<&str> {
         self.boss_finish.as_deref()
+    }
+
+    /// BRUTE-BLOWN: the boss' dynamite break-up, if it played in this attempt: the tick of the defeat (X) and
+    /// where the charge was. The boss art draws the remnant, the rack shudder and the floor effects from it
+    /// and the camera takes its kicks from it. Presentation only: nothing reads it back.
+    pub fn boss_blown(&self) -> Option<BossBlown> {
+        self.boss_blown
     }
 
     fn begin_death(
@@ -2558,12 +2765,13 @@ impl DeathPresenter {
         flip: bool,
         salt: u64,
     ) {
-        self.spawn_synthetic_in(finish, None, x, ground_y, flip, salt);
+        self.spawn_synthetic_in(finish, None, x, ground_y, flip, salt, None);
     }
 
     /// [`Self::spawn_synthetic`] in death set `variant` (a troglodyte's; `None`: the goblin
     /// variant the salt picks). Returns the presenter tick the death starts on, `None` when the
     /// pool refused it.
+    #[allow(clippy::too_many_arguments)]
     fn spawn_synthetic_in(
         &mut self,
         finish: Finish,
@@ -2572,6 +2780,7 @@ impl DeathPresenter {
         ground_y: f32,
         flip: bool,
         salt: u64,
+        impact: Option<(f32, f32)>,
     ) -> Option<u64> {
         let away = if flip { 1.0 } else { -1.0 };
         let mut death = Death::new(
@@ -2593,7 +2802,7 @@ impl DeathPresenter {
             death.drop_cap = table.drop_splat_cap;
             death.stain_cap = table.part_stain_cap;
             death.pool_scale = table.pool_scale;
-            death.impact = Some((x, ground_y + BLAST_CENTRE_DY));
+            death.impact = Some(impact.unwrap_or((x, ground_y + BLAST_CENTRE_DY)));
         }
         let start = death.start;
         self.start_death(death).then_some(start)
@@ -3608,7 +3817,12 @@ impl DeathPresenter {
                         .part_index(id)
                         .is_some_and(|i| art.parts[i].class == PartClass::Clean);
                     let n = match self.gore_budget {
-                        Some(b) if self.preset == GorePreset::Full && !clean => {
+                        // The boss' counts are its table's (spec section 7), not the cf02 budget's.
+                        Some(b)
+                            if self.preset == GorePreset::Full
+                                && !clean
+                                && d.variant != BRUTE_VARIANT =>
+                        {
                             scale_count(n, b.gib_quarters(self.preset, d.force))
                         }
                         _ => n,
@@ -3617,9 +3831,15 @@ impl DeathPresenter {
                     let gib_class = art
                         .part_index(id)
                         .map_or(SpinClass::Fast, |i| art.parts[i].spin);
+                    // The boss' gibs leave faster (180 to 340 px/s, spec section 6).
+                    let (speed_lo, speed_hi) = if d.variant == BRUTE_VARIANT {
+                        (180.0, 340.0)
+                    } else {
+                        (140.0, 260.0)
+                    };
                     for _ in 0..n {
                         let (sin, cos) = d.rng.range(20.0, 160.0).to_radians().sin_cos();
-                        let speed = d.rng.range(140.0, 260.0);
+                        let speed = d.rng.range(speed_lo, speed_hi);
                         let spin = Self::class_spin(&mut d.rng, gib_class);
                         self.launch(
                             d,
@@ -3652,9 +3872,15 @@ impl DeathPresenter {
                         false,
                     );
                 }
+                // The boss' drops leave at 15 to 165 degrees and 140 to 300 px/s (spec section 6).
+                let (elev_lo, elev_hi, drop_lo, drop_hi) = if d.variant == BRUTE_VARIANT {
+                    (15.0, 165.0, 140.0, 300.0)
+                } else {
+                    (10.0, 170.0, 120.0, 280.0)
+                };
                 for _ in 0..table.drops {
-                    let elevation = d.rng.range(10.0, 170.0);
-                    let speed = d.rng.range(120.0, 280.0);
+                    let elevation = d.rng.range(elev_lo, elev_hi);
+                    let speed = d.rng.range(drop_lo, drop_hi);
                     self.drop_blood(d, torso, 1.0, elevation, speed);
                 }
                 // LLAMA-02 section 8: the gland bursts; its lava leaves the
@@ -3676,6 +3902,9 @@ impl DeathPresenter {
                     );
                 }
             }
+            // The boss' finish has no floor splat of its own and no wall spatter (BBLOWN-Q5): its pieces stain
+            // where they land, and the pool is the boss art's.
+            1 | 2 if d.variant == BRUTE_VARIANT => {}
             1 => {
                 self.spawn_floor_decal(d.variant, "decal_splat_m", ix, d.ground_y, false);
             }
@@ -8359,7 +8588,7 @@ mod tests {
         ticks: u64,
     ) {
         let event = defeat(40, TROG_SLOT, cause, force);
-        p.begin_species_death(&event, species, 300.0, 100.0, false, Some(TROG_SLOT));
+        p.begin_species_death(&event, species, 300.0, 100.0, false, Some(TROG_SLOT), None);
         for _ in 0..ticks {
             p.step(&[], obs(&[]));
         }
@@ -8513,7 +8742,15 @@ mod tests {
     fn trog_without_the_death_art_a_troglodyte_defeat_draws_nothing() {
         let mut p = cf02_presenter(GorePreset::Full);
         let event = defeat(40, TROG_SLOT, BLAST_PB, ForceTier::Catastrophic);
-        p.begin_species_death(&event, "trog_basher", 300.0, 100.0, false, Some(TROG_SLOT));
+        p.begin_species_death(
+            &event,
+            "trog_basher",
+            300.0,
+            100.0,
+            false,
+            Some(TROG_SLOT),
+            None,
+        );
         for _ in 0..30 {
             p.step(&[], obs(&[]));
         }
@@ -8843,5 +9080,258 @@ mod tests {
         for id in ["goblin_dissolved", "llama_dissolved"] {
             assert_eq!(Finish::from_id(id), Finish::Dissolved);
         }
+    }
+
+    // ========================================================= BRUTE-BLOWN ====
+
+    fn brute_presenter(preset: GorePreset) -> DeathPresenter {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        cf02_presenter(preset)
+            .with_trogs(trog_arts())
+            .unwrap()
+            .with_brute(Arc::new(DeathArt::load_brute(root).unwrap()))
+            .unwrap()
+    }
+
+    /// The boss defeated by the charge at x 310 (the boss stands at x 300 on the floor line 100, facing right),
+    /// then run for `ticks` presenter ticks.
+    fn blow_up_boss(p: &mut DeathPresenter, cause: DefeatCause, force: ForceTier, ticks: u64) {
+        let charges = [BlastCharge::new(310.0, 100.0, 0, None)];
+        let event = defeat(40, crate::boss::BOSS_ENEMY_ID, cause, force);
+        p.begin_boss_death(
+            &event,
+            BRUTE_SPECIES,
+            300.0,
+            100.0,
+            false,
+            BossDefeatContext {
+                charges: &charges,
+                downed: false,
+            },
+        );
+        for _ in 0..ticks {
+            p.step(&[], obs(&[]));
+        }
+    }
+
+    /// The variant of every launched piece, as `(variant, part id)`.
+    fn piece_ids(p: &DeathPresenter) -> Vec<(usize, String)> {
+        p.parts()
+            .map(|(_, part)| {
+                (
+                    part.variant,
+                    p.art_of(part.variant).parts[part.meta].id.clone(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn brute_the_blast_finish_maps_to_the_boss_set_and_a_melee_kill_does_not() {
+        assert_eq!(Finish::from_id("brute_blown"), Finish::Exploded);
+        assert_eq!(Finish::from_id("brute_ko_timber"), Finish::Knockback);
+        assert_eq!(Finish::from_id("brute_crushed"), Finish::Crushed);
+        let p = brute_presenter(GorePreset::Full);
+        assert!(p.has_brute());
+        // AT1: a dynamite kill (heavy, as the sim logs it) selects the row; melee at every force and the
+        // rack keep their finishes.
+        let pick = |cause, force| p.profiles.select(BRUTE_SPECIES, cause, force).finish;
+        assert_eq!(pick(BLAST_RING, ForceTier::Heavy), "brute_blown");
+        assert_eq!(pick(BLAST_PB, ForceTier::Catastrophic), "brute_blown");
+        for force in [ForceTier::Routine, ForceTier::Heavy] {
+            assert_eq!(pick(DefeatCause::Melee, force), "brute_ko_timber");
+        }
+        // A melee kill of the boss plays the knockout and sets no break-up record.
+        let mut q = brute_presenter(GorePreset::Full);
+        blow_up_boss(&mut q, DefeatCause::Melee, ForceTier::Heavy, 30);
+        assert_eq!(q.boss_finish(), Some("brute_ko_timber"));
+        assert_eq!(q.boss_blown(), None);
+        assert!(piece_ids(&q).iter().all(|(v, _)| *v != BRUTE_VARIANT));
+    }
+
+    #[test]
+    fn brute_the_break_up_uses_the_bosses_own_set_and_table_at_every_preset() {
+        // (preset, parts, gib kinds, drops) per spec section 7; the parts keep to the cell cap (AD8).
+        let rows: [(GorePreset, &[&str], usize, usize); 3] = [
+            (GorePreset::Reduced, &["head", "hump", "fist_near"], 2, 3),
+            (
+                GorePreset::Medium,
+                &["head", "hump", "fist_near", "fist_far"],
+                8,
+                6,
+            ),
+            (
+                GorePreset::Full,
+                &["head", "hump", "gut", "arm_near", "fist_near", "fist_far"],
+                13,
+                12,
+            ),
+        ];
+        for (preset, parts, gibs, drops) in rows {
+            let mut p = brute_presenter(preset);
+            blow_up_boss(&mut p, BLAST_RING, ForceTier::Heavy, 2);
+            let ids = piece_ids(&p);
+            assert!(
+                ids.iter().all(|(v, _)| *v == BRUTE_VARIANT),
+                "{preset:?}: every piece is the boss'"
+            );
+            let count = |what: &dyn Fn(&str) -> bool| ids.iter().filter(|(_, id)| what(id)).count();
+            assert_eq!(
+                count(&|id| parts.contains(&id)),
+                parts.len(),
+                "{preset:?} parts"
+            );
+            assert_eq!(count(&|id| id.starts_with("gib_")), gibs, "{preset:?} gibs");
+            assert_eq!(count(&|id| id == "drop_blood"), drops, "{preset:?} drops");
+            // The goblin table's rags and the llama's lava never appear.
+            assert_eq!(count(&|id| id.contains("rag") || id.contains("molten")), 0);
+            let blown = p.boss_blown().expect("the break-up is recorded");
+            assert_eq!((blown.tick, blown.preset, blown.away), (40, preset, -1));
+        }
+        // The part cells of the boss' set are 64 x 64 (the goblin cap of 28 x 28 stays the goblin's).
+        let p = brute_presenter(GorePreset::Full);
+        let art = p.art_of(BRUTE_VARIANT);
+        assert_eq!(art.part_cell, (64, 64));
+        let sheet = &p.sheets_of(BRUTE_VARIANT).parts;
+        for meta in &art.parts {
+            let b = sheet.bbox[meta.frame].expect("every part has pixels");
+            assert!(b.width() <= 64 && b.height() <= 64, "{}", meta.id);
+        }
+    }
+
+    #[test]
+    fn brute_preset_one_plays_the_timber_staging_with_no_piece_and_no_gore() {
+        // AT7: preset 1 spawns no part, gib or drop; the boss falls as the `brute_ko_timber` finish always did.
+        let mut p = brute_presenter(GorePreset::Off);
+        blow_up_boss(&mut p, BLAST_RING, ForceTier::Heavy, 60);
+        assert_eq!(p.live_parts(), 0);
+        assert_eq!(p.deaths[0].finish, Finish::Knockback);
+        assert_ne!(p.deaths[0].variant, BRUTE_VARIANT);
+        let blown = p
+            .boss_blown()
+            .expect("the kicks and the shudder still play");
+        assert!(!blown.breaks_up());
+        // The preset 1 sheets of the boss' set carry no gore pixel at all.
+        let sheets = p.sheets_of(BRUTE_VARIANT);
+        let gore = gore_pixels(&sheets.parts);
+        assert_eq!(gore, 0, "no R, B or P pixel at preset 1");
+    }
+
+    /// Pixels of the gore keys (`R` #b8322e, `B` #6e1a22, `P` #e2434b) in a composed sheet.
+    fn gore_pixels(sheet: &crate::gore::Sheet) -> usize {
+        sheet
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[3] > 0)
+            .filter(|p| {
+                matches!(
+                    [p[0], p[1], p[2]],
+                    [0xb8, 0x32, 0x2e] | [0x6e, 0x1a, 0x22] | [0xe2, 0x43, 0x4b]
+                )
+            })
+            .count()
+    }
+
+    fn colour_pixels(sheet: &crate::gore::Sheet, rgb: [u8; 3]) -> usize {
+        sheet
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[3] > 0 && [p[0], p[1], p[2]] == rgb)
+            .count()
+    }
+
+    #[test]
+    fn brute_preset_two_mutes_the_gore_and_preset_four_shows_it() {
+        // AT7: preset 2 draws no `R` and no `P` (the red and the wet highlight become the dark blood).
+        let reduced = brute_presenter(GorePreset::Reduced);
+        let sheets = reduced.sheets_of(BRUTE_VARIANT);
+        for sheet in [&sheets.parts, &sheets.poses] {
+            assert_eq!(colour_pixels(sheet, [0xb8, 0x32, 0x2e]), 0, "R");
+            assert_eq!(colour_pixels(sheet, [0xe2, 0x43, 0x4b]), 0, "P");
+        }
+        assert!(
+            colour_pixels(&sheets.parts, [0x6e, 0x1a, 0x22]) > 0,
+            "B stays"
+        );
+        let full = brute_presenter(GorePreset::Full);
+        let sheets = full.sheets_of(BRUTE_VARIANT);
+        assert!(colour_pixels(&sheets.parts, [0xb8, 0x32, 0x2e]) > 0, "R");
+        assert!(colour_pixels(&sheets.parts, [0xe2, 0x43, 0x4b]) > 0, "P");
+    }
+
+    #[test]
+    fn brute_the_launch_rule_throws_the_pieces_away_from_the_blast_point() {
+        // The blast point is the charge's offset clamped to 24 px, 70 px up. The charge at x 310 is on the right of
+        // the boss at 300, so the break-up leaves to the left (away -1); a charge on the left throws it right.
+        let mut p = brute_presenter(GorePreset::Full);
+        blow_up_boss(&mut p, BLAST_RING, ForceTier::Heavy, 4);
+        let gut = p
+            .parts()
+            .find(|(_, part)| p.art_of(part.variant).parts[part.meta].id == "gut")
+            .map(|(_, part)| part.clone())
+            .expect("the gut flies");
+        assert!(gut.vx < 0.0, "away from a charge on the right: {}", gut.vx);
+        let heavy_speed = |id: &str| {
+            p.parts()
+                .find(|(_, part)| p.art_of(part.variant).parts[part.meta].id == id)
+                .map(|(_, part)| part.vx.hypot(part.vy))
+        };
+        // A heavy piece is slower than 300 * 0.7 plus its upward bias, whatever the draw.
+        assert!(heavy_speed("hump").is_some_and(|v| v < 400.0));
+        // The same defeat twice gives the same pieces (the seed is the attempt, tick and target).
+        let run = || {
+            let mut p = brute_presenter(GorePreset::Full);
+            blow_up_boss(&mut p, BLAST_RING, ForceTier::Heavy, 60);
+            (
+                p.digest(),
+                p.parts()
+                    .map(|(_, part)| (part.meta, part.x.to_bits(), part.y.to_bits()))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        assert_eq!(run(), run());
+    }
+
+    #[test]
+    fn brute_the_boss_finish_has_no_wall_spatter_no_rag_and_no_notice() {
+        let mut p = brute_presenter(GorePreset::Full);
+        blow_up_boss(&mut p, BLAST_RING, ForceTier::Heavy, 40);
+        // No wall spatter of the goblin script (BBLOWN-Q5 stays closed) and no finish-notice headline for the boss.
+        assert_eq!(p.stats().wall_decals_spawned, 0);
+        assert!(p.finish_notices().is_empty());
+    }
+
+    #[test]
+    fn brute_without_the_boss_art_the_blast_plays_the_timber_staging_as_before() {
+        let mut p = cf02_presenter(GorePreset::Full)
+            .with_trogs(trog_arts())
+            .unwrap();
+        assert!(!p.has_brute());
+        blow_up_boss(&mut p, BLAST_RING, ForceTier::Heavy, 30);
+        assert_eq!(p.deaths[0].finish, Finish::Knockback);
+        assert_eq!(p.boss_blown(), None);
+        assert!(piece_ids(&p).iter().all(|(v, _)| *v != BRUTE_VARIANT));
+    }
+
+    #[test]
+    fn brute_a_lethal_blast_lowers_the_blast_point_when_the_boss_was_down() {
+        use crate::boss_art::{BLOWN_BLAST_HEIGHT_PX, BLOWN_LOW_DROP_PX, blown_blast_point};
+        assert_eq!(
+            blown_blast_point(300.0, 100.0, Some(310.0), false),
+            (310.0, 100.0 + BLOWN_BLAST_HEIGHT_PX)
+        );
+        assert_eq!(
+            blown_blast_point(300.0, 100.0, Some(380.0), false).0,
+            324.0,
+            "the offset clamps to 24 px"
+        );
+        assert_eq!(
+            blown_blast_point(300.0, 100.0, None, true),
+            (300.0, 100.0 + BLOWN_BLAST_HEIGHT_PX - BLOWN_LOW_DROP_PX)
+        );
     }
 }

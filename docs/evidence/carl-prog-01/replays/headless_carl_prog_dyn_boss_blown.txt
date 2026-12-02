@@ -1,0 +1,15 @@
+COMBAT_EVENT tick=4 kind=special_started hero=0 capability=special_thrown_charge
+COMBAT_EVENT tick=9 kind=boss_engaged
+COMBAT_EVENT tick=9 kind=rack_armed rack=0
+COMBAT_EVENT tick=10 kind=boss_phase phase=2
+COMBAT_EVENT tick=45 kind=charge_thrown charge=0 x=396 y=138
+COMBAT_EVENT tick=71 kind=boss_phase phase=3
+COMBAT_EVENT tick=83 kind=charge_landed charge=0 x=491 y=92
+COMBAT_EVENT tick=156 kind=boss_tell move=pound target=carl
+COMBAT_EVENT tick=192 kind=boss_strike move=pound
+COMBAT_EVENT tick=195 kind=hero_hurt source=16981 health_left=2
+COMBAT_EVENT tick=195 kind=blast charge=0
+COMBAT_EVENT tick=195 kind=boss_hurt source=0 damage=4 hp_left=0
+COMBAT_EVENT tick=195 kind=enemy_defeated target=16981 cause=explosion charge=0 credit_player=0 instigator=0
+COMBAT_STATE fixture=carl_prog_dyn_boss_blown seed=0xca10018 tick=360 elapsed=360 hero_hp=2 deaths=0 enemies= hash=97880f43b16bc521 boss=0/36/defeated/p3 boss_x=451.20
+PARTY_STATE fixture=carl_prog_dyn_boss_blown mode=solo controlled=Carl carl_hp=2 donut_hp=4 deaths=0 hash=19278e4dc6b28fb7

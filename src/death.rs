@@ -1399,7 +1399,13 @@ mod tests {
                 .filter(|s| s.recipes.iter().any(|r| r.kind == kind))
                 .map(|s| s.id.as_str())
                 .collect();
-            assert_eq!(with, ["goblin", "llama"]);
+            // BRUTE-BLOWN: the boss has a blast row (`brute_blown`) and still no shear row.
+            let expected: &[&str] = if kind == RecipeKind::Exploded {
+                &["goblin", "llama", "brute_boss"]
+            } else {
+                &["goblin", "llama"]
+            };
+            assert_eq!(with, expected);
             for species in with {
                 let s = profiles.select(species, cause, ForceTier::Catastrophic);
                 assert_eq!(s.kind, kind, "{species}");
@@ -1427,11 +1433,58 @@ mod tests {
             (crushed.finish, crushed.kind),
             ("brute_crushed", RecipeKind::Crushed)
         );
-        // A later explosive finish has no recipe yet: it falls back to the
-        // timber knockout (design section 5).
-        let blown = pick(MELEE, ForceTier::Catastrophic);
-        assert_eq!(blown.finish, "brute_ko_timber");
+        // Melee never blows the body apart, whatever the force.
+        let melee_hard = pick(MELEE, ForceTier::Catastrophic);
+        assert_eq!(melee_hard.finish, "brute_ko_timber");
         assert_eq!(CauseClass::ladder(rack), [CauseClass::Crush]);
+    }
+
+    /// BBLOWN-AD1: a dynamite kill of the boss is always heavy (the sim logs `explosion(false)`, CP-Q25),
+    /// so the blast recipe is `exploded`/`brute_blown` at `heavy`; a point blank blast (catastrophic) and
+    /// an environmental blast (heavy) pick it too. Melee, the block and the rack keep their rows, and a
+    /// blast below heavy (never produced by the sim) falls down the ladder to the blunt row.
+    #[test]
+    fn the_brute_boss_blast_plays_brute_blown_and_everything_else_is_unchanged() {
+        use crate::env_hazard::HazardClass as H;
+        for profiles in [
+            DeathProfiles::builtin(),
+            DeathProfiles::cf02(),
+            DeathProfiles::with_trogs(true),
+        ] {
+            let pick = |cause, force| profiles.select("brute_boss", cause, force);
+            for force in [ForceTier::Heavy, ForceTier::Catastrophic] {
+                for cause in [BLAST_PB, BLAST_RING] {
+                    let s = pick(cause, force);
+                    assert_eq!(
+                        (s.finish, s.kind, s.degraded, s.fallback),
+                        ("brute_blown", RecipeKind::Exploded, false, false),
+                        "{cause:?} {force:?}"
+                    );
+                }
+            }
+            let s = pick(env(H::Blast), ForceTier::Heavy);
+            assert_eq!((s.finish, s.kind), ("brute_blown", RecipeKind::Exploded));
+            // Below heavy the blast row does not match: the ladder falls to the blunt row.
+            let s = pick(BLAST_RING, ForceTier::Routine);
+            assert_eq!(s.finish, "brute_ko_timber");
+            assert_eq!(s.kind, RecipeKind::KnockbackDown);
+            assert!(s.degraded && !s.fallback);
+            // The other rows are the same as before.
+            assert_eq!(pick(MELEE, ForceTier::Heavy).finish, "brute_ko_timber");
+            assert_eq!(pick(BLOCK, ForceTier::Heavy).finish, "brute_ko_timber");
+            assert_eq!(
+                pick(
+                    DefeatCause::DropHazard { player: 0, rack: 0 },
+                    ForceTier::Catastrophic
+                )
+                .finish,
+                "brute_crushed"
+            );
+            assert_eq!(
+                profiles.species("brute_boss").unwrap().fallback_finish,
+                "brute_ko_timber"
+            );
+        }
     }
 
     // ------------------------------------------------ CF02-D overlay (Q21) ----

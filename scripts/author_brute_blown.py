@@ -708,8 +708,8 @@ def base_manifest(kind: str, grid: dict) -> dict:
                        "scripts/author_brute_blown.py from the committed JUICE-01 idle frame 0 and the JUICE-01 rig "
                        "rules (parts are unchanged cuts of frame 0; the remnant is the rig's lower body); no image-model "
                        "output, no tracing, no resampling"),
-            "generator": ("Cut rules, remnant keys, gibs and spec: Claude Opus. Execution pending (Claude Sonnet). "
-                          "Independent review pending (Claude Opus)"),
+            "generator": ("Cut rules, remnant keys, gibs and spec: Claude Opus. Presenter wiring, validators, tests and "
+                          "evidence: Claude Sonnet. Independent review pending (Claude Opus)"),
             "generated_art": True,
             "input_reference_ids": ["assets/source/characters/troglodyte/juicer/juice_01.grid.json"],
         },
@@ -723,7 +723,7 @@ def pose_manifest(frames: list[dict]) -> dict:
     m["death_poses"] = {
         "spec": SPEC, "variant": "BRUTE", "finish": "brute_blown", "tick_hz": TICK_HZ, "hold_preview_ms": 100,
         "facing": "right", "mirror": "x' = W - x around the pivot column", "layers": grid["layers"],
-        "status": "design and pixels; execution pending (presenter wiring, validators, tests, stills)",
+        "status": "wired into the presenter, the boss art and the camera; independent review pending",
         "floor_impact_frame": len(frames) - 1,
         "frames": [{"index": i, "tag": "blown", "name": f["name"], "ticks": f["ticks"],
                     "duration_ms": duration_ms(f["ticks"]), "author": "key",
@@ -761,7 +761,7 @@ def parts_manifest() -> dict:
     m["death_parts"] = {
         "spec": SPEC, "variant": "BRUTE", "finish": "brute_blown", "cell": [CELL, CELL],
         "pivot": [CELL // 2, CELL // 2], "layers": grid["layers"], "mirror": f"x' = {CELL} - x around the cell pivot",
-        "status": "design and pixels; execution pending (presenter wiring, validators, tests, stills)",
+        "status": "wired into the presenter, the boss art and the camera; independent review pending",
         "key_frames": [], "preset_filter": {"1": "none (brute_ko_timber staging)",
                                             "2": "head, hump, fist_near, links, drops (gore muted)",
                                             "3": "adds fist_far and the flesh and boil gibs", "4": "all"},

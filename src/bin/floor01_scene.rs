@@ -78,8 +78,8 @@ use dungeon_floorbreak::{
     corridor::{CorridorWorld, Scenario, SceneSim},
     death_present::{
         DeathPresenter, DrawLayer, FLOOR_DECAL_POOL_CAPACITY, FLOOR_DECAL_POOL_SLOTS, Finish,
-        PART_POOL_CAPACITY, PART_POOL_SLOTS, WALL_DECAL_POOL_CAPACITY, WALL_DECAL_POOL_SLOTS,
-        blast_vfx_frame, charge_draw_frame, draw_z, explosion_table,
+        PART_POOL_CAPACITY, PART_POOL_SLOTS, SLOT_Z_STEP, WALL_DECAL_POOL_CAPACITY,
+        WALL_DECAL_POOL_SLOTS, blast_vfx_frame, charge_draw_frame, draw_z, explosion_table,
     },
     demo::{self, SelectAction, SelectControl},
     donut_art, donut_fixtures,
@@ -94,8 +94,8 @@ use dungeon_floorbreak::{
     feel::{LLAMA_GLOB_MOUTH_DX, LLAMA_GLOB_MOUTH_DY, LLAMA_GLOB_SPEED},
     goblin::{AttackPhase, GoblinMode},
     gore::{
-        DEATH_VARIANTS, DeathArt, ENGINEER_VARIANT, GorePreset, LLAMA_VARIANT, Sheet,
-        TROG_FIRST_VARIANT, TROG_KINDS,
+        BRUTE_VARIANT, DEATH_VARIANTS, DeathArt, ENGINEER_VARIANT, GorePreset, LLAMA_VARIANT,
+        Sheet, TROG_FIRST_VARIANT, TROG_KINDS,
     },
     hud::{EventCursor, GlyphSet, HudConfig, HudLayout, HudPreview, HudRuntime, SpecialPhase},
     hud_adapter::{HudPlugin, HudState},
@@ -2544,6 +2544,8 @@ fn death_presenter(root: &Path, args: &Args) -> Result<DeathPresenter, String> {
         Some(finish) => death.with_lab_elemental(finish),
         None => death,
     };
+    // BRUTE-BLOWN: the Floor 1 boss' dynamite break-up (the six upper-body cuts, the gibs and the blood drop).
+    let death = death.with_brute(Arc::new(DeathArt::load_brute(root)?))?;
     let death = if args.death_lab_edge {
         death.with_lab_edge()
     } else {
@@ -3915,7 +3917,7 @@ struct BossFxSprite;
 
 /// The texture and the atlas layout of each boss sheet, by [`SheetId`].
 #[derive(Resource, Default)]
-struct BossTextures([Option<(Handle<Image>, Handle<TextureAtlasLayout>)>; 6]);
+struct BossTextures([Option<(Handle<Image>, Handle<TextureAtlasLayout>)>; boss_art::SHEET_COUNT]);
 
 /// Sprites in the boss art pool (the body, two racks with pulleys, the strut,
 /// the ledge, shadows, up to four ripples, dust, crack and finish effects).
@@ -4242,6 +4244,10 @@ struct SceneCam {
     /// R7): never to its zoom or its pan, and `presented` still clamps the
     /// view to the room.
     emphasis: i32,
+    /// BRUTE-BLOWN: the boss' dynamite flinch and floor thump as a `(dx, dy)` kick in virtual pixels (0 outside
+    /// the finish). Presentation only: the flinch joins the scene camera's kick input, the thump moves the view
+    /// down; both are clamped to the room.
+    blown_kick: (i32, i32),
 }
 
 /// The read-only threat list gameplay feeds the camera (a llama that has taken
@@ -4554,6 +4560,7 @@ fn scene_camera_of(
         slot,
         reported_rest: None,
         emphasis: 0,
+        blown_kick: (0, 0),
     }
 }
 
@@ -4593,8 +4600,8 @@ fn presentation_view(
     combat: &Combat,
     cam: &SceneCam,
 ) -> View {
-    let kick = camera_kick(state, combat) + cam.emphasis;
-    match cam.rig.as_ref() {
+    let kick = camera_kick(state, combat) + cam.emphasis + cam.blown_kick.0;
+    let view = match cam.rig.as_ref() {
         Some(rig) => rig.presented(kick),
         None => {
             let (left, top) = view_origin(state, setup, reference, kick);
@@ -4605,6 +4612,14 @@ fn presentation_view(
                 h: view_height(setup.args.deck),
             }
         }
+    };
+    // BRUTE-BLOWN: the floor thump moves the view down, kept inside the room.
+    match cam.blown_kick.1 {
+        0 => view,
+        dy => View {
+            top: (view.top + dy).clamp(0, (setup.kit.height - view.h).max(0)),
+            ..view
+        },
     }
 }
 
@@ -6475,7 +6490,9 @@ fn setup(
         };
         // Goblin A, goblin B, (with the llama art) the llama and (with the Engineer art) the
         // Engineer: one sheet each, at the presenter's variant indices.
-        let variants = if presenter.has_trogs() {
+        let variants = if presenter.has_brute() {
+            BRUTE_VARIANT + 1
+        } else if presenter.has_trogs() {
             TROG_FIRST_VARIANT + TROG_KINDS
         } else if presenter.has_engineer() {
             ENGINEER_VARIANT + 1
@@ -7016,6 +7033,12 @@ fn cine_frame(
     }
     let facing = i32::from(sim.0.world.hero.facing.signum());
     cam.emphasis = i32::from(plan.camera_emphasis_px) * if facing == 0 { 1 } else { facing };
+    // BRUTE-BLOWN: the boss' dynamite flinch and thump, from the defeat's age (a pure function of the sim tick).
+    cam.blown_kick = death
+        .0
+        .as_ref()
+        .and_then(|presenter| presenter.boss_blown())
+        .map_or((0, 0), |blown| blown.camera_kick(sim.0.world.tick));
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -8437,6 +8460,10 @@ fn sync_boss_visuals(
                 ..Gait::default()
             },
             gore_full,
+            blown: death
+                .0
+                .as_ref()
+                .and_then(|presenter| presenter.boss_blown()),
         },
     );
     let list: Vec<_> = if greybox {
@@ -9538,11 +9565,14 @@ fn sync_death_visuals(
             }
             DeathPiece::Part(slot) => match presenter.part_at(slot) {
                 Some(part) => {
-                    transform.translation = Vec3::new(
-                        part.x.round(),
-                        part.y.round(),
-                        draw_z(DrawLayer::Debris, slot, actor_z, look.wall_z),
-                    );
+                    // BRUTE-BLOWN (BBLOWN-AD9): the boss' flying pieces draw over his remnant, once settled they
+                    // draw behind it so the pile never hides the legs.
+                    let z = if part.variant == BRUTE_VARIANT && !part.is_resting() {
+                        actor_z + BOSS_Z_OFFSET + 0.005 + slot as f32 * SLOT_Z_STEP
+                    } else {
+                        draw_z(DrawLayer::Debris, slot, actor_z, look.wall_z)
+                    };
+                    transform.translation = Vec3::new(part.x.round(), part.y.round(), z);
                     transform.rotation = Quat::from_rotation_z(part.angle_deg.to_radians());
                     sprite.flip_x = part.flip;
                     use_sheet(

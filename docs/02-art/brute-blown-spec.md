@@ -1,6 +1,6 @@
 # BRUTE-BLOWN: the dynamite finish of the Floor 1 boss, design spec
 
-**Status:** design and pixels; execution pending (the profile row, the presenter wiring, the validators, the tests and the stills, section 11); independent review pending; owner art and game-feel review after that.
+**Status:** design, pixels and execution (section 11 done); independent review pending; owner art and game-feel review after that.
 
 Inputs:
 
@@ -136,23 +136,24 @@ At presets 2 and 3 the omitted body parts are not spawned; the remnant still pla
 - **Q5:** should the blast also paint a wall spatter on the nearest gym mirror bay?
 - **Q6:** the existing `floor_dust` burst is 120 px wide and hides most of the remnant for a few frames at X+38; keep it, or use a smaller dust for this finish?
 
-## 11. Execution checklist (no design decisions needed)
+## 11. Execution checklist (done)
 
-1. **Profile row:** add the section 2 recipe to `brute_boss` in `assets/data/death/species_death_profiles.json`.
-2. **`src/death.rs` tests:** update `the_brute_boss_falls_like_a_felled_tree_or_is_crushed_under_the_rack` (drop the "no recipe yet" comment; assert a blast at `heavy` selects `brute_blown`, melee still `brute_ko_timber`) and the table tests that pin the `brute_boss` rows for `BLAST_PB` and `BLAST_RING`.
-3. **`src/death_present.rs`:** `Finish::from_id("brute_blown")` maps to a new `BRUTE` variant; route it through its own tables, not the goblin or llama explosion tables. Per-variant part cap 64x64 (AD8). Preset filter and counts per section 7. Launch rule per section 6.
-4. **`src/gore.rs`:** loader constants for `assets/manifests/brute_blown_pose.json` and `assets/manifests/brute_blown_parts.json`, following the TROG pattern (`*_POSES_MANIFESTS`, `*_PARTS_MANIFESTS`, `*_FIRST_VARIANT`).
-5. **`src/boss_art.rs`:** the blast kill hides the JUICE-01 sprite (presets 2 to 4), plays the remnant, triggers `rack_shudder` on hanging racks, swaps `rack_landed_boss` to `rack_landed`, and fires `floor_dust`, `boil_spatter` and `blood_pool` at X+38 and X+44 (low mode at X).
-6. **Camera kicks:** a presentation-only kick of 6 px away from the charge over 10 ticks at X and 3 px down over 8 ticks at X+38, outside the sim.
-7. **Tests:** `tests/test_art_brute_blown.py` (`sheets --check`, palettes at most 20 and 16 keys, re-tile at most 14 pixels, manifest fields per AT4, ticks sum 38, `floor_impact_frame` 4) and Rust presenter tests for AT1, AT5 and AT7.
-8. **Manifests and checksums:** register both atlases in the export pipeline and the asset validator, and record their SHA-256 values.
-9. **Stills:** presenter stills at presets 1 to 4 at X, X+8, X+38 and X+150 at 1x and x3 in `docs/evidence/brute-blown/`, with the window and headless hashes recorded, plus `SHA256SUMS`.
+1. **Done.** Profile row: the section 2 recipe is in `brute_boss` in `assets/data/death/species_death_profiles.json`.
+2. **Done.** `src/death.rs` tests: `the_brute_boss_falls_like_a_felled_tree_or_is_crushed_under_the_rack` no longer says "no recipe yet"; `the_brute_boss_blast_plays_brute_blown_and_everything_else_is_unchanged` asserts a blast at heavy and catastrophic force (and an environmental blast) selects `brute_blown` in the builtin, cf02 and troglodyte profile sets, melee, the block and the rack keep their rows, and a blast below heavy falls to the blunt row. The existing table and overlay tests stay green.
+3. **Done.** `src/death_present.rs`: `Finish::from_id("brute_blown")` is `Exploded`, played with the new death set `BRUTE_VARIANT` and its own `BRUTE_EXPLOSION_TABLES` (section 7 counts; no rag, no floor pool, no wall spatter, no cf02 gib scaling; gibs 180 to 340 px/s, drops 15 to 165 degrees at 140 to 300 px/s). The blast point is the charge offset clamped to 24 px, 70 px up (30 px lower when the boss was down). Preset 1, or a run without the boss set, plays the `brute_ko_timber` staging exactly as before. No finish-notice headline is added for the boss. The part cap of 64 x 64 is pinned by a test (AD8).
+4. **Done.** `src/gore.rs`: `BRUTE_POSES_MANIFEST`, `BRUTE_PARTS_MANIFEST`, `BRUTE_VARIANT` (after the troglodytes) and `DeathArt::load_brute`; `DeathPresenter::with_brute`.
+5. **Done, in `src/boss_art.rs`** (the boss art is where the body is drawn): the new sheet `SheetId::Blown` (the remnant atlas, read with its ticks and `stump` anchors from the pose manifest) replaces the body at presets 2 to 4, `rack_shudder` plays on hanging racks for 12 ticks at every preset, and `floor_dust`, `boil_spatter` and `blood_pool` start at X+38, X+38 and X+44 (preset 4), X+38 and X+44 (preset 3, no spatter), X+38 (preset 2, dust only); the low mode (a crash stun or a crushing rack landing in the event log) starts the remnant on the floor and the effects at X. The pool and the spatter are placed at the `stump` anchor. A landed rack already shows the plain `rack_landed` frame for a blast kill, because the boss is not pinned by the rack.
+6. **Done.** Camera kicks: `BossBlown::camera_kick` (6 px away from the charge over 10 ticks at X, 3 px down over 8 ticks at X+38), applied in `presentation_view` of `floor01_scene`, outside the simulation; the downward kick moves the view down and is clamped to the room. Both kicks play at every preset (BBLOWN-AD2). BBLOWN-Q2 stays as adopted: always on, no comfort toggle yet.
+7. **Done.** Tests: `tests/test_art_brute_blown.py` and the Rust tests (`death.rs`, `death_present.rs` `brute_*`, `boss_art.rs`) for AT1, AT2, AT4, AT6 and AT7. AT5: the window hash equals the headless hash in the evidence lines.
+8. **Done.** Manifests and checksums: both manifests are exported by the manifest-driven `scripts/export_assets.sh` and checked by `scripts/validate_assets.py`; the evidence checksums are in `docs/evidence/brute-blown/SHA256SUMS` and `docs/evidence/brute-blown/design/SHA256SUMS`.
+9. **Done, reduced scope** (adopted default): window stills at preset 4 at X+1, X+8, X+38 and X+150 and at preset 1 at X+38, 1x only, from the new deterministic fixture `carl_prog_dyn_boss_blown` (the `carl_prog_dyn_boss` throw on a boss with 4 HP left), with the window and headless hashes and a byte-identical double capture, in `docs/evidence/brute-blown/`. Presets 2 and 3 stills and the x3 renders are not produced; those presets are covered by the presenter tests.
 
 ## 12. Files
 
 - `scripts/author_brute_blown.py`: the generator (`sheets [--check]`, `evidence`).
 - `assets/source/enemies/brute_boss_f01/brute_blown_parts.{grid.json,ase,pixelart.json}` and `brute_blown_pose.{grid.json,ase,pixelart.json}`.
 - `assets/manifests/brute_blown_parts.json`, `assets/manifests/brute_blown_pose.json`.
+- `tests/test_art_brute_blown.py`, `docs/evidence/brute-blown/` (the presenter stills, `capture_lines.txt`, `SHA256SUMS`) and the fixture `carl_prog_dyn_boss_blown`.
 - `docs/evidence/brute-blown/design/`: the x4 contact sheet of the parts and the remnant, the x2 timing strip, [README](../evidence/brute-blown/design/README.md) and `SHA256SUMS`.
 
 ## 13. Horizon fit

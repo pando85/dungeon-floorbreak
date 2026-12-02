@@ -1,6 +1,6 @@
 //! The boss' art binding (HUD-DEBT-03, art integration). Bevy-free.
 //!
-//! The encounter draws from six exported atlases, each a single row of equal
+//! The encounter draws from seven exported atlases, each a single row of equal
 //! cells (the layout `scripts/export_assets.sh` produces):
 //!
 //! | [`SheetId`] | Manifest | Content |
@@ -11,6 +11,7 @@
 //! | `Rack` | `boss-f01-rack` | the plate stack (hang, shudder, fall, landed, landed on the boss) and the ceiling pulley |
 //! | `Strut` | `boss-f01-strut` | the rotten strut in three damage states |
 //! | `Ledge` | `boss-f01-ledge` | the release plate (raised, pressed) |
+//! | `Blown` | `brute_blown_pose` | BRUTE-BLOWN: the standing remnant of the dynamite finish (legs, rag), five frames |
 //!
 //! The binding table is section 8 of `docs/02-art/floor-01-boss-design.md`.
 //! [`pose_of`] maps the simulation's [`BossMode`] to a tag and a time inside
@@ -33,6 +34,7 @@ use serde::Deserialize;
 
 use crate::boss::{Boss, BossMode, RackState};
 use crate::combat::CombatEvent;
+use crate::gore::GorePreset;
 
 /// Frame size and pivot of the placeholder (and of JUICE-01): 160 x 136 with
 /// the feet pivot at (72, 135).
@@ -59,6 +61,136 @@ pub const CRACK_HEIGHT_PX: f32 = 40.0;
 /// Height of the boil spatter's origin above the floor contact row.
 pub const SPATTER_HEIGHT_PX: f32 = 19.0;
 
+/// The number of boss atlases ([`SheetId::ALL`]).
+pub const SHEET_COUNT: usize = 7;
+
+// -------------------------------------------------------- BRUTE-BLOWN ----
+
+/// BRUTE-BLOWN (spec section 6): ticks the legs stand before they meet the floor (`blown_stand` 6, `blown_sag` 18,
+/// `blown_buckle` 8, `blown_fall` 6), where the floor dust, the downward kick and the boil spatter start.
+pub const BLOWN_FLOOR_IMPACT_TICKS: u64 = 38;
+/// Ticks after the floor impact at which the blood pool appears (the 6 tick lag of the `down` finish: X+44).
+pub const BLOWN_POOL_LAG_TICKS: i64 = 6;
+/// The flinch at the blast (BBLOWN-AD5): the camera moves this many px away from the charge and returns over
+/// [`BLOWN_FLINCH_TICKS`] ticks.
+pub const BLOWN_FLINCH_PX: i32 = 6;
+pub const BLOWN_FLINCH_TICKS: u64 = 10;
+/// The thump of the floor impact: this many px downward, returning over [`BLOWN_THUMP_TICKS`] ticks.
+pub const BLOWN_THUMP_PX: i32 = 3;
+pub const BLOWN_THUMP_TICKS: u64 = 8;
+/// Ticks the hanging racks shudder at the blast (BBLOWN-AD6), the same `rack_shudder` overlay the pound uses.
+pub const BLOWN_RACK_SHUDDER_TICKS: u64 = 12;
+/// The blast point of the launch rule: the boss pivot plus the charge's x offset clamped to this many px, this many
+/// px up (the low mode lowers it by [`BLOWN_LOW_DROP_PX`]).
+pub const BLOWN_BLAST_DX_CLAMP: f32 = 24.0;
+pub const BLOWN_BLAST_HEIGHT_PX: f32 = 70.0;
+pub const BLOWN_LOW_DROP_PX: f32 = 30.0;
+
+/// BRUTE-BLOWN: the boss' dynamite finish as the presentation knows it, recorded by the death presenter at the
+/// defeat. Everything the finish draws outside the pieces (the remnant, the rack shudder, the floor effects and the
+/// camera kicks) reads it with the event age; nothing here reaches the simulation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BossBlown {
+    /// The tick of the defeat event (X).
+    pub tick: u64,
+    /// The direction away from the charge, +1 or -1 (the kick direction and the launch side).
+    pub away: i8,
+    /// Where the charge was (world x), if it is known.
+    pub charge_x: Option<f32>,
+    /// The boss was already down (a crash stun or pinned under a rack) when the blast killed him: the remnant starts
+    /// on the floor and the floor effects start at X (spec section 7, low mode).
+    pub downed: bool,
+    /// The gore preset the finish plays at.
+    pub preset: GorePreset,
+}
+
+impl BossBlown {
+    /// Whether the break-up is drawn (presets 2 to 4): the remnant replaces the body. Preset 1 keeps the
+    /// `down` staging and only the burst, the rack shudder and both camera kicks are added (BBLOWN-AD2).
+    pub fn breaks_up(&self) -> bool {
+        self.preset >= GorePreset::Reduced
+    }
+
+    /// Ticks into the defeat at which the legs meet the floor (0 in the low mode).
+    pub fn impact_ticks(&self) -> u64 {
+        if self.downed {
+            0
+        } else {
+            BLOWN_FLOOR_IMPACT_TICKS
+        }
+    }
+
+    /// The camera kick `now` as `(dx, dy)` in virtual px: the flinch away from the charge (6 px over 10 ticks) and
+    /// the thump of the floor impact (3 px down over 8 ticks), each fading linearly. `(0, 0)` before the blast and
+    /// after both.
+    pub fn camera_kick(&self, now: u64) -> (i32, i32) {
+        let Some(age) = now.checked_sub(self.tick) else {
+            return (0, 0);
+        };
+        let fade = |px: i32, over: u64, t: u64| -> i32 {
+            if t >= over {
+                0
+            } else {
+                (f64::from(px) * (over - t) as f64 / over as f64).round() as i32
+            }
+        };
+        let dx = i32::from(self.away) * fade(BLOWN_FLINCH_PX, BLOWN_FLINCH_TICKS, age);
+        let dy = age
+            .checked_sub(self.impact_ticks())
+            .map_or(0, |t| fade(BLOWN_THUMP_PX, BLOWN_THUMP_TICKS, t));
+        (dx, dy)
+    }
+}
+
+/// Whether the boss was down (stunned by a wall crash, or pinned under a rack) when he was defeated at
+/// `defeat_tick`: the log holds a crash whose stun had not ended, or a crushing rack landing whose pin had not
+/// ended. Pure; a presentation read of the event log.
+pub fn downed_at_defeat(boss: &Boss, events: &[CombatEvent], defeat_tick: u64) -> bool {
+    let data = boss.data();
+    let stun = u64::from(data.crash.stun_by_phase.into_iter().max().unwrap_or(0));
+    let pin = u64::from(data.rack.pin_ticks);
+    events.iter().any(|event| match *event {
+        CombatEvent::BossCrash { tick, .. } => tick <= defeat_tick && defeat_tick < tick + stun,
+        CombatEvent::RackLanded {
+            tick,
+            crushed: true,
+            ..
+        } => tick <= defeat_tick && defeat_tick < tick + pin,
+        _ => false,
+    })
+}
+
+/// The direction away from the blast the boss' pieces and the camera flinch go: from the charge to the boss, or
+/// behind him when the charge is on him (the presenter's `away` rule).
+pub fn blown_away(boss_x: f32, charge_x: Option<f32>, facing: i8) -> i8 {
+    match charge_x {
+        Some(cx) if (boss_x - cx).abs() >= 0.5 => {
+            if boss_x > cx {
+                1
+            } else {
+                -1
+            }
+        }
+        _ => {
+            if facing >= 0 {
+                -1
+            } else {
+                1
+            }
+        }
+    }
+}
+
+/// The blast point of a break-up at the boss' pivot `x` and walking line `ground_y`: the charge's x offset
+/// clamped to 24 px, 70 px up (30 px lower in the low mode).
+pub fn blown_blast_point(x: f32, ground_y: f32, charge_x: Option<f32>, downed: bool) -> (f32, f32) {
+    let dx = charge_x.map_or(0.0, |cx| {
+        (cx - x).clamp(-BLOWN_BLAST_DX_CLAMP, BLOWN_BLAST_DX_CLAMP)
+    });
+    let up = BLOWN_BLAST_HEIGHT_PX - if downed { BLOWN_LOW_DROP_PX } else { 0.0 };
+    (x + dx, ground_y + up)
+}
+
 /// The atlases of the encounter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SheetId {
@@ -68,16 +200,19 @@ pub enum SheetId {
     Rack,
     Strut,
     Ledge,
+    /// BRUTE-BLOWN: the remnant of the dynamite finish.
+    Blown,
 }
 
 impl SheetId {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; SHEET_COUNT] = [
         Self::Base,
         Self::Enc,
         Self::Vfx,
         Self::Rack,
         Self::Strut,
         Self::Ledge,
+        Self::Blown,
     ];
 
     /// The manifest under `assets/manifests/` (without `.json`).
@@ -89,6 +224,7 @@ impl SheetId {
             Self::Rack => "boss-f01-rack",
             Self::Strut => "boss-f01-strut",
             Self::Ledge => "boss-f01-ledge",
+            Self::Blown => "brute_blown_pose",
         }
     }
 
@@ -133,6 +269,7 @@ impl SheetId {
             ],
             Self::Strut => &["strut_sound", "strut_cracked", "strut_splintered"],
             Self::Ledge => &["plate_raised", "plate_pressed"],
+            Self::Blown => &["blown"],
         }
     }
 
@@ -140,6 +277,7 @@ impl SheetId {
     const fn manifest_key(self) -> &'static str {
         match self {
             Self::Base => "juicer",
+            Self::Blown => "death_poses",
             _ => "boss",
         }
     }
@@ -262,6 +400,8 @@ struct ManifestData {
     boss: Option<FrameList>,
     #[serde(default)]
     juicer: Option<FrameList>,
+    #[serde(default)]
+    death_poses: Option<FrameList>,
 }
 
 #[derive(Deserialize)]
@@ -282,6 +422,8 @@ struct ManifestFrame {
     ticks: Option<u32>,
     #[serde(default)]
     pivot: Option<[i32; 2]>,
+    #[serde(default)]
+    anchors: BTreeMap<String, [i32; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -329,6 +471,8 @@ pub struct BossSheet {
     names: BTreeMap<String, usize>,
     ticks: Vec<Option<u32>>,
     pivots: Vec<(i32, i32)>,
+    /// The named anchors of each frame (BRUTE-BLOWN: `stump`), in frame pixels.
+    anchors: Vec<BTreeMap<String, (i32, i32)>>,
 }
 
 impl BossSheet {
@@ -365,6 +509,7 @@ impl BossSheet {
         }
         let frames = match id.manifest_key() {
             "juicer" => manifest.juicer,
+            "death_poses" => manifest.death_poses,
             _ => manifest.boss,
         }
         .map(|l| l.frames)
@@ -372,6 +517,7 @@ impl BossSheet {
         let mut ticks = vec![None; count];
         let mut pivots = vec![(manifest.pivot[0], manifest.pivot[1]); count];
         let mut names = BTreeMap::new();
+        let mut anchors = vec![BTreeMap::new(); count];
         for f in frames {
             let Some(i) = f.index.or(f.atlas_index).filter(|&i| i < count) else {
                 continue;
@@ -380,6 +526,11 @@ impl BossSheet {
             if let Some(p) = f.pivot {
                 pivots[i] = (p[0], p[1]);
             }
+            anchors[i] = f
+                .anchors
+                .into_iter()
+                .map(|(k, v)| (k, (v[0], v[1])))
+                .collect();
             if let Some(n) = f.name {
                 names.insert(n, i);
             }
@@ -398,7 +549,13 @@ impl BossSheet {
             names,
             ticks,
             pivots,
+            anchors,
         })
+    }
+
+    /// The named anchor of an atlas frame, in frame pixels (BRUTE-BLOWN: the `stump`).
+    pub fn anchor(&self, index: usize, name: &str) -> Option<(i32, i32)> {
+        self.anchors.get(index)?.get(name).copied()
     }
 
     /// The atlas index of the n-th frame of `tag`, clamped to the tag.
@@ -455,7 +612,7 @@ impl BossSheet {
 /// The boss atlases as the scene draws them.
 #[derive(Debug, Clone)]
 pub struct BossArt {
-    sheets: [Option<BossSheet>; 6],
+    sheets: [Option<BossSheet>; SHEET_COUNT],
 }
 
 impl BossArt {
@@ -463,7 +620,7 @@ impl BossArt {
     /// means the body has no art yet (the scene draws placeholders); an error
     /// means a sheet is present but wrong.
     pub fn load(root: &Path) -> Result<Option<Self>, String> {
-        let mut sheets: [Option<BossSheet>; 6] = [None, None, None, None, None, None];
+        let mut sheets: [Option<BossSheet>; SHEET_COUNT] = Default::default();
         for id in SheetId::ALL {
             let manifest_path = root.join(format!("assets/manifests/{}.json", id.manifest()));
             let Ok(manifest) = std::fs::read_to_string(&manifest_path) else {
@@ -489,7 +646,7 @@ impl BossArt {
 
     /// Assemble from sheets (tests).
     pub fn from_sheets(sheets: Vec<BossSheet>) -> Self {
-        let mut all: [Option<BossSheet>; 6] = [None, None, None, None, None, None];
+        let mut all: [Option<BossSheet>; SHEET_COUNT] = Default::default();
         for sheet in sheets {
             let i = sheet.id as usize;
             all[i] = Some(sheet);
@@ -550,6 +707,8 @@ pub struct FxCtx<'a> {
     pub now: u64,
     pub gait: Gait,
     pub gore_full: bool,
+    /// BRUTE-BLOWN: the dynamite finish, when the boss was blown apart in this attempt (`None` otherwise).
+    pub blown: Option<BossBlown>,
 }
 
 /// Every sprite of the encounter this tick, in drawing order. Sheets that are
@@ -566,8 +725,39 @@ pub fn draws(art: &BossArt, boss: &Boss, ctx: FxCtx) -> Vec<Draw> {
         defeat_age: defeat_age(ctx.events, ctx.now).or(ctx.gait.defeat_age),
         ..ctx.gait
     };
+    // BRUTE-BLOWN: a dynamite kill (not the rack's) of the defeated boss.
+    let blown = ctx
+        .blown
+        .filter(|_| boss.mode == BossMode::Defeated && !boss.defeated_cause_rack);
+    // At presets 2 to 4 the remnant (legs and rag, the upper body is flying) replaces the body, when its atlas is
+    // exported; preset 1 keeps the `down` staging.
+    let remnant = blown
+        .filter(BossBlown::breaks_up)
+        .and_then(|b| art.sheet(SheetId::Blown).map(|sheet| (b, sheet)));
+    let blown_age = blown.map(|b| ctx.now.saturating_sub(b.tick));
     // The body.
-    if let Some((sheet, frame)) = art.body_frame(boss, gait) {
+    if let Some((b, sheet)) = remnant {
+        // The low mode starts on the last frame (the boss was down: the remnant is on the floor).
+        let frame = if b.downed {
+            sheet.tag_frame("blown", 1 << 16)
+        } else {
+            sheet.frame_at(
+                "blown",
+                blown_age.unwrap_or(0).min(u64::from(u32::MAX)) as u32,
+                Play::Once,
+            )
+        };
+        if let Some(frame) = frame {
+            out.push(Draw {
+                sheet: SheetId::Blown,
+                frame,
+                x: boss.x,
+                y: floor,
+                flip: flip_of(boss.facing),
+                layer: Layer::Body,
+            });
+        }
+    } else if let Some((sheet, frame)) = art.body_frame(boss, gait) {
         out.push(Draw {
             sheet,
             frame,
@@ -610,7 +800,16 @@ pub fn draws(art: &BossArt, boss: &Boss, ctx: FxCtx) -> Vec<Draw> {
             };
             push("rack_pulley", 0, floor + HANG_PX, Layer::Back);
             match state.state {
-                RackState::Idle { .. } => push("rack_hang", 0, floor + HANG_PX, Layer::Front),
+                // BRUTE-BLOWN: the blast shakes the plates still on their chains (a landed rack does not move).
+                RackState::Idle { .. } => match blown_age {
+                    Some(age) if age < BLOWN_RACK_SHUDDER_TICKS => push(
+                        "rack_shudder",
+                        ((age / 3) % 2) as usize,
+                        floor + HANG_PX,
+                        Layer::Front,
+                    ),
+                    _ => push("rack_hang", 0, floor + HANG_PX, Layer::Front),
+                },
                 RackState::Falling { ticks, .. } => {
                     let t = f32::from(ticks) / f32::from(data.rack.fall_ticks);
                     let y = floor + HANG_PX * (1.0 - t * t);
@@ -790,7 +989,57 @@ pub fn draws(art: &BossArt, boss: &Boss, ctx: FxCtx) -> Vec<Draw> {
                 });
             }
         }
-        if boss.mode == BossMode::Defeated {
+        if let Some((b, sheet)) = remnant {
+            // BRUTE-BLOWN: the legs meet the floor at X+38 (at X in the low mode): the floor dust at the hips and,
+            // from the stump, the boil spatter (preset 4) and, 6 ticks later, the pool under the stump (presets 3
+            // and 4). Preset 2 has neither (spec section 7).
+            let t = blown_age.unwrap_or(0) as i64 - b.impact_ticks() as i64;
+            let last = sheet.tag_frame("blown", 1 << 16);
+            let stump = last.and_then(|f| sheet.anchor(f, "stump")).map_or(
+                (boss.x, floor + SPATTER_HEIGHT_PX),
+                |(ax, ay)| {
+                    let pivot = sheet.pivot(last.unwrap_or(0));
+                    crate::gore::pose_anchor_world(pivot, (ax, ay), boss.x, floor, boss.facing < 0)
+                },
+            );
+            fx(
+                &mut out,
+                vfx,
+                "floor_dust",
+                t,
+                Play::Once,
+                boss.x,
+                floor,
+                false,
+                Layer::Front,
+            );
+            if b.preset >= GorePreset::Full {
+                fx(
+                    &mut out,
+                    vfx,
+                    "boil_spatter",
+                    t,
+                    Play::Once,
+                    stump.0,
+                    stump.1,
+                    false,
+                    Layer::Front,
+                );
+            }
+            if b.preset >= GorePreset::Medium {
+                fx(
+                    &mut out,
+                    vfx,
+                    "blood_pool",
+                    t - BLOWN_POOL_LAG_TICKS,
+                    Play::Once,
+                    stump.0,
+                    floor,
+                    false,
+                    Layer::Floor,
+                );
+            }
+        } else if boss.mode == BossMode::Defeated {
             let since = i64::from(gait.defeat_age.unwrap_or(u32::from(boss.mode_tick)));
             let start = if boss.defeated_cause_rack {
                 0
@@ -1021,6 +1270,7 @@ mod tests {
                 names: BTreeMap::new(),
                 ticks: vec![Some(14), Some(10), Some(14)],
                 pivots: vec![(5, 9); 3],
+                anchors: vec![BTreeMap::new(); 3],
             }
         };
         let at = |t| sheet.frame_at("idle", t, Play::Loop).unwrap();
@@ -1064,6 +1314,7 @@ mod tests {
             now: 10,
             gait: Gait::default(),
             gore_full: true,
+            blown: None,
         };
         let list = draws(&art, &boss, ctx);
         let on = |sheet| list.iter().filter(|d| d.sheet == sheet).count();
@@ -1155,6 +1406,7 @@ mod tests {
                 now: 0,
                 gait: Gait::default(),
                 gore_full: true,
+                blown: None,
             },
         );
         assert!(list.iter().any(|d| d.layer == Layer::Body));
@@ -1185,6 +1437,7 @@ mod tests {
             now,
             gait: Gait::default(),
             gore_full: true,
+            blown: None,
         };
         let vfx = art.sheet(SheetId::Vfx).unwrap();
         let count = |list: &[Draw], tag: &str| {
@@ -1216,5 +1469,300 @@ mod tests {
             0,
             "no floor dust under the stack"
         );
+    }
+
+    // ----------------------------------------------------- BRUTE-BLOWN ----
+
+    /// The remnant sheet from the committed manifest and a synthetic atlas of the same five cells.
+    fn blown_sheet() -> BossSheet {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let manifest =
+            std::fs::read_to_string(root.join("assets/manifests/brute_blown_pose.json")).unwrap();
+        let frames: Vec<String> = (0..5)
+            .map(|i| format!(r#"{{"frame":{{"x":{},"y":0,"w":160,"h":136}}}}"#, i * 160))
+            .collect();
+        let atlas = format!(
+            r#"{{"frames":[{}],"meta":{{"frameTags":[{{"name":"blown","from":0,"to":4}}]}}}}"#,
+            frames.join(",")
+        );
+        BossSheet::parse(SheetId::Blown, &manifest, &atlas).unwrap()
+    }
+
+    fn blown_art() -> BossArt {
+        let mut sheets: Vec<BossSheet> = SheetId::ALL
+            .into_iter()
+            .filter(|id| *id != SheetId::Blown)
+            .map(fake_sheet)
+            .collect();
+        sheets.push(blown_sheet());
+        BossArt::from_sheets(sheets)
+    }
+
+    fn dynamite_kill(tick: u64) -> CombatEvent {
+        CombatEvent::EnemyDefeated {
+            tick,
+            target: crate::boss::BOSS_ENEMY_ID,
+            cause: crate::combat::DefeatCause::Explosion {
+                charge: 0,
+                player: None,
+                point_blank: false,
+            },
+            force: crate::combat::ForceTier::Heavy,
+            instigator: None,
+        }
+    }
+
+    fn blown(preset: GorePreset, downed: bool) -> BossBlown {
+        BossBlown {
+            tick: 100,
+            away: -1,
+            charge_x: Some(310.0),
+            downed,
+            preset,
+        }
+    }
+
+    #[test]
+    fn the_remnant_sheet_plays_its_manifest_ticks_and_holds_the_last_frame() {
+        let sheet = blown_sheet();
+        assert_eq!(sheet.count, 5);
+        let at = |t| sheet.frame_at("blown", t, Play::Once).unwrap();
+        // blown_stand 6, blown_sag 18, blown_buckle 8, blown_fall 6, then blown_remnant for good.
+        assert_eq!([at(0), at(5), at(6), at(23), at(24)], [0, 0, 1, 1, 2]);
+        assert_eq!([at(31), at(32), at(37), at(38), at(9999)], [2, 3, 3, 4, 4]);
+        // The floor impact is the tick the fifth frame starts (spec AT6).
+        assert_eq!(
+            u64::from((0..4).map(|i| sheet.ticks[i].unwrap()).sum::<u32>()),
+            BLOWN_FLOOR_IMPACT_TICKS
+        );
+        assert_eq!(sheet.anchor(4, "stump"), Some((39, 123)));
+        assert_eq!(sheet.pivot(0), (72, 135));
+    }
+
+    #[test]
+    fn the_camera_flinches_6_px_away_and_thumps_3_px_down_and_returns() {
+        let b = blown(GorePreset::Full, false);
+        assert_eq!(b.camera_kick(99), (0, 0), "before the blast");
+        assert_eq!(b.camera_kick(100), (-6, 0), "away from the charge, at X");
+        assert_eq!(b.camera_kick(105), (-3, 0));
+        assert_eq!(b.camera_kick(110), (0, 0), "back after 10 ticks");
+        assert_eq!(b.camera_kick(137), (0, 0));
+        assert_eq!(b.camera_kick(138), (0, 3), "the thump at X+38");
+        assert_eq!(b.camera_kick(142), (0, 2));
+        assert_eq!(b.camera_kick(146), (0, 0), "back after 8 ticks");
+        // Preset 1 keeps both kicks (BBLOWN-AD2); the low mode thumps at X.
+        assert_eq!(blown(GorePreset::Off, false).camera_kick(100), (-6, 0));
+        assert_eq!(blown(GorePreset::Full, true).camera_kick(100), (-6, 3));
+        // A charge on the left flinches to the right.
+        let right = BossBlown { away: 1, ..b };
+        assert_eq!(right.camera_kick(100), (6, 0));
+    }
+
+    #[test]
+    fn the_away_direction_and_the_downed_read_come_from_the_event_log() {
+        assert_eq!(blown_away(300.0, Some(310.0), 1), -1);
+        assert_eq!(blown_away(300.0, Some(250.0), -1), 1);
+        assert_eq!(blown_away(300.0, None, 1), -1, "no charge: behind him");
+        assert_eq!(blown_away(300.0, Some(300.2), -1), 1, "on him: behind him");
+        let boss = Boss::new(builtin(), 0.0);
+        let crash = CombatEvent::BossCrash { tick: 50, wall: 1 };
+        assert!(!downed_at_defeat(&boss, &[], 100));
+        assert!(
+            downed_at_defeat(&boss, &[crash], 100),
+            "inside the 90 tick stun"
+        );
+        assert!(
+            !downed_at_defeat(&boss, &[crash], 140),
+            "the stun has ended"
+        );
+        let pinned = CombatEvent::RackLanded {
+            tick: 60,
+            rack: 0,
+            crushed: true,
+        };
+        assert!(downed_at_defeat(&boss, &[pinned], 100));
+        let empty_landing = CombatEvent::RackLanded {
+            tick: 60,
+            rack: 0,
+            crushed: false,
+        };
+        assert!(!downed_at_defeat(&boss, &[empty_landing], 100));
+    }
+
+    fn defeated_boss() -> Boss {
+        let mut boss = Boss::new(builtin(), 0.0);
+        boss.mode = BossMode::Defeated;
+        boss
+    }
+
+    fn count_tag(art: &BossArt, list: &[Draw], sheet: SheetId, tag: &str, n: usize) -> usize {
+        let frame = art.sheet(sheet).unwrap().tag_frame(tag, n).unwrap();
+        list.iter()
+            .filter(|d| d.sheet == sheet && d.frame == frame)
+            .count()
+    }
+
+    #[test]
+    fn a_blown_boss_draws_the_remnant_by_age_and_not_the_down_body() {
+        let art = blown_art();
+        let boss = defeated_boss();
+        let died = dynamite_kill(100);
+        let ctx = |now, blown| FxCtx {
+            events: std::slice::from_ref(&died),
+            now,
+            gait: Gait::default(),
+            gore_full: true,
+            blown,
+        };
+        let body = |list: &[Draw]| {
+            list.iter()
+                .find(|d| d.layer == Layer::Body)
+                .copied()
+                .unwrap()
+        };
+        // Presets 2 to 4: the remnant, by the age (X, X+6, X+24, X+32, X+38, X+500).
+        for preset in [GorePreset::Reduced, GorePreset::Medium, GorePreset::Full] {
+            let b = Some(blown(preset, false));
+            let frames: Vec<usize> = [100, 106, 124, 132, 138, 600]
+                .into_iter()
+                .map(|now| {
+                    let d = body(&draws(&art, &boss, ctx(now, b)));
+                    assert_eq!(d.sheet, SheetId::Blown);
+                    d.frame
+                })
+                .collect();
+            assert_eq!(frames, [0, 1, 2, 3, 4, 4], "{preset:?}");
+        }
+        // The low mode starts on the floor.
+        let low = Some(blown(GorePreset::Full, true));
+        assert_eq!(body(&draws(&art, &boss, ctx(100, low))).frame, 4);
+        // Preset 1 keeps the `down` body; no blown record keeps it too; a rack kill never shows the remnant.
+        for b in [Some(blown(GorePreset::Off, false)), None] {
+            assert_eq!(body(&draws(&art, &boss, ctx(130, b))).sheet, SheetId::Base);
+        }
+        let mut racked = defeated_boss();
+        racked.defeated_cause_rack = true;
+        let list = draws(
+            &art,
+            &racked,
+            ctx(130, Some(blown(GorePreset::Full, false))),
+        );
+        assert_ne!(body(&list).sheet, SheetId::Blown);
+    }
+
+    #[test]
+    fn the_floor_effects_follow_the_preset_and_the_floor_impact() {
+        let art = blown_art();
+        let boss = defeated_boss();
+        let died = dynamite_kill(100);
+        let at = |now, preset, downed| {
+            draws(
+                &art,
+                &boss,
+                FxCtx {
+                    events: std::slice::from_ref(&died),
+                    now,
+                    gait: Gait::default(),
+                    gore_full: preset == GorePreset::Full,
+                    blown: Some(blown(preset, downed)),
+                },
+            )
+        };
+        let dust = |l: &[Draw]| count_tag(&art, l, SheetId::Vfx, "floor_dust", 0);
+        let spatter = |l: &[Draw]| count_tag(&art, l, SheetId::Vfx, "boil_spatter", 0);
+        let pool = |l: &[Draw]| count_tag(&art, l, SheetId::Vfx, "blood_pool", 0);
+        // Standing (X+30): nothing on the floor yet at any preset.
+        for preset in [GorePreset::Reduced, GorePreset::Medium, GorePreset::Full] {
+            let l = at(130, preset, false);
+            assert_eq!((dust(&l), spatter(&l), pool(&l)), (0, 0, 0), "{preset:?}");
+        }
+        // X+38: the dust, and at preset 4 the spatter; the pool lags 6 ticks (X+44).
+        let l = at(138, GorePreset::Full, false);
+        assert_eq!((dust(&l), spatter(&l), pool(&l)), (1, 1, 0));
+        let l = at(144, GorePreset::Full, false);
+        assert_eq!(pool(&l), 1);
+        // Preset 3: the dust and the pool, no spatter. Preset 2: the dust only.
+        let l = at(144, GorePreset::Medium, false);
+        assert_eq!((spatter(&l), pool(&l)), (0, 1));
+        let l = at(144, GorePreset::Reduced, false);
+        assert_eq!((spatter(&l), pool(&l)), (0, 0));
+        let l = at(139, GorePreset::Reduced, false);
+        assert_eq!(dust(&l), 1);
+        // The low mode starts the floor effects at X.
+        let l = at(100, GorePreset::Full, true);
+        assert_eq!((dust(&l), spatter(&l)), (1, 1));
+        assert_eq!(pool(&at(106, GorePreset::Full, true)), 1);
+        // The pool lies under the stump, behind the remnant: the frame 4 stump is 33 px behind the pivot (on the far side from where he faces).
+        let pool_draw = at(144, GorePreset::Full, false)
+            .into_iter()
+            .find(|d| d.layer == Layer::Floor && d.sheet == SheetId::Vfx)
+            .unwrap();
+        assert!(
+            (pool_draw.x - boss.x).abs() > 20.0,
+            "{} vs {}",
+            pool_draw.x,
+            boss.x
+        );
+    }
+
+    #[test]
+    fn the_blast_shudders_every_hanging_rack_for_twelve_ticks_at_every_preset() {
+        let art = blown_art();
+        let mut boss = defeated_boss();
+        boss.racks[0].enabled = true;
+        let died = dynamite_kill(100);
+        let at = |now, preset| {
+            draws(
+                &art,
+                &boss,
+                FxCtx {
+                    events: std::slice::from_ref(&died),
+                    now,
+                    gait: Gait::default(),
+                    gore_full: true,
+                    blown: Some(blown(preset, false)),
+                },
+            )
+        };
+        let hang = |l: &[Draw]| count_tag(&art, l, SheetId::Rack, "rack_hang", 0);
+        let shudder = |l: &[Draw], n| count_tag(&art, l, SheetId::Rack, "rack_shudder", n);
+        for preset in [GorePreset::Off, GorePreset::Reduced, GorePreset::Full] {
+            // The fake rack sheet has one frame per tag, so the clamped frame is the one counted.
+            assert_eq!(shudder(&at(100, preset), 0), 1, "{preset:?}");
+            assert_eq!(hang(&at(100, preset)), 0);
+            assert_eq!(shudder(&at(111, preset), 1), 1);
+            assert_eq!(
+                (shudder(&at(112, preset), 0), hang(&at(112, preset))),
+                (0, 1)
+            );
+        }
+        // Without the blast the rack hangs.
+        let still = draws(
+            &art,
+            &boss,
+            FxCtx {
+                events: &[],
+                now: 100,
+                gait: Gait::default(),
+                gore_full: true,
+                blown: None,
+            },
+        );
+        assert_eq!((hang(&still), shudder(&still, 0)), (1, 0));
+        // A rack that has landed does not move.
+        boss.racks[0].state = RackState::Landed;
+        let landed = draws(
+            &art,
+            &boss,
+            FxCtx {
+                events: std::slice::from_ref(&died),
+                now: 100,
+                gait: Gait::default(),
+                gore_full: true,
+                blown: Some(blown(GorePreset::Full, false)),
+            },
+        );
+        assert_eq!(count_tag(&art, &landed, SheetId::Rack, "rack_landed", 0), 1);
+        assert_eq!(shudder(&landed, 0), 0);
     }
 }

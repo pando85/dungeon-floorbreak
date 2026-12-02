@@ -1,0 +1,5 @@
+BBLOWN_STILL name=p4_x01 fixture=carl_prog_dyn_boss_blown preset=4 tick=196 window_hash=b12d05419163c8a7 headless_hash=b12d05419163c8a7 hash_match=yes double_capture_identical=yes
+BBLOWN_STILL name=p4_x08 fixture=carl_prog_dyn_boss_blown preset=4 tick=203 window_hash=f5a6d4cca6531d0d headless_hash=f5a6d4cca6531d0d hash_match=yes double_capture_identical=yes
+BBLOWN_STILL name=p4_x38 fixture=carl_prog_dyn_boss_blown preset=4 tick=233 window_hash=7542e6f5f4a47e1f headless_hash=7542e6f5f4a47e1f hash_match=yes double_capture_identical=yes
+BBLOWN_STILL name=p4_x150 fixture=carl_prog_dyn_boss_blown preset=4 tick=345 window_hash=9bac012b3670099f headless_hash=9bac012b3670099f hash_match=yes double_capture_identical=yes
+BBLOWN_STILL name=p1_x38 fixture=carl_prog_dyn_boss_blown preset=1 tick=233 window_hash=7542e6f5f4a47e1f headless_hash=7542e6f5f4a47e1f hash_match=yes double_capture_identical=yes
