@@ -75,7 +75,7 @@ The defeat is the existing `EnemyDefeated` event with a cause and a force tier. 
 | --- | --- | --- | --- |
 | Melee | routine / heavy | `brute_ko_timber` (fallback) | JUICE-01 `hurt`, then `down` 13..15 (falls back like a felled tree). On the floor-impact frame: camera kick x2, a 120 px dust burst, the racks rattle, and at preset 4 the boils burst in red spatters with a spreading pool. No slow motion or cinematic pause. Play continues. |
 | Rack crush | catastrophic | `brute_crushed` | K-E `pinned` with the `dead` face under the landed stack. At preset 4: a pool from under the plates, boil spatter, and one fist twitch at +20 ticks. |
-| Explosive (dynamite) | catastrophic | `brute_blown` | Dynamite now exists (Carl's thrown stick, granted by the Hoarder and held in the Juicer room), but the `brute_boss` profile has no blast recipe and `brute_blown` has no art (it needs a body-parts sheet, a separate order). A blast degrades along its ladder to the blunt row and plays `brute_ko_timber`. |
+| Explosive (dynamite) | heavy (a boss blast is never point-blank, CP-Q25) | `brute_blown` | Designed and drawn in [brute-blown-spec.md](brute-blown-spec.md): the upper body tears apart at the waist chain into six parts and gibs, the legs stand 38 ticks and fall backward, camera kicks of 6 px at the blast and 3 px at the floor impact, hanging racks shudder. Presentation only. Until the execution step adds the `brute_boss` blast recipe and the presenter wiring, a blast degrades along its ladder to the blunt row and plays `brute_ko_timber`. |
 
 Presets 1 to 3 reduce the presentation only. The replay hash is identical at presets 1 and 4. The corpse stays, without collision or damage.
 
@@ -136,6 +136,7 @@ Load-time validation rejects a tell or punish under the fairness floors, thresho
 | Rotten strut (3 damage states), ledge and release plate | 1 | **C** (extends the CP-03 shore kit) |
 | Gym arena kit (AREA-GYM-01) | env | Its own environment order: [area-gym-01-spec.md](area-gym-01-spec.md) (mirror bays at both crash walls, gym props, tube fixtures, gate lintel cap, exit door state pair; presentation only) |
 | Finishes `brute_ko_timber`, `brute_crushed` (boil spatter, pool) | 2 | **B**, from the Death Lab grammar |
+| Finish `brute_blown` (body parts, gibs, standing remnant) | 2 | **B**: design and pixels in [brute-blown-spec.md](brute-blown-spec.md); execution pending |
 
 **Production atlases (execution status, route and frame names for the code):** manifests in `assets/manifests/boss-f01*.json` list every frame name, pivot, atlas rect, tick count and SHA-256; sources in `assets/source/enemies/brute_boss_f01/`; evidence in `docs/evidence/boss-f01/`. The JUICE-01 base set (idle, walk, pound tell, pound, recover, hurt, down) stays in the `juice-01` atlas.
 

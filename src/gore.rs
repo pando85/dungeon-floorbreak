@@ -772,6 +772,14 @@ pub const TROG_PARTS_MANIFESTS: [&str; TROG_KINDS] = [
     "assets/manifests/trog_virtuoso_death_parts.json",
 ];
 
+/// BRUTE-BLOWN: the Floor 1 boss' dynamite finish (`brute_blown`), one death set after the troglodytes so no earlier
+/// variant index moves. Its reference pose is the standing remnant (legs, rag; 160 x 136, pivot (72, 135), the JUICE-01
+/// frame the part origins are measured in) and its parts sheet holds the six upper-body cuts, `head_dead`, the gibs and
+/// the blood drop (64 x 64 cells). The decals stay the goblin set's, like the Engineer's.
+pub const BRUTE_POSES_MANIFEST: &str = "assets/manifests/brute_blown_pose.json";
+pub const BRUTE_PARTS_MANIFEST: &str = "assets/manifests/brute_blown_parts.json";
+pub const BRUTE_VARIANT: usize = TROG_FIRST_VARIANT + TROG_KINDS;
+
 impl DeathArt {
     /// Read both manifests and the grid sources they name, below `root` (the
     /// repository root).
@@ -823,6 +831,17 @@ impl DeathArt {
             return Err(format!("no troglodyte death kind {kind}"));
         };
         Self::load_manifests(root, TROG_FIRST_VARIANT + kind, poses_path, parts_path)
+    }
+
+    /// BRUTE-BLOWN: the death art of the Floor 1 boss' dynamite finish, composed by the same code as the goblins'.
+    /// Its variant index is [`BRUTE_VARIANT`].
+    pub fn load_brute(root: &Path) -> Result<Self, String> {
+        Self::load_manifests(
+            root,
+            BRUTE_VARIANT,
+            BRUTE_POSES_MANIFEST,
+            BRUTE_PARTS_MANIFEST,
+        )
     }
 
     fn load_manifests(

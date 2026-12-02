@@ -382,6 +382,26 @@ pub const CARL_PROG_DYN_BOSS: PartyFixture = PartyFixture {
     donut: DonutSetup::NONE,
 };
 
+const BOSS_BLOWN_BASE: Fixture = boss_base(
+    "carl_prog_dyn_boss_blown",
+    "BRUTE-BLOWN evidence: the boss arena with the boss on 4 HP and the thrown charge held: the stick blows on tick 195 for 4 damage and kills him (a heavy blast, so the dynamite finish plays)",
+    0x0CA1_0018,
+    380,
+    hp(4),
+    360,
+);
+
+/// BRUTE-BLOWN: the dynamite kill of the boss, for the finish's evidence: the same throw as
+/// `carl_prog_dyn_boss` on a boss with 4 HP left, so the blast of tick 195 defeats him.
+pub const CARL_PROG_DYN_BOSS_BLOWN: PartyFixture = PartyFixture {
+    base: &BOSS_BLOWN_BASE,
+    two_player: false,
+    tuning: PROVISIONAL_TUNING,
+    script: &[special(4, 0)],
+    pilot: Pilot::None,
+    donut: DonutSetup::NONE,
+};
+
 // ------------------------------------------------------------------ CP-C ----
 //
 // The standing throw of Carl at tick 4 on `carl_x` 400 spawns the stick on t41
@@ -961,7 +981,7 @@ pub const CARL_PROG_DYN_LLAMA_PACK: PartyFixture = PartyFixture {
 };
 
 /// Every `carl_prog_*` replay fixture, in committed order.
-pub const CARL_PROG_FIXTURES: [&PartyFixture; 34] = [
+pub const CARL_PROG_FIXTURES: [&PartyFixture; 35] = [
     &CARL_PROG_STORY_EVENT_GRANTS_DYNAMITE,
     &CARL_PROG_GRANT_SURVIVES_RESPAWN,
     &CARL_PROG_JUICER_GRANTS_FIST,
@@ -974,6 +994,7 @@ pub const CARL_PROG_FIXTURES: [&PartyFixture; 34] = [
     &CARL_PROG_DYN_NO_FRIENDLY_FIRE,
     &CARL_PROG_DYN_SWAP_KEEPS_STICK,
     &CARL_PROG_DYN_BOSS,
+    &CARL_PROG_DYN_BOSS_BLOWN,
     &CARL_PROG_DYN_CHAIN_CHARGE,
     &CARL_PROG_DYN_ARMS_TRIP_CHARGE,
     &CARL_PROG_DYN_CHAIN_DEPTH_CAP,
@@ -1071,7 +1092,7 @@ mod tests {
     }
 
     /// The committed final hashes of the `carl_prog_*` fixtures.
-    const GOLDENS: [(&str, u64); 34] = [
+    const GOLDENS: [(&str, u64); 35] = [
         (
             "carl_prog_story_event_grants_dynamite",
             0x7594_ba64_4fd2_dbaf,
@@ -1087,6 +1108,7 @@ mod tests {
         ("carl_prog_dyn_no_friendly_fire", 0xada1_8a6f_91e9_e012),
         ("carl_prog_dyn_swap_keeps_stick", 0x1325_56e5_5531_094c),
         ("carl_prog_dyn_boss", 0x90b2_b0d3_e323_2388),
+        ("carl_prog_dyn_boss_blown", 0x1927_8e4d_c6b2_8fb7),
         ("carl_prog_dyn_chain_charge", 0x2c8d_2496_de05_117e),
         ("carl_prog_dyn_arms_trip_charge", 0xaa2c_b16d_4e4e_f9d7),
         ("carl_prog_dyn_chain_depth_cap", 0x0443_83ce_ef4c_2af7),
