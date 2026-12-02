@@ -1,0 +1,18 @@
+{
+  "format": "pixelart-keys-v1",
+  "asset_id": "elem-llama-dissolved-h64",
+  "layers": [
+    "body",
+    "acid",
+    "gore",
+    "molten"
+  ],
+  "keys": {
+    "2": {
+      "sha256": "c1213c60c6dff5f5703e1f6501a2a0ae7edba550139d051fc1c0b9cdf775fb54"
+    },
+    "5": {
+      "sha256": "73e64aae1ebe43bf0aa2e62e7924ca495066a30377b4d6cc099e6971c20e5752"
+    }
+  }
+}

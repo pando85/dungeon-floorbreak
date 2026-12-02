@@ -1,0 +1,18 @@
+{
+  "format": "pixelart-keys-v1",
+  "asset_id": "elem-llama-burned-h64",
+  "layers": [
+    "body",
+    "gore",
+    "molten",
+    "steam"
+  ],
+  "keys": {
+    "0": {
+      "sha256": "99f3405266183c1f2fa5a4fb832c40b90b90480bcf36f98c5247740e095c4408"
+    },
+    "3": {
+      "sha256": "004f0c7e5e3f56f1bd9790b153d555757368639123bc126a8112a14f78701fb7"
+    }
+  }
+}

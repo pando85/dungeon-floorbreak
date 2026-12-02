@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "comment": "ENV-FINISH-ELEMENTAL (docs/02-art/env-finish-elemental-spec.md section 8): the goblin and llama scalded (steam) and dissolved (acid) finishes. Read as an overlay in front of whichever profiles the presenter has (the global file and the cf02 and troglodyte overlays stay byte-identical). A lethal steam hit scalds the body and a lethal acid hit dissolves it, at any force; every other species has no recipe of these classes and falls to the ordinary blunt finish through the ladder. Presentation only: the finish is chosen from the defeat event and stored nowhere authoritative.",
+  "species": [
+    {
+      "id": "goblin",
+      "recipes_first": [
+        { "kind": "burned", "finish": "goblin_burned", "causes": ["scald"], "min_force": "routine" },
+        { "kind": "dissolved", "finish": "goblin_dissolved", "causes": ["dissolve"], "min_force": "routine" }
+      ]
+    },
+    {
+      "id": "llama",
+      "recipes_first": [
+        { "kind": "burned", "finish": "llama_burned", "causes": ["scald"], "min_force": "routine" },
+        { "kind": "dissolved", "finish": "llama_dissolved", "causes": ["dissolve"], "min_force": "routine" }
+      ]
+    }
+  ],
+  "add_species": []
+}

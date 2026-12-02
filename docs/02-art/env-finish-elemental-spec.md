@@ -1,6 +1,6 @@
 # ENV-FINISH-ELEMENTAL: scalded and dissolved finishes
 
-Status: design keys and spec committed; execution (in-betweens, export, manifests, validators, presenter wiring, evidence) pending; independent art review pending; game-feel review pending.
+Status: design keys, in-betweens, six atlases, manifests, validators, presenter wiring and evidence executed (Claude Sonnet); **on by default** (ELEM-Q1 answered); independent art review pending; owner art review pending; game-feel review pending once merged.
 
 Answers ENVF-Q1 of [ENV-FINISH-A](../03-tech/env-finish-a.md). Today a lethal steam or acid hit plays the ordinary knockback and down (the species' `down` frames plus blood, ENVF-AD3). This spec gives those two causes their own finishes: a steam kill **scalds** the body (`burned`) and an acid kill **dissolves** it into a residue pool (`dissolved`).
 
@@ -152,7 +152,7 @@ Presentation only. No simulation type, event, hash, golden, replay or `MANIFEST_
 4. A new overlay `assets/data/death/species_death_profiles_elemental.json` (schema 2, `recipes_first` only) gives `goblin` the recipes `{ kind: burned, finish: goblin_burned, causes: [scald], min_force: routine }` and `{ kind: dissolved, finish: goblin_dissolved, causes: [dissolve], min_force: routine }`, and `llama` the same with `llama_burned` and `llama_dissolved`. It is merged in front of whatever profile set the presenter uses (global, cf02, cf02 + trogs): one cached set per combination, as `with_trogs` does.
 5. Selection order (unchanged algorithm): walk the ladder; for each class the first matching, non-excluded recipe in file order wins; else the species fallback; else the generic fallback. So a goblin or llama in a presenter with the elemental overlay plays `burned` / `dissolved` (`degraded` false); every other species, and every presenter without the overlay, falls to the `Blunt` rung and plays exactly today's finish with `degraded` true.
 6. `death_present::Finish` gains `Burned` and `Dissolved`; `Finish::from_id` maps `goblin_burned` and `llama_burned` to `Burned`, `goblin_dissolved` and `llama_dissolved` to `Dissolved`. The scripts play the section 5 tags for the death's variant (goblin A, goblin B, llama) and suppress the scene sprite as in section 6.
-7. Gating: `DeathPresenter::with_elemental(arts)` loads the six atlases and switches the profiles to the overlaid set. `floor01_scene` calls it only with the presentation flag `--elemental-finishes` (default off until the owner's game-feel review, ELEM-Q1). Without the flag every frame drawn is unchanged.
+7. Gating (changed by the owner rule "everything on main, on by default", ELEM-Q1): `DeathPresenter::with_elemental(arts)` loads the six atlases and switches the profiles to the overlaid set. `floor01_scene` calls it **by default**; the presentation flag `--no-elemental-finishes` is the off switch. With it every frame drawn is what it was before this change (steam and acid kills play the ordinary knockback and down).
 8. Evidence lab: `--death-lab-elemental burned|dissolved` plays that finish for every goblin and llama defeat, like `--death-lab-trog`, so a deterministic pilot that kills with a jab can show both finishes.
 
 Ladder rows after the change (the ENV-FINISH-A table, extended):
@@ -190,20 +190,20 @@ Ladder rows after the change (the ENV-FINISH-A table, extended):
 | ELEM-AD5 | The goblin burned atlas remaps `x` wood_dark to `r` rag_dark to stay at 20 colours; the llama's raw patches go on `gore` over bald `s`/`p` patches on `body`, so preset 1 shows no red. | Colour budget; bloodless preset 1. |
 | ELEM-AD6 | Steam loop 150 ticks, bubble loop 240 ticks, then a still frame; reduced motion skips both loops. | Ambient motion ends before the room's next fight beat. |
 | ELEM-AD7 | No blood script, parts or gibs for these finishes; the pineapple club survives the acid. | The finish is the sheet; the club gag is the tone. |
-| ELEM-AD8 | Gated behind `--elemental-finishes` (default off) until the owner's game-feel review. | Flag gating of new behaviour. |
+| ELEM-AD8 | **On by default**; `--no-elemental-finishes` is the off switch (orchestrator override of the original default-off, owner rule "everything on main, on by default"). | The owner reviews game feel after merge and can switch it off or change values in a follow-up. |
 | ELEM-AD9 | `goblin_engineer` and the troglodytes fall back (no derived art in this order). | Keeps the order small; a later order can derive them from these keys. |
 
 ## 11. Open questions
 
 | ID | Question | Size |
 | --- | --- | --- |
-| ELEM-Q1 | Turn `--elemental-finishes` on by default after the owner plays it? | S |
+| ELEM-Q1 | Turn the finishes on by default? | answered: on by default (owner rule "everything on main, on by default"); the off switch is `--no-elemental-finishes` |
 | ELEM-Q2 | Derive Engineer (pot and wrench) and troglodyte elemental sets from these keys? | M |
 | ELEM-Q3 | Give `Burned` and `Dissolved` their own finish notice headline (AUDFIN `DefeatFinish`) and audience reaction? | S |
 | ELEM-Q4 | Does the dissolved pool need floor decals at the edge to sit on uneven floor tiles, or is the sheet's pool enough? | S |
 | ELEM-Q5 | Should preset 1 also hide the bones of the dissolved remains (a pool and a mound only)? | S |
 
-## 12. Execution checklist
+## 12. Execution checklist (done)
 
 1. Draw the in-betweens of section 5 from the approved frames and the keys (extend `scripts/author_elemental_keys.py` or add `scripts/author_elemental_finish.py`); copy the keys pixel for pixel. Derive goblin B from A plus the GOB-01 B `accessory` layer (GOB-02B rules).
 2. Write the six atlases under `assets/source/characters/goblin/death/` and `assets/source/characters/llama/death/` (`goblin_{a,b}_burned_h36`, `goblin_{a,b}_dissolved_h36`, `llama_burned_h64`, `llama_dissolved_h64`), each with its `.pixelart.json` (tags, `max_colors` 20, orphans and isolated 0, `canvas_margin` `[1, 0, 1, 0]`, `unique_frames`, `holes`, bbox rules, `frozen_keys` fixture `tests/fixtures/elemental_keys.json`), `.ase` via `scripts/export_assets.sh`, manifests in `assets/manifests/` with tick rows, `always_shown_layers` and the loop lengths.
@@ -211,3 +211,15 @@ Ladder rows after the change (the ENV-FINISH-A table, extended):
 4. Rust: section 8 items 1 to 8, the overlay JSON, the `Finish` variants and scripts, `with_elemental`, the two flags. Update `heavy_acid_and_steam_never_select_a_slammed_finish` and `env_finish_a_ladders_for_all_six_hazard_classes`; add the ELEM-AT7 to AT10 tests. Update `docs/03-tech/env-finish-a.md` (close ENVF-Q1) and `docs/03-tech/species-death-profiles.md`.
 5. Evidence in `docs/evidence/env-finish-elemental/`: a 4x contact sheet of every frame at presets 4, 2 and 1; GIFs of the four finishes at 1x and 3x; in-scene stills at gameplay scale from a deterministic pilot with `--death-lab-elemental burned` and `dissolved` (boiler room for steam, hazards room for acid if a pilot reaches them; otherwise the lab flag on an existing goblin and llama pilot); `SHA256SUMS`.
 6. Full local check list on the final head: `cargo fmt --check`, `cargo clippy`, `cargo test`, `python3 scripts/check_docs.py`, `python3 scripts/validate_assets.py`, art unittests.
+
+## 13. Execution record
+
+Executed by Claude Sonnet (`scripts/author_elemental_finish.py all|contact [--check]`, `scripts/make_elemental_finish_evidence.sh`); all of section 12 is done. Deviations and adopted defaults of the execution, for the review:
+
+- **Frozen-key fixtures** are four files, one per kind (`tests/fixtures/elemental_{goblin,llama}_{burned,dissolved}_keys.json`), not one: the key frames differ per sheet. Variant B shares variant A's digests over A's layers.
+- **Frame 0 of the burned goblin** drops the darkest skin key `a` to `s` outside the face (the burned palette has no `a`, section 4); the face takes the one-step ramp. Frame 1 shows one `e` pixel (a yellow iris half cooked) inside the 20 colours.
+- **Margin**: GOB-01 frame 16's club leaf sits on column 0, so the three frames derived from it (burned 0 and 1, dissolved 0) are moved one column right (`canvas_margin` `[1, 0, 1, 0]`).
+- **Goblin B dissolved** has no missing-tooth `o` (the dissolved palette is at 20 colours with the headband `R`); on the residue frames the headband lies across the skull.
+- **Holes**: the toolkit rule runs at connectivity 8 with an explicit allowlist of the sealed pockets that are inherited from approved frames (GOB-01 16 and 23, the llama's legs under the new pool) or sit inside a frozen key (the steam banks of `scald_kneel` and `scald_rear`); every entry carries its reason. Small sealed pockets (4 px or less) the folds of an in-between left are closed.
+- **Closure (ELEM-AT4)** is tested as: with gore hidden, every gore pixel lies over a drawn pixel of another layer (the sprite is complete without it, silhouettes equal at presets 1 to 4), no `P` or `b` is drawn and `B` only as the B headband. The approved source frames themselves have non-`K` rim pixels, so a strict `K` rim rule would fail them.
+- **Evidence stills** use the lab flag (no pilot reaches a real steam or acid kill): `docs/evidence/env-finish-elemental/README.md`.

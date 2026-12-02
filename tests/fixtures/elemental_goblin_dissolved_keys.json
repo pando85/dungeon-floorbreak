@@ -1,0 +1,18 @@
+{
+  "format": "pixelart-keys-v1",
+  "asset_id": "elem-goblin-a-dissolved-h36",
+  "layers": [
+    "body",
+    "weapon",
+    "acid",
+    "gore"
+  ],
+  "keys": {
+    "3": {
+      "sha256": "319077d57808d5d7ff8ecc81c4da3b1afe754606d1316907c5dc8effe1ae1d15"
+    },
+    "6": {
+      "sha256": "9b92c48a3e3790cc5a02bb4aa0a76129e731be6c2d7c259bfe5559e025ccea95"
+    }
+  }
+}
