@@ -92,6 +92,7 @@ pub(super) fn spawn(
 pub(super) fn sync_tusk_art(
     sim: Res<Sim>,
     combat: Res<Combat>,
+    death: Res<Death>,
     art_res: Option<Res<TuskArt>>,
     mut down_since: Local<Vec<Option<u64>>>,
     mut sprites: Query<(&TuskSprite, &mut Transform, &mut Sprite, &mut Visibility)>,
@@ -104,18 +105,31 @@ pub(super) fn sync_tusk_art(
         let tusk = state
             .slot_enemies()
             .iter()
-            .filter_map(|e| e.as_any()?.downcast_ref::<TuskEnemy>())
-            .map(TuskEnemy::tusk)
-            .find(|t| t.index == id.0);
+            .filter_map(|e| {
+                Some((
+                    e.target_id(),
+                    e.as_any()?.downcast_ref::<TuskEnemy>()?.tusk(),
+                ))
+            })
+            .find(|(_, t)| t.index == id.0);
         let slot = usize::from(id.0);
         if down_since.len() <= slot {
             down_since.resize(slot + 1, None);
         }
-        let Some(tusk) = tusk else {
+        let Some((target, tusk)) = tusk else {
             down_since[slot] = None;
             *visibility = Visibility::Hidden;
             continue;
         };
+        // GENERIC-BLAST-SLICER: a point blank blast replaced the body with its own parts (gore presets 2 to 4).
+        if death
+            .0
+            .as_ref()
+            .is_some_and(|presenter| presenter.hides(target))
+        {
+            *visibility = Visibility::Hidden;
+            continue;
+        }
         if tusk.state == State::Down {
             down_since[slot].get_or_insert(tick);
         } else {

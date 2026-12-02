@@ -94,8 +94,8 @@ use dungeon_floorbreak::{
     feel::{LLAMA_GLOB_MOUTH_DX, LLAMA_GLOB_MOUTH_DY, LLAMA_GLOB_SPEED},
     goblin::{AttackPhase, GoblinMode},
     gore::{
-        BRUTE_VARIANT, DEATH_VARIANTS, DeathArt, ENGINEER_VARIANT, GorePreset, LLAMA_VARIANT,
-        Sheet, TROG_FIRST_VARIANT, TROG_KINDS,
+        BRUTE_VARIANT, DEATH_VARIANTS, DeathArt, ENGINEER_VARIANT, GENERIC_FIRST_VARIANT,
+        GorePreset, LLAMA_VARIANT, Sheet, TROG_FIRST_VARIANT, TROG_KINDS, blast_species,
     },
     hud::{EventCursor, GlyphSet, HudConfig, HudLayout, HudPreview, HudRuntime, SpecialPhase},
     hud_adapter::{HudPlugin, HudState},
@@ -282,6 +282,11 @@ struct Args {
     /// defeat (`DeathPresenter::with_lab_trog`; the pilots kill them with jabs, and a point blank blast is not in the
     /// pilots). Presentation only: the simulation, its log and its hash are untouched. Not a recording run.
     death_lab_trog: Option<Finish>,
+    /// Evidence lab (GENERIC-BLAST-SLICER, `--death-lab-blast`): every defeat of a species of the generic blast registry
+    /// (a Tuskling today) plays its exploded finish whatever its cause (`DeathPresenter::with_lab_blast`; the pilots
+    /// kill with jabs and kicks). Presentation only: the simulation, its log and its hash are untouched. Not a
+    /// recording run.
+    death_lab_blast: bool,
     /// ENV-FINISH-ELEMENTAL: `--no-elemental-finishes` turns the scalded (steam) and dissolved (acid) finishes of the
     /// goblin and the llama off (ELEM-AD8, ELEM-Q1: they are on by default). Without them a steam or acid kill plays
     /// the ordinary knockback and down, frame for frame what it was before. Presentation only.
@@ -582,6 +587,7 @@ impl Args {
             && !self.death_lab_edge
             && self.death_lab_engineer.is_none()
             && self.death_lab_trog.is_none()
+            && !self.death_lab_blast
             && self.death_lab_elemental.is_none()
             && !self.audience_probe
             && self.list_fixtures.is_none()
@@ -1611,6 +1617,7 @@ fn parse_args_full(
         death_lab_edge: false,
         death_lab_engineer: None,
         death_lab_trog: None,
+        death_lab_blast: false,
         no_elemental_finishes: false,
         death_lab_elemental: None,
         hud_preview: None,
@@ -1951,6 +1958,7 @@ fn parse_args_full(
                     format!("bad --death-lab-trog {value:?} (expected exploded or down)")
                 })?);
             }
+            "--death-lab-blast" => parsed.death_lab_blast = true,
             "--no-elemental-finishes" => parsed.no_elemental_finishes = true,
             "--death-lab-elemental" => {
                 let value = iter.next().ok_or("--death-lab-elemental needs a finish")?;
@@ -2546,6 +2554,12 @@ fn death_presenter(root: &Path, args: &Args) -> Result<DeathPresenter, String> {
     };
     // BRUTE-BLOWN: the Floor 1 boss' dynamite break-up (the six upper-body cuts, the gibs and the blood drop).
     let death = death.with_brute(Arc::new(DeathArt::load_brute(root)?))?;
+    // GENERIC-BLAST-SLICER: the break-up parts of every species of the generic blast registry (a Tuskling today).
+    let mut generic = Vec::with_capacity(blast_species().len());
+    for index in 0..blast_species().len() {
+        generic.push(Arc::new(DeathArt::load_generic(root, index)?));
+    }
+    let death = death.with_blast_species(generic)?;
     let death = if args.death_lab_edge {
         death.with_lab_edge()
     } else {
@@ -2554,6 +2568,11 @@ fn death_presenter(root: &Path, args: &Args) -> Result<DeathPresenter, String> {
     let death = match args.death_lab_engineer {
         Some(finish) => death.with_lab_engineer(finish),
         None => death,
+    };
+    let death = if args.death_lab_blast {
+        death.with_lab_blast()
+    } else {
+        death
     };
     Ok(match args.death_lab_trog {
         Some(finish) => death.with_lab_trog(finish),
@@ -6525,7 +6544,9 @@ fn setup(
         };
         // Goblin A, goblin B, (with the llama art) the llama and (with the Engineer art) the
         // Engineer: one sheet each, at the presenter's variant indices.
-        let variants = if presenter.has_brute() {
+        let variants = if presenter.generic_sets() > 0 {
+            GENERIC_FIRST_VARIANT + blast_species().len()
+        } else if presenter.has_brute() {
             BRUTE_VARIANT + 1
         } else if presenter.has_trogs() {
             TROG_FIRST_VARIANT + TROG_KINDS
@@ -11730,6 +11751,9 @@ mod tests {
         assert!(
             args(&["--death-lab-trog", "down"]).unwrap().death_lab_trog == Some(Finish::Knockback)
         );
+        // GENERIC-BLAST-SLICER: the blast lab flag is off by default and never a recording run.
+        assert!(!args(&[]).unwrap().death_lab_blast);
+        assert!(args(&["--death-lab-blast"]).unwrap().death_lab_blast);
         // ENV-FINISH-ELEMENTAL: on by default; one off switch; the evidence lab names burned or dissolved.
         assert!(!args(&[]).unwrap().no_elemental_finishes);
         assert!(

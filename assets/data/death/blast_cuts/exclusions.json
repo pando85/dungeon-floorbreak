@@ -1,0 +1,18 @@
+{
+ "format": "blast-exclusions-v1",
+ "comment": "Species the generic blast slicer refuses (SLICE-AD4). The finish stays the species' own (NoArt or a dedicated presenter); this list is data so a table can never be added by accident.",
+ "species": [
+  {
+   "id": "pile_boss",
+   "reason": "the Hoarder: a ruined person, not a target for spectacle (FA-Q23); every recipe maps to her own down frames"
+  },
+  {
+   "id": "rolling_brute",
+   "reason": "the Ball of Swine keeps its own down strip (ball_down, AUDFIN-AD4)"
+  },
+  {
+   "id": "slime",
+   "reason": "a gelatinous body has no cuts; it plays its own down frames (slime_down, AUDFIN-AD5)"
+  }
+ ]
+}

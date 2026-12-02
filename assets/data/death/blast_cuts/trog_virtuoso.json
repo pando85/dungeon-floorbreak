@@ -1,0 +1,119 @@
+{
+ "format": "blast-cuts-v1",
+ "wired": "legacy",
+ "work_order": "TROG-FX-01",
+ "spec": "docs/02-art/trog-fx-01-spec.md",
+ "variant_tag": "TROG",
+ "script": "scripts/author_trogfx01.py",
+ "family": "Floor 1 troglodyte",
+ "source_label": "TROG",
+ "palette_id": "trog-death-floor01-v0",
+ "material": "troglodyte_flesh",
+ "reference_ids": [
+  "assets/concept/floor-01/enemies/floor01-troglodyte-family-approved.png"
+ ],
+ "out_dir": "assets/source/characters/troglodyte/death",
+ "species": "trog_virtuoso",
+ "stem": "trog_virtuoso",
+ "label": "Virtuoso",
+ "source": {
+  "grid": "assets/source/characters/troglodyte/virtuoso/trog_03.grid.json",
+  "frame": 0,
+  "layers": [
+   "body"
+  ]
+ },
+ "rules": [
+  {
+   "part": "head",
+   "y": [
+    null,
+    44
+   ]
+  },
+  {
+   "part": "bell",
+   "x": [
+    null,
+    29
+   ],
+   "y": [
+    65,
+    75
+   ]
+  },
+  {
+   "part": "arm_near",
+   "x": [
+    52,
+    null
+   ],
+   "y": [
+    60,
+    null
+   ]
+  },
+  {
+   "part": "leg_near",
+   "x": [
+    40,
+    null
+   ],
+   "y": [
+    62,
+    null
+   ]
+  },
+  {
+   "part": "leg_far",
+   "x": [
+    null,
+    40
+   ],
+   "y": [
+    80,
+    null
+   ]
+  },
+  {
+   "part": "torso_lower",
+   "y": [
+    62,
+    null
+   ]
+  }
+ ],
+ "rest": "torso_upper",
+ "gag": {
+  "id": "bell",
+  "class": "clean",
+  "mass": "light",
+  "spin": "fast",
+  "settle": "clatter",
+  "bounce": 0.3,
+  "ttl": "keep",
+  "material": "brass",
+  "presets": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "gore_layer": false
+ },
+ "recolour": {
+  "skin": {
+   "a": "d",
+   "s": "s",
+   "m": "m",
+   "l": "l",
+   "K": "K",
+   "w": "w"
+  },
+  "rag": {
+   "r": "u",
+   "t": "v",
+   "u": "V"
+  }
+ }
+}
