@@ -11,7 +11,7 @@ Conventions: x is in room layout px (the room's left edge is 0). Heights are px 
 
 ## 1. The fight in one paragraph
 
-The Ball of Swine gets the room it was drawn for: a 960 px hall with a long dry lane, a heavy timber-and-iron **drop gate** hung over the centre, the existing **chain weight** at the left held by a rotten **outer support**, and two pairs of **reliefs** (stone steps and arch-top ledges) on the flanks. The direct fight still works with no device at all (bait the roll into an arch, punish the stun). The devices are optional and cooperative: Carl kicks the support out or punches the floor lever in the right alcove; Donut climbs to an arch-top ledge and bolts a latch arm. A gate that comes down on the rolling Ball hurts it, stops it and shakes Tusklings loose. Nothing kills a hero by surprise: no charge starts while its target cannot reach a refuge, and a Ball outside the fairness frame takes longer to wind up and shows an edge arrow.
+The Ball of Swine gets the room it was drawn for: a 960 px hall with a long dry lane, a heavy timber-and-iron **drop gate** hung over the centre, the existing **chain weight** at the left held by a rotten **outer support**, and two pairs of **reliefs** (stone steps and arch-top ledges) on the flanks. The direct fight still works with no device at all (bait the roll into an arch, punish the stun). The devices are optional and cooperative: Carl kicks the support out or punches the floor lever in the right alcove; Donut climbs to an arch-top ledge and bolts a latch arm. A gate that comes down on the rolling Ball hurts it, stops it and shakes Tusklings loose; a gate that is already down is only a wall. Nothing kills a hero by surprise: no charge (siege rolls included) starts while its target cannot reach a refuge, over a run longer than 480 px, or with the Ball outside the fairness frame; a Ball that is too far or out of frame walks in first.
 
 ## 2. Geometry
 
@@ -53,10 +53,10 @@ The 2P separation limit becomes 448 px (the sim scroll camera is no longer arena
 
 | Layer | Rule | Hashed |
 |---|---|---|
-| Presentation (`src/scene_camera.rs`) | Add the Ball room to `f01_room_scene()` Auto, with the Ball's body box as one more interest. Auto rests at **960** at 1920x1080 and 3840x2160 (the whole arena in view), at **640** at 1280x800, 1280x720 and 2560x1440 (exact integer scales, ADR-0007). The edge arrow (section 4.3) is drawn here | no |
+| Presentation (`src/scene_camera.rs`) | Add the Ball room to `f01_room_scene()` Auto, with the Ball's body box as one more interest. Auto rests at **960** at 1920x1080 and 3840x2160 (the whole arena in view), at **640** at 1280x800, 1280x720 and 2560x1440 (exact integer scales, ADR-0007). The edge arrow (section 4.3, an extra cue only) is drawn here | no |
 | Sim (`BossCtx`) | `view_x: (f32, f32)`, the hashed 640 px scroll camera's view this tick, as the troglodyte and dozer contexts already carry | yes |
 
-The sim never reads the display width, so the window hash equals the headless hash at every output. No fractional zoom and no view wider than 960 is needed: the escape guard (4.2) and the offscreen tell (4.3) make every charge fair inside the 640 fairness frame. **ESC-6 does not trigger.**
+The sim never reads the display width, so the window hash equals the headless hash at every output. No fractional zoom and no view wider than 960 is needed: the escape guard (4.2) and the frame rule (4.3) make every charge fair inside the 640 fairness frame. **ESC-6 does not trigger.**
 
 ## 4. Roll travel and charge fairness
 
@@ -65,14 +65,20 @@ The sim never reads the display width, so the window hash equals the headless ha
 The roll is unchanged (`charge`: 260 px/s = 4.333 px/tick, tell 36, ram box x 0..64, crash rebound 24 over 8 ticks, stun 66, self damage 3). Definitions:
 
 - `front0 = x + facing * 64` (the ram box's front at the tell start).
-- `face`: the face the roll will stop at, read at the tell start: the boss wall ahead (128 or 832), or the drop gate's near face (464 or 496) when the gate is between the Ball and the wall and its bottom is below 124 (Descending past 124, Down, or Ascending below 124).
+- **The Ball's extent**: its ram box plus its body box, `[x - 64, x + 60]` facing left and `[x - 60, x + 64]` facing right. It overlaps the gate column 464..496 for pivots 404 < x < 560 facing left and 400 < x < 556 facing right.
+- **The gate band**: pivots 400..560, the column widened by the ram box's 64 px on each side (derived from `drop_gate.x` and `charge.box.x[1]`; no new field). A Ball with its pivot outside the band never touches the column.
+- `face`: the face the roll will stop at, read at the tell start: the boss wall ahead (128 or 832), or the drop gate's near face (496 rolling left, 464 rolling right) when the gate is **Down** between the Ball and the wall (5.4).
 - `run = |face - front0|`; the roll's travel is `run + rebound` (24).
+- `crash_pivot = face - facing * (64 + 24)`: 216 (left wall), 744 (right wall), 584 (rolling left into the Down gate), 376 (rolling right into it).
 
-New rules (`roll_guard`):
+New rules (`roll_guard`). They apply to **every** charge, the neutral bait charge and the **siege roll** alike (BOSC-AD-SIEGE); the siege no longer bypasses them.
 
-1. **Max run.** No charge when `run > max_run_px` (480). The Ball walks and pounds instead.
-2. **Run-up.** After a crash, the Ball's recentre target (BOS-AD34, F19) is `centre_x - crash_facing * runup_back_px` (96): it backs off to the side away from the wall it just hit, so the next charge at that wall has a 320+ px run (from 576: run 384). If it walks into the down gate on the way, it holds at the gate until the gate rises.
-3. Walk targets are clamped to the Ball's side of the gate column while the gate's bottom is below 124.
+1. **Max run.** No tell while `run > max_run_px` (480). Facing left that means `x <= 672` for a roll into the left wall; facing right `x >= 288` for the right wall.
+2. **Walk-in.** A Ball that wants to charge (the neutral rule: cooldown 0, `|gap| >= min_target_px` 128, `run_room >= min_room_px` 96; or the siege's commit at `after_ticks` 120) but fails rule 1, the frame rule (4.3) or the escape guard (4.2) does not tell. It walks toward its target (the siege: toward the alcove side) at `walk_px_s` (60 px/s = 1 px/tick), pounding if a pound comes in range (the existing priority), and tells on the **first tick** on which the neutral conditions, rule 1, 4.2 and 4.3 all hold. The siege counter holds at `after_ticks` during the walk-in (it does not restart the 60-tick warning); a hero stepping out cancels the siege as today (F9). The walk clamp (rule 4) applies to the walk-in.
+3. **Run-up.** After a crash, the Ball's recentre target (BOS-AD34, F19) is `centre_x - crash_facing * runup_back_px` (96), at the siege recentre speed (3.0 px/tick): it backs off to the side away from the wall it just hit, so the next charge at that wall has a 320+ px run. After a left crash (pivot 216) it walks to 576 (120 ticks; from 576 the run left is 384); after a right crash (744) to 384 (120 ticks; run right 384). With no target the Ball still walks to `centre_x` 480 (unchanged).
+4. **Walk clamp.** While the gate is `Warning`, `Descending`, `Down`, or `Ascending` with its bottom below 124, no walk, recentre or walk-in target lies inside the gate band 400..560: targets are clamped to the band edge on the Ball's side (400 when the pivot is below 480, else 560). A Ball already inside the band when the gate enters `Warning` walks out by the nearest edge (pivot below 480: to 400). If it is still inside when the gate's bottom would pass its top, it is not hit (5.3: only a rolling Ball is hit). So the Ball cannot idle under a falling gate.
+5. **`min_room_px` and the Down gate.** `run_room = (crash_pivot - x) * facing`, with `crash_pivot` from the face above, so a Down gate ahead shortens the room (rolling left from 704 at the Down gate: `run_room` 704 - 584 = 120). A target **behind** the gate (the gate column lies between the Ball's pivot and the target's pivot) while the gate is `Down` or `Ascending` below 124 is **not charge-eligible**: the Ball turns to the gate, holds at the band edge on its side and pounds if a hero comes in pound range; the siege counter neither counts nor resets while the gate blocks the alcove side. If the other hero is on the Ball's side and eligible, the existing target rule picks that hero. When the gate rises past 124 the normal rules resume.
+6. **Ascending panel.** No tell starts toward the column while the gate is `Ascending` with its bottom below 124 (between the Ball and the face); the Ball waits, at most 23 ticks (60 px at 2.667 px/tick).
 
 ### 4.2 The escape guard (no charge a hero cannot escape)
 
@@ -80,18 +86,20 @@ Evaluated at the tell start for every hero whose pivot lies between `front0` and
 
 - `refuge_x = face + facing * refuge_gap_px` (18): the first pivot past the face (the alcove's `bot_flee` line, or under the down gate).
 - `hero_ticks = |hero_x - refuge_x| / escape_run_px_per_tick` (3.0, below Carl's 3.083 run).
-- `ball_ticks = tell + |face - front0| / (speed_px_s / 60)`, with the tell including any offscreen bonus.
-- The charge may start only if `ball_ticks - hero_ticks >= min_escape_ticks` (24) for every such hero. Otherwise the Ball walks and pounds.
+- `ball_ticks = tell + |face - front0| / (speed_px_s / 60)` (the tell is always the phase tell, 36).
+- The charge may start only if `ball_ticks - hero_ticks >= min_escape_ticks` (24) for every such hero. Otherwise the Ball walks in (4.1 rule 2) or pounds.
 
-Derived (for review, not to be coded): with the 36-tick tell, `margin = 30 + d/3 - 0.1026 * run`, where `d = |hero_x - front0|`. The smallest `d` that allows a charge is about 80 px at run 320, 105 at run 400 and 130 at run 480. A hero in an alcove or past the face is never in the lane and never blocks a charge.
+Derived (for review, not to be coded): with the 36-tick tell, `margin = 30 + d/3 - 0.1026 * run`, where `d = |hero_x - front0|`. The smallest `d` that allows a charge is about 80 px at run 320, 105 at run 400 and 130 at run 480. A hero in an alcove or past the face is never in the lane and never blocks a charge, so a siege roll at alcove campers is never blocked by this guard. If the gate comes Down during the roll, the roll stops earlier than the face the guard used (5.4): shorter travel only, never a hero the guard did not check.
 
-### 4.3 The fairness frame (BOSC-Q2)
+### 4.3 The fairness frame (BOSC-Q2, BOSC-AD-SEEN)
 
-At the tell start the sim checks whether the Ball's body box `[x - 60, x + 60]` lies fully inside `view_x`.
-- Inside: the tell is the phase tell (36).
-- Not inside: the tell is `36 + offscreen_tell_bonus` (24) = 60 ticks, and the sim emits `BossTellOffscreen { side }` on the tell's first tick. The presentation draws an edge arrow on that side of the screen for the whole tell (a plain chevron in the kit's brass, no text).
+**A roll tell may start only on a tick when the Ball's body box `[x - 60, x + 60]` lies fully inside `view_x`** (the hashed 640 scroll camera). Otherwise the Ball does not tell; it walks in (4.1 rule 2). There is no longer-tell substitute and no offscreen tell: every roll is wound up in frame, as #192 section 6 requires.
 
-**Unseen charge** (the metric `unseen_incidents`, target 0 everywhere): a roll contact that damages a hero when either (a) the tell started with the body not fully in `view_x` and without the bonus and its event, or (b) the body overlapped `view_x` by 64 px or more for fewer than 18 ticks before the contact and no `BossTellOffscreen` was emitted for that roll.
+Worked example (G-8, spawn 704, heroes at the left so `view_x` is 0..640): the body is fully in only for `x <= 580`, so the first roll is told from pivot 580 or nearer, after a walk-in of at least 124 ticks; from 580 `front0` is 516, the run to the left wall 388 and the travel 412. Mirrored with the heroes at the right (`view_x` 320..960): `x >= 380`, run right at most 388.
+
+**The edge arrow** is a presentation-only extra cue, never a replacement for the frame rule. It is drawn while the Ball is in a tell or a roll and its body box is not fully inside the **presentation** view (which can differ from the hashed 640 frame by the Auto interest margins): a plain brass chevron on that screen edge, no text. At the 960 rest widths the whole arena is in view, so the arrow never shows there; at the 640 rest it shows only when the presentation view has drifted from the Ball. No sim event feeds it (it reads the Ball's position and state from the frame snapshot).
+
+**Unseen charge** (the metric `unseen_incidents`, target 0 everywhere): a roll contact that damages a hero when the Ball's body overlapped `view_x` by 64 px or more for fewer than 18 ticks before the contact. A tell that starts out of frame cannot happen by construction; the metric guards against a camera that leaves the Ball during the tell or the roll.
 
 ## 5. The drop gate
 
@@ -107,8 +115,8 @@ While its bottom is at or above 124 the gate does not touch the Ball. For heroes
 |---|---|---|---|
 | `Raised` | until triggered | 144 | a trigger (5.4) while armed: `Warning` |
 | `Warning` | `warning_ticks` 42 | 144 | timer: `Descending`. Presentation: the panel shakes 1 px, dust trickles, a chain-rattle cue |
-| `Descending` | `move_ticks` 30 (nominal) | 144 to 64, linear, (144-64)/30 = 2.667 px/tick | bottom reaches 64: `Down`. A swept hit (5.3): `Ascending`. Hero pause past `max_pause_ticks`: `Ascending` |
-| `Down` | `down_ticks` 150 | 64 | timer: `Ascending` |
+| `Descending` | `move_ticks` 30 (nominal) | 144 to 64, linear, (144-64)/30 = 2.667 px/tick | bottom reaches 64: `Down`. A swept hit (5.3): `Ascending`. A non-rolling Ball in the column at the crossing (5.3): `Ascending`, no hit. Hero pause past `max_pause_ticks`: `Ascending` |
+| `Down` | `down_ticks` 150 | 64 | timer: `Ascending`. The timer pauses while the gate is the `face` of a committed roll (5.4) |
 | `Ascending` | up to `move_ticks` 30 | back up to 144 at 2.667 px/tick from wherever it is | bottom reaches 144: `Raised`, disarmed for `rearm_ticks` 120 |
 
 - A full cycle from trigger to `Raised` is 42 + 30 + 150 + 30 = **252 ticks**, at most **312** with the longest hero pause. It re-arms 120 ticks later (trigger to re-armed: 372 to 432).
@@ -116,22 +124,30 @@ While its bottom is at or above 124 the gate does not touch the Ball. For heroes
 - On the Ball's defeat the gate goes to `Ascending` (if it is not raised) and stays raised; the triggers go inert.
 - Restart resets the gate to `Raised`, armed.
 
-### 5.3 The swept hit
+### 5.3 The swept hit (BOSC-AD-GATE)
 
-On each `Descending` tick, with `b` the current bottom and `b'` the next one: if `b' < ball_top` (the top of the Ball's current body box: 124 standing, committed or stunned) and the Ball's body box x-range overlaps 464..496, the gate **hits**:
+**While `Descending`, the gate is never a wall for the roll.** The roll does not stop at the column; it is checked against it every tick.
 
-- `impact_damage` 3 to the Ball, as a `BossHurt` credited to the player whose trigger started the cycle, cause `gate` (`defeated_cause_gate` when it is the killing blow; BOSC-Q11 adopted default: the gate may kill, like the rack);
-- the Ball enters stun for `hit_stun_ticks` 66 where it is (no rebound);
-- a qualifying impact for Tuskling detachment (BOSB-AD2 gains "gate hit"; same caps and budget; no detach on a killing blow, the Tusklings cower);
-- the gate reverses to `Ascending` at once. One hit per cycle.
+On each `Descending` tick, with `b'` the bottom after this tick's move: if `b' < ball_top` (the top of the Ball's body box: 124) and the Ball's **extent** (ram box plus body box, 4.1) overlaps 464..496, then:
 
-With a 144 start the bottom first passes 124 on movement tick **8** (144 - 8 x 2.667 = 122.7). The hit window is movement ticks 8..30 (23 ticks); a Ball rolling at 4.333 px/tick overlaps the column for 152 / 4.333 = 35 ticks, so a trigger at the Ball's tell start, with its pivot 192 px from the column's centre, lands a hit on movement tick 21 (the body reaches the column 27 roll ticks after the 36-tick tell).
+- **the Ball is in its roll** (`ChargeRoll`): the gate **hits**:
+  - `impact_damage` 3 to the Ball, as a `BossHurt` credited to the player whose trigger started the cycle, cause `gate` (`defeated_cause_gate` when it is the killing blow; BOSC-Q11: the gate may kill, like the rack);
+  - **the roll ends in the gate stun**: `hit_stun_ticks` 66 where the Ball is, no rebound, no `crash.self_damage` (the 3 HP impact is the whole cost);
+  - a qualifying impact for Tuskling detachment (BOSB-AD2 gains "gate hit"; same caps and budget; no detach on a killing blow, the Tusklings cower);
+  - the gate reverses to `Ascending` from where it is, the same tick. One hit per cycle.
+- **any other Ball state** (walking, idle, pounding, telling, stunned): no hit and no damage; the gate aborts to `Ascending` the same tick (`GateState`), and the cycle re-arms normally. With the walk clamp (4.1 rule 4) this only happens when a trigger catches the Ball deep in the band. It removes any way to farm the gate on an idle Ball.
 
-A Ball already in the column with the bottom below its top cannot happen: rule 4.1.3 stops it entering, and a Ball under the gate when it crosses 124 is hit.
+**The hit window.** Tick conventions: a trigger on tick `T` puts movement tick `k` (1..30) on `T + 42 + k`; a tell starting on tick `S` puts roll tick `r` (1..) on `S + 36 + r`. The bottom after movement tick `k` is `144 - 2.667 k`, below 124 from `k = 8` (122.7) to `k = 30` (64): **the hit window is movement ticks 8..30, trigger-relative ticks 50..72** (23 ticks). A Ball rolling at 4.333 px/tick keeps its extent over the column for **36 roll ticks** (156 px of pivot travel).
+
+**Worked example (F22).** The Ball tells at pivot 672 facing left and the lever is triggered on the tell's first tick (`T = S`). Its extent reaches the column (pivot below 560) on roll tick 26 (672 - 26 x 4.333 = 559.3), which is `T + 62`, **movement tick 20** (bottom 90.7): a hit. The Ball stops in the stun at pivot 559.3, HP -3.
+
+**What hits** (for the `gate_timed` pilot and review): let `t_enter` be the ticks from the trigger until the Ball's extent first overlaps the column. The extent overlaps trigger-relative ticks `t_enter .. t_enter + 35`, so a hit needs `15 <= t_enter <= 72`. Triggered at the tell start, `t_enter = 36 + r_enter`, so every roll whose extent reaches the column within 36 roll ticks is hit (facing left: tell pivots below 716; facing right: above 244). Max run already caps wall rolls across the column at tell pivots 405..672 (left) and 288..555 (right), so **every roll across the column that the guards allow is hit when the trigger lands on its tell start**, and from the far end of that range (672 or 288) a trigger from 10 ticks before the tell start to 11 ticks into the roll still hits. Triggered later, the window closes once the Ball's extent leaves the column before tick 50. Triggered earlier (`t_enter > 72`), the gate is already `Down` when the Ball arrives: a wall crash, no damage (5.4). BOSC-1 pins the exact edges to the tick in F22/F23 (the fractional position decides the ±1 tick).
 
 ### 5.4 The down gate as a wall, and the triggers
 
-- **Wall:** while the bottom is below 124, the column's faces (464 and 496) are boss walls for the roll: the normal crash rule applies (crash, rebound 24, stun 66, `crash.self_damage` 3, never the last HP). Rolling left into the down gate: `crash_pivot = 496 + 64 + 24 = 584`.
+- **Wall:** **only `Down`** is a wall. A roll whose extent reaches the column while the gate is `Down` crashes at the gate face with **no damage**: crash, rebound 24, stun 66, `crash.self_damage` **not** applied (it counts as a crash for Tuskling detachment, BOSB-AD2). Rolling left: `crash_pivot = 496 + 64 + 24 = 584`; rolling right: `464 - 88 = 376`. Both are outside the gate band.
+- **Down holds for a roll:** a `Down` gate that is the `face` of a committed roll (read at the tell start, 4.1) holds `Down` until that roll ends (its timer pauses; the longest roll is 36 + 480 / 4.333 = 147 ticks), so a roll never meets a rising panel it planned to stop at.
+- **Ascending:** above 124 it does not touch the Ball. Below 124 a rolling Ball can only meet it after a hero-pause abort (the gate went `Descending` to `Ascending` without reaching `Down`): that contact is handled exactly as a `Down` contact (crash at the gate face, no damage). Nothing else can put a rolling Ball against a rising panel: a hit stuns the Ball, a `Down` that faces a roll holds, no tell starts toward an `Ascending` panel below 124 (4.1 rule 6), and a gate that reaches `Down` during a roll started earlier stays `Down` 150 ticks, longer than any roll.
 - **Floor lever** (Carl's device): world box x 880..896, height 8..40, in the right alcove at the back. Triggered by any **melee** active box (one trigger per move instance). Bolts do not trigger it, so a stationary caster in the alcove cannot cycle the gate by accident. It is reachable from the alcove refuge.
 - **Latch arms** (Donut's device): two arms on the gate housing, x 384..464 and 496..576, height 168..192. Triggered by a bolt or a melee box. A bolt from Donut standing on L2 or L4 flies at 171..177 and reaches them (from L2's right end the bolt's 240 px range covers 179..419; from L4's left end, 785..545). From the floor no hero can touch them: Donut's highest bolt from a floor jump tops out at 163 (apex 138 + 19 + 6).
 - A trigger while the gate is not `Raised`, or within `rearm_ticks`, does nothing (no event, no cost). A latch or lever hit is a `GateTriggered { by, device }` event; the presentation plays the lever pull or the latch kick.
@@ -148,7 +164,7 @@ Static platforms (room `platforms`, collidable from above and from the sides). T
 | L3 | 898..926 | 72 | 8 | the floor | right alcove step, mirror of L1 |
 | L4 | 808..864 | 152 | 16 | L3 (+80) | right arch-top ledge, mirror of L2 |
 
-- Neither hero reaches L2 or L4 from the floor (152 > 138). If the lintel is a hero platform, Donut can also climb lintel (124) then L2 (+28); F20 records which routes exist, both are legal.
+- Neither hero reaches L2 or L4 from the floor (152 > 138). The arches have no collider (BOS-AD14), so the lintel is not a platform: L2 and L4 are reached only from L1 and L3.
 - **No turret:** a bolt from L2 or L4 flies at 171..177, above the Ball's 124 body, so it can hit latches but not the Ball. Headroom on L2/L4 is 20 px (ceiling 224 minus 204), so a hero there can only hop.
 - **Siege:** a hero standing on L1..L4 counts as unreachable, exactly like a hero in the alcove of that side (`relief.side` -1 or +1), and the siege debris of that side also strikes heroes standing on that side's reliefs. Camping on a ledge is answered the way alcove camping is.
 
@@ -180,8 +196,8 @@ Built the way the BOS-A and BOS-B policies are (`src/ball_fixtures.rs` pilots, l
 |---|---|
 | `no_gate` | the BOS-A `carl_bait_punish` pilot on the wide room; never touches a trigger or the support |
 | `gate_early` | Carl parks in the right alcove and punches the floor lever the moment the gate is armed, ignoring the Ball; otherwise bait-and-punish from the alcove |
-| `gate_timed` | Carl in the right alcove punches the lever on the first tick of a tell that will carry the Ball's body across 464..496 during movement ticks 8..30 (predicted from 4.1 and 5.3) |
-| `gate_missed` | as `gate_timed` but triggers 60 ticks late (the Ball has passed) |
+| `gate_timed` | Carl in the right alcove starts a lever punch so that its active box lands while the predicted `t_enter` (5.3) is in 15..72, aiming at 40 (in practice: on the first tick of any tell whose roll crosses the column, minus the punch's startup) |
+| `gate_missed` | as `gate_timed` but the lever lands 60 ticks after the tell start, past the window for every roll the guards allow (the extent has left the column, or leaves it before trigger-relative tick 50) |
 | `duo_coop` | two players: Carl kicks the support out early, then baits and uses the floor lever; Donut climbs L3 to L4 (or L1 to L2) and bolts a latch on Carl's cue |
 | `donut_mobile` | solo Donut: bolts the Ball from the floor between rolls, refuges in the alcoves, climbs to L2 or L4 to bolt a latch when the Ball rolls toward the gate; Carl is the follower bot |
 | `bypass` | each hero walks under the down gate both ways once (4 crossings), triggered by Carl's lever with the Ball parked away |
@@ -202,7 +218,6 @@ roll_guard: Option<RollGuardData>
   escape_run_px_per_tick: f32  3.0
   refuge_gap_px: f32           18.0
   min_escape_ticks: u16        24
-  offscreen_tell_bonus: u16    24
   runup_back_px: f32           96.0      (BOSC-1 may tune in 64..160 to meet G-8; record the value)
 
 drop_gate: Option<DropGateData>
@@ -244,31 +259,51 @@ outro: Option<OutroData>
   stairwell_x: [f32; 2]        [928.0, 960.0]
 ```
 
-Changed values in existing blocks: `arena.right_wall_x` 832, `arena.centre_x` 480, `arena.boss_spawn_x` 704, `arena.hero_right_wall_x` 928, `bot_flee.right_in` 850. The `reliefs` must match the room file's platforms (a load-time check). New events: `BossTellOffscreen { side }`, `GateTriggered { by, device }`, `GateState { state }`, `GateHit { by }`, `SupportState { state }`; new defeat cause `gate`.
+Changed values in existing blocks: `arena.right_wall_x` 832, `arena.centre_x` 480, `arena.boss_spawn_x` 704, `arena.hero_right_wall_x` 928, `bot_flee.right_in` 850. The `reliefs` must match the room file's platforms (a load-time check). New events: `GateTriggered { by, device }`, `GateState { state }`, `GateHit { by }`, `SupportState { state }`; new defeat cause `gate`.
 
 ## 11. Acceptance: fixtures and `bos_eval`
 
-### 11.1 Fixtures F20..F36 (`src/ball_fixtures.rs`)
+### 11.0 Migration of F1..F19
+
+`ball_bos_a()` (`src/boss.rs`) clones `ball()`, so the new blocks would leak into the BOS-A staging. BOSC-1 extends it: besides today's changes (no Tusklings, no bot flee, no fact, no crash self-damage) it sets `wide_arena`, `roll_guard`, `drop_gate`, `outer_support`, `reliefs`, `intro` and `outro` to `None` and restores the 640 arena values (`right_wall_x` 512, `centre_x` 320, `boss_spawn_x` 448, `hero_right_wall_x` 608). With `wide_arena` `None` the Ball's room is the 640 room it uses today, so the BOS-A data **omits every new block** and the BOS-A staging (`staged`: F4..F10, F8b, F17, F19) keeps its positions (Ball 448, alcove edges 110 and 530), its rules (no guard, no gate, `rack.strut_hits` 3, recentre to `centre_x` 320, no intro) and its pins byte-identical.
+
+The fixtures on `ball()` move to the wide room, with these new pins:
+
+| Fixture | Change |
+|---|---|
+| F1 | `hero_right_wall()` 928 (was 608); also asserts the new blocks are present, `wide_arena.width_px` matches the room file, the reliefs match its platforms; the Juicer checks are unchanged |
+| F3, F11, F15 | the solo clear on the wide room: band **1800..7200** (BOSC-Q9; F11's 1200..6000 is retired); the pilot's right-alcove constants move by +320 (alcove 850..916, the step-out line 530 becomes 850) |
+| F7 (BOSB variant, `staged_b`) | same staging values (Ball 448 facing left, Carl 100, Donut 320); the run is 256, the body 388..508 is in `view_x` 0..640, so the roll and the punish count are unchanged in kind; the hash pin moves |
+| F12 | a party defeat restarts the whole encounter, and additionally: the gate `Raised` and armed, the support `Intact`, E0 skipped |
+| F13, F14, F16 | the hero wall at 928 opens 90 ticks after defeat; the exit is L0 928..960 (E6); still no grant |
+| F18 | the `bos` PLAYTRACE round trip on the wide room: identical replay; the `bos` golden is re-recorded once (section 16), the Juicer replay goldens stay unchanged |
+| new F19w | the wide-room recentre (4.1 rule 3): after a left crash (pivot 216) the Ball walks to 576 in 120 ticks; after a right crash (744) to 384 in 120 ticks; the next roll follows from there (run 384) |
+
+`staged_b` and every wide-room staging run E0 out first (a Jump on intro tick 12) before placing the heroes, so no fixture spends its ticks in the intro. The chain weight's footprint (169..249) and the left crash pivot (216) do not move.
+
+### 11.1 Fixtures F20..F38 (`src/ball_fixtures.rs`)
 
 | Id | Scenario | Numeric target |
 |---|---|---|
 | F20 | Geometry and reach witness (`encounter_physics::World::witness`) | room 960 x 600; Carl and Donut reach L1 and L3 from the floor and L2/L4 from L1/L3; neither reaches L2/L4 from the floor; every alcove pivot in 28..110 and 850..916 is standable |
 | F21 | Gate cycle, no Ball near | Warning 42, Descending 30, Down 150, Ascending 30 ticks exactly; re-armed 120 ticks after `Raised`; a trigger during the cycle or rearm emits nothing |
-| F22 | Swept hit: Ball rolling left from pivot 672 (192 px from the column's centre), trigger at its tell start | exactly one hit, on movement tick 8..30; Ball HP -3, stun 66, gate reverses the same tick; Tuskling detach as a crash |
-| F23 | Near miss: the Ball's body ends 1 px clear of 464..496 | no hit, no damage, gate completes to `Down` |
-| F24 | Heroes under the gate | a standing hero under the column: no pause, no contact; a hero jumping under it: the gate pauses; held there, it aborts to `Ascending` after 60 paused ticks; hero damage 0 in every case |
-| F25 | Down gate as a wall | a left roll into the down gate crashes at pivot 584, stun 66, self damage 3 |
-| F26 | Bypass | each hero crosses under the down gate (pivot 440 to 520 and back) in at most 20 ticks per crossing |
+| F22 | Swept hit: Ball told at pivot 672 facing left, lever triggered on the tell's first tick | exactly one hit, on **movement tick 20** (trigger + 62, bottom 90.7), Ball pivot 559.3; the roll ends: Ball HP -3, stun 66 with no rebound and no crash self-damage; the gate goes `Ascending` the same tick; Tuskling detach as for a crash. Edges: told at 672, a trigger 10 ticks before the tell start or 11 ticks into the roll still hits (±1 tick pinned by BOSC-1) |
+| F23 | Misses | late: told at 672, trigger 48 ticks after the tell start: the extent has left the column by trigger-relative tick 49, no hit, the gate completes to `Down`. Early: trigger 11 ticks before the tell start: the extent arrives on trigger-relative tick 73 with the gate `Down`: a wall crash at 584, no damage (F25) |
+| F24 | Heroes under the gate | a standing hero under the column: no pause, no contact; a hero jumping under it: the gate pauses; held there, it aborts to `Ascending` after 60 paused ticks; hero damage 0 in every case. After that abort, a roll reaching the column while the bottom is still below 124 crashes at the gate face with no damage |
+| F25 | Down gate as a wall | a left roll into the `Down` gate crashes at pivot 584 (a right roll at 376), rebound 24, stun 66, **Ball HP unchanged**; the gate's down timer pauses until the roll ends when the gate was the roll's face at the tell start |
+| F26 | Bypass | each hero crosses under the down gate (pivot 440 to 520 and back) at its plain run speed: Carl in **at most 27 ticks** per 80 px crossing (80 / 3.083 = 26), Donut in **at most 25** (80 / 3.45 = 24); no bump, no pause |
 | F27 | Latches | a bolt from L2 hits the left latch and from L4 the right latch; a bolt from a floor jump at apex hits neither |
 | F28 | Floor lever | one melee hit triggers; a second hit of the same move instance and a bolt do nothing |
 | F29 | Outer support | 2 kicks break it (Damaged after 1); 5 jabs leave it Intact; one blast breaks it at once; the weight lands once for 4 HP |
 | F30 | Escape guard | at run 400, a hero at `d` 104 blocks the charge and at `d` 106 does not; at run 481 no charge at any `d`; a hero in an alcove never blocks |
-| F31 | Fairness frame | body fully in `view_x`: tell 36, no event; 1 px outside: tell 60 and one `BossTellOffscreen` with the right side |
+| F31 | Fairness frame | body fully in `view_x`: the tell starts (36); body 1 px outside: no tell that tick, the Ball walks in 1 px/tick and tells on the first tick it is fully in; there is no offscreen tell and no offscreen event |
 | F32 | Reliefs and siege | a hero on L2 is unreachable and is struck by the left siege debris; a bolt from L2 never hits the Ball's body |
 | F33 | E0 | 90 ticks with no hero motion and the Ball dormant; a Jump at intro tick 11 is ignored, at 12 ends it; a restart skips it |
 | F34 | E6 | the hero wall opens 90 ticks after defeat; a hero reaching 928..960 exits; `f01_ball_defeated` written once; no grant |
 | F35 | Restart determinism | restarting during Warning, Descending, support Damaged and E0, twice each: identical state hashes and event logs; gate `Raised` armed, support Intact, no duplicate damage or detach |
 | F36 | Gate killing blow | Ball at 3 HP, gate hit: defeated, cause `gate`, credited to the trigger's player; no detach; live Tusklings cower |
+| F37 | Siege under the guards | Ball at spawn 704 facing left, Carl in the left alcove (80), Donut on L1, `view_x` 0..640: the siege warns at 60 and reaches its commit at 120; the Ball then walks in from 704 and tells at pivot **580** (124 walk-in ticks, the first pivot with the body fully in frame; max run alone would allow 672); run 388, travel 412. Mirrored at the right (`view_x` 320..960): tells at 380. No siege roll in the fixture runs more than 480 |
+| F38 | Walk clamp and the Down gate | (a) the lever is triggered with the Ball walking at pivot 470: it walks out by 400 in 70 ticks, is still inside at movement tick 8 (trigger + 50): no hit, no damage, the gate aborts to `Ascending`; (b) the same at pivot 420: it is at 400 by trigger + 20, the gate completes to `Down`, and the Ball never enters 400..560 until the bottom is back above 124; (c) gate `Down`, Ball at 700, the only target at the left alcove: no tell, the Ball walks toward the target and holds at 560 facing the gate, the siege counter does not move; when the gate rises past 124 the siege resumes from where its counter stood |
 
 ### 11.2 `bos_eval` rows G-8..G-16
 
@@ -276,13 +311,13 @@ G-0..G-7 keep their rules on the wide room (the right-alcove positions move by +
 
 | Row | Policy | Pass |
 |---|---|---|
-| G-8 | `no_gate` | defeated with clear in 1800..7200; `gate_hits` 0; every charge's travel at most 504; at least 40 % of charges travel 320 or more |
+| G-8 | `no_gate` | from spawn 704: defeated with clear in 1800..7200; `gate_hits` 0; **every** charge's travel, siege rolls included, at most 504 (run at most 480); every tell starts with the body fully in `view_x`; at least 40 % of charges travel 320 or more. Expected shape: the first roll is told at pivot 580 or nearer after a walk-in from 704 (run 388, travel 412, F37); later rolls come from the run-up points 576 and 384 (run 384, travel 408) |
 | G-9 | `gate_early` | legal termination (defeat or the hold); gate damage to heroes 0; every cycle trigger-to-`Raised` at most 312 ticks |
-| G-10 | `gate_timed` | defeated in 1800..7200 with `gate_hits` at least 2 |
+| G-10 | `gate_timed` | defeated in 1800..7200 with `gate_hits` at least 2 (reachable: every guard-allowed roll across the column is in the 5.3 window when triggered at its tell start) |
 | G-11 | `gate_missed` | `gate_hits` 0; legal termination; gate damage to heroes 0 |
 | G-12 | `duo_coop` | defeated in 1800..7200; Carl's and Donut's boss-damage credit at least 4 each; support broken |
-| G-13 | `donut_mobile` | defeated in 1800..7200; at least 1 latch-triggered gate hit; Donut's credit at least 3 |
-| G-14 | `bypass` | 4 crossings, each at most 20 ticks; gate damage 0 |
+| G-13 | `donut_mobile` | defeated in 1800..7200; at least 1 latch-triggered gate hit (the bolt must land while `t_enter` is in 15..72, a 58-tick window); Donut's credit at least 3 |
+| G-14 | `bypass` | 4 crossings of 80 px (440 to 520 and back, each hero), Carl's each at most 27 ticks and Donut's at most 25; gate damage 0 |
 | G-15 | `shove_loop` | report only: shoves, the longest shove chain, party loss, ticks pinned against a wall |
 | G-16 | `latch_camp` | the stationary rule of G-1..G-7: the Ball is **not** defeated with a party health loss of 1 or less |
 
@@ -322,7 +357,7 @@ Execute from the keys, by the same script family (deterministic, hash-noise only
 | `bosc_relief_ledge` | 56 x 16 | 1 | L2, L4: an arch-top ledge on the lintel, `stone_cold` cap row, `stone` body |
 | `bosc_stairwell` | 32 x 124 | 1 | L0 at 928..960: the first steps of a stair going down behind the right wall, dark at the bottom (closes BOS-ART-Q3: a dedicated stair replaces the open door for the Ball) |
 | `bosc_roll_dust` | 32 x 16 | 4 | a low dust trail behind the rolling Ball, 2 holds per frame, spawned every 8 ticks while rolling (closes BOS-ART-Q4's trail; the impact ripple stays the generic one) |
-| `bosc_edge_arrow` | 16 x 24 | 2 (on, off) | the offscreen-tell chevron in `brass`, blinking at 8 ticks |
+| `bosc_edge_arrow` | 16 x 24 | 2 (on, off) | the extra-cue chevron of 4.3 in `brass`, blinking at 8 ticks; shown only while the Ball tells or rolls with its body outside the presentation view (never at the 960 rest) |
 
 Placements on the 960 room (walking line y 520, so every BOS-ART layout y moves by +100): every BOS-ART placement on the left half keeps its x; the right arch moves from 488 to 808 and 856 (+320) with its lintel at 800..864; the torches go to (122, 340) and (830, 340); the right UV tube to (892, 362); the gate column and housing are centred on 480, the housing spanning 384..576 at 192..224 over the floor. The tie chain runs from the support's ring (x 72, 210 px over the floor) to the weight's shackle and must clear 204 px over L2 (a hero's head there). BOS-ART-Q2 is closed by the drop gate (no decorative pig carvings).
 
@@ -333,8 +368,11 @@ Placements on the 960 room (walking line y 520, so every BOS-ART layout y moves 
 | Id | Adopted | Where |
 |---|---|---|
 | BOSC-Q1 | 960 px arena, not 1200; Auto rests at exact 960 or 640; travel 320..480 fits; no ADR-0007 change | 2, 3, 4.1 |
-| BOSC-Q2 | The sim fairness frame is the hashed 640 scroll camera; out of frame, the tell grows by 24 with an edge arrow | 3, 4.3 |
-| BOSC-Q3 | Warning 42, movement 30, impact 3 HP only on a swept hit, never harms heroes (pauses on them), a hero bypass under the gate's shoe | 5 |
+| BOSC-Q2 | The sim fairness frame is the hashed 640 scroll camera; a roll tell starts only with the Ball's body fully inside it, otherwise the Ball walks in (BOSC-AD-SEEN). The edge arrow is an extra presentation cue, never a substitute (#192 section 6) | 3, 4.3 |
+| BOSC-Q3 | Warning 42, movement 30, impact 3 HP only on a swept hit of a rolling Ball, never harms heroes (pauses on them), a hero bypass under the gate's shoe | 5 |
+| BOSC-AD-GATE | While `Descending` the gate is not a wall for the roll; a column overlapping the rolling Ball's ram or body range on a tick when the bottom passes below 124 is a hit: 3 HP, the roll ends in the gate stun (66). Only `Down` is a wall: a roll into it crashes with no damage (pivots 584 and 376). Hit window movement ticks 8..30; F22 hits on tick 20 | 5.3, 5.4 |
+| BOSC-AD-SIEGE | `roll_guard` (max run 480, the escape guard, the frame rule) applies to siege rolls too; a Ball whose target is out of range or out of frame walks in at 1 px/tick, then tells (from spawn 704: tells at 580 after 124 ticks, run 388) | 4.1, 4.3 |
+| BOSC-AD-SEEN | No substitute tell for an unseen Ball: the 24-tick offscreen bonus and its event are removed; a tell may start only inside the 640 fairness frame | 4.3 |
 | BOSC-Q4 | One optional outer support, 2 kicks or a blast, drops the chain weight once for 4 HP | 7 |
 | BOSC-Q5 | L0..L4 static; L2 and L4 let Donut reach a latch; no new verb; Carl uses the floor lever | 5.4, 6 |
 | BOSC-Q6 | E0 90-tick skippable intro; E6 player-controlled walk to the stairwell, no unlock | 8 |
@@ -350,6 +388,7 @@ Placements on the 960 room (walking line y 520, so every BOS-ART layout y moves 
 - **BOSC-Q13:** is 20 px of headroom on L2/L4 too cramped (a hero can only hop)? [keep; raising the ceiling would move the girder, the weight's hang and the BOS-ART placements]
 - **BOSC-Q14:** the run-up back-off after a crash (`runup_back_px` 96) is new Ball behaviour. Does it read as "backing up for a run" or as retreating? [keep; tune in 64..160]
 - **BOSC-Q15:** the outer support stays at the left (the existing strut and weight) rather than #192's right-side "noncritical structure". [left: it reuses the merged rack fall and pin; the right side has the floor lever]
+- **BOSC-Q16:** the support key's kick zone (the split and the sprung band at 20..52 px) could read more clearly at 1x, and its footing uses the warm `stone` ramp, which pulls the eye at the floor. [BOSC-ART raises the split's contrast one ramp step and moves the footing to `stone_cold` with `mortar` joints when it draws `bosc_support_damaged`, re-pinning the key; the 1x silhouette gate must still pass]
 
 ## 14. Living-horizon review
 
@@ -362,5 +401,5 @@ The arena's shape (a long central lane, a suspended central gate with a real byp
 ## 16. Execution boundaries
 
 - **BOSC-ART** (presentation only): section 12. No hash or golden changes.
-- **BOSC-1**: sections 2..11. Legitimately changed: the `bos` PLAYTRACE golden, the `bos_eval` logs, the geometry-dependent Ball fixture hashes and the Ball sim hash. Byte-identical: `brute_boss_f01.json` and the Juicer goldens, `TABLE_HASH`, `SCOPED_PIN_KEYS`, CP-03, every other room, `MANIFEST_HASH` `0xe93d_fd1c_84ba_336d` (the room id `bos` does not change). Evidence: GIFs of a gate hit, the support break, E0 and E6 at the 640 and 960 rest widths.
+- **BOSC-1**: sections 2..11, including the migration of 11.0. Note: `src/boss_scene.rs` removes the 640 kit's end walls only at x 0 and x 624 (`r.x == 624`, line 89). BOSC-1 generalises the right one to `room width - 16` (944 in the wide room) so the stairwell landing L0 is open; on the 640 rooms that is still 624, so they stay byte-identical. Legitimately changed: the `bos` PLAYTRACE golden, the `bos_eval` logs, the geometry-dependent Ball fixture hashes and the Ball sim hash. Byte-identical: `brute_boss_f01.json` and the Juicer goldens, `TABLE_HASH`, `SCOPED_PIN_KEYS`, CP-03, every other room, `MANIFEST_HASH` `0xe93d_fd1c_84ba_336d` (the room id `bos` does not change). Evidence: GIFs of a gate hit, the support break, E0 and E6 at the 640 and 960 rest widths.
 - A target of section 11 that the data cannot meet inside the stated ranges goes back to design; it is not retuned silently.
