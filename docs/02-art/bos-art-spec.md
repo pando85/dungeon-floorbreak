@@ -117,3 +117,7 @@ The tier flow for this key: drafted by Claude Sonnet (route B), gate and review 
 | `tests/test_art_bosart.py` | the key, contract, manifest and dressing checks |
 
 Designed by Claude Sonnet within the brief (reuse first; the weight key is route B), gate and independent review by Claude Opus, pending.
+
+## 10. BOSC-ART follow-up (the 960 px arena kit)
+
+BOS-ART-Q2 (the heavier gate), Q3 (a dedicated stair) and Q4 (the roll's dust trail) are closed by BOSC-ART: the finished kit of [the BOS-C spec](../01-design/floor-01-bos-c-arena.md) section 12 is executed in the `floor01_bosc_kit` atlas (27 frames of 18 pieces, `scripts/author_bosc_kit.py`), its static placements are `room_dressing.bos_wide` and its state map is `bosc_presenter` in `floor01_bos_kit.json` (presentation only, driven by BOSC-1). Evidence and the BOSC-Q16 to Q19 notes: [`docs/evidence/bosc-art/`](../evidence/bosc-art/README.md). The 640 px `bos` block and everything above are unchanged.

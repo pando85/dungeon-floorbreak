@@ -5,7 +5,8 @@
  "status": "proposed - BOS-ART kit (docs/02-art/bos-art-spec.md); independent review pending; not owner-approved",
  "extension_note": "Inherits palette, layers, draw order, coordinates, walking-line rule and lighting schema from the ENV-01 contract through the gym kit (the gym kit's magenta tube is the limited UV, its girder the chain's beam). Adds one atlas, the chain weight (hung, landed, two chain tiles), and crops of existing structure pieces (the arch posts and the lintel): no tiles, nothing collidable, no new palette colour, no new emitter. The weight, its chains and the open stairwell are presenter sprites, not placed pieces.",
  "palette_use": [
-  "floor01_bos_props"
+  "floor01_bos_props",
+  "floor01_bosc_kit"
  ],
  "atlases": {
   "floor01_bos_props": {
@@ -13,6 +14,12 @@
    "manifest": "assets/manifests/floor01_bos_props.json",
    "image": "generated/art/floor01_bos_props.png",
    "metadata": "generated/art/floor01_bos_props.json"
+  },
+  "floor01_bosc_kit": {
+   "grid": "assets/source/props/floor01/bosc_kit.grid.json",
+   "manifest": "assets/manifests/floor01_bosc_kit.json",
+   "image": "generated/art/floor01_bosc_kit.png",
+   "metadata": "generated/art/floor01_bosc_kit.json"
   }
  },
  "tiles": [],
@@ -192,6 +199,578 @@
    "grammar": [
     "A"
    ]
+  },
+  {
+   "id": "bosc_gate_panel",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    0,
+    0,
+    32,
+    160
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_gate_shake",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    192,
+    0,
+    32,
+    160
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "animation": {
+    "tag": {
+     "name": "gate_shake",
+     "from": 1,
+     "to": 2,
+     "direction": "forward"
+    },
+    "frames": [
+     {
+      "frame": {
+       "x": 192,
+       "y": 0,
+       "w": 32,
+       "h": 160
+      },
+      "duration": 100
+     },
+     {
+      "frame": {
+       "x": 384,
+       "y": 0,
+       "w": 32,
+       "h": 160
+      },
+      "duration": 100
+     }
+    ]
+   }
+  },
+  {
+   "id": "bosc_gate_impact",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    576,
+    0,
+    32,
+    160
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_gate_dust",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    768,
+    0,
+    48,
+    16
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "animation": {
+    "tag": {
+     "name": "gate_dust",
+     "from": 4,
+     "to": 7,
+     "direction": "forward"
+    },
+    "frames": [
+     {
+      "frame": {
+       "x": 768,
+       "y": 0,
+       "w": 48,
+       "h": 16
+      },
+      "duration": 33
+     },
+     {
+      "frame": {
+       "x": 960,
+       "y": 0,
+       "w": 48,
+       "h": 16
+      },
+      "duration": 33
+     },
+     {
+      "frame": {
+       "x": 1152,
+       "y": 0,
+       "w": 48,
+       "h": 16
+      },
+      "duration": 33
+     },
+     {
+      "frame": {
+       "x": 1344,
+       "y": 0,
+       "w": 48,
+       "h": 16
+      },
+      "duration": 33
+     }
+    ]
+   }
+  },
+  {
+   "id": "bosc_gate_housing",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    1536,
+    0,
+    192,
+    32
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_latch_arm",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    1728,
+    0,
+    80,
+    24
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_latch_arm_struck",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    1920,
+    0,
+    80,
+    24
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_floor_lever",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    2112,
+    0,
+    16,
+    40
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_floor_lever_pulled",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    2304,
+    0,
+    16,
+    40
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_support_intact",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    2496,
+    0,
+    24,
+    216
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_support_damaged",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    2688,
+    0,
+    24,
+    216
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_support_topple",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    2880,
+    0,
+    48,
+    216
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    24,
+    216
+   ],
+   "anchor_name": "pivot: the footing's bottom-left (the piece is placed 24 px left of the support)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "animation": {
+    "tag": {
+     "name": "support_topple",
+     "from": 15,
+     "to": 16,
+     "direction": "forward"
+    },
+    "frames": [
+     {
+      "frame": {
+       "x": 2880,
+       "y": 0,
+       "w": 48,
+       "h": 216
+      },
+      "duration": 67
+     },
+     {
+      "frame": {
+       "x": 3072,
+       "y": 0,
+       "w": 48,
+       "h": 216
+      },
+      "duration": 67
+     }
+    ]
+   }
+  },
+  {
+   "id": "bosc_support_broken",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    3264,
+    0,
+    24,
+    216
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_relief_step",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    3456,
+    0,
+    28,
+    8
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_relief_ledge",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    3648,
+    0,
+    56,
+    16
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_stairwell",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    3840,
+    0,
+    32,
+    124
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bosc_roll_dust",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    4032,
+    0,
+    32,
+    16
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "animation": {
+    "tag": {
+     "name": "roll_dust",
+     "from": 21,
+     "to": 24,
+     "direction": "forward"
+    },
+    "frames": [
+     {
+      "frame": {
+       "x": 4032,
+       "y": 0,
+       "w": 32,
+       "h": 16
+      },
+      "duration": 33
+     },
+     {
+      "frame": {
+       "x": 4224,
+       "y": 0,
+       "w": 32,
+       "h": 16
+      },
+      "duration": 33
+     },
+     {
+      "frame": {
+       "x": 4416,
+       "y": 0,
+       "w": 32,
+       "h": 16
+      },
+      "duration": 33
+     },
+     {
+      "frame": {
+       "x": 4608,
+       "y": 0,
+       "w": 32,
+       "h": 16
+      },
+      "duration": 33
+     }
+    ]
+   }
+  },
+  {
+   "id": "bosc_edge_arrow",
+   "atlas": "floor01_bosc_kit",
+   "rect": [
+    4800,
+    0,
+    16,
+    24
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top-left; the bottom row is the contact row",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "animation": {
+    "tag": {
+     "name": "edge_arrow",
+     "from": 25,
+     "to": 26,
+     "direction": "forward"
+    },
+    "frames": [
+     {
+      "frame": {
+       "x": 4800,
+       "y": 0,
+       "w": 16,
+       "h": 24
+      },
+      "duration": 133
+     },
+     {
+      "frame": {
+       "x": 4992,
+       "y": 0,
+       "w": 16,
+       "h": 24
+      },
+      "duration": 133
+     }
+    ]
+   }
   }
  ],
  "room_dressing": {
@@ -581,10 +1160,535 @@
     }
    ],
    "parallax": {}
+  },
+  "bos_wide": {
+   "remove": [],
+   "remove_at": [],
+   "backwall_fill": [],
+   "place": [
+    {
+     "layer": "backwall_decal",
+     "piece": "alcove_niche",
+     "x": 30,
+     "y": 424
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_base",
+     "x": 90,
+     "y": 504
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_shaft",
+     "x": 92,
+     "y": 427
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_cap",
+     "x": 90,
+     "y": 408
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_base",
+     "x": 138,
+     "y": 504
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_shaft",
+     "x": 140,
+     "y": 427
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_cap",
+     "x": 138,
+     "y": 408
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_lintel",
+     "x": 88,
+     "y": 396
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_lintel",
+     "x": 128,
+     "y": 396
+    },
+    {
+     "layer": "structure",
+     "piece": "gym_girder",
+     "x": 128,
+     "y": 286
+    },
+    {
+     "layer": "structure",
+     "piece": "gym_girder",
+     "x": 160,
+     "y": 286
+    },
+    {
+     "layer": "structure",
+     "piece": "gym_girder",
+     "x": 192,
+     "y": 286
+    },
+    {
+     "layer": "structure",
+     "piece": "gym_girder",
+     "x": 224,
+     "y": 286
+    },
+    {
+     "layer": "structure",
+     "piece": "gym_girder",
+     "x": 256,
+     "y": 286
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_collar_ceiling",
+     "x": 24,
+     "y": 132
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 132
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 148
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 164
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 180
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 196
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v_seam",
+     "x": 32,
+     "y": 212
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 228
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 244
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 260
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 276
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 292
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v_seam",
+     "x": 32,
+     "y": 308
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 324
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 340
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 356
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 372
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 388
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v_seam",
+     "x": 32,
+     "y": 404
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 420
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 436
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 452
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 468
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v",
+     "x": 32,
+     "y": 484
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_v_seam",
+     "x": 32,
+     "y": 500
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_flange_v",
+     "x": 24,
+     "y": 324
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_bracket_v",
+     "x": 24,
+     "y": 364
+    },
+    {
+     "layer": "prop",
+     "piece": "valve_wheel",
+     "x": 24,
+     "y": 420
+    },
+    {
+     "layer": "prop",
+     "piece": "pipe_collar_floor",
+     "x": 24,
+     "y": 508
+    },
+    {
+     "layer": "prop",
+     "piece": "gym_fluoro_accent",
+     "x": 40,
+     "y": 390
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_base",
+     "x": 794,
+     "y": 504
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_shaft",
+     "x": 796,
+     "y": 427
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_cap",
+     "x": 794,
+     "y": 408
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_base",
+     "x": 842,
+     "y": 504
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_shaft",
+     "x": 844,
+     "y": 427
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_post_cap",
+     "x": 842,
+     "y": 408
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_lintel",
+     "x": 792,
+     "y": 396
+    },
+    {
+     "layer": "structure",
+     "piece": "bos_lintel",
+     "x": 832,
+     "y": 396
+    },
+    {
+     "layer": "prop",
+     "piece": "torch_wall",
+     "x": 164,
+     "y": 410
+    },
+    {
+     "layer": "backwall_decal",
+     "piece": "torch_pool_a",
+     "x": 60,
+     "y": 326
+    },
+    {
+     "layer": "prop",
+     "piece": "torch_wall",
+     "x": 780,
+     "y": 410
+    },
+    {
+     "layer": "backwall_decal",
+     "piece": "torch_pool_a",
+     "x": 676,
+     "y": 326
+    },
+    {
+     "layer": "prop",
+     "piece": "gym_fluoro_accent",
+     "x": 892,
+     "y": 362
+    }
+   ],
+   "parallax": {},
+   "note": "BOSC-ART placement data for the 960 px arena (walking line y 520). Presentation only; BOSC-1 builds the room, lists the composer removals and applies this block. The kit's own pieces (gate, housing, devices, support, reliefs, stairwell, dust, edge arrow) are driven from bosc_presenter, not placed here."
   }
  },
  "usage_rules": {
   "R1_bos": "room `bos` only (the Ball's arena): the dressing never adds or moves a tile or a solid; the arch posts (24 px shafts with a cap and a base, cropped from the lit shaft of pier_l) stand on the gameplay posts' centres (104 and 152 on the left, 488 on the right, where the exit door's frame is the second post) and the lintels at 112 px over them; the four composer torches, their pools and the timber door are removed and two torches stand on the lintels (flames 164 px over the floor, clear of the alcoves, the lane and the weight); the copper run (rule C) stands in the left alcove between the gate and the post; the two magenta tubes are the limited UV",
-  "R2_presenter_pieces": "the weight, its chains and the open stairwell are drawn by the scene's presenter at the sim rects; they are not placed"
+  "R2_presenter_pieces": "the weight, its chains and the open stairwell are drawn by the scene's presenter at the sim rects; they are not placed",
+  "R3_bosc": "BOSC-ART (presentation only; BOSC-1 drives it): the `floor01_bosc_kit` atlas holds the 960 px arena's gate, devices, support, reliefs, stairwell and effects (one 192 x 216 canvas per frame); `room_dressing.bos_wide` is the static placement data (walking line 520) and `bosc_presenter` the sim-state to piece map"
+ },
+ "bosc_presenter": {
+  "coordinate_convention": "every x, y is the top-left of the piece's rect in room px (y down), mirrored pieces keep the same box; a piece with an `anchor` in the contract (bosc_support_topple, [24, 216]) lists its `pivot_room` too: top-left plus anchor",
+  "room": {
+   "width": 960,
+   "height": 600,
+   "walking_line_y": 520,
+   "ceiling_y": 296
+  },
+  "gate": {
+   "column_x": 464,
+   "panel_height": 160,
+   "clip_y": 296,
+   "bottom_over_floor": {
+    "raised": 144,
+    "down": 64
+   },
+   "panel_y": "walking_line_y - bottom - panel_height (the panel above clip_y is hidden by the housing)",
+   "housing": {
+    "piece": "bosc_gate_housing",
+    "x": 384,
+    "y": 296,
+    "z": "over the panel"
+   },
+   "states": {
+    "Raised": {
+     "piece": "bosc_gate_panel"
+    },
+    "Warning": {
+     "piece": "bosc_gate_shake",
+     "hold_ticks": [
+      6,
+      6
+     ],
+     "loop": true,
+     "trickle": {
+      "piece": "bosc_gate_dust",
+      "x": 456,
+      "y": 328,
+      "hold_ticks": 2
+     }
+    },
+    "Descending": {
+     "piece": "bosc_gate_panel"
+    },
+    "Down": {
+     "piece": "bosc_gate_panel",
+     "landing_puff": {
+      "piece": "bosc_gate_dust",
+      "x": 456,
+      "y": 440,
+      "hold_ticks": 2
+     }
+    },
+    "Ascending": {
+     "piece": "bosc_gate_panel"
+    }
+   },
+   "events": {
+    "Hit": {
+     "note": "the GateHit sim event (a swept hit), not a GateState: the gate is Descending or Ascending around it",
+     "piece": "bosc_gate_impact",
+     "hold_ticks": 6
+    }
+   },
+   "latch_arms": {
+    "idle": "bosc_latch_arm",
+    "struck": "bosc_latch_arm_struck",
+    "y": 328,
+    "left": {
+     "x": 384,
+     "mirror_x": false
+    },
+    "right": {
+     "x": 496,
+     "mirror_x": true
+    },
+    "struck_hold_ticks": 12,
+    "struck_hold_ticks_id": "BOSC-AD-STRUCK"
+   }
+  },
+  "floor_lever": {
+   "idle": "bosc_floor_lever",
+   "pulled": "bosc_floor_lever_pulled",
+   "x": 880,
+   "y": 480
+  },
+  "support": {
+   "x": 60,
+   "y": 304,
+   "states": {
+    "Intact": "bosc_support_intact",
+    "Damaged": "bosc_support_damaged",
+    "Broken": "bosc_support_broken"
+   },
+   "topple": {
+    "piece": "bosc_support_topple",
+    "x": 36,
+    "y": 304,
+    "pivot_room": [
+     60,
+     520
+    ],
+    "hold_ticks": [
+     4,
+     4
+    ],
+    "then": "Broken"
+   },
+   "tie": {
+    "piece": "bos_chain_h",
+    "from_x": 72,
+    "to_x": 168,
+    "rows_over_floor": [
+     206,
+     214
+    ],
+    "clears_relief_head_px": 204
+   }
+  },
+  "reliefs": {
+   "L1": {
+    "piece": "bosc_relief_step",
+    "x": 30,
+    "y": 448,
+    "mirror_x": false,
+    "z": "over the `prop` layer (in front of the BOS-ART copper run at x 32)"
+   },
+   "L2": {
+    "piece": "bosc_relief_ledge",
+    "x": 96,
+    "y": 368,
+    "mirror_x": false
+   },
+   "L3": {
+    "piece": "bosc_relief_step",
+    "x": 898,
+    "y": 448,
+    "mirror_x": true,
+    "z": "over the `prop` layer"
+   },
+   "L4": {
+    "piece": "bosc_relief_ledge",
+    "x": 808,
+    "y": 368,
+    "mirror_x": true
+   }
+  },
+  "stairwell": {
+   "piece": "bosc_stairwell",
+   "x": 928,
+   "y": 396,
+   "shown_when": "exit_released",
+   "before_release": "the closed bay (BOSC-Q19)"
+  },
+  "effects": {
+   "roll_dust": {
+    "piece": "bosc_roll_dust",
+    "spawn_every_ticks": 8,
+    "hold_ticks": 2,
+    "y": 504,
+    "rear_offset_px": 56,
+    "mirror_x_when_facing": "left"
+   },
+   "edge_arrow": {
+    "piece": "bosc_edge_arrow",
+    "blink_ticks": 8,
+    "y": 446,
+    "x": "the presentation view's edge, 8 px in",
+    "mirror_x_on_edge": "left",
+    "shown_when": "ball tells or rolls outside the presentation view"
+   }
+  }
  }
 }
