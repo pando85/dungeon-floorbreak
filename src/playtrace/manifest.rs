@@ -119,6 +119,13 @@ pub struct ResetDescriptor {
     /// (it then starts from its static pin), and written only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub f01_carry: Option<crate::story_unlock::LedgerSnapshot>,
+    /// REW-03: the reward state the floor run carried into this room
+    /// (`--f01-rewards`, the previous room's stage-clear carry). The verifier
+    /// applies it after `enable_rewards`, as the binary does. Absent in every
+    /// older recording and in every room launched on its own, written only when
+    /// set (and only by a rewards-on run).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub f01_rewards: Option<crate::rewards::snapshot::RewardSnapshot>,
     /// FNV-1a-64 of the layout and kit contract (0 when not computed).
     #[serde(with = "hex64")]
     pub kit_hash: u64,

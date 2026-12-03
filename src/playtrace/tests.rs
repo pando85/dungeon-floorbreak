@@ -47,6 +47,7 @@ pub(super) fn reset() -> ResetDescriptor {
         f01_loadout: None,
         f01_roster: None,
         f01_carry: None,
+        f01_rewards: None,
         kit_hash: 0,
         start_hash: 0xcbf2_9ce4_8422_2325,
     }

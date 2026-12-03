@@ -133,6 +133,7 @@ pub fn record_synthetic_fixture(
         f01_loadout: None,
         f01_roster: None,
         f01_carry: None,
+        f01_rewards: None,
         kit_hash,
         start_hash: sim.combat.state_hash(&sim.scene),
     };

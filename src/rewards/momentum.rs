@@ -39,6 +39,7 @@ use serde::Deserialize;
 use crate::combat::MoveId;
 use crate::party::HeroId;
 use crate::rewards::events::{RewardRecord, ScopeCause};
+use crate::rewards::snapshot::BuffSnapshot;
 
 /// The version of the momentum rules (printed in `REWARD_STATE`). Changing how
 /// a buff is granted, spent or expires, not just a number, bumps it.
@@ -400,6 +401,35 @@ impl MomentumState {
         }
         self.stats.holds_spent += 1;
         self.stats.hold_ticks_added += u32::from(added);
+    }
+
+    /// REW-03: the buffs and the grant caps as a typed snapshot at `tick`
+    /// (`[Carl, Donut]`). A buff whose window ended reads as no buff. The times
+    /// are relative to `tick`, so [`Self::restore`] at any tick keeps the window.
+    pub fn snapshot(&self, tick: u64) -> [BuffSnapshot; 2] {
+        HeroId::ALL.map(|hero| BuffSnapshot {
+            charges: self.charges(hero, tick),
+            ticks_left: u16::try_from(self.ticks_left(hero, tick)).unwrap_or(u16::MAX),
+            grants: self.scope_grants[hero.index()],
+        })
+    }
+
+    /// REW-03: replace the buffs and the grant caps with `snapshot`, taken
+    /// relative to `tick`. It replaces, never merges, so restoring twice is the
+    /// same as once. The counters are diagnostics and are left alone.
+    pub fn restore(&mut self, snapshot: &[BuffSnapshot; 2], tick: u64) {
+        for hero in HeroId::ALL {
+            let snap = snapshot[hero.index()];
+            self.heroes[hero.index()] = if snap.charges > 0 && snap.ticks_left > 0 {
+                HeroBuff {
+                    charges: snap.charges,
+                    until: tick + u64::from(snap.ticks_left),
+                }
+            } else {
+                HeroBuff::default()
+            };
+            self.scope_grants[hero.index()] = snap.grants;
+        }
     }
 
     /// A full-state FNV-1a digest of the buffs and the scope caps (the counters

@@ -100,6 +100,7 @@
 [ok] ok :: floor01_scene --cf02 --cf02-engineer --carl-dynamite --carl-gauntlet --donut-puddle --scale 2
 [ok] ok :: floor01_scene --scene boss_f01 --carl-prog --donut-prog --scale 2
 [ok] ok :: floor01_scene --scene f01_boiler --scale 2
+[ok] ok :: --f01-run --f01-room hoarder, one relaunch into boiler with --f01-rewards (rewards on, headless)
 [ok] ok :: corral_eval --out DIR
 [ok] ok :: trog_eval --quick --out DIR
 [exists] tools/record-run.sh is executable (the window recording itself was NOT RUN: needs a display, xdotool, ffmpeg and a human)

@@ -24,7 +24,9 @@ use crate::rewards::events::{
     HeroSources, RejectReason, RewardInput, RewardRecord, ScopeCause, ScopeId, SuppressReason,
 };
 use crate::rewards::momentum::{HoldBoost, KickBoost, MomentumState, MomentumStats};
+use crate::rewards::snapshot::{RewardSnapshot, SnapshotError};
 use crate::rewards::spectacle::SpectacleEvaluator;
+use crate::rewards::stage::{FLOOR_F01, FloorModifierId};
 use crate::rewards::{REWARD_RULES_VERSION, RewardsTuning, TUNING_HASH, momentum};
 
 /// The version of the `REWARD_STATE` line format (the run-level line printed
@@ -76,6 +78,11 @@ pub struct RewardsRuntime {
     launches: BTreeMap<u32, Launch>,
     plain: LaunchStats,
     buffed: LaunchStats,
+    /// REW-03: the floor-scoped state (the floor id, the stage receipts and the
+    /// floor modifiers). Its momentum fields are not used (the live momentum is
+    /// [`Self::momentum`]). The receipts are a run-layer fact and are **not** in
+    /// [`Self::digest`]; the modifiers are, only when there is one (REW-C).
+    floor: RewardSnapshot,
 }
 
 impl Default for RewardsRuntime {
@@ -97,6 +104,7 @@ impl RewardsRuntime {
             launches: BTreeMap::new(),
             plain: LaunchStats::default(),
             buffed: LaunchStats::default(),
+            floor: RewardSnapshot::fresh(FLOOR_F01),
         };
         runtime.room_relaunch(0, HeroSources::BOTH_HUMAN);
         runtime
@@ -254,18 +262,67 @@ impl RewardsRuntime {
         self.momentum.grant(hero, tick);
     }
 
+    /// REW-03: the whole typed state at `tick`: the floor's stage receipts and
+    /// modifiers and the live momentum (relative times).
+    pub fn snapshot(&self, tick: u64) -> RewardSnapshot {
+        let mut snap = self.floor.clone();
+        snap.momentum = self.momentum.snapshot(tick);
+        snap
+    }
+
+    /// REW-03: the floor-scoped state with an idle momentum: what a stage clear
+    /// hands the next room (momentum is dropped at a stage clear). It needs no
+    /// tick.
+    pub fn floor_ledger(&self) -> RewardSnapshot {
+        self.floor.clone()
+    }
+
+    /// REW-03: replace the state with `snapshot`, taken relative to `tick`. It
+    /// **replaces** (never appends), so restoring the same snapshot twice, or
+    /// after a respawn, never duplicates a receipt or a modifier. A snapshot
+    /// that fails [`RewardSnapshot::validate`] changes nothing.
+    pub fn restore(&mut self, snapshot: &RewardSnapshot, tick: u64) -> Result<(), SnapshotError> {
+        snapshot.validate()?;
+        self.floor = snapshot.clone();
+        self.floor.momentum = [Default::default(); 2];
+        self.momentum.restore(&snapshot.momentum, tick);
+        Ok(())
+    }
+
+    /// The floor modifiers in force (REW-C reads them).
+    pub fn floor_modifiers(&self) -> &[FloorModifierId] {
+        &self.floor.modifiers
+    }
+
+    /// Activate a floor modifier (REW-C's card choice), refused as a duplicate
+    /// or at the two-modifier cap.
+    pub fn add_floor_modifier(&mut self, id: FloorModifierId) -> Result<(), SnapshotError> {
+        self.floor.add_floor_modifier(id)
+    }
+
     /// A full-state FNV-1a digest: the evaluator's and the momentum's. The
-    /// counters are diagnostics and are not part of it.
+    /// counters are diagnostics and are not part of it. The floor modifiers join
+    /// it **only when one is active** (REW-03), so a run without one keeps the
+    /// digest it always had; the stage receipts never do (a run-layer fact).
     pub fn digest(&self) -> u64 {
         let mut h = 0xcbf2_9ce4_8422_2325_u64;
+        let mut mix = |value: u64| {
+            for byte in value.to_le_bytes() {
+                h ^= u64::from(byte);
+                h = h.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+        };
         for value in [
             u64::from(REWARD_STATE_VERSION),
             self.eval.digest(),
             self.momentum.digest(),
         ] {
-            for byte in value.to_le_bytes() {
-                h ^= u64::from(byte);
-                h = h.wrapping_mul(0x0000_0100_0000_01b3);
+            mix(value);
+        }
+        if !self.floor.modifiers.is_empty() {
+            mix(0x5245_5746_4c4d_0001); // "REWFLM"
+            for id in &self.floor.modifiers {
+                mix(crate::donut_mana::content_hash(id.as_str()));
             }
         }
         h
@@ -564,5 +621,186 @@ mod tests {
         // run that saw nothing.
         let empty = RewardsRuntime::new().state_line();
         assert_ne!(a, empty);
+    }
+
+    // ---- REW-03: snapshot, restore and the lifetimes --------------------------
+
+    use crate::rewards::snapshot::RewardSnapshot;
+    use crate::rewards::stage::{FLOOR_F01, FloorModifierId};
+
+    fn rf(id: &str) -> FloorModifierId {
+        FloorModifierId::new(id).unwrap()
+    }
+
+    /// The reward state a room starts from after two stages and one modifier.
+    fn carried() -> RewardSnapshot {
+        let mut snap = RewardSnapshot::fresh(FLOOR_F01)
+            .at_stage_clear("act1_chase")
+            .unwrap()
+            .1
+            .at_stage_clear("act1_shore")
+            .unwrap()
+            .1;
+        snap.add_floor_modifier(rf("RF-01")).unwrap();
+        snap
+    }
+
+    #[test]
+    fn a_fresh_runtime_holds_nothing_and_its_digest_is_the_legacy_one() {
+        let rt = RewardsRuntime::new();
+        assert_eq!(rt.floor_ledger(), RewardSnapshot::fresh(FLOOR_F01));
+        assert!(rt.floor_modifiers().is_empty());
+        // Carrying receipts into a room moves no hash: the receipts are a
+        // run-layer fact and the modifier list is empty.
+        let mut restored = RewardsRuntime::new();
+        let mut no_modifier = carried();
+        no_modifier.modifiers.clear();
+        restored.restore(&no_modifier, 0).unwrap();
+        assert_eq!(restored.digest(), rt.digest());
+        assert_eq!(restored.state_line(), rt.state_line());
+        // An active modifier is the typed slot REW-C will use, and it does join
+        // the digest.
+        restored.add_floor_modifier(rf("RF-01")).unwrap();
+        assert_ne!(restored.digest(), rt.digest());
+    }
+
+    #[test]
+    fn snapshot_and_restore_round_trip_the_whole_state_at_any_tick() {
+        let mut rt = RewardsRuntime::new();
+        rt.restore(&carried(), 0).unwrap();
+        carl_chain(&mut rt, 100);
+        assert!(rt.momentum().live(HeroId::Carl, 160));
+        let snap = rt.snapshot(160);
+        assert_eq!(snap.stages.len(), 2);
+        assert_eq!(snap.modifiers, vec![rf("RF-01")]);
+        assert_eq!(snap.momentum[0].charges, 2);
+        assert_eq!(snap.momentum[0].ticks_left, 470);
+        assert!(snap.momentum[1].charges == 0);
+        snap.validate().unwrap();
+        // Restored at another tick (another attempt, another clock), the same
+        // window is left.
+        let mut other = RewardsRuntime::new();
+        other.restore(&snap, 5).unwrap();
+        assert_eq!(other.momentum().charges(HeroId::Carl, 5), 2);
+        assert_eq!(other.momentum().ticks_left(HeroId::Carl, 5), 470);
+        assert!(!other.momentum().live(HeroId::Carl, 5 + 470));
+        assert_eq!(other.snapshot(5), snap);
+        // Restore replaces: doing it twice is the same as once.
+        other.restore(&snap, 5).unwrap();
+        assert_eq!(other.snapshot(5), snap);
+        assert_eq!(other.floor_ledger().stages.len(), 2);
+    }
+
+    #[test]
+    fn a_respawn_or_restart_never_duplicates_a_receipt_or_a_modifier() {
+        for boundary in [
+            CombatEvent::Respawn {
+                tick: 9,
+                checkpoint: 1,
+            },
+            CombatEvent::Restart { tick: 9, deaths: 1 },
+            CombatEvent::BossEngaged { tick: 9 },
+        ] {
+            let mut rt = RewardsRuntime::new();
+            rt.restore(&carried(), 0).unwrap();
+            carl_chain(&mut rt, 100);
+            let before = rt.floor_ledger();
+            rt.observe(&boundary, BOTH);
+            // The death after a stage clear: the floor state is as it was, the
+            // buff is gone, nothing was added.
+            assert_eq!(rt.floor_ledger(), before, "{boundary:?}");
+            assert!(!rt.momentum().live(HeroId::Carl, 161), "{boundary:?}");
+            // Re-applying the same carry (a relaunch of the room) is idempotent.
+            rt.restore(&carried(), 0).unwrap();
+            assert_eq!(rt.floor_ledger(), carried(), "{boundary:?}");
+            assert_eq!(rt.floor_ledger().stages.len(), 2);
+            // A modifier cannot be granted twice.
+            assert!(rt.add_floor_modifier(rf("RF-01")).is_err());
+            assert_eq!(rt.floor_modifiers(), &[rf("RF-01")]);
+        }
+    }
+
+    #[test]
+    fn a_bad_snapshot_changes_nothing() {
+        let mut rt = RewardsRuntime::new();
+        rt.restore(&carried(), 0).unwrap();
+        let before = rt.snapshot(0);
+        let mut forged = carried();
+        forged.stages[1].receipt = crate::rewards::stage::ClearReceipt(1);
+        assert!(rt.restore(&forged, 0).is_err());
+        let mut buff = carried();
+        buff.momentum[0].charges = 9;
+        assert!(rt.restore(&buff, 0).is_err());
+        assert_eq!(rt.snapshot(0), before);
+    }
+
+    #[test]
+    fn a_mixed_swap_owner_keeps_each_buff_with_its_hero() {
+        // Donut's buff, snapshotted and restored into a fresh runtime, is still
+        // Donut's, whoever drives which hero afterwards.
+        let mut rt = RewardsRuntime::new();
+        rt.probe_grant(HeroId::Donut, 40);
+        let snap = rt.snapshot(40);
+        assert_eq!(snap.momentum[0].charges, 0);
+        assert_eq!(snap.momentum[1].charges, 1);
+        let mut other = RewardsRuntime::new();
+        other.restore(&snap, 40).unwrap();
+        let swapped = HeroSources::new(
+            crate::rewards::events::SourceAuthority::Companion,
+            crate::rewards::events::SourceAuthority::Human,
+        );
+        other.observe(&hit(41, MoveId::Jab, 1), swapped);
+        assert!(other.hold_boost(41).is_some());
+        assert!(other.momentum().charges(HeroId::Carl, 41) == 0);
+        // Spending it once spends it for good: a second restore of the spent
+        // state carries no charge, so a restore cannot pay twice.
+        other.note_hold_extended(41, 6);
+        let spent = other.snapshot(41);
+        assert_eq!(spent.momentum[1].charges, 0);
+        let mut third = RewardsRuntime::new();
+        third.restore(&spent, 41).unwrap();
+        assert!(third.hold_boost(41).is_none());
+    }
+
+    /// The lifetime table of `stage.rs` is what the runtime does: the carry a
+    /// stage clear hands on and what a floor exit leaves are read back through
+    /// `restore` and compared with `RewardItem::survives`.
+    #[test]
+    fn the_lifetime_table_is_the_runtimes_behaviour() {
+        use crate::rewards::stage::{Boundary, RewardItem};
+        let mut rt = RewardsRuntime::new();
+        rt.restore(&carried(), 0).unwrap();
+        carl_chain(&mut rt, 100);
+        assert!(rt.momentum().live(HeroId::Carl, 160));
+        // A stage clear: what the next room starts from.
+        let (_, after_stage) = rt.floor_ledger().at_stage_clear("warren").unwrap();
+        let mut next = RewardsRuntime::new();
+        next.restore(&after_stage, 0).unwrap();
+        assert_eq!(
+            next.momentum().live(HeroId::Carl, 1),
+            RewardItem::MomentumBuff.survives(Boundary::StageClear)
+        );
+        assert_eq!(
+            !next.floor_modifiers().is_empty(),
+            RewardItem::FloorModifier.survives(Boundary::StageClear)
+        );
+        assert_eq!(
+            next.floor_ledger().stages.len() == 3,
+            RewardItem::StageReceipt.survives(Boundary::StageClear)
+        );
+        // The floor exit: everything is removed.
+        let (_, after_exit) = after_stage.at_floor_exit();
+        let mut gone = RewardsRuntime::new();
+        gone.restore(&after_exit, 0).unwrap();
+        assert_eq!(
+            !gone.floor_modifiers().is_empty(),
+            RewardItem::FloorModifier.survives(Boundary::FloorExit)
+        );
+        assert_eq!(
+            !gone.floor_ledger().stages.is_empty(),
+            RewardItem::StageReceipt.survives(Boundary::FloorExit)
+        );
+        assert_eq!(gone.floor_ledger(), RewardSnapshot::fresh(FLOOR_F01));
+        assert_eq!(gone.digest(), RewardsRuntime::new().digest());
     }
 }
