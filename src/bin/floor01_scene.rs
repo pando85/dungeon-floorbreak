@@ -44,8 +44,8 @@ use dungeon_floorbreak::{
     anim::{Animator, Tag},
     audience::{AnticipationCue, AnticipationTrigger, ChainFeat},
     audio::{
-        AudioCommand, AudioSettings, StyleBank, cues_from_combat_event,
-        cues_from_combat_event_cf02, scene_ambience, scene_music,
+        AudioSettings, RoomAudioTable, StyleBank, cues_from_combat_event,
+        cues_from_combat_event_cf02, room_initial_commands,
     },
     audio_adapter::{AudioQueue, FloorAudioPlugin, resolve_pack_dir},
     blast::BLAST_CENTRE_DY,
@@ -5068,10 +5068,20 @@ fn run_window(
         audio_settings.style = style;
     }
     audio_settings.enabled &= !args.no_audio && !freeze && args.perf_frames.is_none();
-    let audio_initial = vec![
-        AudioCommand::Music(scene_music(combat.is_some())),
-        AudioCommand::Ambience(scene_ambience()),
-    ];
+    // AUDIO-02: a room of the late Floor 1 slice plays its row of the per-room
+    // table (`room_audio.json`); every other scene keeps the legacy music.
+    let room_audio = match RoomAudioTable::load(&resolve_pack_dir()) {
+        Ok(table) => Some(table),
+        Err(error) => {
+            eprintln!("AUDIO_ROOM_TABLE_MISSING {error}");
+            None
+        }
+    };
+    let audio_initial = room_initial_commands(
+        room_audio.as_ref(),
+        args.f01_room.as_deref(),
+        combat.is_some(),
+    );
     // The HUD camera draws after the last scene camera: one above the debug
     // overlay when lit (`first_post + 4`), one above the plain camera otherwise.
     let view_h = view_height(args.deck);
