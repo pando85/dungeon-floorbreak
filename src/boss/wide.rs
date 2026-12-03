@@ -150,7 +150,7 @@ impl BossData {
             }
         }
         if let Some(s) = &self.outer_support
-            && (s.hits == 0 || s.blast_hits == 0 || s.moves.is_empty())
+            && (s.hits == 0 || s.blast_hits < s.hits || s.moves.is_empty())
         {
             return Err("boss data: outer_support is malformed".to_owned());
         }
@@ -384,6 +384,29 @@ impl super::Boss {
     /// E0 runs now: the heroes' inputs are ignored and the Ball is dormant.
     pub fn intro_active(&self) -> bool {
         self.wide.intro_left > 0
+    }
+
+    /// FIX-354 (G-10, the follower bot): in the wide arena, a Ball that is neither dormant nor
+    /// defeated and has no tell or roll in progress crowds a bot within the pound's far range plus
+    /// 40 px of its pivot; the bot retreats to its own side's alcove (`bot_flee`, BOSB-AD10).
+    pub(super) fn crowd_threat(&self) -> Option<super::BossThreat> {
+        self.data.wide_arena.as_ref()?;
+        let flee = self.data.bot_flee?;
+        if !self.gate_closed()
+            || self.intro_active()
+            || matches!(self.mode, BossMode::Dormant | BossMode::Defeated)
+        {
+            return None;
+        }
+        Some(super::BossThreat::Crowd {
+            x: self.x,
+            reach: self.data.pound.range_px[1] + 40.0,
+            refuge: super::Refuge {
+                left_in: flee.left_in,
+                right_in: flee.right_in,
+                goal_inset_px: flee.goal_inset_px,
+            },
+        })
     }
 
     /// The ticks E0 has run (0 outside it).
@@ -964,17 +987,16 @@ impl super::Boss {
             };
             body.overlaps(column)
         });
+        // A blocked (paused) tick holds the bottom where it is; the swept check still runs on it
+        // (BOSC section 5.3: a rolling Ball never passes under a low panel without a hit).
         if blocked {
             self.wide.paused += 1;
-            if self.wide.paused > g.max_pause_ticks {
-                self.ascend(tick, out);
-            }
-            return;
+        } else {
+            self.wide.timer += 1;
+            self.wide.bottom = next;
         }
-        self.wide.timer += 1;
-        self.wide.bottom = next;
         let ball_top = self.ball_top();
-        if next < ball_top {
+        if self.wide.bottom < ball_top {
             let (left, right) = self.extent();
             if left < g.x[1] && right > g.x[0] {
                 if self.mode == BossMode::Charge {
@@ -985,6 +1007,13 @@ impl super::Boss {
                 }
                 return;
             }
+        }
+        if blocked {
+            // The abort lands on the `max_pause_ticks`-th paused tick.
+            if self.wide.paused >= g.max_pause_ticks {
+                self.ascend(tick, out);
+            }
+            return;
         }
         if self.wide.timer >= g.move_ticks {
             self.wide.bottom = g.down_bottom_px;
@@ -1596,6 +1625,61 @@ mod tests {
             }
         }
         assert!(crash && b.hp == 24, "a crash at the gate face, no damage");
+    }
+
+    // F24, appended (FIX-354): the swept check also runs on a paused descent.
+    #[test]
+    fn f24_a_rolling_ball_meets_a_paused_low_gate_as_a_hit_and_the_pause_aborts_on_tick_60() {
+        let jumper = |t| {
+            ctx(
+                view(HeroId::Carl, 480.0, 20.0, false),
+                view(HeroId::Donut, 20.0, 0.0, true),
+                t,
+                (0.0, 960.0),
+            )
+        };
+        let mut b = boss_at(700.0, -1);
+        let mut events = Vec::new();
+        trigger(&mut b, 1, &mut events);
+        events.extend(run(&mut b, 1, 90, false, jumper));
+        assert_eq!(b.wide.gate, GateState::Descending, "held by the jumper");
+        assert!(b.wide.paused > 0 && b.wide.bottom < 124.0);
+        b.hit_stop = 0;
+        b.x = 700.0;
+        b.charge_dir = -1;
+        b.facing = -1;
+        b.enter(BossMode::Charge);
+        let mut hit = false;
+        for t in 91..=140u64 {
+            let out = b.step(&jumper(t));
+            hit |= out
+                .events
+                .iter()
+                .any(|e| matches!(e, CombatEvent::GateHit { .. }));
+            if hit {
+                break;
+            }
+        }
+        assert!(
+            hit,
+            "the roll is hit under the paused panel, not passed under it"
+        );
+        assert_eq!(b.hp, 21, "the gate costs the Ball 3");
+        assert_eq!(b.wide.gate, GateState::Ascending);
+        // The pause aborts on the 60th paused tick.
+        let mut b = boss_at(700.0, -1);
+        let mut events = Vec::new();
+        trigger(&mut b, 1, &mut events);
+        let mut abort = None;
+        for t in 1..=200u64 {
+            b.hit_stop = 10;
+            let before = b.wide.paused;
+            events.extend(b.step(&jumper(t)).events);
+            if abort.is_none() && b.wide.gate == GateState::Ascending {
+                abort = Some(before + 1);
+            }
+        }
+        assert_eq!(abort, Some(60), "the 60th paused tick aborts");
     }
 
     // F32

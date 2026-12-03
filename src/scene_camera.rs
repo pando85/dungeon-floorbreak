@@ -287,10 +287,15 @@ pub fn ball_interest(combat: &CombatState, interest: &mut CameraInterest) {
     let Some(boss) = combat.boss.as_ref() else {
         return;
     };
-    // E0 (BOSC-Q6): the presentation pans to the Ball for the first 60 intro ticks (the pan and the
-    // hold) and lets go for the last 30 (the pan back), at the current rest width.
+    // E0 (BOSC-Q6): the presentation pans to the Ball for the data's pan and hold ticks (30 and 30)
+    // and lets go for the last pan (back), at the current rest width.
     if boss.intro_active() {
-        if boss.intro_ran() < 60 {
+        let (pan, hold) = boss
+            .data()
+            .intro
+            .as_ref()
+            .map_or((30, 30), |i| (i.pan_ticks[0], i.pan_ticks[1]));
+        if boss.intro_ran() < pan + hold {
             interest.push(InterestThreat {
                 kind: InterestKind::InFlight,
                 x: boss.x,

@@ -7,7 +7,8 @@
 //! Adopted defaults of this step (`BOSB-AD*`, the numbers are data in `ball_boss_f01.json`):
 //!
 //! * AD2: a **qualifying impact** is a `BossCrash` event, or a `RackLanded` that crushed the Ball
-//!   and left it alive (the pin). Nothing else detaches;
+//!   and left it alive (the pin), or (BOSC section 5.3) a `GateHit` that left it alive when the
+//!   boss data's `drop_gate.detach_on_hit` is set. Nothing else detaches;
 //! * AD3, AD4: 2 detach on the first, 1 on each later one; at most 3 live and 5 per attempt. A
 //!   detach that would break either cap is **skipped and spends no budget**; the budget and the
 //!   count of impacts reset on a restart (the whole yard is cleared with the slot);
@@ -286,6 +287,16 @@ impl CombatState {
             let qualifies = match event {
                 CombatEvent::BossCrash { .. } => true,
                 CombatEvent::RackLanded { crushed, .. } => *crushed && boss.alive(),
+                // BOSC section 5.3: a gate hit qualifies when the data says so; a killing blow
+                // does not (the Tusklings cower).
+                CombatEvent::GateHit { .. } => {
+                    boss.alive()
+                        && boss
+                            .data()
+                            .drop_gate
+                            .as_ref()
+                            .is_some_and(|g| g.detach_on_hit)
+                }
                 _ => false,
             };
             if !qualifies {
@@ -565,6 +576,34 @@ mod tests {
         );
         assert_eq!(spawned(&rig), 4, "the pin is an impact too: one more");
         assert_eq!(rig.sim.combat.tusk_impacts(), 3);
+    }
+
+    #[test]
+    fn a_gate_hit_detaches_like_a_crash_unless_it_kills() {
+        let hit = CombatEvent::GateHit { tick: 2, by: 0 };
+        let mut rig = room(60.0, 80.0);
+        assert!(
+            rig.boss_mut()
+                .data()
+                .drop_gate
+                .as_ref()
+                .is_some_and(|g| g.detach_on_hit),
+            "the committed data detaches on a gate hit"
+        );
+        offer(&mut rig, &[hit]);
+        assert_eq!(
+            (spawned(&rig), rig.sim.combat.tusk_impacts()),
+            (2, 1),
+            "a gate hit is the first impact: two detach"
+        );
+        lay_down(&mut rig, 0);
+        offer(&mut rig, &[hit]);
+        assert_eq!(spawned(&rig), 3, "each later gate hit detaches one");
+        // A killing blow: the Tusklings cower, nothing detaches.
+        let mut rig = room(60.0, 80.0);
+        rig.boss_mut().mode = crate::boss::BossMode::Defeated;
+        offer(&mut rig, &[hit]);
+        assert_eq!((spawned(&rig), rig.sim.combat.tusk_impacts()), (0, 0));
     }
 
     #[test]

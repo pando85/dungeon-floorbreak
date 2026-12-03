@@ -1685,40 +1685,5 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-mod scratch_probe {
-    use super::*;
-    #[test]
-    fn probe_env() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let mut rig = Rig::new(root, &BALL01_ENV_CLEAR_SOLO).unwrap();
-        for t in 0..7200u64 {
-            rig.step_scripted();
-            if rig.tally.defeated_at.is_some() {
-                break;
-            }
-            let b = rig.boss();
-            if t % 100 == 0 {
-                println!(
-                    "PROBE t={t} mode={} bx={:.1} carl={:.1} donut={:.1} hp={} rack={:?} unreach={} hpC={} hpD={}",
-                    b.mode.name(),
-                    b.x,
-                    rig.x_of(HeroId::Carl),
-                    rig.x_of(HeroId::Donut),
-                    b.hp,
-                    b.racks[0].state,
-                    b.unreachable_ticks(),
-                    rig.health_of(HeroId::Carl),
-                    rig.health_of(HeroId::Donut)
-                );
-            }
-        }
-        println!(
-            "PROBE end defeated={:?} restarts={} loss={}",
-            rig.tally.defeated_at, rig.tally.restarts, rig.tally.party_loss
-        );
-    }
-}
-
 mod wide;
 pub use wide::*;
