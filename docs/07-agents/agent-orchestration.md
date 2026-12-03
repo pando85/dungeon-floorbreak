@@ -54,6 +54,12 @@ Wait for CI in the foreground with a blocking command, for example `gh pr checks
 
 A reviewer writes its full findings to a file and replies with only the verdict, the list of blockers and the file path. Fix lists pass between agents by file path, never pasted inline.
 
+**Fix-round policy (owner, 2026-12-03).** Who fixes a review's findings depends on how much context the executor already carries, measured in cumulative tokens:
+
+- **First fix round:** resume the original executor agent (it already knows the code and the evidence), unless its context is already very large (roughly 600k or more cumulative tokens). In that case follow the second-round rule below.
+- **Second or later round on an agent over roughly 400k cumulative tokens:** start a fresh medium-tier fix agent. Its brief is short and exact: the fix list (by file path), the PR number and the worktree path. Do not resume the long-lived agent.
+- This sits inside [speed mode](#speed-mode): the fix check, and a top-tier re-review only after a design or logic defect, are unchanged. The policy decides only which agent does the fixing.
+
 ## Top-tier budget
 
 Measured reason: in a recorded run, top-tier art agents used about 450-600k tokens each, and several ran twice. The cost came from long, tool-heavy runs in which every tool call re-reads the whole context. One designer made 41 tool calls and used about 518k tokens, much of it regenerating evidence, updating checksums and waiting on CI. A resumed long-lived agent pays for its entire history on every call.
