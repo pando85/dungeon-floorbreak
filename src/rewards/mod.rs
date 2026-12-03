@@ -28,6 +28,10 @@
 //!   two with explicit replacement and the 2P chooser.
 //! - [`menu`] (REW-05): the pure state machine and text of the floor-card menu
 //!   on the room-clear panel (focus, confirm, back, replacement).
+//! - [`profiles`] (REW-09B): the named reward intensity profiles of the tuning
+//!   pass (`standard`, the shipped numbers, and `bold`, the strongest the
+//!   validators allow), as data overrides of the tuning; a headless harness
+//!   installs one per thread, the game never does.
 //! - [`snapshot`] (REW-03): the typed, versioned `RewardSnapshot`, its strict
 //!   `--f01-rewards` carry between room processes and the stage-clear and
 //!   floor-exit transitions.
@@ -41,6 +45,7 @@ pub mod cards;
 pub mod events;
 pub mod menu;
 pub mod momentum;
+pub mod profiles;
 pub mod runtime;
 pub mod snapshot;
 pub mod spectacle;
@@ -253,9 +258,14 @@ impl RewardsTuning {
         Self::from_json(text)
     }
 
-    /// The pinned tuning every evaluator reads: one shared static.
+    /// The pinned tuning every evaluator reads: one shared static, unless this
+    /// thread installed an intensity profile (REW-09B, [`profiles`]), which only
+    /// the headless tuning harness does.
     pub fn active() -> &'static Self {
         static ACTIVE: std::sync::OnceLock<RewardsTuning> = std::sync::OnceLock::new();
+        if let Some(profile) = profiles::thread_profile() {
+            return profile;
+        }
         ACTIVE.get_or_init(|| {
             Self::pinned().expect("the embedded rewards tuning is pinned and valid")
         })

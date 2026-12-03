@@ -378,6 +378,14 @@ struct Args {
     /// Fixture runs only, like `--rewards-probe`; it implies the rewards on and is
     /// never recorded.
     rewards_probe_cards: Vec<dungeon_floorbreak::rewards::stage::FloorModifierId>,
+    /// REW-09B QA flag (`--rewards-profile standard|bold`): a headless run plays under
+    /// that reward intensity profile (`assets/data/gameplay/rewards_profiles_v0.json`)
+    /// and prints `REWARD_PROFILE` and `REWARD_DIAG` lines. Headless only; the game
+    /// never reads a profile.
+    rewards_profile: Option<String>,
+    /// REW-09B QA flag (`--rewards-pick first|skip|RF-01|...`): the card a headless floor-run
+    /// room takes at its offer (default `first`, REW-Q9). Headless only, like the profile.
+    rewards_pick: Option<String>,
     /// REW-05 evidence script (`--f01-card-keys down,confirm,...`): a scripted
     /// floor run presses these keys on the card menu of the room-clear panel, one
     /// every [`CARD_SCRIPT_TICKS`] ticks, and prints the resulting carry. Evidence
@@ -1241,9 +1249,11 @@ fn resolve_f01_late_args(parsed: &mut Args) -> Result<(), String> {
             return Err("--continue takes the room and the carries from the save: drop --f01-room, --f01-carry, --f01-rewards, --f01-run-tally and --f01-audience".into());
         }
     }
-    if parsed.f01_run && parsed.cf02.seed.is_some() {
+    if parsed.f01_run && !parsed.headless && parsed.cf02.seed.is_some() {
         // Adopted F01RUN-AD3: the rooms of a run draw their default seeds (the
         // Hoarder and the Juicer take none); a seeded room is launched on its own.
+        // REW-09B: a headless smoke relaunches nothing, so the tuning harness may seed its
+        // rooms (`--cf02-seed`) while it chains the reward carry through them.
         return Err(
             "--f01-run takes no --cf02-seed: launch a seeded room on its own with --f01-room"
                 .into(),
@@ -2154,6 +2164,8 @@ fn parse_args_full(
         rewards_flag: None,
         rewards_probe: false,
         rewards_probe_cards: Vec::new(),
+        rewards_profile: None,
+        rewards_pick: None,
         f01_card_keys: Vec::new(),
         rewards: false,
         audience: None,
@@ -2283,6 +2295,18 @@ fn parse_args_full(
                     .map(dungeon_floorbreak::rewards::stage::FloorModifierId::new)
                     .collect::<Result<_, _>>()
                     .map_err(|e| format!("--rewards-probe-cards: {e}"))?;
+            }
+            "--rewards-profile" => {
+                let value = iter
+                    .next()
+                    .ok_or("--rewards-profile needs a profile id (standard or bold)")?;
+                parsed.rewards_profile = Some(value.clone());
+            }
+            "--rewards-pick" => {
+                let value = iter
+                    .next()
+                    .ok_or("--rewards-pick needs first, skip or a card id (RF-01)")?;
+                parsed.rewards_pick = Some(value.clone());
             }
             "--f01-card-keys" => {
                 let value = iter
@@ -2723,7 +2747,7 @@ fn parse_args_full(
         }
         // A floor run relaunches the binary per room and keeps every other flag, so a pilot
         // would play on in the next room's launch: the pilot is for one scripted room only.
-        if parsed.f01_run {
+        if parsed.f01_run && !parsed.headless {
             return Err(
                 "--rest-pilot is a one-room evidence pilot: drop --f01-run (a floor run relaunches into the next room)"
                     .into(),
@@ -2748,7 +2772,7 @@ fn parse_args_full(
         }
         // A floor run relaunches the binary per room and keeps every other flag, so a pilot
         // would play on in the next room's launch: the pilot is for one scripted room only.
-        if parsed.f01_run {
+        if parsed.f01_run && !parsed.headless {
             return Err(
                 "--act1-pilot is a one-room evidence pilot: drop --f01-run (a floor run relaunches into the next room)"
                     .into(),
@@ -2772,7 +2796,7 @@ fn parse_args_full(
                     .into(),
             );
         }
-        if parsed.f01_run {
+        if parsed.f01_run && !parsed.headless {
             return Err(
                 "--trog-pilot is a one-room evidence pilot: drop --f01-run (a floor run relaunches into the next room)"
                     .into(),
@@ -2793,7 +2817,7 @@ fn parse_args_full(
         {
             return Err("--warren-pilot replaces every other room pilot".into());
         }
-        if parsed.f01_run {
+        if parsed.f01_run && !parsed.headless {
             return Err(
                 "--warren-pilot is a one-room evidence pilot: drop --f01-run (a floor run relaunches into the next room)"
                     .into(),
@@ -2813,7 +2837,7 @@ fn parse_args_full(
         {
             return Err("--yard-pilot replaces every other room pilot".into());
         }
-        if parsed.f01_run {
+        if parsed.f01_run && !parsed.headless {
             return Err(
                 "--yard-pilot is a one-room evidence pilot: drop --f01-run (a floor run relaunches into the next room)"
                     .into(),
@@ -3158,7 +3182,8 @@ fn parse_args_full(
         if parsed.rewards_flag == Some(false) {
             return Err("--rewards-probe needs the rewards on: drop --no-rewards".into());
         }
-        if !parsed.user_fixture() {
+        // REW-09B: a headless floor-run room (the tuning harness) may be probed too.
+        if !parsed.user_fixture() && !(parsed.headless && parsed.f01_run) {
             return Err(
                 "--rewards-probe is a QA probe of a --fixture or --party-fixture run".into(),
             );
@@ -3186,6 +3211,27 @@ fn parse_args_full(
             );
         }
         parsed.rewards = true;
+    }
+    if let Some(id) = &parsed.rewards_pick {
+        if !parsed.headless || !parsed.f01_run {
+            return Err("--rewards-pick is a headless QA flag of a floor-run room: add --headless-floor01-smoke and --f01-run".into());
+        }
+        if id != "first" && id != "skip" {
+            dungeon_floorbreak::rewards::stage::FloorModifierId::new(id)
+                .map_err(|e| format!("--rewards-pick: {e}"))?;
+        }
+    }
+    if let Some(id) = &parsed.rewards_profile {
+        if !parsed.headless {
+            return Err(
+                "--rewards-profile is a headless QA flag: add --headless-floor01-smoke".into(),
+            );
+        }
+        if !parsed.rewards {
+            return Err("--rewards-profile needs the rewards on: drop --no-rewards".into());
+        }
+        dungeon_floorbreak::rewards::profiles::tuning_of(id)
+            .map_err(|e| format!("--rewards-profile: {e}"))?;
     }
     if !parsed.f01_card_keys.is_empty() && (!parsed.f01_run || parsed.manual) {
         return Err(
@@ -4130,6 +4176,31 @@ fn print_combat_state(sim: &SceneSim, anim: &SceneAnimators, combat: &CombatStat
     }
 }
 
+/// REW-09B: the profile and the privileged counters of a `--rewards-profile` run, two lines the
+/// tuning harness parses (`REWARD_PROFILE`, `REWARD_DIAG`). Nothing is printed without the flag
+/// or while the rewards are off, so every other run prints exactly what it printed before.
+fn print_reward_diag(args: &Args, combat: &CombatState) {
+    let (Some(id), Some(diag)) = (
+        args.rewards_profile.as_deref(),
+        dungeon_floorbreak::autoplay::rewards::reward_diagnostics(combat),
+    ) else {
+        return;
+    };
+    println!(
+        "REWARD_PROFILE id={id} threshold={} cooldown={}",
+        dungeon_floorbreak::rewards::RewardsTuning::active()
+            .scoring
+            .threshold_points,
+        dungeon_floorbreak::rewards::RewardsTuning::active()
+            .scoring
+            .cooldown_ticks
+    );
+    println!(
+        "{}",
+        dungeon_floorbreak::autoplay::rewards::diag_line(&diag)
+    );
+}
+
 /// REW-03: what a stage clear of this room would hand the next one, printed by a
 /// floor-run room's headless smoke so the smoke can chain the real carry through
 /// every room (`F01_RUN_SMOKE`'s `scripts/f01_run_smoke.sh`). Nothing is printed
@@ -4150,7 +4221,11 @@ fn print_reward_stage(args: &Args, combat: &CombatState) {
             let mut carry = exit.after.clone();
             if let Some(prompt) = &exit.prompt {
                 println!("{}", prompt.offer.line());
-                let choice = prompt.first_card();
+                let choice = match args.rewards_pick.as_deref() {
+                    None | Some("first") => prompt.first_card(),
+                    Some("skip") => dungeon_floorbreak::rewards::cards::Choice::Skip,
+                    Some(id) => prompt.pick_card(id),
+                };
                 println!("{}", choice.line(&prompt.offer));
                 match prompt.resolve(&choice) {
                     Ok(after) => carry = after,
@@ -4376,6 +4451,15 @@ fn failure(message: &str) -> ExitCode {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
+    // REW-09B: a headless QA run under a reward intensity profile installs it before anything
+    // reads the tuning (the `--f01-rewards` carry is replayed while the arguments parse).
+    if let Some(at) = args.iter().position(|a| a == "--rewards-profile")
+        && let Some(id) = args.get(at + 1)
+        && let Err(message) = dungeon_floorbreak::rewards::profiles::install_on_thread(id)
+    {
+        eprintln!("floor01_scene: --rewards-profile: {message}");
+        return ExitCode::from(2);
+    }
     let mut args = match parse_args(&args) {
         Ok(args) => args,
         Err(message) => {
@@ -11514,6 +11598,7 @@ fn headless_boiler(
     println!("{}", anim.state_line(sim.world.tick));
     print_combat_state(&sim, &anim, &combat);
     print_reward_stage(&args, &combat);
+    print_reward_diag(&args, &combat);
     // PT-GATE-E: an aligned `boiler:` pilot prints the library fixture's hash.
     print_room_pilot_state(&args, &combat, &sim, &party);
     if run.roster == f01_boiler::Roster::Live {
@@ -11667,6 +11752,7 @@ fn headless_slot_room(
     println!("{}", anim.state_line(sim.world.tick));
     print_combat_state(&sim, &anim, &combat);
     print_reward_stage(&args, &combat);
+    print_reward_diag(&args, &combat);
     print_room_pilot_state(&args, &combat, &sim, &party);
     println!(
         "{marker} ticks={} checkpoint={} pin={pin} env=live slot_enemies={} enemies={} state_hash={:#018x}",
@@ -11731,6 +11817,7 @@ fn headless_fixture(kit: &EnvKit, args: &Args, actors: &Actors, root: &Path) -> 
         println!("{}", anim.state_line(sim.world.tick));
         print_combat_state(&sim, &anim, &combat);
         print_reward_stage(&args, &combat);
+        print_reward_diag(&args, &combat);
         if let Some(party_fixture) = args.party_fixture {
             println!(
                 "{}",
@@ -11908,6 +11995,56 @@ mod tests {
     /// REW-02 (ADR-0012): the rewards are on by default for every run a player
     /// plays or smokes and off for a scripted golden; `--no-rewards` opts out and
     /// `--rewards` (alone, with `on|off`, or `=on|off`) opts in, the last one wins.
+    /// REW-09B: the headless QA flags of the tuning harness (`--rewards-profile`, `--rewards-pick`, a
+    /// probe and a one-room pilot on a floor-run room, `--cf02-seed` with `--f01-run`) work under
+    /// `--headless-floor01-smoke` only; a windowed run refuses each of them as before.
+    #[test]
+    fn the_tuning_harness_flags_are_headless_only() {
+        let room = ["--scene", "f01_late", "--f01-room", "warren", "--f01-run"];
+        let build = |extra: &[&str]| {
+            let mut list = room.to_vec();
+            list.extend_from_slice(extra);
+            args(&list)
+        };
+        let headless = ["--headless-floor01-smoke", "--rewards"];
+        let with_headless = |extra: &[&str]| {
+            let mut list = headless.to_vec();
+            list.extend_from_slice(extra);
+            build(&list)
+        };
+        let parsed = with_headless(&[
+            "--rewards-profile",
+            "bold",
+            "--rewards-pick",
+            "RF-03",
+            "--rewards-probe",
+            "--warren-pilot",
+            "carl",
+            "--cf02-seed",
+            "3",
+        ])
+        .expect("every harness flag parses headless");
+        assert_eq!(parsed.rewards_profile.as_deref(), Some("bold"));
+        assert_eq!(parsed.rewards_pick.as_deref(), Some("RF-03"));
+        assert!(parsed.rewards && parsed.rewards_probe);
+        // Refused unless headless, rewards on and known.
+        assert!(build(&["--rewards", "--rewards-profile", "bold"]).is_err());
+        assert!(build(&["--rewards", "--rewards-pick", "first"]).is_err());
+        assert!(build(&["--rewards", "--warren-pilot", "carl"]).is_err());
+        assert!(build(&["--rewards", "--cf02-seed", "3"]).is_err());
+        assert!(with_headless(&["--rewards-profile", "loud"]).is_err());
+        assert!(with_headless(&["--rewards-pick", "rf 1"]).is_err());
+        assert!(
+            build(&[
+                "--headless-floor01-smoke",
+                "--no-rewards",
+                "--rewards-profile",
+                "bold"
+            ])
+            .is_err()
+        );
+    }
+
     #[test]
     fn rewards_are_on_by_default_and_a_scripted_golden_pins_them_off() {
         let on = |list: &[&str]| args(list).unwrap().rewards;

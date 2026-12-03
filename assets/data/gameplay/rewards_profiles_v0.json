@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "provenance": "REW-09B (docs/07-agents/rewards-01-workorder.md, the REW-09B section: exercise two reward intensities plus the disabled control). A profile is a list of overrides of assets/data/gameplay/rewards_v0.json (a dotted path and an absolute value), applied by the headless tuning harness only: the game and every fixture read the shipped file. `standard` has no override and IS the shipped numbers. `bold` is the strongest reward the validators of rewards_v0.json allow (the ceiling of the design: impulse bonus 25 percent, launch cap at the world knockback maximum, two grants per scope, an easier threshold and a short cooldown, the longest card effects), so a pass that is safe at bold has headroom at standard. Adopted defaults for the owner's game-feel review, not approved balance; the profiles never change what a player plays.",
+  "profiles": [
+    {
+      "id": "standard",
+      "summary": "The shipped numbers (rewards_v0.json), no override.",
+      "overrides": []
+    },
+    {
+      "id": "bold",
+      "summary": "The strongest rewards the validators allow: 250-point threshold, 600-tick cooldown, two grants per scope, +25 percent kicks capped at 300 px/s, a 40-tick pounce hold cap and the longest card effects.",
+      "overrides": [
+        { "path": "scoring.threshold_points", "value": 250, "why": "an easier trigger (350 shipped)" },
+        { "path": "scoring.per_target_cap_points", "value": 240, "why": "must stay below the threshold (no single target satisfies it)" },
+        { "path": "scoring.cooldown_ticks", "value": 600, "why": "a short anti-spam cooldown (1800 shipped)" },
+        { "path": "momentum.grants_per_scope_per_hero", "value": 2, "why": "the validator maximum (1 shipped)" },
+        { "path": "momentum.carl_kick.impulse_bonus_pct", "value": 25, "why": "the validator maximum (12 shipped)" },
+        { "path": "momentum.carl_kick.launch_vx_cap_px_s", "value": 300, "why": "the world knockback maximum (200 shipped)" },
+        { "path": "momentum.donut_pounce.hold_cap_ticks", "value": 40, "why": "a longer total hold (26 shipped)" },
+        { "path": "catalogue.wall_dancer.stagger_ticks", "value": 24, "why": "a longer stagger (12 shipped)" },
+        { "path": "catalogue.wall_dancer.stagger_cap_ticks", "value": 30, "why": "the validator maximum (18 shipped)" },
+        { "path": "catalogue.feline_follow_up.hold_cap_ticks", "value": 60, "why": "the validator maximum (32 shipped)" },
+        { "path": "catalogue.last_second_patch.heal_hp", "value": 2, "why": "the validator maximum (1 shipped)" }
+      ]
+    }
+  ]
+}

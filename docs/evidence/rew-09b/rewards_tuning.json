@@ -1,0 +1,6610 @@
+{
+  "report_version": 1,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "rooms": [
+    "act1_chase",
+    "act1_shore",
+    "act1_guild",
+    "corral",
+    "rest_refuge",
+    "warren",
+    "hoarder",
+    "boiler",
+    "dozer",
+    "yard",
+    "hazards",
+    "ring_court",
+    "ring_split",
+    "rest_camp",
+    "trog_run",
+    "trog_strength",
+    "juicer",
+    "rest_aftermath",
+    "mastery",
+    "bos"
+  ],
+  "conditions": [
+    {
+      "id": "off",
+      "summary": "The disabled control: --no-rewards, the old baseline.",
+      "rewards": false,
+      "profile": null,
+      "pick": null,
+      "primed": false
+    },
+    {
+      "id": "standard",
+      "summary": "The shipped numbers, first-card choice at every offer.",
+      "rewards": true,
+      "profile": "standard",
+      "pick": "first",
+      "primed": false
+    },
+    {
+      "id": "standard_skip",
+      "summary": "The shipped numbers, no card ever taken (momentum only).",
+      "rewards": true,
+      "profile": "standard",
+      "pick": "skip",
+      "primed": false
+    },
+    {
+      "id": "standard_rf01",
+      "summary": "The shipped numbers, RF-01 WALL DANCER taken when offered.",
+      "rewards": true,
+      "profile": "standard",
+      "pick": "RF-01",
+      "primed": false
+    },
+    {
+      "id": "standard_rf03",
+      "summary": "The shipped numbers, RF-03 FELINE FOLLOW-UP taken when offered.",
+      "rewards": true,
+      "profile": "standard",
+      "pick": "RF-03",
+      "primed": false
+    },
+    {
+      "id": "standard_rf05",
+      "summary": "The shipped numbers, RF-05 LAST SECOND PATCH taken when offered.",
+      "rewards": true,
+      "profile": "standard",
+      "pick": "RF-05",
+      "primed": false
+    },
+    {
+      "id": "bold",
+      "summary": "The bold profile (the strongest the validators allow), first-card choice.",
+      "rewards": true,
+      "profile": "bold",
+      "pick": "first",
+      "primed": false
+    },
+    {
+      "id": "standard_primed",
+      "summary": "The shipped numbers with both heroes primed with a live buff at the start of every room (the most a player can bring to a fight: a stress probe, not a play result).",
+      "rewards": true,
+      "profile": "standard",
+      "pick": "first",
+      "primed": true
+    },
+    {
+      "id": "bold_primed",
+      "summary": "The bold profile, primed the same way: the worst case of the pass.",
+      "rewards": true,
+      "profile": "bold",
+      "pick": "first",
+      "primed": true
+    }
+  ],
+  "profiles": [
+    [
+      "standard",
+      "The shipped numbers (rewards_v0.json), no override."
+    ],
+    [
+      "bold",
+      "The strongest rewards the validators allow: 250-point threshold, 600-tick cooldown, two grants per scope, +25 percent kicks capped at 300 px/s, a 40-tick pounce hold cap and the longest card effects."
+    ]
+  ],
+  "groups": [
+    {
+      "policy": "carl_1p",
+      "condition": "off",
+      "profile": "none",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 2,
+      "hurts": 422,
+      "defeats": 424,
+      "facts": 0,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 0,
+      "cards_taken": {},
+      "card_effects": {},
+      "paired_rooms": 0,
+      "paired_time_off": 0,
+      "paired_time_on": 0,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": null,
+      "deaths_over_off": 0,
+      "cap_violations": 0
+    },
+    {
+      "policy": "carl_1p",
+      "condition": "standard",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 0,
+      "hurts": 420,
+      "defeats": 424,
+      "facts": 571,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 40,
+        "RF-03": 32,
+        "RF-05": 32
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 24,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 152664,
+      "paired_time_on": 152365,
+      "run_time_ratio_pct": 99,
+      "worst_slowdown": null,
+      "deaths_over_off": -2,
+      "cap_violations": 0
+    },
+    {
+      "policy": "carl_1p",
+      "condition": "standard_skip",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 2,
+      "hurts": 422,
+      "defeats": 424,
+      "facts": 573,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {},
+      "card_effects": {},
+      "paired_rooms": 160,
+      "paired_time_off": 152664,
+      "paired_time_on": 152664,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": null,
+      "deaths_over_off": 0,
+      "cap_violations": 0
+    },
+    {
+      "policy": "carl_1p",
+      "condition": "standard_rf01",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 2,
+      "hurts": 422,
+      "defeats": 424,
+      "facts": 573,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 8,
+        "RF-03": 8
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 0,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 152664,
+      "paired_time_on": 152664,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": null,
+      "deaths_over_off": 0,
+      "cap_violations": 0
+    },
+    {
+      "policy": "carl_1p",
+      "condition": "standard_rf03",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 2,
+      "hurts": 422,
+      "defeats": 424,
+      "facts": 573,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 8,
+        "RF-03": 8
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 0,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 152664,
+      "paired_time_on": 152664,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": null,
+      "deaths_over_off": 0,
+      "cap_violations": 0
+    },
+    {
+      "policy": "carl_1p",
+      "condition": "standard_rf05",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 0,
+      "hurts": 420,
+      "defeats": 424,
+      "facts": 571,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 8,
+        "RF-05": 8
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 24,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 152664,
+      "paired_time_on": 152365,
+      "run_time_ratio_pct": 99,
+      "worst_slowdown": null,
+      "deaths_over_off": -2,
+      "cap_violations": 0
+    },
+    {
+      "policy": "carl_1p",
+      "condition": "bold",
+      "profile": "bold",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 0,
+      "hurts": 420,
+      "defeats": 424,
+      "facts": 563,
+      "eligible": 18,
+      "grants": 18,
+      "rooms_with_grant": 18,
+      "refused_cap": 0,
+      "expired_unused": 10,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 40,
+        "RF-03": 32,
+        "RF-05": 32
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 48,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 152664,
+      "paired_time_on": 152365,
+      "run_time_ratio_pct": 99,
+      "worst_slowdown": null,
+      "deaths_over_off": -2,
+      "cap_violations": 0
+    },
+    {
+      "policy": "carl_1p",
+      "condition": "standard_primed",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 0,
+      "hurts": 420,
+      "defeats": 424,
+      "facts": 571,
+      "eligible": 0,
+      "grants": 320,
+      "rooms_with_grant": 160,
+      "refused_cap": 0,
+      "expired_unused": 208,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 40,
+        "RF-03": 32,
+        "RF-05": 32
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 24,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 152664,
+      "paired_time_on": 152365,
+      "run_time_ratio_pct": 99,
+      "worst_slowdown": null,
+      "deaths_over_off": -2,
+      "cap_violations": 0
+    },
+    {
+      "policy": "carl_1p",
+      "condition": "bold_primed",
+      "profile": "bold",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 0,
+      "hurts": 420,
+      "defeats": 424,
+      "facts": 563,
+      "eligible": 18,
+      "grants": 338,
+      "rooms_with_grant": 160,
+      "refused_cap": 0,
+      "expired_unused": 208,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 40,
+        "RF-03": 32,
+        "RF-05": 32
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 48,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 152664,
+      "paired_time_on": 152365,
+      "run_time_ratio_pct": 99,
+      "worst_slowdown": null,
+      "deaths_over_off": -2,
+      "cap_violations": 0
+    },
+    {
+      "policy": "duo_2p",
+      "condition": "off",
+      "profile": "none",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 7,
+      "hurts": 464,
+      "defeats": 416,
+      "facts": 0,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 0,
+      "cards_taken": {},
+      "card_effects": {},
+      "paired_rooms": 0,
+      "paired_time_off": 0,
+      "paired_time_on": 0,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": null,
+      "deaths_over_off": 0,
+      "cap_violations": 0
+    },
+    {
+      "policy": "duo_2p",
+      "condition": "standard",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 6,
+      "hurts": 463,
+      "defeats": 416,
+      "facts": 512,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 40,
+        "RF-03": 32,
+        "RF-05": 32
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 16,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 156924,
+      "paired_time_on": 157316,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": [
+        "mastery",
+        4,
+        49
+      ],
+      "deaths_over_off": -1,
+      "cap_violations": 0
+    },
+    {
+      "policy": "duo_2p",
+      "condition": "standard_skip",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 7,
+      "hurts": 464,
+      "defeats": 416,
+      "facts": 511,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {},
+      "card_effects": {},
+      "paired_rooms": 160,
+      "paired_time_off": 156924,
+      "paired_time_on": 156924,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": null,
+      "deaths_over_off": 0,
+      "cap_violations": 0
+    },
+    {
+      "policy": "duo_2p",
+      "condition": "standard_rf01",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 7,
+      "hurts": 464,
+      "defeats": 416,
+      "facts": 511,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 8,
+        "RF-03": 8
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 0,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 156924,
+      "paired_time_on": 156924,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": null,
+      "deaths_over_off": 0,
+      "cap_violations": 0
+    },
+    {
+      "policy": "duo_2p",
+      "condition": "standard_rf03",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 7,
+      "hurts": 464,
+      "defeats": 416,
+      "facts": 511,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 8,
+        "RF-03": 8
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 0,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 156924,
+      "paired_time_on": 156924,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": null,
+      "deaths_over_off": 0,
+      "cap_violations": 0
+    },
+    {
+      "policy": "duo_2p",
+      "condition": "standard_rf05",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 6,
+      "hurts": 463,
+      "defeats": 416,
+      "facts": 512,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 8,
+        "RF-05": 8
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 16,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 156924,
+      "paired_time_on": 157316,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": [
+        "mastery",
+        4,
+        49
+      ],
+      "deaths_over_off": -1,
+      "cap_violations": 0
+    },
+    {
+      "policy": "duo_2p",
+      "condition": "bold",
+      "profile": "bold",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 5,
+      "hurts": 477,
+      "defeats": 416,
+      "facts": 512,
+      "eligible": 0,
+      "grants": 0,
+      "rooms_with_grant": 0,
+      "refused_cap": 0,
+      "expired_unused": 0,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 40,
+        "RF-03": 32,
+        "RF-05": 32
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 32,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 156924,
+      "paired_time_on": 157664,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": [
+        "mastery",
+        7,
+        92
+      ],
+      "deaths_over_off": -2,
+      "cap_violations": 0
+    },
+    {
+      "policy": "duo_2p",
+      "condition": "standard_primed",
+      "profile": "standard",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 6,
+      "hurts": 463,
+      "defeats": 416,
+      "facts": 512,
+      "eligible": 0,
+      "grants": 320,
+      "rooms_with_grant": 160,
+      "refused_cap": 0,
+      "expired_unused": 224,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 40,
+        "RF-03": 32,
+        "RF-05": 32
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 16,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 156924,
+      "paired_time_on": 157316,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": [
+        "mastery",
+        4,
+        49
+      ],
+      "deaths_over_off": -1,
+      "cap_violations": 0
+    },
+    {
+      "policy": "duo_2p",
+      "condition": "bold_primed",
+      "profile": "bold",
+      "runs": 8,
+      "rooms_played": 160,
+      "rooms_cleared": 160,
+      "deaths": 5,
+      "hurts": 477,
+      "defeats": 416,
+      "facts": 512,
+      "eligible": 0,
+      "grants": 320,
+      "rooms_with_grant": 160,
+      "refused_cap": 0,
+      "expired_unused": 224,
+      "kicks_spent": 0,
+      "holds_spent": 0,
+      "hold_ticks_added": 0,
+      "buffed_launches": 0,
+      "buffed_slams": 0,
+      "buffed_contacts": 0,
+      "duplicate_payouts": 0,
+      "offers": 104,
+      "cards_taken": {
+        "RF-01": 40,
+        "RF-03": 32,
+        "RF-05": 32
+      },
+      "card_effects": {
+        "feline": 0,
+        "patch": 32,
+        "wall_dancer": 0
+      },
+      "paired_rooms": 160,
+      "paired_time_off": 156924,
+      "paired_time_on": 157664,
+      "run_time_ratio_pct": 100,
+      "worst_slowdown": [
+        "mastery",
+        7,
+        92
+      ],
+      "deaths_over_off": -2,
+      "cap_violations": 0
+    }
+  ],
+  "room_rows": [
+    {
+      "policy": "carl_1p",
+      "room": "act1_chase",
+      "kind": "set_piece",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          1461,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          1461,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "act1_shore",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          358,
+          8,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          358,
+          24,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          358,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          358,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          358,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          358,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          358,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          358,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          358,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "act1_guild",
+      "kind": "quiet",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          142,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          142,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          142,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          142,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          142,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          142,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          142,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          142,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          142,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "corral",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          1109,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          1109,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          1109,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          1109,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          1109,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          1109,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          1109,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          1109,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          1109,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "rest_refuge",
+      "kind": "quiet",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          414,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          414,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "warren",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          1242,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          1242,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          1242,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          1242,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          1242,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          1242,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          1242,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          1242,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          1242,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "hoarder",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          1403,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          1403,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "boiler",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          862,
+          8,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          862,
+          24,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          862,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          862,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          862,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          862,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          862,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          862,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          862,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "dozer",
+      "kind": "set_piece",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          344,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          344,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          344,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          344,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          344,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          344,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          344,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          344,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          344,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "yard",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          1112,
+          2,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          1112,
+          18,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          1112,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          1112,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          1112,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          1112,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          1112,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          1112,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          1112,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "hazards",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          758,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          758,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          758,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          758,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          758,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          758,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          758,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          758,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          758,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "ring_court",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          807,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          807,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "ring_split",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          386,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          386,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "rest_camp",
+      "kind": "quiet",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          432,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          432,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "trog_run",
+      "kind": "set_piece",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          997,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          997,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "trog_strength",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          495,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          495,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          495,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          495,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          495,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          495,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          495,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          495,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          495,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "juicer",
+      "kind": "boss",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          3436,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          3436,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          3436,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          3436,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          3436,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          3436,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          3436,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          3436,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          3436,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "rest_aftermath",
+      "kind": "quiet",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          349,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          349,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          349,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          349,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          349,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          349,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          349,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          349,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          349,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "mastery",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          700,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          700,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          737,
+          0,
+          2
+        ],
+        "standard": [
+          8,
+          8,
+          700,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          700,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          737,
+          0,
+          2
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          737,
+          0,
+          2
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          700,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          737,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "policy": "carl_1p",
+      "room": "bos",
+      "kind": "boss",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          2236,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          2236,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "act1_chase",
+      "kind": "set_piece",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          1461,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          1461,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          1461,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "act1_shore",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          274,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          274,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          274,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          274,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          274,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          274,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          274,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          274,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          274,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "act1_guild",
+      "kind": "quiet",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          137,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          137,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          137,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          137,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          137,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          137,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          137,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          137,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          137,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "corral",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          1311,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          1311,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          1311,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          1311,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          1311,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          1311,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          1311,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          1311,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          1311,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "rest_refuge",
+      "kind": "quiet",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          414,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          414,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          414,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "warren",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          1257,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          1257,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          1257,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          1257,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          1257,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          1257,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          1257,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          1257,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          1257,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "hoarder",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          1403,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          1403,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          1403,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "boiler",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          611,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          611,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          611,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          611,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          611,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          611,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          611,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          611,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          611,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "dozer",
+      "kind": "set_piece",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          490,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          490,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          490,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          490,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          490,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          490,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          490,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          490,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          490,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "yard",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          1015,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          1015,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          1015,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          1015,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          1015,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          1015,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          1015,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          1015,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          1015,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "hazards",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          840,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          840,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          840,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          840,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          840,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          840,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          840,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          840,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          840,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "ring_court",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          807,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          807,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          807,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "ring_split",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          386,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          386,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          386,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "rest_camp",
+      "kind": "quiet",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          432,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          432,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          432,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "trog_run",
+      "kind": "set_piece",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          997,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          997,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          997,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "trog_strength",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          642,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          642,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          642,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          642,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          642,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          642,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          642,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          642,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          642,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "juicer",
+      "kind": "boss",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          3411,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          3411,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          3411,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          3411,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          3411,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          3411,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          3411,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          3411,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          3411,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "rest_aftermath",
+      "kind": "quiet",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          297,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          297,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          297,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          297,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          297,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          297,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          297,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          297,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          297,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "mastery",
+      "kind": "combat",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          1285,
+          0,
+          5
+        ],
+        "bold_primed": [
+          8,
+          8,
+          1285,
+          16,
+          5
+        ],
+        "off": [
+          8,
+          8,
+          1193,
+          0,
+          7
+        ],
+        "standard": [
+          8,
+          8,
+          1242,
+          0,
+          6
+        ],
+        "standard_primed": [
+          8,
+          8,
+          1242,
+          16,
+          6
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          1193,
+          0,
+          7
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          1193,
+          0,
+          7
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          1242,
+          0,
+          6
+        ],
+        "standard_skip": [
+          8,
+          8,
+          1193,
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "policy": "duo_2p",
+      "room": "bos",
+      "kind": "boss",
+      "by_condition": {
+        "bold": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "bold_primed": [
+          8,
+          8,
+          2236,
+          16,
+          0
+        ],
+        "off": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "standard": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "standard_primed": [
+          8,
+          8,
+          2236,
+          16,
+          0
+        ],
+        "standard_rf01": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "standard_rf03": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "standard_rf05": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ],
+        "standard_skip": [
+          8,
+          8,
+          2236,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "boss_rows": [
+    {
+      "policy": "carl_1p",
+      "room": "juicer",
+      "condition": "standard",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "juicer",
+      "condition": "standard_skip",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "juicer",
+      "condition": "standard_rf01",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "juicer",
+      "condition": "standard_rf03",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "juicer",
+      "condition": "standard_rf05",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "juicer",
+      "condition": "bold",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "juicer",
+      "condition": "standard_primed",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "juicer",
+      "condition": "bold_primed",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "bos",
+      "condition": "standard",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "bos",
+      "condition": "standard_skip",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "bos",
+      "condition": "standard_rf01",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "bos",
+      "condition": "standard_rf03",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "bos",
+      "condition": "standard_rf05",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "bos",
+      "condition": "bold",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "bos",
+      "condition": "standard_primed",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "carl_1p",
+      "room": "bos",
+      "condition": "bold_primed",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "juicer",
+      "condition": "standard",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "juicer",
+      "condition": "standard_skip",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "juicer",
+      "condition": "standard_rf01",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "juicer",
+      "condition": "standard_rf03",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "juicer",
+      "condition": "standard_rf05",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "juicer",
+      "condition": "bold",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "juicer",
+      "condition": "standard_primed",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "juicer",
+      "condition": "bold_primed",
+      "pairs": 8,
+      "ttk_off_mean": 3334,
+      "ttk_on_mean": 3334,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "bos",
+      "condition": "standard",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "bos",
+      "condition": "standard_skip",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "bos",
+      "condition": "standard_rf01",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "bos",
+      "condition": "standard_rf03",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "bos",
+      "condition": "standard_rf05",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "bos",
+      "condition": "bold",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "bos",
+      "condition": "standard_primed",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    },
+    {
+      "policy": "duo_2p",
+      "room": "bos",
+      "condition": "bold_primed",
+      "pairs": 8,
+      "ttk_off_mean": 1935,
+      "ttk_on_mean": 1935,
+      "ratio_pct": 100
+    }
+  ],
+  "offer_rows": [
+    {
+      "policy": "carl_1p",
+      "room": "act1_shore",
+      "offered": [
+        "RF-01",
+        "RF-03",
+        "RF-05"
+      ],
+      "taken": "RF-01",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "corral",
+      "offered": [
+        "RF-03",
+        "RF-05"
+      ],
+      "taken": "RF-03",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "warren",
+      "offered": [
+        "RF-05"
+      ],
+      "taken": "RF-05",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "hoarder",
+      "offered": [
+        "RF-01"
+      ],
+      "taken": "RF-01",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "boiler",
+      "offered": [
+        "RF-03"
+      ],
+      "taken": "RF-03",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "dozer",
+      "offered": [
+        "RF-05"
+      ],
+      "taken": "RF-05",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "yard",
+      "offered": [
+        "RF-01"
+      ],
+      "taken": "RF-01",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "hazards",
+      "offered": [
+        "RF-03"
+      ],
+      "taken": "RF-03",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "ring_court",
+      "offered": [
+        "RF-05"
+      ],
+      "taken": "RF-05",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "ring_split",
+      "offered": [
+        "RF-01"
+      ],
+      "taken": "RF-01",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "trog_strength",
+      "offered": [
+        "RF-03"
+      ],
+      "taken": "RF-03",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "juicer",
+      "offered": [
+        "RF-05"
+      ],
+      "taken": "RF-05",
+      "runs": 8
+    },
+    {
+      "policy": "carl_1p",
+      "room": "mastery",
+      "offered": [
+        "RF-01"
+      ],
+      "taken": "RF-01",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "act1_shore",
+      "offered": [
+        "RF-01",
+        "RF-03",
+        "RF-05"
+      ],
+      "taken": "RF-01",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "corral",
+      "offered": [
+        "RF-03",
+        "RF-05"
+      ],
+      "taken": "RF-03",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "warren",
+      "offered": [
+        "RF-05"
+      ],
+      "taken": "RF-05",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "hoarder",
+      "offered": [
+        "RF-01"
+      ],
+      "taken": "RF-01",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "boiler",
+      "offered": [
+        "RF-03"
+      ],
+      "taken": "RF-03",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "dozer",
+      "offered": [
+        "RF-05"
+      ],
+      "taken": "RF-05",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "yard",
+      "offered": [
+        "RF-01"
+      ],
+      "taken": "RF-01",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "hazards",
+      "offered": [
+        "RF-03"
+      ],
+      "taken": "RF-03",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "ring_court",
+      "offered": [
+        "RF-05"
+      ],
+      "taken": "RF-05",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "ring_split",
+      "offered": [
+        "RF-01"
+      ],
+      "taken": "RF-01",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "trog_strength",
+      "offered": [
+        "RF-03"
+      ],
+      "taken": "RF-03",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "juicer",
+      "offered": [
+        "RF-05"
+      ],
+      "taken": "RF-05",
+      "runs": 8
+    },
+    {
+      "policy": "duo_2p",
+      "room": "mastery",
+      "offered": [
+        "RF-01"
+      ],
+      "taken": "RF-01",
+      "runs": 8
+    }
+  ],
+  "arena": [
+    {
+      "profile": "standard",
+      "report": {
+        "report_version": 1,
+        "scenario": "cf02_arena_direct",
+        "rules": "cf02_rules, solo party, the CF02 assistant as Donut",
+        "reward_rules_version": 2,
+        "momentum_rules_version": 1,
+        "tuning_hash": "0a50f98522949411",
+        "seeds": [
+          1,
+          2,
+          3,
+          5,
+          7,
+          11,
+          13,
+          17,
+          19,
+          23,
+          29,
+          31,
+          37,
+          41,
+          43,
+          47
+        ],
+        "max_ticks": 1800,
+        "policies": [
+          {
+            "policy": "approach_and_attack",
+            "farm": false,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6543,
+              "clear_tick_mean": 503,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6543,
+              "clear_tick_mean": 503,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 13,
+              "scopes": 16,
+              "grants": 13,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 0,
+              "duplicate_payouts": 0,
+              "kicks_spent": 2,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 2,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 2,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 1133,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 0,
+            "enabled_digests": [
+              "3a01edd16c153ca0",
+              "b631cd2f92267c17",
+              "4966dcc232de9737",
+              "01761a084fabc913",
+              "b812538c69a68478",
+              "2644940b6e527fa0",
+              "fee64d32ac619521",
+              "01761a084fabc913",
+              "b812538c69a68478",
+              "91226bc01c237645",
+              "b631cd2f92267c17",
+              "48f518e0a9cd0e55",
+              "ed671ef8cbaf61d7",
+              "48f518e0a9cd0e55",
+              "629a1eba5518ae20",
+              "18192700aa8ffc63"
+            ]
+          },
+          {
+            "policy": "reactive_survivor",
+            "farm": false,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 0,
+              "scopes": 16,
+              "grants": 0,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 0,
+              "duplicate_payouts": 0,
+              "kicks_spent": 0,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 0,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 0,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 0,
+            "enabled_digests": [
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "e6fb1260b4a6f168",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "25f3736a29d7c11e",
+              "3f2aece939ccda32",
+              "c168a9abd5c5a958",
+              "70e9e7f4894cab24",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "3f2aece939ccda32"
+            ]
+          },
+          {
+            "policy": "buff_chaser",
+            "farm": false,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6543,
+              "clear_tick_mean": 503,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6457,
+              "clear_tick_mean": 496,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 2,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 71
+            },
+            "rewards": {
+              "eligible": 13,
+              "scopes": 16,
+              "grants": 13,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 0,
+              "duplicate_payouts": 0,
+              "kicks_spent": 2,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 2,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 2,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 1047,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": -7,
+            "enabled_digests": [
+              "86c44bfadb7c20e7",
+              "b631cd2f92267c17",
+              "fdb73a45dc1bc2bd",
+              "01761a084fabc913",
+              "b812538c69a68478",
+              "9f445cda8cf42dd2",
+              "fee64d32ac619521",
+              "01761a084fabc913",
+              "b812538c69a68478",
+              "91226bc01c237645",
+              "b631cd2f92267c17",
+              "fc3162e8aceadbf5",
+              "ad549533863a6b96",
+              "fc3162e8aceadbf5",
+              "c70257cbed9221d0",
+              "18192700aa8ffc63"
+            ]
+          },
+          {
+            "policy": "jab_farm",
+            "farm": true,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 0,
+              "scopes": 16,
+              "grants": 0,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 0,
+              "duplicate_payouts": 0,
+              "kicks_spent": 0,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 0,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 0,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 0,
+            "enabled_digests": [
+              "038ea5d977e442d9",
+              "038ea5d977e442d9",
+              "038ea5d977e442d9",
+              "3190d8c19c6fe443",
+              "db82306f83fb4d3a",
+              "038ea5d977e442d9",
+              "833d726c95ff9daf",
+              "4f0c33dcf7cdcd51",
+              "db82306f83fb4d3a",
+              "1cf0dfa292113487",
+              "038ea5d977e442d9",
+              "80410590f6a6a5f9",
+              "038ea5d977e442d9",
+              "80410590f6a6a5f9",
+              "038ea5d977e442d9",
+              "4f0c33dcf7cdcd51"
+            ]
+          },
+          {
+            "policy": "kick_farm",
+            "farm": true,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 36,
+              "wall_slams": 4,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 111,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 36,
+              "wall_slams": 4,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 111,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 0,
+              "scopes": 16,
+              "grants": 0,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 0,
+              "duplicate_payouts": 0,
+              "kicks_spent": 0,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 36,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 0,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 0,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 0,
+            "enabled_digests": [
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "9847d54bfe9611a6",
+              "9847d54bfe9611a6",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "9847d54bfe9611a6",
+              "c5f66d297a522600",
+              "9847d54bfe9611a6",
+              "c5f66d297a522600",
+              "c5f66d297a522600"
+            ]
+          },
+          {
+            "policy": "idle",
+            "farm": false,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 0,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 0,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 0,
+              "scopes": 16,
+              "grants": 0,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 0,
+              "duplicate_payouts": 0,
+              "kicks_spent": 0,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 0,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 0,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 0,
+            "enabled_digests": [
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8"
+            ]
+          },
+          {
+            "policy": "approach_and_attack+primed",
+            "farm": false,
+            "probe": true,
+            "forced_grants": 32,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6543,
+              "clear_tick_mean": 503,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6447,
+              "clear_tick_mean": 495,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 13,
+              "scopes": 16,
+              "grants": 32,
+              "refreshed": 0,
+              "refused_cap": 13,
+              "expired_unused": 32,
+              "duplicate_payouts": 0,
+              "kicks_spent": 4,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 4,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 7664,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": -8,
+            "enabled_digests": [
+              "d92481e60e09712b",
+              "4cc072fe149dcde3",
+              "2807ad7eb5950df4",
+              "895ab760e14a950b",
+              "46abc1148092047b",
+              "c56728201046b42b",
+              "d86b2fb328d50ecb",
+              "895ab760e14a950b",
+              "46abc1148092047b",
+              "a6f0ca439479ffbe",
+              "4cc072fe149dcde3",
+              "29c55b30e3b835d8",
+              "55044e712d5a60d4",
+              "29c55b30e3b835d8",
+              "929cba8fc7d820ab",
+              "452e3a3b2250134e"
+            ]
+          },
+          {
+            "policy": "buff_chaser+primed",
+            "farm": false,
+            "probe": true,
+            "forced_grants": 32,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6543,
+              "clear_tick_mean": 503,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 8,
+              "clear_tick_sum": 4637,
+              "clear_tick_mean": 579,
+              "carl_defeated": 0,
+              "defeats": 72,
+              "kicks_on_living": 49,
+              "wall_slams": 14,
+              "body_contacts": 11,
+              "slams_per_1000_kicks": 285,
+              "contacts_per_1000_kicks": 224
+            },
+            "rewards": {
+              "eligible": 13,
+              "scopes": 16,
+              "grants": 32,
+              "refreshed": 0,
+              "refused_cap": 13,
+              "expired_unused": 29,
+              "duplicate_payouts": 0,
+              "kicks_spent": 13,
+              "holds_spent": 1,
+              "hold_ticks_added": 6,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 13,
+              "buffed_slams": 1,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 7170,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 76,
+              "extra_slams_per_1000_buffed_kicks": 76,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 76,
+            "enabled_digests": [
+              "893a9efbccd78891",
+              "aba7ad8f5dfeb6bc",
+              "ec3255cbc3928559",
+              "b02f9683b9b81d5e",
+              "f6a01e04e8b519bc",
+              "ec3255cbc3928559",
+              "67f1d059ae99c042",
+              "b869b3ba800b82f6",
+              "c4fd99261f2c92e3",
+              "93e86cd62bf1fac8",
+              "b8fd408df60b9114",
+              "ec3255cbc3928559",
+              "dfc48a04270ef3d5",
+              "45f042b9c94e95a6",
+              "b8fd408df60b9114",
+              "d0d0fa6a6412f733"
+            ]
+          },
+          {
+            "policy": "kick_farm+primed",
+            "farm": true,
+            "probe": true,
+            "forced_grants": 32,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 36,
+              "wall_slams": 4,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 111,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 48,
+              "wall_slams": 16,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 333,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 0,
+              "scopes": 16,
+              "grants": 32,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 16,
+              "duplicate_payouts": 0,
+              "kicks_spent": 32,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 16,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 32,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 3152,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 0,
+            "enabled_digests": [
+              "5a1123d0eb2afb1e",
+              "5a1123d0eb2afb1e",
+              "5a1123d0eb2afb1e",
+              "5a1123d0eb2afb1e",
+              "5a1123d0eb2afb1e",
+              "845f2dde421fc490",
+              "845f2dde421fc490",
+              "5a1123d0eb2afb1e",
+              "5a1123d0eb2afb1e",
+              "5a1123d0eb2afb1e",
+              "5a1123d0eb2afb1e",
+              "845f2dde421fc490",
+              "5a1123d0eb2afb1e",
+              "845f2dde421fc490",
+              "5a1123d0eb2afb1e",
+              "5a1123d0eb2afb1e"
+            ]
+          }
+        ],
+        "not_measured": [
+          "style category entropy over many encounters (one arena run per episode)",
+          "active modifier pick skew (REW-04 has no picks yet)",
+          "AI-synergy rows (need COMPANION-AI 01E and AUTOPLAY-02a)",
+          "fun, motivation and fairness (the owner's game-feel review)"
+        ]
+      }
+    },
+    {
+      "profile": "bold",
+      "report": {
+        "report_version": 1,
+        "scenario": "cf02_arena_direct",
+        "rules": "cf02_rules, solo party, the CF02 assistant as Donut",
+        "reward_rules_version": 2,
+        "momentum_rules_version": 1,
+        "tuning_hash": "0a50f98522949411",
+        "seeds": [
+          1,
+          2,
+          3,
+          5,
+          7,
+          11,
+          13,
+          17,
+          19,
+          23,
+          29,
+          31,
+          37,
+          41,
+          43,
+          47
+        ],
+        "max_ticks": 1800,
+        "policies": [
+          {
+            "policy": "approach_and_attack",
+            "farm": false,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6543,
+              "clear_tick_mean": 503,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6535,
+              "clear_tick_mean": 502,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 15,
+              "scopes": 16,
+              "grants": 15,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 2,
+              "duplicate_payouts": 0,
+              "kicks_spent": 4,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 4,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 3575,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": -1,
+            "enabled_digests": [
+              "7f40c8862b1b481b",
+              "f8e71d52c0a03727",
+              "fd409a2e6adf3032",
+              "4f1240a622290c18",
+              "bbd8970f97353198",
+              "b5c80dea88a20e08",
+              "850b1fb6fe3be64b",
+              "4f1240a622290c18",
+              "bbd8970f97353198",
+              "91226bc01c237645",
+              "f8e71d52c0a03727",
+              "4c771bedab62f560",
+              "797e53cdbb5b6643",
+              "4c771bedab62f560",
+              "47de973f101fd10a",
+              "647d268a2eabb775"
+            ]
+          },
+          {
+            "policy": "reactive_survivor",
+            "farm": false,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 1,
+              "scopes": 16,
+              "grants": 1,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 1,
+              "duplicate_payouts": 0,
+              "kicks_spent": 0,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 0,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 479,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 0,
+            "enabled_digests": [
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "e6fb1260b4a6f168",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "25f3736a29d7c11e",
+              "3f2aece939ccda32",
+              "c168a9abd5c5a958",
+              "1f93d3372be98669",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "c168a9abd5c5a958",
+              "3f2aece939ccda32"
+            ]
+          },
+          {
+            "policy": "buff_chaser",
+            "farm": false,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6543,
+              "clear_tick_mean": 503,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 7333,
+              "clear_tick_mean": 564,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 44,
+              "wall_slams": 0,
+              "body_contacts": 9,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 204
+            },
+            "rewards": {
+              "eligible": 15,
+              "scopes": 16,
+              "grants": 15,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 2,
+              "duplicate_payouts": 0,
+              "kicks_spent": 9,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 9,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 4373,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 61,
+            "enabled_digests": [
+              "b55a1ba0df0686b5",
+              "b55a1ba0df0686b5",
+              "127e83158414400f",
+              "e4facf9ecb64eac5",
+              "d7b538583b79eaf6",
+              "b55a1ba0df0686b5",
+              "850b1fb6fe3be64b",
+              "e4facf9ecb64eac5",
+              "bbd8970f97353198",
+              "91226bc01c237645",
+              "b55a1ba0df0686b5",
+              "3683e89f9d062eb9",
+              "b55a1ba0df0686b5",
+              "3683e89f9d062eb9",
+              "127e83158414400f",
+              "ef3a67a734fca024"
+            ]
+          },
+          {
+            "policy": "jab_farm",
+            "farm": true,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 11,
+              "scopes": 16,
+              "grants": 11,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 11,
+              "duplicate_payouts": 0,
+              "kicks_spent": 0,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 0,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 5269,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 0,
+            "enabled_digests": [
+              "0c20e149984754d6",
+              "0c20e149984754d6",
+              "0c20e149984754d6",
+              "3190d8c19c6fe443",
+              "5cca0cf69383b091",
+              "0c20e149984754d6",
+              "833d726c95ff9daf",
+              "4f0c33dcf7cdcd51",
+              "5cca0cf69383b091",
+              "1cf0dfa292113487",
+              "0c20e149984754d6",
+              "0f7d4ba2ad238e5c",
+              "0c20e149984754d6",
+              "0f7d4ba2ad238e5c",
+              "0c20e149984754d6",
+              "4f0c33dcf7cdcd51"
+            ]
+          },
+          {
+            "policy": "kick_farm",
+            "farm": true,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 36,
+              "wall_slams": 4,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 111,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 36,
+              "wall_slams": 4,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 111,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 0,
+              "scopes": 16,
+              "grants": 0,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 0,
+              "duplicate_payouts": 0,
+              "kicks_spent": 0,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 36,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 0,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 0,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 0,
+            "enabled_digests": [
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "9847d54bfe9611a6",
+              "9847d54bfe9611a6",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "c5f66d297a522600",
+              "9847d54bfe9611a6",
+              "c5f66d297a522600",
+              "9847d54bfe9611a6",
+              "c5f66d297a522600",
+              "c5f66d297a522600"
+            ]
+          },
+          {
+            "policy": "idle",
+            "farm": false,
+            "probe": false,
+            "forced_grants": 0,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 0,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 0,
+              "kicks_on_living": 0,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 0,
+              "scopes": 16,
+              "grants": 0,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 0,
+              "duplicate_payouts": 0,
+              "kicks_spent": 0,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 0,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 0,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 0,
+            "enabled_digests": [
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8",
+              "dbf6672776d518a8"
+            ]
+          },
+          {
+            "policy": "approach_and_attack+primed",
+            "farm": false,
+            "probe": true,
+            "forced_grants": 32,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6543,
+              "clear_tick_mean": 503,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6535,
+              "clear_tick_mean": 502,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 15,
+              "scopes": 16,
+              "grants": 47,
+              "refreshed": 15,
+              "refused_cap": 0,
+              "expired_unused": 19,
+              "duplicate_payouts": 0,
+              "kicks_spent": 4,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 4,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 8518,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": 0,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": -1,
+            "enabled_digests": [
+              "552effede1097a94",
+              "0c18f3116103ae9a",
+              "bcda3b2644e60441",
+              "842fc9d71c7fca02",
+              "4220b2c67abbf3f5",
+              "f051695a889f284f",
+              "672f098510cbc629",
+              "842fc9d71c7fca02",
+              "4220b2c67abbf3f5",
+              "a6f0ca439479ffbe",
+              "0c18f3116103ae9a",
+              "336809b0d99b4291",
+              "e0dca4f8de9ffc9c",
+              "336809b0d99b4291",
+              "4ce5aec8417cd6b9",
+              "1892e563b7d33747"
+            ]
+          },
+          {
+            "policy": "buff_chaser+primed",
+            "farm": false,
+            "probe": true,
+            "forced_grants": 32,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 13,
+              "clear_tick_sum": 6543,
+              "clear_tick_mean": 503,
+              "carl_defeated": 0,
+              "defeats": 87,
+              "kicks_on_living": 28,
+              "wall_slams": 0,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 0,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 9,
+              "clear_tick_sum": 5869,
+              "clear_tick_mean": 652,
+              "carl_defeated": 0,
+              "defeats": 75,
+              "kicks_on_living": 61,
+              "wall_slams": 14,
+              "body_contacts": 11,
+              "slams_per_1000_kicks": 229,
+              "contacts_per_1000_kicks": 180
+            },
+            "rewards": {
+              "eligible": 14,
+              "scopes": 16,
+              "grants": 46,
+              "refreshed": 13,
+              "refused_cap": 0,
+              "expired_unused": 21,
+              "duplicate_payouts": 0,
+              "kicks_spent": 21,
+              "holds_spent": 1,
+              "hold_ticks_added": 6,
+              "plain_launches": 0,
+              "plain_slams": 0,
+              "plain_contacts": 0,
+              "buffed_launches": 21,
+              "buffed_slams": 1,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 10036,
+              "plain_slams_per_1000": 0,
+              "buffed_slams_per_1000": 47,
+              "extra_slams_per_1000_buffed_kicks": 47,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 149,
+            "enabled_digests": [
+              "365156557392ddff",
+              "b4cd3927ad064dc7",
+              "1cf119f6ef55ded2",
+              "01c9ba1b4ab27499",
+              "f6a01e04e8b519bc",
+              "1cf119f6ef55ded2",
+              "17b5294eb1e37956",
+              "98f01bedd2234011",
+              "bf2651e6763f3c94",
+              "5e01b6242fd9ac5b",
+              "00f620a297e87a2f",
+              "1cf119f6ef55ded2",
+              "029c6f3bf6605a7a",
+              "2d7632aeda06230b",
+              "00f620a297e87a2f",
+              "84851b089394329e"
+            ]
+          },
+          {
+            "policy": "kick_farm+primed",
+            "farm": true,
+            "probe": true,
+            "forced_grants": 32,
+            "disabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 36,
+              "wall_slams": 4,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 111,
+              "contacts_per_1000_kicks": 0
+            },
+            "enabled": {
+              "episodes": 16,
+              "cleared": 0,
+              "clear_tick_sum": 0,
+              "clear_tick_mean": 0,
+              "carl_defeated": 0,
+              "defeats": 48,
+              "kicks_on_living": 48,
+              "wall_slams": 16,
+              "body_contacts": 0,
+              "slams_per_1000_kicks": 333,
+              "contacts_per_1000_kicks": 0
+            },
+            "rewards": {
+              "eligible": 0,
+              "scopes": 16,
+              "grants": 32,
+              "refreshed": 0,
+              "refused_cap": 0,
+              "expired_unused": 16,
+              "duplicate_payouts": 0,
+              "kicks_spent": 32,
+              "holds_spent": 0,
+              "hold_ticks_added": 0,
+              "plain_launches": 16,
+              "plain_slams": 10,
+              "plain_contacts": 0,
+              "buffed_launches": 32,
+              "buffed_slams": 0,
+              "buffed_contacts": 0,
+              "own_cue_ticks": 3280,
+              "plain_slams_per_1000": 625,
+              "buffed_slams_per_1000": 0,
+              "extra_slams_per_1000_buffed_kicks": -625,
+              "plain_contacts_per_1000": 0,
+              "buffed_contacts_per_1000": 0,
+              "extra_contacts_per_1000_buffed_kicks": 0
+            },
+            "clear_tick_mean_delta": 0,
+            "enabled_digests": [
+              "d673c64683c87427",
+              "d673c64683c87427",
+              "b48b553c2c8f78e0",
+              "b48b553c2c8f78e0",
+              "d673c64683c87427",
+              "62c03f4e4554e34e",
+              "62c03f4e4554e34e",
+              "d673c64683c87427",
+              "d673c64683c87427",
+              "d673c64683c87427",
+              "d673c64683c87427",
+              "62c03f4e4554e34e",
+              "d673c64683c87427",
+              "62c03f4e4554e34e",
+              "d673c64683c87427",
+              "d673c64683c87427"
+            ]
+          }
+        ],
+        "not_measured": [
+          "style category entropy over many encounters (one arena run per episode)",
+          "active modifier pick skew (REW-04 has no picks yet)",
+          "AI-synergy rows (need COMPANION-AI 01E and AUTOPLAY-02a)",
+          "fun, motivation and fairness (the owner's game-feel review)"
+        ]
+      }
+    }
+  ],
+  "sweeps": [
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 250,
+      "shipped": false,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 15,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 15,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 11,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    },
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 300,
+      "shipped": false,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 15,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 15,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 11,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    },
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 320,
+      "shipped": false,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 15,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 15,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 9,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    },
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 340,
+      "shipped": false,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 9,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    },
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 345,
+      "shipped": false,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    },
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 350,
+      "shipped": true,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    },
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 360,
+      "shipped": false,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    },
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 375,
+      "shipped": false,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    },
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 400,
+      "shipped": false,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    },
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 425,
+      "shipped": false,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 13,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    },
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 450,
+      "shipped": false,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 5,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 5,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    },
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "value": 500,
+      "shipped": false,
+      "policies": [
+        {
+          "policy": "approach_and_attack",
+          "grants": 5,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "buff_chaser",
+          "grants": 5,
+          "episodes": 16,
+          "cleared_on": 13,
+          "cleared_off": 13
+        },
+        {
+          "policy": "jab_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "kick_farm",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        },
+        {
+          "policy": "idle",
+          "grants": 0,
+          "episodes": 16,
+          "cleared_on": 0,
+          "cleared_off": 0
+        }
+      ]
+    }
+  ],
+  "sweep_summaries": [
+    {
+      "sweep": "threshold",
+      "knob": "scoring.threshold_points",
+      "shipped": 350,
+      "farm_free_from": 345,
+      "earnable_until": 425
+    }
+  ],
+  "buff_rows": [
+    {
+      "policy": "carl_1p",
+      "room": "act1_chase",
+      "kind": "set_piece",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "act1_shore",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "act1_guild",
+      "kind": "quiet",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "corral",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "rest_refuge",
+      "kind": "quiet",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "warren",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "hoarder",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "boiler",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "dozer",
+      "kind": "set_piece",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "yard",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "hazards",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "ring_court",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "ring_split",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "rest_camp",
+      "kind": "quiet",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "trog_run",
+      "kind": "set_piece",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "trog_strength",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "juicer",
+      "kind": "boss",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "rest_aftermath",
+      "kind": "quiet",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "mastery",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "carl_1p",
+      "room": "bos",
+      "kind": "boss",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "act1_chase",
+      "kind": "set_piece",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "act1_shore",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "act1_guild",
+      "kind": "quiet",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "corral",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "rest_refuge",
+      "kind": "quiet",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "warren",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "hoarder",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "boiler",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "dozer",
+      "kind": "set_piece",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "yard",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "hazards",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "ring_court",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "ring_split",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "rest_camp",
+      "kind": "quiet",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "trog_run",
+      "kind": "set_piece",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "trog_strength",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "juicer",
+      "kind": "boss",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "rest_aftermath",
+      "kind": "quiet",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 0,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "mastery",
+      "kind": "combat",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    },
+    {
+      "policy": "duo_2p",
+      "room": "bos",
+      "kind": "boss",
+      "grants": 16,
+      "spent": 0,
+      "unspent": 16,
+      "launches": 0
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC1",
+      "rule": "duplicate payouts at most 0 in every room run and every arena episode",
+      "standard": {
+        "pass": true,
+        "measured": "rooms 0, arena 0"
+      },
+      "bold": {
+        "pass": true,
+        "measured": "rooms 0, arena 0"
+      }
+    },
+    {
+      "id": "AC2",
+      "rule": "a farm loop (jab loop, kick loop, idle) earns at most 0 grants per episode at standard and 2 at bold",
+      "standard": {
+        "pass": true,
+        "measured": "worst 0 per episode (jab_farm)"
+      },
+      "bold": {
+        "pass": true,
+        "measured": "worst 1 per episode (jab_farm)"
+      }
+    },
+    {
+      "id": "AC3",
+      "rule": "a reward changes the summed room time of a run by 90..110 percent of the disabled control, and no room slows by more than 25 percent and 90 ticks (mean over seeds)",
+      "standard": {
+        "pass": true,
+        "measured": "run ratio 99..100 percent, worst room mastery +4 percent (+49 ticks)"
+      },
+      "bold": {
+        "pass": true,
+        "measured": "run ratio 99..100 percent, worst room mastery +7 percent (+92 ticks)"
+      }
+    },
+    {
+      "id": "AC4",
+      "rule": "the time to kill a boss with the rewards on is at least 90 percent of the disabled control's at standard and 80 at bold",
+      "standard": {
+        "pass": true,
+        "measured": "lowest 100 percent (juicer carl_1p standard); buffs spent in the primed boss runs: 0"
+      },
+      "bold": {
+        "pass": true,
+        "measured": "lowest 100 percent (juicer carl_1p bold); buffs spent in the primed boss runs: 0"
+      }
+    },
+    {
+      "id": "AC5",
+      "rule": "a rewards-on run has at most 0 more deaths than the disabled control (summed over seeds)",
+      "standard": {
+        "pass": true,
+        "measured": "worst +0 (duo_2p standard_rf03)"
+      },
+      "bold": {
+        "pass": true,
+        "measured": "worst -2 (duo_2p bold_primed)"
+      }
+    },
+    {
+      "id": "AC6",
+      "rule": "no room run grants more than 2 heroes x the per-scope cap x its scopes",
+      "standard": {
+        "pass": true,
+        "measured": "0 violations"
+      },
+      "bold": {
+        "pass": true,
+        "measured": "0 violations"
+      }
+    }
+  ],
+  "not_measured": [
+    "fun, motivation, perception, fairness and the duration of the stage choice (the owner's verdict packet)",
+    "a reward-chasing player: the scripted pilots never read a reward cue, only the arena bots do",
+    "AI-synergy rows (COMPANION-AI 01E and AUTOPLAY-02a: EXT-1B part 2)",
+    "real two-pad play (no two-pad run has ever been made); duo_2p is a script",
+    "boss overpower is not exercised: with both heroes primed, no scripted pilot spends a buff in a boss fight (the buff spends only on a living goblin, never on a boss), so the boss time to kill cannot move",
+    "the buff is spent in only 0 of 20 rooms by the scripted 1P pilot even when primed (see BUFF USE): the pilots rarely kick a living goblin or pounce, and no other species takes the buff"
+  ]
+}

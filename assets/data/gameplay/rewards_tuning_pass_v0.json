@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "provenance": "REW-09B (docs/07-agents/rewards-01-workorder.md, the REW-09B section). The plan of the automated tuning pass of `autoplay rewards-tuning`: the fixed seed set, the 20 rooms of the Floor 1 run in run order with one scripted pilot per policy, the reward conditions (the disabled control and the two intensity profiles of rewards_profiles_v0.json, with the floor card the run takes at each offer), the arena bots and the acceptance thresholds. Pilots are the committed room pilots (`--room-pilot`, `--act1-pilot`, `--rest-pilot`, `--trog-pilot`, `--warren-pilot`, `--yard-pilot`, `--ring-pilot`): they play a fixed plan and never read a reward cue, so a difference between two conditions is the effect of the reward on a fixed plan, never a reward-chasing player. `carl_1p` is the one-player run (Carl-led, Donut the autonomous partner); `duo_2p` is the second hero leading or a two-player script where the repository has one (the Boiler's `direct:2p`, Donut by swap in the hazards, Donut-led corral, warren, yard, aftermath blink and the Juicer), else the same pilot as `carl_1p`, and the report says which rooms differ. In a pilot string `{seed}` is the pilot's own seed (aligned pilots); the rooms whose seed mode is `cf02` take `--cf02-seed`; `none` takes no seed. Adopted defaults for the owner's game-feel review, not approved balance. Thresholds are the acceptance criteria of the pass (REW-AD-PASS-1..6): a failing row at the standard profile is a retune candidate, never a silent edit.",
+  "seeds": [0, 1, 2, 3, 4, 5, 6, 7],
+  "quick_seeds": [0],
+  "room_capture_ticks": 6000,
+  "arena": {
+    "policies": [
+      "approach_and_attack",
+      "reactive_survivor",
+      "buff_chaser",
+      "jab_farm",
+      "kick_farm",
+      "idle",
+      "approach_and_attack+primed",
+      "buff_chaser+primed",
+      "kick_farm+primed"
+    ],
+    "seeds": 16,
+    "quick_seeds": 2,
+    "max_ticks": 1800
+  },
+  "sweeps": [
+    {
+      "id": "threshold",
+      "knob": "scoring.threshold_points",
+      "values": [250, 300, 320, 340, 345, 350, 360, 375, 400, 425, 450, 500],
+      "policies": ["approach_and_attack", "buff_chaser", "jab_farm", "kick_farm", "idle"]
+    }
+  ],
+  "policies": [
+    { "id": "carl_1p", "summary": "One player: Carl-led, Donut the autonomous partner (cf02_free)." },
+    { "id": "duo_2p", "summary": "The second hero leads or two scripted players where a script exists, else the 1P pilot." }
+  ],
+  "conditions": [
+    { "id": "off", "summary": "The disabled control: --no-rewards, the old baseline.", "rewards": false, "profile": null, "pick": null },
+    { "id": "standard", "summary": "The shipped numbers, first-card choice at every offer.", "rewards": true, "profile": "standard", "pick": "first" },
+    { "id": "standard_skip", "summary": "The shipped numbers, no card ever taken (momentum only).", "rewards": true, "profile": "standard", "pick": "skip" },
+    { "id": "standard_rf01", "summary": "The shipped numbers, RF-01 WALL DANCER taken when offered.", "rewards": true, "profile": "standard", "pick": "RF-01" },
+    { "id": "standard_rf03", "summary": "The shipped numbers, RF-03 FELINE FOLLOW-UP taken when offered.", "rewards": true, "profile": "standard", "pick": "RF-03" },
+    { "id": "standard_rf05", "summary": "The shipped numbers, RF-05 LAST SECOND PATCH taken when offered.", "rewards": true, "profile": "standard", "pick": "RF-05" },
+    { "id": "bold", "summary": "The bold profile (the strongest the validators allow), first-card choice.", "rewards": true, "profile": "bold", "pick": "first" },
+    { "id": "standard_primed", "summary": "The shipped numbers with both heroes primed with a live buff at the start of every room (the most a player can bring to a fight: a stress probe, not a play result).", "rewards": true, "profile": "standard", "pick": "first", "primed": true },
+    { "id": "bold_primed", "summary": "The bold profile, primed the same way: the worst case of the pass.", "rewards": true, "profile": "bold", "pick": "first", "primed": true }
+  ],
+  "rooms": [
+    { "id": "act1_chase", "kind": "set_piece", "seed": "cf02", "carl_1p": "--act1-pilot hide", "duo_2p": "--act1-pilot hide" },
+    { "id": "act1_shore", "kind": "combat", "seed": "cf02", "carl_1p": "--act1-pilot strike", "duo_2p": "--act1-pilot walk" },
+    { "id": "act1_guild", "kind": "quiet", "seed": "cf02", "carl_1p": "--act1-pilot walk", "duo_2p": "--act1-pilot donut" },
+    { "id": "corral", "kind": "combat", "seed": "aligned", "carl_1p": "--room-pilot corral:carl_solo:{seed}", "duo_2p": "--room-pilot corral:donut_fights:{seed}" },
+    { "id": "rest_refuge", "kind": "quiet", "seed": "cf02", "carl_1p": "--rest-pilot donut", "duo_2p": "--rest-pilot donut" },
+    { "id": "warren", "kind": "combat", "seed": "cf02", "carl_1p": "--warren-pilot carl", "duo_2p": "--warren-pilot donut" },
+    { "id": "hoarder", "kind": "combat", "seed": "aligned", "carl_1p": "--room-pilot hoarder:carl_solo:{seed}", "duo_2p": "--room-pilot hoarder:carl_solo:{seed}" },
+    { "id": "boiler", "kind": "combat", "seed": "aligned", "carl_1p": "--room-pilot boiler:carl_solo:direct:{seed}", "duo_2p": "--room-pilot direct:2p" },
+    { "id": "dozer", "kind": "set_piece", "seed": "cf02", "carl_1p": "--room-pilot dozer:run", "duo_2p": "--room-pilot dozer:brace" },
+    { "id": "yard", "kind": "combat", "seed": "cf02", "carl_1p": "--yard-pilot carl", "duo_2p": "--yard-pilot donut" },
+    { "id": "hazards", "kind": "combat", "seed": "aligned", "carl_1p": "--room-pilot hazards:carl_solo:{seed}", "duo_2p": "--room-pilot hazards:donut_by_swap:{seed}" },
+    { "id": "ring_court", "kind": "combat", "seed": "cf02", "carl_1p": "--ring-pilot", "duo_2p": "--ring-pilot" },
+    { "id": "ring_split", "kind": "combat", "seed": "cf02", "carl_1p": "--ring-pilot", "duo_2p": "--ring-pilot" },
+    { "id": "rest_camp", "kind": "quiet", "seed": "cf02", "carl_1p": "--rest-pilot walk", "duo_2p": "--rest-pilot walk" },
+    { "id": "trog_run", "kind": "set_piece", "seed": "cf02", "carl_1p": "--trog-pilot carl", "duo_2p": "--trog-pilot carl" },
+    { "id": "trog_strength", "kind": "combat", "seed": "cf02", "carl_1p": "--trog-pilot carl", "duo_2p": "--trog-pilot bait" },
+    { "id": "juicer", "kind": "boss", "seed": "aligned", "carl_1p": "--room-pilot juicer:carl_solo:{seed}", "duo_2p": "--room-pilot juicer:donut_by_swap:{seed}" },
+    { "id": "rest_aftermath", "kind": "quiet", "seed": "cf02", "carl_1p": "--rest-pilot walk", "duo_2p": "--rest-pilot blink" },
+    { "id": "mastery", "kind": "combat", "seed": "aligned", "carl_1p": "--room-pilot mastery:carl_solo:{seed}", "duo_2p": "--room-pilot mastery:donut_fights:{seed}" },
+    { "id": "bos", "kind": "boss", "seed": "none", "carl_1p": "--room-pilot bos", "duo_2p": "--room-pilot bos" }
+  ],
+  "acceptance": {
+    "ac1_duplicate_payouts_max": 0,
+    "ac2_farm_grants_per_episode_max_standard": 0,
+    "ac2_farm_grants_per_episode_max_bold": 2,
+    "ac3_run_time_ratio_pct_min": 90,
+    "ac3_run_time_ratio_pct_max": 110,
+    "ac3_room_slowdown_pct_max": 25,
+    "ac3_room_slowdown_min_ticks": 90,
+    "ac4_boss_ttk_ratio_pct_min_standard": 90,
+    "ac4_boss_ttk_ratio_pct_min_bold": 80,
+    "ac5_deaths_over_off_max": 0
+  }
+}
