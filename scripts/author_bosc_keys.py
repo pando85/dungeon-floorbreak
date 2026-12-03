@@ -131,9 +131,10 @@ def gate_panel() -> Pix:
 
 # --------------------------------------------------------------------------------------------- the support
 def _support(damaged: bool = False) -> Pix:
-    """The outer support. ``damaged`` is BOSC-ART's second state (the spec's 12.2 row): the split opened to 2 px through the
-    rotten stretch, the sprung band's right half dropped 2 more px and the post above the stretch leaned right (2 px above
-    the stretch, 1 px through its upper half). BOSC-Q16: the split carries a lit lip (a bevel, so the kick zone reads at 1x)
+    """The outer support. ``damaged`` is BOSC-ART's second state (the spec's 12.2 row): BOSC-AD-DAMAGE: the split opened to 3 px
+    through the rotten stretch with pale fresh-wood lips (the lightest step of the wood ramp) on both sides, the sprung band's
+    right half dropped 4 more px and the post above the stretch leaned right (2 px above the stretch, 1 px through its upper
+    half). BOSC-Q16: the split carries a lit lip (a bevel, so the kick zone reads at 1x)
     and the footing is cool ``stone_cold`` with ``mortar`` joints (the warm ``stone`` ramp pulled the eye at the floor)."""
     c = Pix(SUP_W, SUP_H)
     x0, x1 = 6, 17                                                 # the post's 12 columns
@@ -188,7 +189,7 @@ def _support(damaged: bool = False) -> Pix:
             c.put(x, y, "wood", max(0, v))
     for y in range(r0, r1):
         split = 11 + (1 if (y - r0) % 11 > 5 else 0)               # a vertical split down the middle
-        width = 2 if damaged else 1
+        width = 3 if damaged else 1
         for k in range(width):
             c.put(split + k, y, "wood", 0)
         if (y - r0) % 7 == 3:
@@ -196,18 +197,24 @@ def _support(damaged: bool = False) -> Pix:
         # BOSC-Q16: a lit lip on the split's right side (one bevel, wood 4) so the crack reads as a crack at 1x.
         lip = split + width + (1 if (y - r0) % 7 == 3 else 0)
         if c.get(lip, y) is not None:
-            c.put(lip, y, "wood", 4)
+            c.put(lip, y, "wood", 5 if damaged else 4)
+        if damaged:                                                # BOSC-AD-DAMAGE: fresh pale wood, 2 px on both lips
+            for dx in (1, 2):
+                if c.get(split - dx, y) is not None:
+                    c.put(split - dx, y, "wood", 5)
+                if c.get(lip + dx - 1, y) is not None and dx == 2:
+                    c.put(lip + 1, y, "wood", 5)
     for (x, y) in ((x0, r0 + 3), (x0 + 1, r0 + 4), (x0, r0 + 12), (x1, r0 + 20), (x1 - 1, r0 + 21), (x0, r0 + 26)):
         c.px[y][x] = None                                          # bites out of the edges
     for (x, y) in ((x0 + 2, r0 + 6), (x0 + 3, r0 + 6), (x0 + 2, r0 + 7), (x1 - 2, r0 + 15), (x1 - 3, r0 + 16),
                    (x0 + 3, r0 + 24), (x0 + 4, r0 + 25)):
         c.put(x, y, "lichen", 1 if y % 2 else 2)
     band = r0 + 14                                                 # the cracked band, its right half sprung
-    drop = 3 if damaged else 1                                     # damaged: the right half dropped 2 more px
+    drop = 5 if damaged else 1                                     # damaged: the right half dropped 4 more px
     for y in range(band, band + 4):
         for x in range(x0 - 1, 12):
             c.put(x, y, "stone_cold", (4, 3, 2, 1)[y - band])
-        for x in range(13 + (1 if damaged else 0), x1 + 2):
+        for x in range(13 + (2 if damaged else 0), x1 + 2):
             c.put(x, y + drop, "stone_cold", (3, 2, 1, 0)[y - band])
     c.put(12, band + 1, "iron", 1)
     # The stone footing (24 x 12), rows 204..215; the bottom row is the floor contact row. BOSC-Q16: cool stone_cold

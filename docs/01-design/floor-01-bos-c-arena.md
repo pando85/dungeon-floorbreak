@@ -350,16 +350,16 @@ Execute from the keys, by the same script family (deterministic, hash-noise only
 | `bosc_latch_arm` | 80 x 24 | 2 (idle, struck) | x 384..464 and mirrored for 496..576, height 168..192; idle hangs level; struck tips 4 px down at the outer end; one brass pin each |
 | `bosc_floor_lever` | 16 x 40 | 2 (idle, pulled) | x 880..896, a wooden handle in an iron socket; pulled leans 30 degrees toward the gate; idle leans away |
 | `bosc_support_intact` | 24 x 216 | 1 | the key |
-| `bosc_support_damaged` | 24 x 216 | 1 | the key with the split opened to 2 px through the rotten stretch, the sprung band's right half dropped 2 more px, the post leaned 2 px right above it |
-| `bosc_support_topple` | 48 x 216 | 2 | the upper post snapping at the rot and tipping back into the dark niche, 4 ticks each, played on the break; pivot at the footing's bottom-left |
+| `bosc_support_damaged` | 24 x 216 | 1 | the key with the split opened to 3 px through the rotten stretch with 2 px pale fresh-wood lips on both sides (the lightest step of the wood ramp), the sprung band's right half dropped 4 more px, the post leaned 2 px right above it (BOSC-AD-DAMAGE) |
+| `bosc_support_topple` | 48 x 216 | 2 | the upper post snapping at the rot and tipping back into the dark niche, 4 ticks each, played on the break; pivot at the footing's bottom-left. Frame 0 is an integer shear and crop of the damaged post, frame 1 the same shear and crop further over and one step darker; no row is dropped or resampled |
 | `bosc_support_broken` | 24 x 216 | 1 | the footing and the bottom 20 px stump with splintered ends; the rest of the column is empty (the toppled post is lost in the niche's dark) |
 | `bosc_relief_step` | 28 x 8 | 1 | L1, L3: a worn stone step on the kit's `stone` ramp; mirrored for L3 |
 | `bosc_relief_ledge` | 56 x 16 | 1 | L2, L4: an arch-top ledge on the lintel, `stone_cold` cap row, `stone` body |
-| `bosc_stairwell` | 32 x 124 | 1 | L0 at 928..960: the first steps of a stair going down behind the right wall, dark at the bottom (closes BOS-ART-Q3: a dedicated stair replaces the open door for the Ball) |
+| `bosc_stairwell` | 32 x 124 | 1 | L0 at 928..960: a stair going down behind the right wall: the threshold slab on the contact row, then treads that start at the threshold and step up the screen, narrower and darker, into black (closes BOS-ART-Q3: a dedicated stair replaces the open door for the Ball) |
 | `bosc_roll_dust` | 32 x 16 | 4 | a low dust trail behind the rolling Ball, 2 holds per frame, spawned every 8 ticks while rolling (closes BOS-ART-Q4's trail; the impact ripple stays the generic one) |
 | `bosc_edge_arrow` | 16 x 24 | 2 (on, off) | the extra-cue chevron of 4.3 in `brass`, blinking at 8 ticks; shown only while the Ball tells or rolls with its body outside the presentation view (never at the 960 rest) |
 
-Placements on the 960 room (walking line y 520, so every BOS-ART layout y moves by +100): every BOS-ART placement on the left half keeps its x; the right arch moves from 488 to 808 and 856 (+320) with its lintel at 800..864; the torches go to (122, 340) and (830, 340); the right UV tube to (892, 362); the gate column and housing are centred on 480, the housing spanning 384..576 at 192..224 over the floor. The tie chain runs from the support's ring (x 72, 210 px over the floor) to the weight's shackle and must clear 204 px over L2 (a hero's head there). BOS-ART-Q2 is closed by the drop gate (no decorative pig carvings).
+Placements on the 960 room (walking line y 520, so every BOS-ART layout y moves by +100): every BOS-ART placement on the left half keeps its x; the right arch moves from 488 to 808 and 856 (+320) with its lintel at 800..864; the torches go to (164, 410) and (780, 410) on the lane-facing faces of the outer piers (BOSC-AD-TORCH); the right UV tube to (892, 362); the gate column and housing are centred on 480, the housing spanning 384..576 at 192..224 over the floor. The housing and the reliefs L0..L4 are placed only by the `bosc_presenter` block (it mirrors L3 and L4); `room_dressing.bos_wide` holds the rest. The tie chain runs from the support's ring (x 72, 210 px over the floor) to the weight's shackle and must clear 204 px over L2 (a hero's head there). BOS-ART-Q2 is closed by the drop gate (no decorative pig carvings).
 
 ## 13. Questions
 
@@ -378,6 +378,9 @@ Placements on the 960 room (walking line y 520, so every BOS-ART layout y moves 
 | BOSC-Q6 | E0 90-tick skippable intro; E6 player-controlled walk to the stairwell, no unlock | 8 |
 | BOSC-Q7 | No shove cap built; report-only `shove_loop` row | G-15 |
 | BOSC-Q8 | The Ball stays 128 px; it cannot be jumped, the gate and alcoves are the answer | 4, 5 |
+| BOSC-AD-TORCH | No torch pixel inside any relief's standing box (a hero's 52 px above L0..L4's top: L2 and L4 x 96..152 and 808..864, y 316..368 in room px) or in the floor lane (y 468..520). The torches move from the lintels to the lane-facing faces of the outer piers (cx 152 and 808), one tile under the lintel: (164, 410) and (780, 410), 16 x 56, bottom 466; their pools to (60, 326) and (676, 326). The BOS-ART copper run stays at x 32: L1 (x 30..58) is drawn in front of it (the steps are `prop` pieces drawn over the `prop` layer), so the pipe never covers L1 | art 12.2 |
+| BOSC-AD-DAMAGE | A damaged support reads at 1x: the split opens to 3 px with 2 px pale lips on each side (the lightest wood step), the band's right half drops 4 more px, and the kick zone's mean luma differs from the intact key's by at least 8 levels (measured 15.6) | art 12.2 |
+| BOSC-AD-STRUCK | A struck latch arm holds its tipped frame for 12 ticks | art 12.2 |
 | BOSC-Q9 | 3..5 min for a human; bot clear band 1800..7200 ticks; F11's 1200..6000 is retired by BOSC-1 | 11 |
 
 ### 13.2 New questions (adopted defaults in brackets; the owner may change them after play)
@@ -391,7 +394,9 @@ Placements on the 960 room (walking line y 520, so every BOS-ART layout y moves 
 - **BOSC-Q16:** the support key's kick zone (the split and the sprung band at 20..52 px) could read more clearly at 1x, and its footing uses the warm `stone` ramp, which pulls the eye at the floor. [BOSC-ART raises the split's contrast one ramp step and moves the footing to `stone_cold` with `mortar` joints when it draws `bosc_support_damaged`, re-pinning the key; the 1x silhouette gate must still pass] **Executed by BOSC-ART** (the split's lit lip, the stretch one ramp step darker, the cool footing with mortar joints; the silhouette is identical, so the gate still passes): [evidence](../evidence/bosc-art/README.md).
 - **BOSC-Q17:** the topple's direction. [left, into the niche side, with the footing in the right half of the 48 px piece (placed 24 px left of the support); a right tip would hit the arch and L2]
 - **BOSC-Q18:** the gate impact's "two 1 px splinters off each stile" cannot leave the 32 px column. [four 1 px chips knocked out of the stiles; the presenter may spawn a generic debris effect]
-- **BOSC-Q19:** the stairwell before the exit is released. [`bosc_stairwell` shows when the exit is released (the BOS-ART rule); the composer's closed door stays before that]
+- **BOSC-Q19:** the stairwell before the exit is released. [`bosc_stairwell` shows when the exit is released (the BOS-ART rule); before that the bay is closed (the composite evidence draws a flat stand-in; BOSC-1 draws the closed bay)]. The `bosc_edge_arrow` stays in the kit (spec 3 and 4.3 keep the arrow as an extra cue; BOSC-AD-SEEN removed only the 24-tick offscreen tell bonus), so it has a presenter `y` of 446
+- **BOSC-Q20:** the floor lever and the struck latch arm read thin at 1x. [left as drawn; the owner's play decides whether they need a heavier handle or arm]
+- **BOSC-Q21:** mirroring L3 and L4 flips their upper-left light to the upper right. [left as mirrored; a hand-drawn mirrored pair is the alternative]
 
 ## 14. Living-horizon review
 

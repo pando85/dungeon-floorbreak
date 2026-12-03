@@ -39,13 +39,13 @@ KEY_SHA = {
     "bosc_floor_lever#0": "16562ced676cc56add7d88eda5bafa6c6360775ba0e3e17b42b1f213eac9d2e8",
     "bosc_floor_lever_pulled#0": "f65b502f6f389a530660362466d3f82f3b2b5c11efa54941410c50bd8088c89e",
     "bosc_support_intact#0": "54f51a27f989d36eccb6e019ac48e7f3d4566985d67c7259f1be3654b9fd8635",
-    "bosc_support_damaged#0": "fbd76c9604333058bedfb882980254f6b1d5a0d4547700926d7fd117adc0b362",
-    "bosc_support_topple#0": "fccc6611b7169525a017ecdde88925a968565c952c09c8944aa8f5371a153b23",
-    "bosc_support_topple#1": "eb930b001ce4862e47e4a5171bf0fe52de00ffc63dba191dbeafd39feb731659",
+    "bosc_support_damaged#0": "4ef92f4cc9ddd4bb10ad5b70284fe9d8960502ad19fc4c4bcae223428e3791a0",
+    "bosc_support_topple#0": "e364cba1c6105f2f4d238e1df6ca0a53d551b82ffae99a9fbd3fd9ec35d9ef13",
+    "bosc_support_topple#1": "e95130728d43d3f55ff6d709b7f2ab2dd424dc1190f087d3d2b59cef6869613b",
     "bosc_support_broken#0": "04d494f53380c3eb23fce37b607cb52e1333f98c512929f0f88792da439243a7",
     "bosc_relief_step#0": "43d43a87f95c800bb3760f8c50bbb394a2bbdaec0f9d7c7a50048ed53b72a14a",
     "bosc_relief_ledge#0": "d7067ca2e0f5c476e5af82cb347a9458dddca66de38f7b915e91d83f411849c2",
-    "bosc_stairwell#0": "7e33c660ff9c1d1442b327843a798f3c5794daceffdfebf608a31a315f754abe",
+    "bosc_stairwell#0": "aa20f67a34a1b7060983393c99384d97633b57397687250ff7a9f47a28235c40",
     "bosc_roll_dust#0": "e844f4d50fdc5f9cfe0fa73a5e40401a0ab88c3f782ed1199b6a62b0e8406cdc",
     "bosc_roll_dust#1": "951e432130c1176284f4aa6a62ddfb282da1eb9f0b3544d391ce654ace9c8337",
     "bosc_roll_dust#2": "ef0cbf86f24ea15f966f4e932818fbfd51f544dee2e1ec4daad3fffcec2d9229",
@@ -186,11 +186,21 @@ class BoscKitTests(unittest.TestCase):
         self.assertGreaterEqual(m["after"]["split_step"] - m["before"]["split_step"], 20, "at least one ramp step of contrast")
         self.assertGreater(m["after"]["zone_vs_post"], m["before"]["zone_vs_post"])
         self.assertLess(m["after"]["footing_warmth"], 0, "cool footing")
-        # damaged: split opened to 2 px, post leaned right
-        sx = 11
-        two = sum(1 for y in range(r0, r1) if damaged.px[y][sx] == ("wood", 0) and damaged.px[y][sx + 1] == ("wood", 0)
-                  or damaged.px[y][sx + 1] == ("wood", 0) and damaged.px[y][sx + 2] == ("wood", 0))
-        self.assertGreaterEqual(two, 24, "the split is 2 px wide through the stretch")
+        # damaged (BOSC-AD-DAMAGE): the split is 3 px wide through the stretch with pale lips (the lightest wood step)
+        three = 0
+        for y in range(r0, r1):
+            row = damaged.px[y]
+            for sx in range(8, 17):
+                if row[sx] == ("wood", 0) and row[sx + 1] == ("wood", 0) and row[sx + 2] == ("wood", 0):
+                    three += 1
+                    break
+        self.assertGreaterEqual(three, 24, "the split is 3 px wide through the stretch")
+        pale = sum(1 for y in range(r0, r1) for x in range(24) if damaged.px[y][x] == ("wood", 5))
+        self.assertGreaterEqual(pale, 60, "pale fresh-wood lips")
+        z = kit.kick_zone_luma()
+        self.assertGreaterEqual(abs(z["damaged"] - z["intact"]), 8, "the damaged kick zone reads differently at 1x")
+        band = lambda img: [y for y in range(r0, r1) for x in (16, 17) if img.px[y][x] and img.px[y][x][0] == "stone_cold"]
+        self.assertEqual(min(band(damaged)) - min(band(intact)), 4, "the band's right half drops 4 more px")
         top_i = min(x for x in range(24) if intact.px[12][x]), min(x for x in range(24) if damaged.px[12][x])
         self.assertEqual(top_i[1] - top_i[0], 2, "the post above the stretch leans 2 px right")
         # broken: the footing and the bottom 20 px stump only; the rest of the column is empty
@@ -198,14 +208,24 @@ class BoscKitTests(unittest.TestCase):
             self.assertTrue(all(p is None for p in broken.px[y]), f"row {y} is empty")
         self.assertTrue(any(broken.px[y][x] for y in range(196, 204) for x in range(6, 18)), "the stump")
 
-    def test_topple_frames_pivot_at_the_footing_and_fall_left(self):
+    def test_topple_frames_pivot_at_the_footing_and_fall_left_without_dropping_rows(self):
         t0, t1 = frames_of("bosc_support_topple")
         for img in (t0, t1):
             self.assertTrue(all(img.px[215][x] for x in range(24, 48)), "the footing sits in the right half")
             self.assertTrue(all(img.px[215][x] is None for x in range(0, 24)))
-        self.assertLess(min(x for (x, y) in opaque(t1) if y < 100), min(x for (x, y) in opaque(t0) if y < 100) + 1,
-                        "the post swings left and ends further left")
-        self.assertGreater(min(y for (x, y) in opaque(t1)), min(y for (x, y) in opaque(t0)), "it foreshortens as it falls")
+        top = lambda img: min(x for (x, y) in opaque(img) if y < 100)
+        self.assertLess(top(t1), top(t0), "the post swings further left in frame 1")
+        # a shear and a crop only: no row of the damaged post is dropped or repeated (frame 1 is lifted 6 px, frame 0 3 px)
+        src = [row for row in keys.support_damaged().px[:196]]
+        for img, lift in ((t0, 3), (t1, 6)):
+            for y, row in enumerate(src):
+                if any(row):
+                    self.assertTrue(any(img.px[y - lift]), f"source row {y} appears once")
+            self.assertEqual(sum(1 for y in range(0, 196 - lift) if any(img.px[y])),
+                             sum(1 for row in src if any(row)) - lift * 0 - sum(1 for row in src[:lift] if any(row)))
+        dark = sum(kit._luma(kit._rgb(p)) for row in t1.px[:100] for p in row if p) / max(1, sum(1 for row in t1.px[:100] for p in row if p))
+        lit = sum(kit._luma(kit._rgb(p)) for row in t0.px[:100] for p in row if p) / max(1, sum(1 for row in t0.px[:100] for p in row if p))
+        self.assertLess(dark, lit, "frame 1 is one ramp step darker")
 
     def test_reliefs_and_stairwell(self):
         step, ledge, stair = (frames_of(p)[0] for p in ("bosc_relief_step", "bosc_relief_ledge", "bosc_stairwell"))
@@ -214,10 +234,18 @@ class BoscKitTests(unittest.TestCase):
         self.assertTrue(any(p[0] == "stone" for p in ledge.px[10] if p), "a stone body")
         self.assertTrue(all(stair.px[123][x] for x in range(32)), "the stair's contact row")
 
-        def mean_luma(rows):
-            vals = [kit._luma(kit._rgb(p)) for y in rows for p in stair.px[y][3:29] if p]
-            return sum(vals) / len(vals)
-        self.assertLess(mean_luma(range(80, 118)), mean_luma(range(6, 44)), "dark at the bottom")
+        widths = []
+        for y in range(6, 118):
+            xs = [x for x in range(3, 29) if stair.px[y][x] and stair.px[y][x][0] == "stone_cold" and stair.px[y][x][1] >= 1]
+            widths.append((y, len(xs)))
+        # the treads start at the threshold and narrow going up into the dark (the void above is black)
+        self.assertGreaterEqual(max(w for y, w in widths if y > 100), 22, "the first tread spans the doorway")
+        self.assertLessEqual(max(w for y, w in widths if y < 60), 8, "the far treads are narrow")
+        void = [stair.px[y][16] for y in range(8, 40)]
+        self.assertTrue(all(p == ("mortar", 0) for p in void), "black above the last tread")
+        up = lambda y0, y1: sum(kit._luma(kit._rgb(p)) for y in range(y0, y1) for p in stair.px[y][3:29] if p) / (26 * (y1 - y0))
+        self.assertGreater(up(100, 118), up(70, 88), "treads darken with depth")
+        self.assertGreater(up(70, 88), up(46, 64))
 
     def test_effects(self):
         dust = frames_of("bosc_roll_dust")
@@ -324,17 +352,12 @@ class BoscKitTests(unittest.TestCase):
 
         def of(name):
             return sorted((p for p in place if p["piece"] == name), key=lambda p: p["x"])
-        # the gate housing: x 384..576, flush with the ceiling (the sim ceiling is 224 px over the floor)
-        (hs,) = of("bosc_gate_housing")
-        self.assertEqual((hs["x"], hs["x"] + hs["w"]), (384, 576))
-        self.assertEqual(FLOOR - hs["y"], 224)
-        self.assertEqual(FLOOR - (hs["y"] + hs["h"]), 192)
-        # the reliefs (spec 6): tops 72 and 152 over the floor
-        steps, ledges = of("bosc_relief_step"), of("bosc_relief_ledge")
-        self.assertEqual([(p["x"], p["x"] + p["w"], FLOOR - p["y"]) for p in steps], [(30, 58, 72), (898, 926, 72)])
-        self.assertEqual([(p["x"], p["x"] + p["w"], FLOOR - p["y"], FLOOR - p["y"] - p["h"]) for p in ledges],
-                         [(96, 152, 152, 136), (808, 864, 152, 136)])
-        self.assertGreater(136, 134, "the ledge's underside clears the Ball's 134 px visual")
+        # BOSC-AD-TORCH: the torches on the lane-facing pier faces, below the lintel (bottom 112 over the floor)
+        self.assertEqual([(p["x"], p["y"]) for p in of("torch_wall")], [(164, 410), (780, 410)])
+        self.assertIn((892, 362), [(p["x"], p["y"]) for p in of("gym_fluoro_accent")])
+        for t in of("torch_wall"):
+            self.assertGreaterEqual(t["y"], FLOOR - 112, "below the lintel")
+            self.assertLessEqual(t["y"] + t["h"], FLOOR - 52, "above a hero's head on the floor")
         # posts and lintels on the gameplay arches (96..160 and 800..864), lintel top 124 over the floor
         lint = of("bos_lintel")
         self.assertEqual(len(lint), 4)
@@ -347,15 +370,57 @@ class BoscKitTests(unittest.TestCase):
             self.assertGreaterEqual(shaft["x"] + shaft["w"], cx + 8, "the shaft covers the 16 px gameplay post")
             base_ = min(of("bos_post_base"), key=lambda p: abs(p["x"] + p["w"] / 2 - cx))
             self.assertEqual(base_["y"] + base_["h"], FLOOR, "the post stands on the deck")
-        # torches at (122, 340) and (830, 340), the right UV tube at (892, 362), none over an alcove or the lane
-        self.assertEqual([(p["x"], p["y"]) for p in of("torch_wall")], [(122, 340), (830, 340)])
-        self.assertIn((892, 362), [(p["x"], p["y"]) for p in of("gym_fluoro_accent")])
-        for t in of("torch_wall"):
-            self.assertGreaterEqual(FLOOR - (t["y"] + 16), 150, "the flame is above the Ball (134) and Donut's jump (138)")
+        # the torches sit on the pier faces: the lane-facing edge of the shaft at cx 152 and 808
+        shafts = {cx: min(of("bos_post_shaft"), key=lambda p: abs(p["x"] + p["w"] / 2 - cx)) for cx in (152, 808)}
+        self.assertEqual(of("torch_wall")[0]["x"], shafts[152]["x"] + shafts[152]["w"])
+        self.assertEqual(of("torch_wall")[1]["x"] + 16, shafts[808]["x"])
         # the girder keeps its underside at the sim ceiling over the weight's chain
         g = of("gym_girder")
         self.assertEqual(FLOOR - (g[0]["y"] + g[0]["h"]), 224)
         self.assertTrue(min(p["x"] for p in g) <= 205 <= max(p["x"] + p["w"] for p in g))
+
+    def test_no_torch_or_pipe_overlaps_a_relief_standing_box(self):
+        """BOSC-AD-TORCH: a hero standing on L0..L4 (52 px above the relief's top) never stands in a torch; the BOS-ART
+        copper run may stand behind L1 only because the presenter draws L1 over the `prop` layer."""
+        c = load(CONTRACT)
+        rects = {}
+        base = ROOT / "assets/source/terrain/floor01"
+        for n in ("floor01_catacomb_kit", "floor01_opening_kit", "floor01_gym_kit", "floor01_bos_kit"):
+            for p in load(base / f"{n}.json")["pieces"]:
+                rects[p["id"]] = p["rect"]
+        place = c["room_dressing"]["bos_wide"]["place"]
+        boxes = {n: kit.stand_box(n) for n in kit.STAND}
+        pr = c["bosc_presenter"]["reliefs"]
+        for pl in place:
+            w, h = rects[pl["piece"]][2:]
+            box = (pl["x"], pl["y"], pl["x"] + w, pl["y"] + h)
+            if pl["piece"] == "torch_wall":
+                for n, sb in boxes.items():
+                    self.assertFalse(kit._overlap(box, sb), f"torch {box} inside the standing box of {n}")
+                self.assertFalse(kit._overlap(box, (0, FLOOR - 52, 960, FLOOR)), "torch in the floor lane")
+            if pl["piece"].startswith("pipe_") or pl["piece"] in ("valve_wheel",):
+                for n, sb in boxes.items():
+                    if kit._overlap(box, sb):
+                        self.assertIn("over the `prop` layer", pr[n].get("z", ""), f"{pl['piece']} covers {n} without z")
+
+    def test_every_relief_and_the_housing_have_one_owner(self):
+        c = load(CONTRACT)
+        placed = {p["piece"] for p in c["room_dressing"]["bos_wide"]["place"]}
+        owned = {r["piece"] for r in c["bosc_presenter"]["reliefs"].values()} | {c["bosc_presenter"]["gate"]["housing"]["piece"],
+                                                                                 c["bosc_presenter"]["stairwell"]["piece"]}
+        self.assertFalse(placed & owned, placed & owned)
+        self.assertFalse({p for p in placed if p.startswith("bosc_")}, "no kit piece is placed by bos_wide")
+        self.assertEqual(set(c["bosc_presenter"]["reliefs"]), {"L1", "L2", "L3", "L4"})
+        self.assertEqual(c["bosc_presenter"]["reliefs"]["L3"]["mirror_x"], True)
+        self.assertEqual(c["bosc_presenter"]["reliefs"]["L1"]["z"][:4], "over")
+        pr = c["bosc_presenter"]
+        h = pr["gate"]["housing"]
+        self.assertEqual((h["x"], h["x"] + 192, FLOOR - h["y"], FLOOR - h["y"] - 32), (384, 576, 224, 192))
+        for name, r in pr["reliefs"].items():
+            x0, x1, top = kit.STAND[name]
+            self.assertEqual((r["x"], r["y"]), (x0, FLOOR - top), name)
+        ledge_under = [FLOOR - r["y"] - 16 for n, r in pr["reliefs"].items() if n in ("L2", "L4")]
+        self.assertTrue(all(u == 136 and u > 134 for u in ledge_under), "the ledge's underside clears the Ball's 134 px visual")
 
     def test_presenter_map_is_consistent_with_the_spec(self):
         c = load(CONTRACT)
@@ -381,7 +446,8 @@ class BoscKitTests(unittest.TestCase):
         gate = pr["gate"]
         self.assertEqual((gate["column_x"], gate["panel_height"], gate["clip_y"]), (464, 160, 296))
         self.assertEqual(gate["bottom_over_floor"], {"raised": 144, "down": 64})
-        self.assertEqual(set(gate["states"]), {"Raised", "Warning", "Descending", "Hit", "Down", "Ascending"})
+        self.assertEqual(set(gate["states"]), {"Raised", "Warning", "Descending", "Down", "Ascending"})
+        self.assertIn("Hit", gate["events"], "Hit is a sim event, not a gate state")
         self.assertEqual(gate["states"]["Warning"]["hold_ticks"], [6, 6])
         self.assertEqual(gate["latch_arms"]["y"], FLOOR - 192)
         self.assertEqual((gate["latch_arms"]["left"]["x"], gate["latch_arms"]["right"]["x"]), (384, 496))
@@ -390,6 +456,10 @@ class BoscKitTests(unittest.TestCase):
         sup = pr["support"]
         self.assertEqual((sup["x"], sup["y"]), (60, FLOOR - 216))
         self.assertEqual(sup["topple"]["x"], sup["x"] - 24, "the topple's pivot is the footing's bottom-left")
+        self.assertEqual(sup["topple"]["pivot_room"], [sup["topple"]["x"] + 24, sup["topple"]["y"] + 216])
+        self.assertIn("top-left", pr["coordinate_convention"])
+        self.assertEqual((gate["latch_arms"]["struck_hold_ticks"], gate["latch_arms"]["struck_hold_ticks_id"]), (12, "BOSC-AD-STRUCK"))
+        self.assertEqual(pr["effects"]["edge_arrow"]["y"], FLOOR - 62 - 12, "the arrow sits at the Ball's mid-body height")
         self.assertEqual(sup["topple"]["hold_ticks"], [4, 4])
         # the tie from the ring (x 72) to the weight's left edge (169) clears a hero's head on L2 (152 + 52 = 204)
         tie = sup["tie"]
@@ -412,7 +482,7 @@ class BoscKitTests(unittest.TestCase):
         for pid, sha in KEY_SHA.items():
             self.assertIn(f"KEY {pid} sha256={sha}", text)
         for name in ("contact_x4.png", "keys_enlarged_x8.png", "scene_960_raised_1x.png", "scene_960_down_1x.png",
-                     "gate_state_strip_2x.png", "q16_support_before_1x.png", "README.md"):
+                     "gate_state_strip_2x.png", "support_states_1x.png", "q16_support_before_1x.png", "README.md"):
             self.assertTrue((EVIDENCE / name).is_file(), name)
             self.assertIn(name, (EVIDENCE / "SHA256SUMS").read_text())
 

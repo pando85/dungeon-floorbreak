@@ -12,13 +12,13 @@ bosc_latch_arm_struck#0 80x24 opaque=748 bbox=(0,0)-(79,20) colours=14 mean_luma
 bosc_floor_lever#0 16x40 opaque=179 bbox=(0,10)-(15,39) colours=11 mean_luma=65.8 max_luma=193 hold_ticks=6 atlas_rect=[2112, 0, 16, 40]
 bosc_floor_lever_pulled#0 16x40 opaque=180 bbox=(0,13)-(15,39) colours=11 mean_luma=64.6 max_luma=193 hold_ticks=6 atlas_rect=[2304, 0, 16, 40]
 bosc_support_intact#0 24x216 opaque=2610 bbox=(0,0)-(23,215) colours=20 mean_luma=49.0 max_luma=154 hold_ticks=6 atlas_rect=[2496, 0, 24, 216]
-bosc_support_damaged#0 24x216 opaque=2611 bbox=(0,0)-(23,215) colours=20 mean_luma=48.8 max_luma=154 hold_ticks=6 atlas_rect=[2688, 0, 24, 216]
-bosc_support_topple#0 48x216 opaque=2602 bbox=(23,0)-(47,215) colours=19 mean_luma=48.8 max_luma=154 hold_ticks=4 atlas_rect=[2880, 0, 48, 216]
-bosc_support_topple#1 48x216 opaque=1594 bbox=(12,84)-(47,215) colours=20 mean_luma=40.9 max_luma=122 hold_ticks=4 atlas_rect=[3072, 0, 48, 216]
+bosc_support_damaged#0 24x216 opaque=2612 bbox=(0,0)-(23,215) colours=21 mean_luma=51.3 max_luma=154 hold_ticks=6 atlas_rect=[2688, 0, 24, 216]
+bosc_support_topple#0 48x216 opaque=2603 bbox=(23,0)-(47,215) colours=20 mean_luma=51.2 max_luma=154 hold_ticks=4 atlas_rect=[2880, 0, 48, 216]
+bosc_support_topple#1 48x216 opaque=2573 bbox=(0,0)-(47,215) colours=18 mean_luma=39.2 max_luma=122 hold_ticks=4 atlas_rect=[3072, 0, 48, 216]
 bosc_support_broken#0 24x216 opaque=344 bbox=(0,192)-(23,215) colours=13 mean_luma=67.0 max_luma=122 hold_ticks=6 atlas_rect=[3264, 0, 24, 216]
 bosc_relief_step#0 28x8 opaque=218 bbox=(0,0)-(27,7) colours=10 mean_luma=71.9 max_luma=139 hold_ticks=6 atlas_rect=[3456, 0, 28, 8]
 bosc_relief_ledge#0 56x16 opaque=890 bbox=(0,0)-(55,15) colours=13 mean_luma=70.1 max_luma=122 hold_ticks=6 atlas_rect=[3648, 0, 56, 16]
-bosc_stairwell#0 32x124 opaque=3966 bbox=(0,0)-(31,123) colours=8 mean_luma=29.9 max_luma=122 hold_ticks=6 atlas_rect=[3840, 0, 32, 124]
+bosc_stairwell#0 32x124 opaque=3966 bbox=(0,0)-(31,123) colours=8 mean_luma=45.6 max_luma=122 hold_ticks=6 atlas_rect=[3840, 0, 32, 124]
 bosc_roll_dust#0 32x16 opaque=26 bbox=(19,12)-(29,15) colours=3 mean_luma=85.7 max_luma=113 hold_ticks=2 atlas_rect=[4032, 0, 32, 16]
 bosc_roll_dust#1 32x16 opaque=59 bbox=(13,10)-(29,15) colours=3 mean_luma=82.7 max_luma=113 hold_ticks=2 atlas_rect=[4224, 0, 32, 16]
 bosc_roll_dust#2 32x16 opaque=67 bbox=(6,9)-(29,15) colours=3 mean_luma=85.3 max_luma=113 hold_ticks=2 atlas_rect=[4416, 0, 32, 16]
@@ -28,6 +28,8 @@ bosc_edge_arrow#1 16x24 opaque=60 bbox=(2,2)-(13,21) colours=4 mean_luma=69.7 ma
 all pieces: 27 frames of 18 pieces, 39 distinct palette entries (per-atlas budget 63); ramps ['brass', 'iron', 'lichen', 'mortar', 'stone', 'stone_cold', 'wood']
 Q16 before: split step 17.5 luma, kick zone 12.6 luma darker than the post above, footing warmth (mean R-B) 53.0
 Q16 after: split step 47.5 luma, kick zone 16.1 luma darker than the post above, footing warmth (mean R-B) -40.3
+BOSC-AD-DAMAGE kick zone (rows 164..195, 20..52 px over the floor) mean luma: intact 32.5, damaged 48.1, delta 15.6 (acceptance: at least 8)
+BOSC-AD-TORCH torches (164, 410) (780, 410) (16 x 56): standing boxes L0 (928, 468, 960, 520) L1 (30, 396, 58, 448) L2 (96, 316, 152, 368) L3 (898, 396, 926, 448) L4 (808, 316, 864, 368); overlaps with a torch: 0
 Q16 silhouette of bosc_support_intact identical to the BOSC-D key: yes
 KEY bosc_gate_panel#0 sha256=317d34433e966275ddaba699e54356042288e56ab7cff94ad0f39b3123794f87
 KEY bosc_gate_shake#0 sha256=d97ff8cc61dba89b74c7a8a5e097d459f96ef754f120cdc5f5b830fcb4058a35
@@ -43,13 +45,13 @@ KEY bosc_latch_arm_struck#0 sha256=48f4d5a2cb40781782c27a50b9750eddaf742f60f0ff0
 KEY bosc_floor_lever#0 sha256=16562ced676cc56add7d88eda5bafa6c6360775ba0e3e17b42b1f213eac9d2e8
 KEY bosc_floor_lever_pulled#0 sha256=f65b502f6f389a530660362466d3f82f3b2b5c11efa54941410c50bd8088c89e
 KEY bosc_support_intact#0 sha256=54f51a27f989d36eccb6e019ac48e7f3d4566985d67c7259f1be3654b9fd8635
-KEY bosc_support_damaged#0 sha256=fbd76c9604333058bedfb882980254f6b1d5a0d4547700926d7fd117adc0b362
-KEY bosc_support_topple#0 sha256=fccc6611b7169525a017ecdde88925a968565c952c09c8944aa8f5371a153b23
-KEY bosc_support_topple#1 sha256=eb930b001ce4862e47e4a5171bf0fe52de00ffc63dba191dbeafd39feb731659
+KEY bosc_support_damaged#0 sha256=4ef92f4cc9ddd4bb10ad5b70284fe9d8960502ad19fc4c4bcae223428e3791a0
+KEY bosc_support_topple#0 sha256=e364cba1c6105f2f4d238e1df6ca0a53d551b82ffae99a9fbd3fd9ec35d9ef13
+KEY bosc_support_topple#1 sha256=e95130728d43d3f55ff6d709b7f2ab2dd424dc1190f087d3d2b59cef6869613b
 KEY bosc_support_broken#0 sha256=04d494f53380c3eb23fce37b607cb52e1333f98c512929f0f88792da439243a7
 KEY bosc_relief_step#0 sha256=43d43a87f95c800bb3760f8c50bbb394a2bbdaec0f9d7c7a50048ed53b72a14a
 KEY bosc_relief_ledge#0 sha256=d7067ca2e0f5c476e5af82cb347a9458dddca66de38f7b915e91d83f411849c2
-KEY bosc_stairwell#0 sha256=7e33c660ff9c1d1442b327843a798f3c5794daceffdfebf608a31a315f754abe
+KEY bosc_stairwell#0 sha256=aa20f67a34a1b7060983393c99384d97633b57397687250ff7a9f47a28235c40
 KEY bosc_roll_dust#0 sha256=e844f4d50fdc5f9cfe0fa73a5e40401a0ab88c3f782ed1199b6a62b0e8406cdc
 KEY bosc_roll_dust#1 sha256=951e432130c1176284f4aa6a62ddfb282da1eb9f0b3544d391ce654ace9c8337
 KEY bosc_roll_dust#2 sha256=ef0cbf86f24ea15f966f4e932818fbfd51f544dee2e1ec4daad3fffcec2d9229

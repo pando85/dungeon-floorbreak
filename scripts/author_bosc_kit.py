@@ -320,8 +320,9 @@ def support_broken() -> Pix:
 
 def support_topple(frame: int) -> Pix:
     """48 x 216, pivot (24, 216) = the footing's bottom-left: the upper post snaps at the rot and tips back, left, into the
-    dark niche. Frame 0: the snap, the upper post lifted 3 px and sheared 9 px left at its top. Frame 1: it falls away
-    (rows dropped to 55 %, shifted 20 px left, one ramp step darker); the stump and the footing stay."""
+    dark niche. Frame 0: the snap, the upper post lifted 3 px and sheared 9 px left at its top. Frame 1: the same integer
+    shear and crop, further over (36 px at the top, lifted 6 px) and one ramp step darker; every source row is drawn once
+    (no row is dropped or repeated). The stump and the footing stay."""
     full = keys.support_damaged()
     c = Pix(48, SUP_H)
     off = 24
@@ -344,16 +345,14 @@ def support_topple(frame: int) -> Pix:
                 p = full.px[y][x]
                 if p is not None and 0 <= ny < SUP_H and 0 <= x + off + dx < 48:
                     c.px[ny][x + off + dx] = p
-    else:
-        n = int(len(upper_rows) * 0.55)                            # nearest-row drop to 55 %: the post foreshortens as it falls
-        for k in range(n):
-            y = upper_rows[min(len(upper_rows) - 1, int(k / 0.55))]
-            ny = stump - 6 - (n - 1 - k)
-            dx = -round(20 * (n - 1 - k) / n)                      # the top swings 20 px left, the foot stays at the stump
+    else:                                                          # frame 1: the same shear and crop, further over and lifted
+        for y in upper_rows:
+            dx = -round(36 * (stump - y) / stump)                  # the top swings 36 px left (cropped at the canvas edge)
+            ny = y - 6
             for x in range(SUP_W):
                 p = full.px[y][x]
                 if p is not None and 0 <= ny < SUP_H and 0 <= x + off + dx < 48:
-                    c.px[ny][x + off + dx] = step_ramp(p, -1)
+                    c.px[ny][x + off + dx] = step_ramp(p, -1)      # one ramp step darker: it falls into the niche's dark
     return c
 
 
@@ -435,23 +434,34 @@ STAIR_W, STAIR_H = 32, 124
 
 
 def stairwell() -> Pix:
-    """32 x 124 (L0, 928..960): the first steps of a stair going down behind the right wall, dark at the bottom. A doorway
-    of cool stone (jambs, lintel, threshold on the contact row) and, through it, treads that descend to the right and fall
-    into black."""
+    """32 x 124 (L0, 928..960): a stair going down behind the right wall. A doorway of cool stone (jambs, lintel) with the
+    threshold on the contact row, and, through it, the flight seen from the threshold: the first tread is the threshold's
+    own lit slab at the bottom; each tread beyond it sits higher on the screen (farther and lower in the dark), narrower,
+    darker and thinner, separated by a black drop line, until the last treads fall into black."""
     c = Pix(STAIR_W, STAIR_H)
     for y in range(STAIR_H):                                       # the void behind the doorway
         for x in range(STAIR_W):
-            c.put(x, y, "mortar", 1 if y < 40 else 0)
-    # Five treads descending to the right: 5 px run, 18 px drop, a lit tread edge and a dark riser that fall away with depth.
-    for n in range(5):
-        ty = 22 + 18 * n
-        x0 = 3 + 5 * n
-        for x in range(x0, min(x0 + 5, STAIR_W - 3)):
-            c.put(x, ty, "stone_cold", max(1, 4 - n // 2))        # the tread's lit edge
-            c.put(x, ty + 1, "stone_cold", max(0, 3 - n))
-            for yy in range(ty + 2, ty + 18):                      # the riser and the mass under the tread
-                c.put(x, yy, "stone_cold" if yy < ty + 8 and n < 4 else "mortar", max(0, 2 - n) if yy < ty + 8 else 0)
-    # doorway: jambs 3 px, a lintel 6 px, a threshold on the contact row
+            c.put(x, y, "mortar", 0)
+    # tread heights from the threshold up (the 1 px black drop line below each is part of its height)
+    heights = (13, 11, 9, 8, 6, 5, 4, 3)
+    lit = (4, 4, 3, 3, 2, 2, 1, 1)
+    y_bottom = STAIR_H - 6                                          # the row above the threshold slab
+    for i, h in enumerate(heights):
+        top = y_bottom - h + 1
+        inset = 3 + i                                               # the flight narrows with depth
+        for y in range(top, y_bottom + 1):
+            r = y - top
+            for x in range(inset, STAIR_W - inset):
+                v = lit[i] if r < 3 else max(0, lit[i] - 2)         # the lit tread top, then its shaded front
+                if x < inset + 2:
+                    v = min(4, v + 1)                              # the left edge catches the light
+                if y == y_bottom:
+                    v = 0                                          # the black drop line under the tread
+                if rnd("stair", i, x // 2, y) > 0.9:
+                    v = max(0, v - 1)
+                c.put(x, y, "stone_cold", v)
+        y_bottom = top - 1
+    # doorway: jambs 3 px, a lintel 6 px, the threshold slab on the contact row
     for y in range(STAIR_H):
         for x, v in ((0, 3), (1, 4), (2, 2), (29, 1), (30, 3), (31, 1)):
             c.put(x, y, "stone_cold", v)
@@ -461,9 +471,9 @@ def stairwell() -> Pix:
     for y in range(0, 6):
         for x in range(STAIR_W):
             c.put(x, y, "stone_cold", (4, 4, 3, 2, 1, 0)[y])
-    for y in range(STAIR_H - 4, STAIR_H):
+    for y in range(STAIR_H - 5, STAIR_H):                          # the threshold slab, lit on its edge
         for x in range(STAIR_W):
-            c.put(x, y, "stone_cold", (3, 2, 1, 0)[y - (STAIR_H - 4)] if x < 29 else 0)
+            c.put(x, y, "stone_cold", (4, 3, 3, 2, 1)[y - (STAIR_H - 5)] if x < 29 else 0)
     for x in range(STAIR_W):
         c.put(x, STAIR_H - 1, "mortar", 1)                         # the contact row
     c.px[0][0] = None                                              # chamfered corners: no flat greybox
@@ -635,7 +645,7 @@ FLOOR_WIDE = 520          # the 960 room's walking line (layout y): the 640 room
 ROOM_W, ROOM_H = 960, 600
 CEILING = 224             # px over the floor (the sim ceiling)
 PIECE_LAYER = {"bosc_gate_panel": "structure", "bosc_gate_shake": "structure", "bosc_gate_impact": "structure",
-               "bosc_gate_housing": "structure", "bosc_relief_step": "structure", "bosc_relief_ledge": "structure"}
+               "bosc_gate_housing": "structure", "bosc_relief_ledge": "structure"}   # every other piece is `prop` (L1/L3 steps draw over the copper run)
 ANCHORS = {"bosc_support_topple": ([24, 216], "pivot: the footing's bottom-left (the piece is placed 24 px left of the support)")}
 
 
@@ -669,16 +679,34 @@ def piece_defs() -> list[dict]:
     return defs
 
 
+# BOSC-AD-TORCH: the torches stand on the lane-facing faces of the outer piers of each arch (the posts at cx 152 and cx 808),
+# one tile under the lintel (lintel bottom 112 px over the floor, torch top 2 px under it): x 164 and 780 (16 px wide, the
+# shaft faces at 164 and 796), y 410..466. That is 54 px above the ledges' standing boxes, 2 px above a hero's head
+# on the floor, and clear of every ledge's box and of the floor lane.
+TORCHES = ((164, 410), (780, 410))
+TORCH_POOLS = ((60, 326), (676, 326))                 # torch_pool_a at the old offset (torch - 104, torch - 84)
+TORCH_W, TORCH_H = 16, 56
+HERO_H = 52
+# The standing boxes of the reliefs (x0, x1, top over the floor): a hero stands from `top` to `top + HERO_H`.
+STAND = {"L0": (928, 960, 0), "L1": (30, 58, 72), "L2": (96, 152, 152), "L3": (898, 926, 72), "L4": (808, 864, 152)}
+
+
+def stand_box(name: str) -> tuple[int, int, int, int]:
+    """(x0, y0, x1, y1) in room px (y down, half-open) of the space a hero occupies standing on relief `name`."""
+    x0, x1, top = STAND[name]
+    return x0, FLOOR_WIDE - top - HERO_H, x1, FLOOR_WIDE - top
+
+
 def wide_dressing(bos_block: dict) -> dict:
     """The `bos_wide` room dressing of the 960 px arena (spec 12.2, 'Placements on the 960 room'): the BOS-ART left half
     keeps its x and moves +100 in y (walking line 520); the right arch moves to cx 808 and 856 with its lintel at 800..864;
-    the torches go to (122, 340) and (830, 340); the right UV tube to (892, 362); the new static pieces (the gate housing,
-    the reliefs) are added. `remove_at` stays empty: the composer's pieces of the 960 room do not exist until BOSC-1 builds
-    the room (it lists its own removals then)."""
+    the torches stand on the lane-facing pier faces (BOSC-AD-TORCH); the right UV tube goes to (892, 362). The static
+    pieces the BOSC-ART kit adds (the gate housing and the reliefs L0..L4) are NOT here: they have one owner,
+    `bosc_presenter`, which supports mirroring. `remove_at` stays empty: the composer's pieces of the 960 room do not exist
+    until BOSC-1 builds the room (it lists its own removals then)."""
     place = []
     for pl in bos_block["place"]:
-        right = pl["x"] >= 400
-        if right:
+        if pl["x"] >= 400 or pl["piece"] in ("torch_wall", "torch_pool_a"):
             continue                                               # re-specified below
         place.append({**pl, "y": pl["y"] + 100})
     for cx in (808, 856):
@@ -686,18 +714,14 @@ def wide_dressing(bos_block: dict) -> dict:
             place.append({"layer": "structure", "piece": piece, "x": cx - dx, "y": y + 100})
     for x in (792, 832):
         place.append({"layer": "structure", "piece": "bos_lintel", "x": x, "y": 296 + 100})
-    place.append({"layer": "prop", "piece": "torch_wall", "x": 830, "y": 340})
-    place.append({"layer": "backwall_decal", "piece": "torch_pool_a", "x": 726, "y": 256})
+    for (x, y), (px, py) in zip(TORCHES, TORCH_POOLS):
+        place.append({"layer": "prop", "piece": "torch_wall", "x": x, "y": y})
+        place.append({"layer": "backwall_decal", "piece": "torch_pool_a", "x": px, "y": py})
     place.append({"layer": "prop", "piece": "gym_fluoro_accent", "x": 892, "y": 362})
-    place.append({"layer": "structure", "piece": "bosc_gate_housing", "x": 384, "y": FLOOR_WIDE - CEILING})
-    for x in (30, 898):                                            # L1 and L3 (L3 mirrored by the presenter)
-        place.append({"layer": "structure", "piece": "bosc_relief_step", "x": x, "y": FLOOR_WIDE - 72})
-    for x in (96, 808):                                            # L2 and L4
-        place.append({"layer": "structure", "piece": "bosc_relief_ledge", "x": x, "y": FLOOR_WIDE - 152})
     return {"remove": [], "remove_at": [], "backwall_fill": [], "place": place, "parallax": {},
             "note": "BOSC-ART placement data for the 960 px arena (walking line y 520). Presentation only; BOSC-1 builds the "
-                    "room, lists the composer removals and applies this block. State-driven pieces (gate panel, latch "
-                    "arms, lever, support, stairwell, dust, edge arrow) are not placed here: see bosc_presenter."}
+                    "room, lists the composer removals and applies this block. The kit's own pieces (gate, housing, "
+                    "devices, support, reliefs, stairwell, dust, edge arrow) are driven from bosc_presenter, not placed here."}
 
 
 def presenter_block() -> dict:
@@ -708,6 +732,9 @@ def presenter_block() -> dict:
         return [r["ticks"] for r in rows if r["piece"] == pid]
 
     return {
+        "coordinate_convention": "every x, y is the top-left of the piece's rect in room px (y down), mirrored pieces keep "
+                                 "the same box; a piece with an `anchor` in the contract (bosc_support_topple, [24, 216]) "
+                                 "lists its `pivot_room` too: top-left plus anchor",
         "room": {"width": ROOM_W, "height": ROOM_H, "walking_line_y": FLOOR_WIDE, "ceiling_y": FLOOR_WIDE - CEILING},
         "gate": {
             "column_x": 464, "panel_height": GATE_H, "clip_y": FLOOR_WIDE - CEILING,
@@ -720,34 +747,40 @@ def presenter_block() -> dict:
                             "trickle": {"piece": "bosc_gate_dust", "x": 456, "y": FLOOR_WIDE - 192,
                                         "hold_ticks": ticks("bosc_gate_dust")[0]}},
                 "Descending": {"piece": "bosc_gate_panel"},
-                "Hit": {"piece": "bosc_gate_impact", "hold_ticks": 6},
                 "Down": {"piece": "bosc_gate_panel", "landing_puff": {"piece": "bosc_gate_dust", "x": 456,
                                                                        "y": FLOOR_WIDE - 64 - 16,
                                                                        "hold_ticks": ticks("bosc_gate_dust")[0]}},
                 "Ascending": {"piece": "bosc_gate_panel"},
             },
+            "events": {"Hit": {"note": "the GateHit sim event (a swept hit), not a GateState: the gate is Descending or "
+                                       "Ascending around it",
+                               "piece": "bosc_gate_impact", "hold_ticks": 6}},
             "latch_arms": {"idle": "bosc_latch_arm", "struck": "bosc_latch_arm_struck", "y": FLOOR_WIDE - 192,
                            "left": {"x": 384, "mirror_x": False}, "right": {"x": 496, "mirror_x": True},
-                           "struck_hold_ticks": 12},
+                           "struck_hold_ticks": 12, "struck_hold_ticks_id": "BOSC-AD-STRUCK"},
         },
         "floor_lever": {"idle": "bosc_floor_lever", "pulled": "bosc_floor_lever_pulled", "x": 880, "y": FLOOR_WIDE - 40},
         "support": {
             "x": 60, "y": FLOOR_WIDE - SUP_H,
             "states": {"Intact": "bosc_support_intact", "Damaged": "bosc_support_damaged", "Broken": "bosc_support_broken"},
-            "topple": {"piece": "bosc_support_topple", "x": 36, "y": FLOOR_WIDE - SUP_H, "hold_ticks": ticks("bosc_support_topple"),
-                       "then": "Broken"},
+            "topple": {"piece": "bosc_support_topple", "x": 36, "y": FLOOR_WIDE - SUP_H, "pivot_room": [60, FLOOR_WIDE],
+                       "hold_ticks": ticks("bosc_support_topple"), "then": "Broken"},
             "tie": {"piece": "bos_chain_h", "from_x": 72, "to_x": 168, "rows_over_floor": [206, 214],
                     "clears_relief_head_px": 204},
         },
-        "reliefs": {"L1": {"piece": "bosc_relief_step", "x": 30, "y": FLOOR_WIDE - 72, "mirror_x": False},
+        "reliefs": {"L1": {"piece": "bosc_relief_step", "x": 30, "y": FLOOR_WIDE - 72, "mirror_x": False,
+                           "z": "over the `prop` layer (in front of the BOS-ART copper run at x 32)"},
                     "L2": {"piece": "bosc_relief_ledge", "x": 96, "y": FLOOR_WIDE - 152, "mirror_x": False},
-                    "L3": {"piece": "bosc_relief_step", "x": 898, "y": FLOOR_WIDE - 72, "mirror_x": True},
+                    "L3": {"piece": "bosc_relief_step", "x": 898, "y": FLOOR_WIDE - 72, "mirror_x": True,
+                           "z": "over the `prop` layer"},
                     "L4": {"piece": "bosc_relief_ledge", "x": 808, "y": FLOOR_WIDE - 152, "mirror_x": True}},
-        "stairwell": {"piece": "bosc_stairwell", "x": 928, "y": FLOOR_WIDE - STAIR_H, "shown_when": "exit_released"},
+        "stairwell": {"piece": "bosc_stairwell", "x": 928, "y": FLOOR_WIDE - STAIR_H, "shown_when": "exit_released",
+                      "before_release": "the closed bay (BOSC-Q19)"},
         "effects": {
             "roll_dust": {"piece": "bosc_roll_dust", "spawn_every_ticks": 8, "hold_ticks": ticks("bosc_roll_dust")[0],
                           "y": FLOOR_WIDE - 16, "rear_offset_px": 56, "mirror_x_when_facing": "left"},
             "edge_arrow": {"piece": "bosc_edge_arrow", "blink_ticks": ticks("bosc_edge_arrow")[0],
+                           "y": FLOOR_WIDE - 62 - 12, "x": "the presentation view's edge, 8 px in",
                            "mirror_x_on_edge": "left", "shown_when": "ball tells or rolls outside the presentation view"},
         },
     }
@@ -827,6 +860,18 @@ def q16_silhouette_identical() -> bool:
                for y in range(SUP_H) for x in range(SUP_W))
 
 
+def kick_zone_luma() -> dict:
+    """Mean luma of the opaque pixels of the kick zone (rows 164..195 of the 24 x 216 support) per state."""
+    def zone(img):
+        v = [_luma(_rgb(p)) for y in range(keys.ROT[0], keys.ROT[1]) for p in img.px[y] if p]
+        return sum(v) / len(v)
+    return {"intact": zone(keys.support_intact()), "damaged": zone(keys.support_damaged())}
+
+
+def _overlap(a, b) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
 def measurements() -> list[str]:
     out = []
     pal = set()
@@ -848,6 +893,12 @@ def measurements() -> list[str]:
         m = q[name]
         out.append(f"Q16 {name}: split step {m['split_step']:.1f} luma, kick zone {m['zone_vs_post']:.1f} luma darker than "
                    f"the post above, footing warmth (mean R-B) {m['footing_warmth']:.1f}")
+    z = kick_zone_luma()
+    out.append(f"BOSC-AD-DAMAGE kick zone (rows 164..195, 20..52 px over the floor) mean luma: intact {z['intact']:.1f}, "
+               f"damaged {z['damaged']:.1f}, delta {z['damaged'] - z['intact']:.1f} (acceptance: at least 8)")
+    out.append("BOSC-AD-TORCH torches " + " ".join(f"({x}, {y})" for x, y in TORCHES) + " (16 x 56): standing boxes "
+               + " ".join(f"{n} {stand_box(n)}" for n in STAND) + "; overlaps with a torch: "
+               + str(sum(1 for t in TORCHES for n in STAND if _overlap((*t, t[0] + TORCH_W, t[1] + TORCH_H), stand_box(n)))))
     out.append(f"Q16 silhouette of bosc_support_intact identical to the BOSC-D key: "
                f"{'yes' if q16_silhouette_identical() else 'NO'}")
     out += [f"KEY {k} sha256={v}" for k, v in key_sha().items()]
@@ -1039,19 +1090,21 @@ def scene_960(path: Path, variant: str) -> None:
     d.rectangle([0, floor - 1, W - 1, floor - 1], fill=tuple(int(RAMPS["floor"][2][i:i + 2], 16) for i in (1, 3, 5)) + (255,))
     block = json.loads(CONTRACT.read_text(encoding="utf-8"))["room_dressing"]["bos_wide"]
     order = {"backwall_decal": 0, "structure": 1, "prop": 2}
+    rel = pr["reliefs"]
+
+    def draw_relief(name):
+        r = rel[name]
+        im = crop(r["piece"])
+        sheet.alpha_composite(im.transpose(Image.FLIP_LEFT_RIGHT) if r["mirror_x"] else im, (r["x"], r["y"]))
+    ledges_done = False
     for pl in sorted(block["place"], key=lambda q: order.get(q["layer"], 3)):
-        if pl["piece"] in ("bosc_gate_housing", "gym_girder") and False:
-            continue
-        im = crop(pl["piece"])
-        if pl["piece"] in ("torch_wall", "gym_fluoro_accent"):
-            pass
-        if pl["piece"] == "bosc_gate_housing":
-            continue                                               # drawn after the panel
-        if pl["piece"] == "bosc_relief_step" and pl["x"] == 898:
-            im = im.transpose(Image.FLIP_LEFT_RIGHT)
-        if pl["piece"] == "bosc_relief_ledge" and pl["x"] == 808:
-            im = im.transpose(Image.FLIP_LEFT_RIGHT)
-        sheet.alpha_composite(im, (pl["x"], pl["y"]))
+        if pl["layer"] == "prop" and not ledges_done:
+            draw_relief("L2")
+            draw_relief("L4")
+            ledges_done = True
+        sheet.alpha_composite(crop(pl["piece"]), (pl["x"], pl["y"]))
+    draw_relief("L1")                                              # the steps draw over the `prop` layer (the copper run)
+    draw_relief("L3")
     frames = {pid: [FRAMES[r["atlas_frame"]][2] for r in atlas_rows() if r["piece"] == pid] for pid in SIZES}
     raised = variant == "raised"
     # the gate panel behind the housing, clipped at the ceiling
@@ -1061,7 +1114,8 @@ def scene_960(path: Path, variant: str) -> None:
     pim = to_image(frames["bosc_gate_panel"][0])
     cy = max(0, clip - top)
     sheet.alpha_composite(pim.crop((0, cy, GATE_W, GATE_H)), (pr["gate"]["column_x"], top + cy))
-    sheet.alpha_composite(crop("bosc_gate_housing"), (384, clip))
+    hs = pr["gate"]["housing"]
+    sheet.alpha_composite(crop(hs["piece"]), (hs["x"], hs["y"]))
     for pid, x, mirror in (("bosc_latch_arm", 384, False), ("bosc_latch_arm", 496, True)):
         im = to_image(frames[pid][0])
         sheet.alpha_composite(im.transpose(Image.FLIP_LEFT_RIGHT) if mirror else im, (x, floor - 192))
@@ -1076,7 +1130,9 @@ def scene_960(path: Path, variant: str) -> None:
     if raised:
         for x in range(72, 168, 16):
             sheet.alpha_composite(chain, (x, floor - 214))
-    sheet.alpha_composite(to_image(frames["bosc_stairwell"][0]), (928, floor - STAIR_H))
+    # the exit is not released in either state: the closed bay (a flat stand-in; BOSC-1 draws the real closed bay, BOSC-Q19)
+    stone = tuple(int(RAMPS["stone_cold"][1][i:i + 2], 16) for i in (1, 3, 5)) + (255,)
+    d.rectangle([928, floor - STAIR_H, 959, floor - 1], fill=stone)
     # actors for scale
     carl, cp = _sprite_from_manifest("carl_book1_h52_locomotion", 0)
     donut, dp = _sprite_from_manifest("donut_h40_locomotion", 0)
@@ -1093,6 +1149,24 @@ def scene_960(path: Path, variant: str) -> None:
     sheet.save(path)
 
 
+def support_states(path: Path) -> None:
+    """BOSC-AD-DAMAGE: the support's states side by side at 1x (intact, damaged, broken) on the catacomb ground, with the
+    kick zone (20..52 px over the floor) marked by two ticks at the left."""
+    from PIL import Image, ImageDraw
+    pad = 12
+    sheet = Image.new("RGBA", (pad * 4 + 3 * 24 + 6, pad * 2 + SUP_H), _ground())
+    d = ImageDraw.Draw(sheet)
+    for i, pid in enumerate(("bosc_support_intact", "bosc_support_damaged", "bosc_support_broken")):
+        sheet.alpha_composite(to_image(frames_of(pid)[0]), (pad + 6 + i * (24 + pad), pad))
+    for y in (SUP_H - 52, SUP_H - 20):
+        d.line([2, pad + y, 8, pad + y], fill=(255, 255, 255, 255))
+    sheet.save(path)
+
+
+def frames_of(pid):
+    return [FRAMES[r["atlas_frame"]][2] for r in atlas_rows() if r["piece"] == pid]
+
+
 def evidence() -> None:
     out = ROOT / "docs/evidence/bosc-art"
     out.mkdir(parents=True, exist_ok=True)
@@ -1101,6 +1175,7 @@ def evidence() -> None:
     state_strip(out / "gate_state_strip_2x.png")
     scene_960(out / "scene_960_raised_1x.png", "raised")
     scene_960(out / "scene_960_down_1x.png", "down")
+    support_states(out / "support_states_1x.png")
     (out / "measurements.txt").write_text("\n".join(measurements()) + "\n", encoding="utf-8")
     names = sorted(p.name for p in out.iterdir() if p.is_file() and p.name not in ("SHA256SUMS", "README.md"))
     names.append("README.md")

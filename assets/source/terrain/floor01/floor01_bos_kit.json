@@ -597,8 +597,8 @@
     28,
     8
    ],
-   "role": "structure",
-   "layer": "structure",
+   "role": "prop",
+   "layer": "prop",
    "collidable": false,
    "anchor": [
     0,
@@ -1173,12 +1173,6 @@
      "y": 424
     },
     {
-     "layer": "backwall_decal",
-     "piece": "torch_pool_a",
-     "x": 18,
-     "y": 256
-    },
-    {
      "layer": "structure",
      "piece": "bos_post_base",
      "x": 90,
@@ -1225,12 +1219,6 @@
      "piece": "bos_lintel",
      "x": 128,
      "y": 396
-    },
-    {
-     "layer": "prop",
-     "piece": "torch_wall",
-     "x": 122,
-     "y": 340
     },
     {
      "layer": "structure",
@@ -1493,54 +1481,36 @@
     {
      "layer": "prop",
      "piece": "torch_wall",
-     "x": 830,
-     "y": 340
+     "x": 164,
+     "y": 410
     },
     {
      "layer": "backwall_decal",
      "piece": "torch_pool_a",
-     "x": 726,
-     "y": 256
+     "x": 60,
+     "y": 326
+    },
+    {
+     "layer": "prop",
+     "piece": "torch_wall",
+     "x": 780,
+     "y": 410
+    },
+    {
+     "layer": "backwall_decal",
+     "piece": "torch_pool_a",
+     "x": 676,
+     "y": 326
     },
     {
      "layer": "prop",
      "piece": "gym_fluoro_accent",
      "x": 892,
      "y": 362
-    },
-    {
-     "layer": "structure",
-     "piece": "bosc_gate_housing",
-     "x": 384,
-     "y": 296
-    },
-    {
-     "layer": "structure",
-     "piece": "bosc_relief_step",
-     "x": 30,
-     "y": 448
-    },
-    {
-     "layer": "structure",
-     "piece": "bosc_relief_step",
-     "x": 898,
-     "y": 448
-    },
-    {
-     "layer": "structure",
-     "piece": "bosc_relief_ledge",
-     "x": 96,
-     "y": 368
-    },
-    {
-     "layer": "structure",
-     "piece": "bosc_relief_ledge",
-     "x": 808,
-     "y": 368
     }
    ],
    "parallax": {},
-   "note": "BOSC-ART placement data for the 960 px arena (walking line y 520). Presentation only; BOSC-1 builds the room, lists the composer removals and applies this block. State-driven pieces (gate panel, latch arms, lever, support, stairwell, dust, edge arrow) are not placed here: see bosc_presenter."
+   "note": "BOSC-ART placement data for the 960 px arena (walking line y 520). Presentation only; BOSC-1 builds the room, lists the composer removals and applies this block. The kit's own pieces (gate, housing, devices, support, reliefs, stairwell, dust, edge arrow) are driven from bosc_presenter, not placed here."
   }
  },
  "usage_rules": {
@@ -1549,6 +1519,7 @@
   "R3_bosc": "BOSC-ART (presentation only; BOSC-1 drives it): the `floor01_bosc_kit` atlas holds the 960 px arena's gate, devices, support, reliefs, stairwell and effects (one 192 x 216 canvas per frame); `room_dressing.bos_wide` is the static placement data (walking line 520) and `bosc_presenter` the sim-state to piece map"
  },
  "bosc_presenter": {
+  "coordinate_convention": "every x, y is the top-left of the piece's rect in room px (y down), mirrored pieces keep the same box; a piece with an `anchor` in the contract (bosc_support_topple, [24, 216]) lists its `pivot_room` too: top-left plus anchor",
   "room": {
    "width": 960,
    "height": 600,
@@ -1591,10 +1562,6 @@
     "Descending": {
      "piece": "bosc_gate_panel"
     },
-    "Hit": {
-     "piece": "bosc_gate_impact",
-     "hold_ticks": 6
-    },
     "Down": {
      "piece": "bosc_gate_panel",
      "landing_puff": {
@@ -1606,6 +1573,13 @@
     },
     "Ascending": {
      "piece": "bosc_gate_panel"
+    }
+   },
+   "events": {
+    "Hit": {
+     "note": "the GateHit sim event (a swept hit), not a GateState: the gate is Descending or Ascending around it",
+     "piece": "bosc_gate_impact",
+     "hold_ticks": 6
     }
    },
    "latch_arms": {
@@ -1620,7 +1594,8 @@
      "x": 496,
      "mirror_x": true
     },
-    "struck_hold_ticks": 12
+    "struck_hold_ticks": 12,
+    "struck_hold_ticks_id": "BOSC-AD-STRUCK"
    }
   },
   "floor_lever": {
@@ -1641,6 +1616,10 @@
     "piece": "bosc_support_topple",
     "x": 36,
     "y": 304,
+    "pivot_room": [
+     60,
+     520
+    ],
     "hold_ticks": [
      4,
      4
@@ -1663,7 +1642,8 @@
     "piece": "bosc_relief_step",
     "x": 30,
     "y": 448,
-    "mirror_x": false
+    "mirror_x": false,
+    "z": "over the `prop` layer (in front of the BOS-ART copper run at x 32)"
    },
    "L2": {
     "piece": "bosc_relief_ledge",
@@ -1675,7 +1655,8 @@
     "piece": "bosc_relief_step",
     "x": 898,
     "y": 448,
-    "mirror_x": true
+    "mirror_x": true,
+    "z": "over the `prop` layer"
    },
    "L4": {
     "piece": "bosc_relief_ledge",
@@ -1688,7 +1669,8 @@
    "piece": "bosc_stairwell",
    "x": 928,
    "y": 396,
-   "shown_when": "exit_released"
+   "shown_when": "exit_released",
+   "before_release": "the closed bay (BOSC-Q19)"
   },
   "effects": {
    "roll_dust": {
@@ -1702,6 +1684,8 @@
    "edge_arrow": {
     "piece": "bosc_edge_arrow",
     "blink_ticks": 8,
+    "y": 446,
+    "x": "the presentation view's edge, 8 px in",
     "mirror_x_on_edge": "left",
     "shown_when": "ball tells or rolls outside the presentation view"
    }
