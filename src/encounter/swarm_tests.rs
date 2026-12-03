@@ -78,7 +78,7 @@ fn a_facing_is_one_or_minus_one_on_a_rat_a_swarmer_and_a_guard_and_never_on_a_cl
     assert!(err.contains("a facing is 1 or -1"), "{err}");
     let err = rejected(|v| v["roster"][3]["facing"] = json!(1));
     assert!(
-        err.contains("only a slime, a rat, a swarmer or a swarm_guard has a facing"),
+        err.contains("only a slime, a rat, a swarmer, a swarm_guard, a bomb_lobber or a sidecar_ram has a facing"),
         "{err}"
     );
     let err = rejected(|v| {

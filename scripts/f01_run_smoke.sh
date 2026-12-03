@@ -13,12 +13,12 @@
 # (`F01_<ROOM>_SMOKE_OK`, ROOM upper case) is missing. The boss rooms (the Juicer, `boss_f01`, and the Ball of Swine, `bos`, BOS-A) are the
 # documented exceptions: they have no `*_SMOKE_OK` marker, so they need `FLOOR1_HEADLESS_OK` and their entry line only.
 #   BIN=<floor01_scene> (default ./target/debug/floor01_scene)   MANIFEST=<manifest.json> (default the committed one)
-#   F01_RUN_ROOMS=<count> (default 19, the rooms of the floor run)   Output: stdout (one RUN_SMOKE line per room).
+#   F01_RUN_ROOMS=<count> (default 20, the rooms of the floor run)   Output: stdout (one RUN_SMOKE line per room).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 bin="${BIN:-./target/debug/floor01_scene}"
 manifest="${MANIFEST:-assets/levels/f01_late/manifest.json}"
-expected="${F01_RUN_ROOMS:-19}"
+expected="${F01_RUN_ROOMS:-20}"
 list="$(python3 - "$manifest" <<'PY'
 import json, sys
 for row in json.load(open(sys.argv[1]))["rooms"]:

@@ -61,6 +61,7 @@ pub(crate) use companion::fix_all_off;
 pub(crate) use companion::path_crosses;
 #[cfg(test)]
 pub(crate) use companion::with_profile_override;
+pub mod bomb_lobber;
 mod contacts_cf02;
 pub mod corral;
 pub(crate) mod crew;
@@ -73,6 +74,7 @@ mod morale_cf02;
 pub mod pile_boss;
 pub mod rat;
 mod rewards;
+pub mod sidecar_ram;
 pub mod slime;
 mod slot;
 mod story;
@@ -987,6 +989,9 @@ pub struct CombatState {
     /// ENEMY-1: the warren's scene bookkeeping (the scatter fan-out cursor). Disabled and unhashed on
     /// every fixture without a swarm enemy.
     swarm: self::swarmer::SwarmYard,
+    /// ENEMY-2: the yard's bomb bookkeeping (each Bard's reserved charge slot and the bomb in it). Disabled and
+    /// unhashed on every fixture without a Bard.
+    bomb: self::bomb_lobber::LobYard,
     /// BOIL-B wire and BOIL-C wire: the env props, hazards and runtime solids
     /// of a room with a sidecar (the Goblin Boiler), `None` everywhere else:
     /// nothing is stepped, evented or hashed then.
@@ -1183,6 +1188,7 @@ impl CombatState {
             slot: SlotRuntime::default(),
             tusk: self::tuskling::TuskYard::default(),
             swarm: self::swarmer::SwarmYard::default(),
+            bomb: self::bomb_lobber::LobYard::default(),
             env: None,
             interact: None,
             story: None,
@@ -1588,6 +1594,8 @@ impl CombatState {
         self.swarm_reset();
         // BOIL-B wire: every prop is back at its first state.
         self.env_reset();
+        // ENEMY-2: the Bards' charge slots are reserved again behind the authored charges and the thrown slot.
+        self.bomb_reserve();
         self.contacts.clear();
         self.carl_cf02 = CarlCf02::default();
         self.input = InputFrame::default();
@@ -2132,6 +2140,8 @@ impl CombatState {
         self.step_slot_enemies(scene, tick);
         // ENEMY-1: the warren's scatter fan-out, separation and clutch spawn.
         self.step_swarm(scene, tick);
+        // ENEMY-2: the yard's bombs (the burst notice, the new bombs, the flight).
+        self.step_bombs(scene, tick);
         // DR-C: the riders land on the tick the machine is disabled.
         self.step_crew(scene);
         self.resolve_contacts(scene, tick);
@@ -3714,6 +3724,7 @@ impl CombatState {
         // BOSB: nothing is mixed before the first qualifying impact.
         self.tusk.mix_into(&mut put);
         self.swarm.mix_into(&mut put);
+        self.bomb.mix_into(&mut put);
         // BOIL-B wire: nothing is mixed in a room without env props.
         if let Some(env) = &self.env {
             env.mix_into(&mut put);

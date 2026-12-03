@@ -859,7 +859,10 @@ impl Meter {
                 RosterKind::Room(EnemyKind::Engineer) => m.engineer_beats.push(beat),
                 RosterKind::Room(_) => m.goblin_beats.push(beat),
                 // DOZER-CORE: no mastery room holds a machine.
-                RosterKind::Dozer | RosterKind::Trog(_) | RosterKind::Swarm(_) => {}
+                RosterKind::Dozer
+                | RosterKind::Trog(_)
+                | RosterKind::Swarm(_)
+                | RosterKind::Yard(_) => {}
             }
         }
         Ok(m)

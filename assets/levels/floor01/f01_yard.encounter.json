@@ -1,0 +1,47 @@
+{
+  "schema": "floor01-encounter-v1",
+  "status": "ENEMY-2 data (docs/01-design/floor-01-remaining-enemies.md sections 12 and 14, ENEMY-Q7, Q15, Q17, Q18, Q23, Q25): the yard, two goblins screening a Goblin Bomb Bard (Y1), then a Goblin Copper Chopper in a lane bounded by a scrap stack and a tank (Y2), the goblins as the fixture's goblins and the Bard and the Chopper on ENEMY-SLOT, under goal defeat_roster. Pin f01_pin_post_pile_boss (Carl holds the thrown charge), no grant. Validated by src/encounter.rs, launched as the room yard of --scene f01_late (src/f01_yard.rs). The grate opens on beat_cleared Y1 (its members are the two goblins and the Bard). Greybox hypotheses; every number is a tuning knob. Coordinates are layout pixels, y down, like the room file.",
+  "id": "F01-YARD-ENC",
+  "room_file": "f01_yard.room.json",
+  "room_id": "F01-YARD",
+  "story_pin": "f01_pin_post_pile_boss",
+  "goal": "defeat_roster",
+  "grants": [],
+  "max_living": 4,
+  "waves": true,
+  "platform_slab_px": 12,
+  "protected_spawn": { "x": 16, "y": 484, "w": 208, "h": 96 },
+  "checkpoint": { "x": 32, "y": 484, "w": 48, "h": 96 },
+  "exit": { "x": 1968, "y": 484, "w": 64, "h": 96 },
+  "locks": [
+    {
+      "id": "yard_grate",
+      "solid": { "x": 1152, "y": 352, "w": 16, "h": 228 },
+      "opens_on": { "event": "beat_cleared", "target": "Y1" }
+    }
+  ],
+  "props": [
+    {
+      "id": "scrap_stack",
+      "kind": "partition",
+      "target": { "x": 1216, "y": 532, "w": 32, "h": 48 },
+      "solid_intact": true,
+      "remnant": { "x": 1216, "y": 564, "w": 32, "h": 16 },
+      "partition": { "break_hits": 3, "shove_min_impulse_px_s": 160 }
+    }
+  ],
+  "hazards": [],
+  "links": [],
+  "roster": [
+    { "id": "gob_a", "kind": "goblin", "x": 608, "beat": "Y1", "trigger_x": 400, "delay_ticks": 0 },
+    { "id": "gob_b", "kind": "goblin", "x": 672, "beat": "Y1", "trigger_x": 400, "delay_ticks": 20 },
+    { "id": "bard_a", "kind": "bomb_lobber", "x": 928, "beat": "Y1", "trigger_x": 448, "delay_ticks": 40, "home": 928, "facing": -1 },
+    { "id": "chop_a", "kind": "sidecar_ram", "x": 1568, "beat": "Y2", "trigger_x": 1264, "delay_ticks": 0, "facing": -1 }
+  ],
+  "gates": [],
+  "vantages": [],
+  "statics": [
+    { "id": "cart", "kind": "solid", "rect": { "x": 1024, "y": 548, "w": 64, "h": 32 } },
+    { "id": "tank", "kind": "solid", "rect": { "x": 1936, "y": 548, "w": 32, "h": 32 } }
+  ]
+}

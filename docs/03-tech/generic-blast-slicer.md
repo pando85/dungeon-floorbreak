@@ -39,7 +39,7 @@ A table with no `rules` slices the opaque bounding box of the frame into three h
 
 ## Exclusions (SLICE-AD4)
 
-`assets/data/death/blast_cuts/exclusions.json` lists the species the script refuses (exit code 2, nothing written): `pile_boss` (the Hoarder: a ruined person, not a target for spectacle), `rolling_brute` (the Ball of Swine keeps `ball_down`), `slime` (`slime_down`) and `swarm_clutch` (ENEMY-1: an egg prop, its broken frame is its finish). Their finishes stay their own.
+`assets/data/death/blast_cuts/exclusions.json` lists the species the script refuses (exit code 2, nothing written): `pile_boss` (the Hoarder: a ruined person, not a target for spectacle), `rolling_brute` (the Ball of Swine keeps `ball_down`), `slime` (`slime_down`), `swarm_clutch` (ENEMY-1: an egg prop, its broken frame is its finish) and `sidecar_ram` (ENEMY-2: a machine with a baked crew, its wreck is its finish). Their finishes stay their own.
 
 ## Floor 1 inventory (SLICE-AD5)
 
@@ -50,7 +50,9 @@ A table with no `rules` slices the opaque bounding box of the frame into three h
 | `brute_boss` (the Juicer) | Hand-tuned `brute_blown` (BBLOWN); not migrated. |
 | `tuskling`, `tuskling_gown` | The one gap. **Hand cut tables** (`wired: generic`; `body` plus `costume` layers; the same part rules on both grids: head, torso_upper, torso_lower, arm_near, leg_near, cut along the silhouette: the waist and the hip are diagonals, the neck a staircase). The tux (even spawn index) and the red sequin gown with its flower (odd spawn index) are different sprites, so each has its own table and gib colours (SLICE-AD7); the slot hook reports `tuskling` or `tuskling_gown` by the same parity `tusk_art` uses for the atlas. Profile rows `tuskling_exploded` and `tuskling_gown_exploded` (blast, catastrophic), generic Rust wiring. |
 | `rat`, `swarmer`, `swarm_guard` | ENEMY-1 (the warren): **hand cut tables** (`wired: generic`, frame 0 of RAT-01, SCAT-01 and BROOD-01, layer `body`, automatic gib recolour) with the spec's part rules (`floor-01-remaining-enemies.md` sections 3.4, 4.4, 5.4). Their profile rows are the warren overlay `species_death_profiles_swarm.json` (blunt knockback to `<species>_down`); the generated blast overlay puts `<species>_exploded` in front of them (`recipes_first`, because the generator treats the swarm overlay's species as known, and `DeathProfiles::with_blast` merges the swarm rows first). |
+| `bomb_lobber` | ENEMY-2 (the yard): **the automatic fallback** (`wired: generic`, frame 0 of BARD-01, layers `body` and `prop`, no rules: an upright 40 px goblin slices cleanly into head, torso and legs; `recolour: auto`). Its profile row is the yard overlay `species_death_profiles_yard.json` (blunt knockback to `bomb_lobber_down`); the generated blast overlay puts `bomb_lobber_exploded` in front of it. The generator shares a gore key a sprite already carries at the same colour (the Bard's scarf `R` and `B`) instead of declaring it twice. |
 | `swarm_clutch` | **Excluded**: an egg prop; its broken key is its finish (ENEMY-Q19). |
+| `sidecar_ram` | **Excluded** (ENEMY-2, ENEMY-Q19): a machine with a baked crew; its wreck (`sidecar_ram_wreck`, frames 13 to 15 plus the wreck smoke) and the crash strip are its finish, the Dozer precedent. |
 | `pile_boss`, `rolling_brute`, `slime` | **Excluded** (above). |
 | `dozer` | A machine with no death species or profile; its own wreck art (DOZ). Not a flesh body. |
 | `skeleton_mock`, `slime_mock` | No-art mock fixtures, not Floor 1 species. |

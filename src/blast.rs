@@ -242,6 +242,38 @@ fn segment_crosses_interior(from: (f32, f32), to: (f32, f32), rect: Rect) -> boo
     open_lo < open_hi && open_lo < 1.0 && open_hi > 0.0
 }
 
+/// ENEMY-2 (ENEMY-Q17), appended: who a charge belongs to beyond the `owner` player. `Hero` is every charge that
+/// existed before the Bard (nothing is hashed for it), so every older hash is unchanged.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OwnerKind {
+    /// The thrown stick, a fixture charge, a drum or a sticker: the `owner` player (or nobody).
+    #[default]
+    Hero,
+    /// The Bomb Bard's bomb: it hurts heroes only (`source` is its `HeroHurt` source, `enemy` its slot target
+    /// id). Never a chain link, never chained.
+    Enemy { source: u32, enemy: u32 },
+    /// A bomb a hero's kick sent back: the charge is the hero charge's and `owner` is the kicker.
+    Returned { player: u32 },
+}
+
+impl OwnerKind {
+    /// Fold into a state hash: nothing for [`Self::Hero`].
+    pub fn mix_into(&self, mix: &mut impl FnMut(u64)) {
+        match *self {
+            Self::Hero => {}
+            Self::Enemy { source, enemy } => {
+                mix(0x4f57_4e31); // "OWN1"
+                mix(u64::from(source));
+                mix(u64::from(enemy));
+            }
+            Self::Returned { player } => {
+                mix(0x4f57_4e32); // "OWN2"
+                mix(u64::from(player));
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BlastCharge {
     /// Column of the charge.
@@ -263,6 +295,8 @@ pub struct BlastCharge {
     /// (depth 0) and this charge. 0 for every charge that no chain has set
     /// (hashed only while non-zero, so every older hash is unchanged).
     pub chain_depth: u8,
+    /// ENEMY-2 (ENEMY-Q17): the Bard's bomb and its returned form; [`OwnerKind::Hero`] for every other charge.
+    pub owner_kind: OwnerKind,
 }
 
 impl BlastCharge {
@@ -277,7 +311,15 @@ impl BlastCharge {
             armed_tick: None,
             profile: BlastProfile::QA,
             chain_depth: 0,
+            owner_kind: OwnerKind::Hero,
         }
+    }
+
+    /// ENEMY-2: the same charge with an owner kind (the Bard's bomb, or a bomb a kick sent back).
+    #[must_use]
+    pub fn with_owner_kind(mut self, owner_kind: OwnerKind) -> Self {
+        self.owner_kind = owner_kind;
+        self
     }
 
     /// The same charge with another blast profile (CP-B1).
@@ -459,6 +501,8 @@ impl BlastCharge {
             mix(0x4348_4e44); // "CHND"
             mix(u64::from(self.chain_depth));
         }
+        // ENEMY-2: the owner kind, only while it is not the hero's (every older charge mixes nothing more).
+        self.owner_kind.mix_into(mix);
     }
 }
 
@@ -551,6 +595,34 @@ mod tests {
 
     fn charge() -> BlastCharge {
         BlastCharge::new(500.0, 100.0, 60, None)
+    }
+
+    /// ENEMY-2: the owner kind is hashed only while it is not the hero's, so every older charge hashes as before.
+    #[test]
+    fn the_owner_kind_mixes_nothing_for_a_hero_charge_and_something_for_the_bards() {
+        let words = |c: &BlastCharge| {
+            let mut v = Vec::new();
+            c.mix_into(&mut |w| v.push(w));
+            v
+        };
+        let hero = charge();
+        assert_eq!(hero.owner_kind, OwnerKind::Hero);
+        let base = words(&hero);
+        let enemy = hero.with_owner_kind(OwnerKind::Enemy {
+            source: 0x424C,
+            enemy: 5890,
+        });
+        let returned = hero.with_owner_kind(OwnerKind::Returned { player: 0 });
+        let (e, r) = (words(&enemy), words(&returned));
+        assert_eq!(
+            &e[..base.len()],
+            &base[..],
+            "the older words come first, unchanged"
+        );
+        assert_eq!(e.len(), base.len() + 3);
+        assert_eq!(r.len(), base.len() + 2);
+        assert_ne!(e, r);
+        assert_eq!(OwnerKind::default(), OwnerKind::Hero);
     }
 
     #[test]

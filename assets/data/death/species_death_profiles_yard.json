@@ -1,0 +1,37 @@
+{
+  "schema_version": 2,
+  "comment": "ENEMY-2 (docs/01-design/floor-01-remaining-enemies.md sections 7.5, 8.4): the death profiles of the yard, one per kind, read as an overlay (`add_species` only) in front of whichever profiles the presenter has; the global file stays byte-identical. The Goblin Bomb Bard keeps its own `down` frames (`bomb_lobber_down`; the room's presenter draws them) for a blunt defeat, and a point blank blast explodes it into its own cut parts through the generic slicer (the generated blast overlay is layered over this one). The Goblin Copper Chopper is a constructed body with a baked crew: every defeat plays its wreck (`sidecar_ram_wreck`, frames 13 to 15 plus the wreck smoke loop, or the crash strip then the wreck after a crash), a blunt row for the recipe and the fallback for every other cause class (the validator allows a knockback recipe for blunt only, so crush, shear and blast reach the same wreck through the fallback finish at any force). It is excluded from the blast slicer (ENEMY-Q19). Presentation only: the finish is chosen from the defeat event and stored nowhere authoritative.",
+  "species": [],
+  "add_species": [
+    {
+      "id": "bomb_lobber",
+      "body_material": "organic",
+      "fallback_finish": "bomb_lobber_down",
+      "recipes": [
+        {
+          "kind": "knockback_down",
+          "finish": "bomb_lobber_down",
+          "causes": [
+            "blunt"
+          ],
+          "min_force": "routine"
+        }
+      ]
+    },
+    {
+      "id": "sidecar_ram",
+      "body_material": "constructed",
+      "fallback_finish": "sidecar_ram_wreck",
+      "recipes": [
+        {
+          "kind": "knockback_down",
+          "finish": "sidecar_ram_wreck",
+          "causes": [
+            "blunt"
+          ],
+          "min_force": "routine"
+        }
+      ]
+    }
+  ]
+}

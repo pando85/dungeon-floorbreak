@@ -17,6 +17,10 @@
   {
    "id": "swarm_clutch",
    "reason": "an egg prop; its broken key is its finish (ENEMY-Q19)"
+  },
+  {
+   "id": "sidecar_ram",
+   "reason": "a machine with a baked crew; its wreck is its own art, the Dozer precedent (ENEMY-Q19)"
   }
  ]
 }

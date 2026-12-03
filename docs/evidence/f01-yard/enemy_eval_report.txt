@@ -1,0 +1,20 @@
+enemy_eval policy_version=1 horizon=3600 room=yard
+policy               cleared  defeated  ticks  hp_lost(C,D) hits bombs returned max_living
+carl_direct          1426     no         1426      0,0         0     3        1          3
+donut_mobile         800      no          800      0,0         0     1        0          3
+duo                  756      no          756      0,0         0     1        1          3
+no_interaction       no       2665       2665      4,0         4    13        0          3
+hold_attack_trivial  no       2679       2679      4,0         4    13        0          3
+YE-1   pass  carl_direct clears in [900, 2700], Carl alive: cleared=1426 defeated=no hp_lost=[0, 0]
+YE-2   pass  donut_mobile clears in [700, 3200], Donut alive: cleared=800 defeated=no hp_lost=[0, 0]
+YE-3   pass  duo clears in [700, 2400]: cleared=756 defeated=no hp_lost=[0, 0]
+YE-4   pass  no softlock: every living enemy on the lane inside its pit, no stall: out_of_lane=[0, 0, 0, 0, 0] stalled=[false, false, false, false, false] ends=[("carl_direct", true, false), ("donut_mobile", true, false), ("duo", true, false), ("no_interaction", false, true), ("hold_attack_trivial", false, true)]
+YE-5   pass  living yard enemies <= 4 at every tick of every run: max_living=[3, 3, 3, 3, 3]
+YE-6   pass  no unseen hit: bomb >= 136, ram >= 48, goblin >= 18 ticks after the tell, tell body in view: short_tell_hits=[0, 0, 0, 0, 0] unseen_tells=[0, 0, 0, 0, 0] tells=[7, 2, 2, 13, 13]
+YE-7   pass  carl_direct returns >= 1 bomb by kick and wrecks the Chopper by a crash: returned=1 crashed=true
+YE-8   pass  no ram hit on a hero whose feet are at >= 28 px: airborne_ram_hits=[0, 0, 0, 0, 0]
+YE-9   pass  no Bard bomb damages an enemy before a return; at most one live bomb per Bard: bomb_enemy_damage=[0, 0, 0, 0, 0] max_bombs=[1, 1, 1, 1, 1]
+YE-10  pass  damage taken: carl_direct <= 3, duo <= 3 per hero: carl=[0, 0] duo=[0, 0]
+YE-11  pass  no_interaction takes >= 1 hit and does not clear: cleared=no defeated=2665 hp_lost=[4, 0] hits=4
+YE-12  pass  no Bard or Chopper tells with its body outside the view; carl_direct's first Chopper tell within 120 ticks of passing x 1264: unseen_tells=[0, 0, 0, 0, 0] first_chopper_tell=Some(1305) carl_passed_trigger=Some(1285)
+ENEMY_EVAL 12/12

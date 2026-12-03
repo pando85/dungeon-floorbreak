@@ -292,7 +292,13 @@ pub fn enemy_status(kind: &str) -> Result<(), &'static str> {
         "rat" | "scatterer" => Err(
             "gameplay on main in the warren room (ENEMY-1, slot enemy); the lab has no slot-enemy spawn yet, a LAB-04 ENEMY-GAMEPLAY item (LAB-Q14)",
         ),
-        "bomb_bard" | "troglodyte" | "rot_sticker" | "slime" => {
+        // ENEMY-2: the Bomb Bard (engine id `bomb_lobber`) and the Copper Chopper (`sidecar_ram`) have gameplay on
+        // main in the yard (`--scene f01_late --f01-room yard`), as slot enemies the lab does not spawn yet, the same
+        // LAB-04 item (LAB-Q14).
+        "bomb_bard" | "copper_chopper" => Err(
+            "gameplay on main in the yard room (ENEMY-2, slot enemy); the lab has no slot-enemy spawn yet, a LAB-04 ENEMY-GAMEPLAY item (LAB-Q14)",
+        ),
+        "troglodyte" | "rot_sticker" | "slime" => {
             Err("approved art only, no gameplay on main; a LAB-04 ENEMY-GAMEPLAY item (LAB-Q14)")
         }
         "juicer" => Err("the boss is the linked room R06, never a roster entry"),
@@ -307,6 +313,7 @@ fn is_known_enemy(kind: &str) -> bool {
             | "llama"
             | "rat"
             | "bomb_bard"
+            | "copper_chopper"
             | "troglodyte"
             | "scatterer"
             | "rot_sticker"

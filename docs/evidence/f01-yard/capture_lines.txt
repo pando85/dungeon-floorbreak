@@ -1,0 +1,3 @@
+YARD_CLIP name=bard pilot=carl first_tick=250 step=4 frames=40 size=640x360 window_hash=caacffded22e05eb headless_hash=caacffded22e05eb hash_match=yes passes_byte_identical=yes sha256=cddd1f439c76d37aae4ada64e6c7ef67486611a2dc75982c162ebd95a26fe844
+YARD_CLIP name=chopper pilot=carl first_tick=610 step=4 frames=42 size=640x360 window_hash=e13af9aa4109e9ef headless_hash=e13af9aa4109e9ef hash_match=yes passes_byte_identical=yes sha256=4e2e6b742eeec7d281c1e84b5a63c80d31798773668b2a56b2ea2ab34ef6718f
+YARD_STILL name=yard tick=330 size=640x360 window_hash=4a95741238a05b6c headless_hash=4a95741238a05b6c hash_match=yes passes_byte_identical=yes sha256=fdd6b45fcec87016fd642ebd591d0438cc82b70e4131b2040f397e77ce87ca82

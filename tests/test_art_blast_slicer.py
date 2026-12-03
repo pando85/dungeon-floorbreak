@@ -178,7 +178,12 @@ class SlicerTests(unittest.TestCase):
         checked = 0
         for species, cut in bp.build().items():
             if not cut.connected:
-                self.assertEqual(cut.t["wired"], "legacy", species)
+                # The legacy troglodytes, and (ENEMY-2) a generic species on the automatic fallback (no rules: the
+                # Bard's three horizontal bands, two legs stay one part).
+                if cut.t["wired"] == "generic":
+                    self.assertFalse(cut.t.get("rules"), species)
+                else:
+                    self.assertEqual(cut.t["wired"], "legacy", species)
                 continue
             checked += 1
             for pid in cut.parts:
@@ -228,7 +233,7 @@ class SlicerTests(unittest.TestCase):
 
     def test_an_excluded_species_is_refused(self):
         banned = bp.exclusions()
-        self.assertEqual(set(banned), {"pile_boss", "rolling_brute", "slime", "swarm_clutch"})
+        self.assertEqual(set(banned), {"pile_boss", "rolling_brute", "sidecar_ram", "slime", "swarm_clutch"})
         for species in banned:
             with self.assertRaises(bp.Refused):
                 bp.refuse_if_excluded(species)

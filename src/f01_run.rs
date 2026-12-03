@@ -685,7 +685,7 @@ mod tests {
             NextStep::Room(manifest.room("hoarder").unwrap().clone())
         );
         // The listed rooms in story order, ACT1-A, ACT1-B, REST-WIRE (REST-A, REST-B, REST-C),
-        // TROG-A, TROG-B, BOS-A and ENEMY-1: nineteen rooms, the chase, the shore and the guild first, the
+        // TROG-A, TROG-B, BOS-A, ENEMY-1 and ENEMY-2: twenty rooms, the chase, the shore and the guild first, the
         // camp after the Ring, the troglodyte run and the Test of Strength after the camp, the
         // aftermath after the Juicer, mastery, then the Ball of Swine ends the run.
         assert_eq!(
@@ -700,6 +700,7 @@ mod tests {
                 "hoarder",
                 "boiler",
                 "dozer",
+                "yard",
                 "hazards",
                 "ring_court",
                 "ring_split",
@@ -781,6 +782,7 @@ mod tests {
                 "boiler",
                 "dozer",
                 "cellar",
+                "yard",
                 "hazards",
                 "ring_court",
                 "ring_split",
@@ -793,8 +795,8 @@ mod tests {
                 "bos"
             ]
         );
-        assert_eq!(room_index(&manifest, "dozer"), Some((9, 20)));
-        assert_eq!(room_index(&manifest, "cellar"), Some((10, 20)));
+        assert_eq!(room_index(&manifest, "dozer"), Some((9, 21)));
+        assert_eq!(room_index(&manifest, "cellar"), Some((10, 21)));
     }
 
     #[test]
@@ -1325,11 +1327,11 @@ mod tests {
         };
         let (facts, panel, decision) = on_exit(&input).unwrap();
         assert!(facts.grants.is_empty(), "the chase grants nothing");
-        assert_eq!(room_index(&manifest, "act1_chase"), Some((1, 19)));
+        assert_eq!(room_index(&manifest, "act1_chase"), Some((1, 20)));
         assert!(
             panel
                 .heading
-                .starts_with("ROOM 1/19 CLEARED: THE FIRST CHASE"),
+                .starts_with("ROOM 1/20 CLEARED: THE FIRST CHASE"),
             "{}",
             panel.heading
         );
@@ -1394,11 +1396,11 @@ mod tests {
         let (facts, panel, decision) = on_exit(&shore_input).unwrap();
         assert!(facts.grants.is_empty(), "the shore grants nothing");
         let (at, count) = room_index(&manifest, "act1_shore").unwrap();
-        assert_eq!((at, count), (2, 19));
+        assert_eq!((at, count), (2, 20));
         assert!(
             panel
                 .heading
-                .starts_with("ROOM 2/19 CLEARED: THE ROTTEN SHORE"),
+                .starts_with("ROOM 2/20 CLEARED: THE ROTTEN SHORE"),
             "{}",
             panel.heading
         );
@@ -1435,7 +1437,7 @@ mod tests {
         assert!(
             panel
                 .heading
-                .starts_with("ROOM 3/19 CLEARED: THE GUILD DOOR"),
+                .starts_with("ROOM 3/20 CLEARED: THE GUILD DOOR"),
             "{}",
             panel.heading
         );
@@ -1648,8 +1650,12 @@ mod tests {
             | RoomScene::RingSplit
             | RoomScene::TrogRun
             | RoomScene::TrogStrength
-            | RoomScene::Warren => {
+            | RoomScene::Warren
+            | RoomScene::Yard => {
                 let (_, mut combat) = match row.scene {
+                    // ENEMY-2: the yard, after the Dozer (the post-Hoarder pin, nothing granted).
+                    RoomScene::Yard => crate::f01_late::yard_start(&root(), 360, carl, donut, None)
+                        .map(|(_, s, c)| (s, c)),
                     // ENEMY-1: the warren, after the refuge (its ledger passes through unchanged).
                     RoomScene::Warren => {
                         crate::f01_late::warren_start(&root(), 360, carl, donut, None)
@@ -1905,7 +1911,7 @@ mod tests {
             combat: &ball.combat,
             carried: Some(&mastery_carry),
             tally: RunTally {
-                rooms: 18,
+                rooms: 19,
                 ..RunTally::default()
             },
             argv: &argv,
@@ -1926,7 +1932,7 @@ mod tests {
             panel
                 .lines
                 .iter()
-                .any(|l| l.contains("19 of 19 listed rooms")),
+                .any(|l| l.contains("20 of 20 listed rooms")),
             "{:?}",
             panel.lines
         );

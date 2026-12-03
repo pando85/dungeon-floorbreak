@@ -79,3 +79,51 @@ fn a_source_maps_to_the_enemy_that_dealt_it() {
     );
     assert_eq!(enemy_of_source(0xFFFF), None);
 }
+
+/// ENEMY-2: the yard's gate table, all twelve rows. YE-2's floor is 700 (ENEMY-Q33, adopted by the orchestrator in
+/// the PR #355 review): the warren's 1000 assumed the clutch beat, the yard has none, and 700 matches the duo's floor
+/// (YE-3). The report is deterministic.
+#[test]
+fn the_yard_rows_all_hold_12_of_12() {
+    let e = yard::evaluate(root()).unwrap();
+    println!("{}", e.text());
+    assert_eq!(e.rows.len(), 12);
+    for row in &e.rows {
+        assert_eq!(
+            row.passes,
+            Some(true),
+            "{}: {} ({})",
+            row.id,
+            row.name,
+            row.detail
+        );
+    }
+    let donut = e.run(Policy::DonutMobile);
+    assert!(
+        donut.defeated.is_none() && donut.cleared.is_some_and(|t| (700..=3200).contains(&t)),
+        "Donut clears inside [700, 3200] with nobody defeated: {:?}",
+        donut.cleared
+    );
+    assert_eq!(donut.hp_lost, [0, 0]);
+    // The three positive policies clear with nobody defeated; the negative control takes hits and does not clear.
+    let (carl, duo, none) = (
+        e.run(Policy::CarlDirect),
+        e.run(Policy::Duo),
+        e.run(Policy::NoInteraction),
+    );
+    assert!(carl.cleared.is_some() && carl.defeated.is_none() && carl.chopper_crashed);
+    assert!(carl.bombs_returned >= 1);
+    assert!(duo.cleared.is_some() && duo.defeated.is_none());
+    assert!(none.cleared.is_none() && none.hero_hits >= 1);
+    // Nothing is out of its lane, ever, and no run exceeds the living cap or the one live bomb.
+    assert!(
+        e.runs
+            .iter()
+            .all(|r| r.out_of_lane == 0 && r.max_living <= 4 && r.max_bombs <= 1 && !r.stalled)
+    );
+    let again = yard::evaluate(root()).unwrap();
+    assert_eq!(e.text(), again.text());
+    assert_eq!(e.json(), again.json());
+    let last = e.text().lines().last().unwrap().to_owned();
+    assert_eq!(last, "ENEMY_EVAL 12/12");
+}

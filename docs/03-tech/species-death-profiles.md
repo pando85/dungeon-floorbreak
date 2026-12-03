@@ -126,7 +126,7 @@ The llama rows equal the goblin rows with `llama_*` ids. `src/death.rs` pins eve
 
 Crush, shear and the shore block have no troglodyte recipe because no troglodyte room has such a cause, so they take the fallback.
 
-GENERIC-BLAST-SLICER: any species can get an `exploded` row from a cut table alone; the generated overlay `species_death_profiles_blast.json` (the Tuskling and, since ENEMY-1, the warren's rat, swarmer and Brood Guardian, whose own rows are in `species_death_profiles_swarm.json`) and the exclusions are in [generic-blast-slicer.md](generic-blast-slicer.md).
+GENERIC-BLAST-SLICER: any species can get an `exploded` row from a cut table alone; the generated overlay `species_death_profiles_blast.json` (the Tuskling and, since ENEMY-1, the warren's rat, swarmer and Brood Guardian, whose own rows are in `species_death_profiles_swarm.json`; since ENEMY-2 the yard's Bomb Bard, whose own row is in `species_death_profiles_yard.json` together with the Chopper's wreck row) and the exclusions are in [generic-blast-slicer.md](generic-blast-slicer.md).
 
 A heavy ring blast (`Explosion { point_blank: false }`, force heavy) has no blast recipe and degrades along its ladder to the blunt class, so under the overlay it also selects `goblin_slammed` (degraded, played as the flung pose). That is the one non-melee row the overlay changes; a test pins it.
 

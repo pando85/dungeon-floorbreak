@@ -294,52 +294,10 @@ impl Thrower {
     /// contact, and clamps to the world column range like a hero. With nothing
     /// below it keeps falling; there is no despawn path.
     pub fn step_stick(&mut self, solids: &[Block], x_range: (f32, f32)) -> StickStep {
-        let Some(stick) = self.stick.as_mut() else {
-            return StickStep::default();
-        };
-        if stick.landed {
-            return StickStep::default();
+        match self.stick.as_mut() {
+            Some(stick) => step_stick_point(stick, solids, x_range),
+            None => StickStep::default(),
         }
-        let (x, y) = (stick.x, stick.y);
-        let mut next_x = (x + stick.vx * TICK_SECONDS).clamp(x_range.0, x_range.1);
-        for block in solids.iter().filter(|block| block.intact) {
-            let rect = block.rect;
-            // A wall face: the point is strictly between the block's bottom and
-            // top (resting on a top is not "inside") and crosses a vertical face.
-            if y > rect.bottom && y < rect.top() {
-                if stick.vx > 0.0 && x <= rect.left && next_x >= rect.left {
-                    next_x = next_x.min(rect.left);
-                    stick.vx = 0.0;
-                } else if stick.vx < 0.0 && x >= rect.right() && next_x <= rect.right() {
-                    next_x = next_x.max(rect.right());
-                    stick.vx = 0.0;
-                }
-            }
-        }
-        stick.x = next_x;
-        stick.vy -= GRAVITY * TICK_SECONDS;
-        let mut next_y = y + stick.vy * TICK_SECONDS;
-        let mut landed = false;
-        for block in solids.iter().filter(|block| block.intact) {
-            let rect = block.rect;
-            if stick.x < rect.left || stick.x > rect.right() {
-                continue;
-            }
-            if stick.vy <= 0.0 && y >= rect.top() - 0.01 && next_y <= rect.top() {
-                next_y = rect.top();
-                stick.vy = 0.0;
-                landed = true;
-            } else if stick.vy > 0.0 && y <= rect.bottom + 0.01 && next_y >= rect.bottom {
-                next_y = rect.bottom;
-                stick.vy = 0.0;
-            }
-        }
-        stick.y = next_y;
-        if landed {
-            stick.vx = 0.0;
-            stick.landed = true;
-        }
-        StickStep { landed }
     }
 
     /// The stick blew on `tick`: it is gone and the recharge starts now.
@@ -375,6 +333,55 @@ impl Thrower {
         }
         mix(self.cooldown_until.map_or(0, |t| t + 1));
     }
+}
+
+/// One tick of a stick's flight against `solids` (CP-Q17): the rule of [`Thrower::step_stick`], shared with
+/// ENEMY-2's bomb (the Bard's bomb flies and lands by the same stick rules: gravity, no bounce or slide, it stops
+/// dead on a walking surface, loses `vx` on a wall face, never detonates on contact and hits nothing in flight).
+pub fn step_stick_point(stick: &mut Stick, solids: &[Block], x_range: (f32, f32)) -> StickStep {
+    if stick.landed {
+        return StickStep::default();
+    }
+    let (x, y) = (stick.x, stick.y);
+    let mut next_x = (x + stick.vx * TICK_SECONDS).clamp(x_range.0, x_range.1);
+    for block in solids.iter().filter(|block| block.intact) {
+        let rect = block.rect;
+        // A wall face: the point is strictly between the block's bottom and
+        // top (resting on a top is not "inside") and crosses a vertical face.
+        if y > rect.bottom && y < rect.top() {
+            if stick.vx > 0.0 && x <= rect.left && next_x >= rect.left {
+                next_x = next_x.min(rect.left);
+                stick.vx = 0.0;
+            } else if stick.vx < 0.0 && x >= rect.right() && next_x <= rect.right() {
+                next_x = next_x.max(rect.right());
+                stick.vx = 0.0;
+            }
+        }
+    }
+    stick.x = next_x;
+    stick.vy -= GRAVITY * TICK_SECONDS;
+    let mut next_y = y + stick.vy * TICK_SECONDS;
+    let mut landed = false;
+    for block in solids.iter().filter(|block| block.intact) {
+        let rect = block.rect;
+        if stick.x < rect.left || stick.x > rect.right() {
+            continue;
+        }
+        if stick.vy <= 0.0 && y >= rect.top() - 0.01 && next_y <= rect.top() {
+            next_y = rect.top();
+            stick.vy = 0.0;
+            landed = true;
+        } else if stick.vy > 0.0 && y <= rect.bottom + 0.01 && next_y >= rect.bottom {
+            next_y = rect.bottom;
+            stick.vy = 0.0;
+        }
+    }
+    stick.y = next_y;
+    if landed {
+        stick.vx = 0.0;
+        stick.landed = true;
+    }
+    StickStep { landed }
 }
 
 /// The blast profile of the thrown charge, from the knobs (CP-Q20..CP-Q26,
@@ -421,6 +428,35 @@ mod tests {
             material: Material::Stone,
             intact: true,
         }
+    }
+
+    /// ENEMY-2: the shared stick step is the thrown stick's own: a thrower stepped through `Thrower::step_stick` and a
+    /// copy of its stick stepped through `step_stick_point` agree on every tick of a lob over a step.
+    #[test]
+    fn the_shared_stick_step_is_the_throwers_step() {
+        let solids = vec![
+            floor(0.0),
+            Block {
+                rect: Rect {
+                    left: 300.0,
+                    bottom: 0.0,
+                    width: 64.0,
+                    height: 32.0,
+                },
+                material: Material::Stone,
+                intact: true,
+            },
+        ];
+        let mut thrower = Thrower::default();
+        thrower.release(10, 200.0, 0.0, 1, 90.0);
+        let mut copy = *thrower.stick().expect("a live stick");
+        for _ in 0..200 {
+            let a = thrower.step_stick(&solids, (0.0, 2000.0));
+            let b = step_stick_point(&mut copy, &solids, (0.0, 2000.0));
+            assert_eq!(a, b);
+            assert_eq!(*thrower.stick().unwrap(), copy);
+        }
+        assert!(copy.landed);
     }
 
     const GROUND: PressView = PressView {

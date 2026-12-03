@@ -1,0 +1,27 @@
+{
+  "schema": "floor01-demo-hall-v1",
+  "status": "ENEMY-2 greybox room (docs/01-design/floor-01-remaining-enemies.md sections 12 and 14): geometry only, composed at load time from approved Floor 01 kit pieces by camera_lab::layout (no new art, not an authored level), launched as the room yard of --scene f01_late (src/f01_yard.rs). The two goblins, the Goblin Bomb Bard, the Goblin Copper Chopper, the scrap stack, the cart, the tank and the grate live in f01_yard.encounter.json, validated by src/encounter.rs.",
+  "scenarios": [
+    {
+      "id": "F01-YARD",
+      "name": "The Scrap Yard",
+      "subtitle": "Floor 01 workshop: a bomb lobber behind two goblins, then a lane for a charging sidecar",
+      "act": 2,
+      "setting": "workshop",
+      "width": 2048,
+      "height": 660,
+      "floor": 580,
+      "spawn": { "carl": 112, "donut": 80 },
+      "camera_intro": 112,
+      "ceiling_px": 228,
+      "platforms": [],
+      "props": [],
+      "enemies": [],
+      "hazards": [],
+      "goal_x": 2016,
+      "purpose": "A 2048 px scrolling hall of three pockets on one continuous floor lane: Y0 the approach (nothing sees the spawn), Y1 a 752 px stretch where two goblins screen a Bomb Bard who lobs over them (the grate at 1152 closes until all three are down), and Y2 a 784 px lane with a 48 px scrap stack at its near end, a Copper Chopper parked at its far end and a 32 px tank at the exit end. The cart, the tank, the stack and the grate live in the encounter sidecar.",
+      "expected": "Spawns, the checkpoint, the exit, the grate, the cart, the tank, the scrap stack and the roster come from f01_yard.encounter.json; this file holds geometry only. The exit opens when every roster enemy is defeated.",
+      "coop": "Solo with the companion, or two players: every critical route is open to both heroes; the 48 px stack and the 32 px tank are hopped by both."
+    }
+  ]
+}

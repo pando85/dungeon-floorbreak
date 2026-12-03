@@ -97,16 +97,20 @@ pub enum HazardClass {
     Slide,
     /// A vehicle wheel.
     Wheel,
+    /// ENEMY-2 (ENEMY-Q18), appended: a charging vehicle's crash into a solid (the Copper Chopper's wreck). Only
+    /// a defeat cause: no sidecar volume of this class exists.
+    Impact,
 }
 
 impl HazardClass {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Steam,
         Self::FallingMass,
         Self::Blast,
         Self::Acid,
         Self::Slide,
         Self::Wheel,
+        Self::Impact,
     ];
 
     /// DM-Q18: **always** `false`. There is no data knob for it.
@@ -122,6 +126,7 @@ impl HazardClass {
             Self::Acid => "acid",
             Self::Slide => "slide",
             Self::Wheel => "wheel",
+            Self::Impact => "impact",
         }
     }
 

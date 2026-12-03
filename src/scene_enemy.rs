@@ -673,6 +673,15 @@ pub static SLOT_KINDS: &[SlotKindDef] = &[
         name: crate::combat_scene::swarmer::CLUTCH_KIND,
         build: crate::combat_scene::swarmer::build_clutch,
     },
+    // ENEMY-2: the yard's Bomb Bard and Copper Chopper.
+    SlotKindDef {
+        name: crate::combat_scene::bomb_lobber::KIND,
+        build: crate::combat_scene::bomb_lobber::build,
+    },
+    SlotKindDef {
+        name: crate::combat_scene::sidecar_ram::KIND,
+        build: crate::combat_scene::sidecar_ram::build,
+    },
 ];
 
 /// The roster kind names the slot never builds: the existing goblin and
@@ -702,6 +711,7 @@ fn entry_kind_name(entry: &RosterEntry) -> &'static str {
         RosterKind::Dozer => "dozer",
         RosterKind::Trog(species) => species.kind_name(),
         RosterKind::Swarm(kind) => kind.kind_name(),
+        RosterKind::Yard(kind) => kind.kind_name(),
     }
 }
 

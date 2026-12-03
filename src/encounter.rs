@@ -83,6 +83,8 @@ mod haz;
 #[cfg(test)]
 mod swarm_tests;
 mod trog_v;
+#[cfg(test)]
+mod yard_tests;
 
 pub const SCHEMA: &str = "floor01-encounter-v1";
 pub const BOILER_ENCOUNTER_PATH: &str = "assets/levels/floor01/f01_boiler.encounter.json";
@@ -681,6 +683,9 @@ pub enum RosterKind {
     /// ENEMY-1: a kind of the warren's swarm family (`rat`, `swarmer`, `swarm_guard`, `swarm_clutch`;
     /// `docs/01-design/floor-01-remaining-enemies.md` sections 3 to 6).
     Swarm(crate::swarmer::SwarmKind),
+    /// ENEMY-2: a kind of the yard (`bomb_lobber`, `sidecar_ram`;
+    /// `docs/01-design/floor-01-remaining-enemies.md` sections 7 and 8).
+    Yard(crate::bomb_lobber::YardKind),
 }
 
 impl RosterKind {
@@ -688,7 +693,15 @@ impl RosterKind {
     pub const fn room(self) -> Option<EnemyKind> {
         match self {
             Self::Room(k) => Some(k),
-            Self::Slime | Self::Dozer | Self::Trog(_) | Self::Swarm(_) => None,
+            Self::Slime | Self::Dozer | Self::Trog(_) | Self::Swarm(_) | Self::Yard(_) => None,
+        }
+    }
+
+    /// ENEMY-2: the kind of a yard entry.
+    pub const fn yard(self) -> Option<crate::bomb_lobber::YardKind> {
+        match self {
+            Self::Yard(k) => Some(k),
+            _ => None,
         }
     }
 
@@ -2757,6 +2770,8 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
             RosterKind::Trog(species)
         } else if let Some(swarm) = crate::swarmer::SwarmKind::from_kind(&r.kind) {
             RosterKind::Swarm(swarm)
+        } else if let Some(yard) = crate::bomb_lobber::YardKind::from_kind(&r.kind) {
+            RosterKind::Yard(yard)
         } else if r.kind.starts_with("trog_") {
             // TROG-A: an unknown troglodyte kind is refused with its name.
             errs.push(E::RosterKind {
@@ -2781,6 +2796,8 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
             ids: vec![r.id.clone()],
             reason: reason.into(),
         };
+        // ENEMY-2: the Bard and the Chopper take an optional facing too; only the Bard takes a home.
+        let yard_home = kind.yard() == Some(crate::bomb_lobber::YardKind::Bard);
         let swarm_facing = kind
             .swarm()
             .is_some_and(|k| k != crate::swarmer::SwarmKind::Clutch);
@@ -2796,11 +2813,17 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
                 errs.push(haz_roster("a facing is 1 or -1"));
                 1
             }
+            (RosterKind::Yard(_), Some(f)) if f == 1 || f == -1 => f,
+            (RosterKind::Yard(_), Some(_)) => {
+                errs.push(haz_roster("a facing is 1 or -1"));
+                1
+            }
             (
                 RosterKind::Room(_)
                 | RosterKind::Dozer
                 | RosterKind::Trog(_)
-                | RosterKind::Swarm(_),
+                | RosterKind::Swarm(_)
+                | RosterKind::Yard(_),
                 None,
             ) => 1,
             (
@@ -2811,17 +2834,17 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
                 Some(_),
             ) => {
                 errs.push(haz_roster(
-                    "only a slime, a rat, a swarmer or a swarm_guard has a facing",
+                    "only a slime, a rat, a swarmer, a swarm_guard, a bomb_lobber or a sidecar_ram has a facing",
                 ));
                 1
             }
         };
         // The home column: a slime, and (ENEMY-1) a rat, a swarmer or a swarm_guard; a linked pool is a slime's.
-        if (!kind.is_slime() && !swarm_facing && r.home.is_some())
+        if (!kind.is_slime() && !swarm_facing && !yard_home && r.home.is_some())
             || (!kind.is_slime() && r.linked_pool.is_some())
         {
             errs.push(haz_roster(
-                "only a slime, a rat, a swarmer or a swarm_guard has a home; only a slime has a linked_pool",
+                "only a slime, a rat, a swarmer, a swarm_guard or a bomb_lobber has a home; only a slime has a linked_pool",
             ));
         }
         // ENEMY-AD-CORRIDOR: only a rat takes a corridor, and it is a non-empty span.
@@ -2900,7 +2923,17 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
             Some(p) => room.platforms[p].rect.y,
             None => room.floor_y,
         };
-        let body = if let Some(swarm) = kind.swarm() {
+        let body = if let Some(yard) = kind.yard() {
+            // ENEMY-2: the kind's idle hurtbox mirrored by its facing.
+            let t = crate::bomb_lobber::YardTuning::active();
+            let b = match yard {
+                crate::bomb_lobber::YardKind::Bard => t.bomb_lobber.hurt_idle,
+                crate::bomb_lobber::YardKind::Chopper => t.sidecar_ram.hurt,
+            };
+            let (x0, x1) = (i32::from(b.x0), i32::from(b.x1));
+            let left = if facing > 0 { r.x + x0 } else { r.x - x1 };
+            IRect::new(left, top - i32::from(b.y1), x1 - x0, i32::from(b.y1 - b.y0))
+        } else if let Some(swarm) = kind.swarm() {
             // ENEMY-1: the kind's idle hurtbox mirrored by its facing (the clutch: its 42 x 27 intact rect).
             let t = crate::swarmer::SwarmTuning::active();
             let b = match swarm {
