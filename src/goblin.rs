@@ -203,6 +203,11 @@ pub struct Goblin {
     /// CF02-Q38: this down instance already used its hold (a kick relaunch starts
     /// a new down instance).
     pub(crate) hold_used: bool,
+    /// REW-04 `RF-01`: extra ticks the down timer still waits, set by a Carl-caused
+    /// wall crash while the card is active (a non-lethal stagger, never above the
+    /// card's cap). It runs only while the goblin lies (`Downed`). Mixed into the
+    /// hash only while it is above 0, so no run without the card sees it.
+    pub(crate) wall_stagger: u8,
     /// CF02-Q51: an air kick already relaunched this flight (once per original
     /// launch instance).
     pub(crate) relaunched: bool,
@@ -402,6 +407,7 @@ impl Goblin {
             cf02: None,
             hold_left: 0,
             hold_used: false,
+            wall_stagger: 0,
             relaunched: false,
             bowl: None,
             wall_stop: None,
@@ -790,7 +796,10 @@ impl Goblin {
             }
             GoblinMode::Downed => {
                 self.integrate(solids, max_x);
-                if self.hold_left > 0 {
+                if self.wall_stagger > 0 {
+                    // REW-04 RF-01: the wall crash keeps it down a little longer.
+                    self.wall_stagger -= 1;
+                } else if self.hold_left > 0 {
                     // CF02-Q38: a pounce holds the lying goblin down; the timer waits.
                     self.hold_left -= 1;
                 } else {
@@ -1211,6 +1220,11 @@ impl Goblin {
             mix(u64::from(self.hold_left));
             mix(u64::from(self.hold_used));
         }
+        // REW-04 RF-01: the wall stagger, mixed only while it runs.
+        if self.wall_stagger > 0 {
+            mix(0x5753_5447); // "WSTG"
+            mix(u64::from(self.wall_stagger));
+        }
         // CF02-Q51: the relaunch, mixed only while it is spent.
         if self.relaunched {
             mix(0x5245_4c4e);
@@ -1566,6 +1580,21 @@ impl Goblin {
         }
         self.vx = boosted.copysign(self.vx);
         true
+    }
+
+    /// REW-04 `RF-01`: keep a living goblin that a wall crash just left standing
+    /// or falling down `bonus` more ticks, never beyond `cap` ticks in total (the
+    /// stagger cap: no enemy has a resilience stat, so the cap is the bound).
+    /// Returns the ticks added; 0 for a defeated goblin or one already at the cap,
+    /// so the caller spends no charge. It changes no damage and no timer but the
+    /// wait before the get-up.
+    pub(crate) fn add_wall_stagger(&mut self, bonus: u8, cap: u8) -> u8 {
+        if self.health == 0 {
+            return 0;
+        }
+        let added = bonus.min(cap.saturating_sub(self.wall_stagger));
+        self.wall_stagger += added;
+        added
     }
 
     /// REW-02 `RM-DONUT-01`: add up to `bonus` ticks to the hold a pounce just

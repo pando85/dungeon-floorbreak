@@ -1,8 +1,10 @@
 //! REW-03: the typed, versioned reward snapshot and its lifetimes.
 //!
 //! [`RewardSnapshot`] is everything the rewards keep **across** rooms: the stage
-//! receipts of the floor, the active floor modifiers (the typed slot REW-C puts
-//! its card choice into) and the per-hero momentum. The floor run relaunches the
+//! receipts of the floor, the active floor modifiers with their charges, the
+//! offer receipts (REW-C: each stage's offer is recorded once, with the card
+//! taken and the card replaced), the floor's RNG state and the per-hero
+//! momentum. The floor run relaunches the
 //! binary once per room, so the snapshot travels on the `--f01-rewards` argv
 //! carry ([`RewardSnapshot::encode_carry`] / [`RewardSnapshot::decode_carry`]),
 //! next to the story ledger's `--f01-carry`. A carry is **strictly parsed**: the
@@ -14,12 +16,18 @@
 //! Lifetimes (REW-Q5: a room is a stage, the run's floor end is the floor exit;
 //! the table is in [`crate::rewards::stage`]):
 //! - a **stage clear** ([`RewardSnapshot::at_stage_clear`]) records the stage's
-//!   receipt once, keeps the floor modifiers and drops the momentum;
-//! - a **floor exit** ([`RewardSnapshot::at_floor_exit`]) removes everything;
+//!   receipt once, keeps the floor modifiers (every charge refilled: the stage
+//!   scope closed) and drops the momentum;
+//! - a **floor exit** ([`RewardSnapshot::at_floor_exit`]) removes everything,
+//!   the offer receipts and the RNG state included;
 //! - a **respawn or restart** never duplicates anything: the receipts and the
 //!   modifiers are floor-scoped and are not touched, the momentum ends, and
 //!   [`crate::rewards::runtime::RewardsRuntime::restore`] replaces the state, it
 //!   never appends to it.
+//!
+//! **Carry version 2 (REW-C)** adds the modifier charges, the offer receipts and
+//! the RNG state. A version 1 carry is **rejected by name** (it has no offer
+//! receipt, so it cannot prove that a stage's offer was not minted twice).
 //!
 //! REW-Q6: there is **no cross-session persistence** here. The carry lives on
 //! the argument list of one floor run; CAMPAIGN-SAVE-01 is not touched.
@@ -30,14 +38,16 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::rewards::cards::{self, ChooserSlot, Refill};
 use crate::rewards::momentum::MAX_WINDOW_TICKS;
 use crate::rewards::stage::{
     ClearReceipt, FloorExited, FloorModifierId, LIFETIME_RULES_VERSION, StageClear, StageCleared,
     valid_stage_id,
 };
 
-/// The version of the snapshot / carry format. Never reuse a number.
-pub const SNAPSHOT_VERSION: u32 = 1;
+/// The version of the snapshot / carry format. Never reuse a number. Version 2
+/// (REW-C): modifier charges, offer receipts and the RNG state.
+pub const SNAPSHOT_VERSION: u32 = 2;
 
 /// The most floor modifiers active at once (REW-04: at most two).
 pub const MAX_FLOOR_MODIFIERS: usize = 2;
@@ -104,6 +114,16 @@ pub enum SnapshotError {
     MomentumInCarry,
     /// A momentum buff that cannot exist (charges and ticks disagree or exceed the caps).
     BadMomentum(String),
+    /// A floor modifier that is not a supported card of the catalogue.
+    UnknownCard(String),
+    /// A floor modifier with more charges than its card has.
+    BadCharges {
+        card: String,
+        charges: u8,
+        max: u8,
+    },
+    /// An offer receipt that is not well formed (the reason says what).
+    BadOffer(String),
 }
 
 impl core::fmt::Display for SnapshotError {
@@ -164,6 +184,15 @@ impl core::fmt::Display for SnapshotError {
                 "reward carry holds a live momentum buff: momentum is dropped at a stage clear"
             ),
             Self::BadMomentum(why) => write!(f, "reward snapshot has an invalid buff: {why}"),
+            Self::UnknownCard(id) => write!(
+                f,
+                "reward carry holds the floor modifier {id:?}, which is not a supported card"
+            ),
+            Self::BadCharges { card, charges, max } => write!(
+                f,
+                "reward carry: the card {card:?} holds {charges} charges, its limit is {max}"
+            ),
+            Self::BadOffer(why) => write!(f, "reward carry has an invalid offer receipt: {why}"),
         }
     }
 }
@@ -208,6 +237,62 @@ impl BuffSnapshot {
     }
 }
 
+/// An active floor modifier and the uses it has left. The charges are
+/// stage-scoped or encounter-scoped by the card ([`cards::Refill`]); a stage
+/// clear refills all of them, so a carry holds full slots.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModifierSlot {
+    pub id: FloorModifierId,
+    pub charges: u8,
+}
+
+/// The record of one stage's offer, written when the offer is resolved (taken,
+/// replaced or skipped) and never changed after: a stage never mints a second
+/// offer, and a retry of the stage draws the same one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OfferReceipt {
+    /// The cleared stage the offer belongs to.
+    pub stage: String,
+    /// The offer's receipt ([`ClearReceipt::of_offer`]).
+    pub receipt: ClearReceipt,
+    /// The offered cards in offer order (1 to the offer size, no duplicate).
+    pub cards: Vec<FloorModifierId>,
+    pub chooser: ChooserSlot,
+    /// The card taken, `None` for a skip.
+    pub taken: Option<FloorModifierId>,
+    /// The active card given up at the cap.
+    pub replaced: Option<FloorModifierId>,
+}
+
+/// The floor's RNG state (REW-04's seeded offer order): 16 lowercase hex digits
+/// in the carry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RngState(pub u64);
+
+impl RngState {
+    /// The state of a floor that has just been entered.
+    pub fn seed(floor: &str) -> Self {
+        Self(ClearReceipt::seed(floor).0 ^ 0x5245_5752_4e47_0001)
+    }
+}
+
+impl Serialize for RngState {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&format!("{:016x}", self.0))
+    }
+}
+
+impl<'de> Deserialize<'de> for RngState {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        ClearReceipt::parse(&text)
+            .map(|r| Self(r.0))
+            .map_err(serde::de::Error::custom)
+    }
+}
+
 /// The typed reward snapshot (see the module docs). Field order is the carry's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -220,8 +305,13 @@ pub struct RewardSnapshot {
     pub floor: String,
     /// The stages cleared on this floor, in clear order, each once.
     pub stages: Vec<StageClear>,
-    /// The active floor modifiers (at most [`MAX_FLOOR_MODIFIERS`], no duplicate).
-    pub modifiers: Vec<FloorModifierId>,
+    /// The active floor modifiers with their charges (at most
+    /// [`MAX_FLOOR_MODIFIERS`], no duplicate, every one a supported card).
+    pub modifiers: Vec<ModifierSlot>,
+    /// REW-C: the offers of the floor's stages, in stage order, one per stage.
+    pub offers: Vec<OfferReceipt>,
+    /// REW-C: the RNG state of the seeded offer order.
+    pub rng: RngState,
     /// `[Carl, Donut]`. Always idle in a carry.
     pub momentum: [BuffSnapshot; 2],
 }
@@ -235,6 +325,8 @@ impl RewardSnapshot {
             floor: floor.to_owned(),
             stages: Vec::new(),
             modifiers: Vec::new(),
+            offers: Vec::new(),
+            rng: RngState::seed(floor),
             momentum: [BuffSnapshot::default(); 2],
         }
     }
@@ -288,28 +380,127 @@ impl RewardSnapshot {
             }
             prev = clear.receipt;
         }
-        if self.modifiers.len() > MAX_FLOOR_MODIFIERS {
+        let cat = cards::catalogue();
+        if self.modifiers.len() > MAX_FLOOR_MODIFIERS
+            || self.modifiers.len() > usize::from(cat.team_cap)
+        {
             return Err(SnapshotError::TooManyModifiers(self.modifiers.len()));
         }
-        for (i, id) in self.modifiers.iter().enumerate() {
-            if self.modifiers[..i].contains(id) {
-                return Err(SnapshotError::DuplicateModifier(id.as_str().to_owned()));
+        for (i, slot) in self.modifiers.iter().enumerate() {
+            if self.modifiers[..i].iter().any(|m| m.id == slot.id) {
+                return Err(SnapshotError::DuplicateModifier(
+                    slot.id.as_str().to_owned(),
+                ));
+            }
+            if cat
+                .card(slot.id.as_str())
+                .is_none_or(|card| !card.supported)
+            {
+                return Err(SnapshotError::UnknownCard(slot.id.as_str().to_owned()));
+            }
+            let max = cat.max_charges(slot.id.as_str());
+            if slot.charges > max {
+                return Err(SnapshotError::BadCharges {
+                    card: slot.id.as_str().to_owned(),
+                    charges: slot.charges,
+                    max,
+                });
             }
         }
+        self.validate_offers()?;
         for buff in &self.momentum {
             buff.validate()?;
         }
         Ok(())
     }
 
-    /// [`Self::validate`] plus the carry rule: momentum is dropped at a stage
-    /// clear, so a carry holds none.
+    /// The offer receipts, structure only: one per stage, in stage order, each
+    /// tied to the stage's clear receipt by its own receipt, cards distinct and
+    /// supported, the taken card one of them and a replacement only with a taken
+    /// card. Whether the offers are the seeded draws is the carry replay
+    /// ([`Self::validate_offer_replay`]).
+    fn validate_offers(&self) -> Result<(), SnapshotError> {
+        let cat = cards::catalogue();
+        let bad = |why: String| Err(SnapshotError::BadOffer(why));
+        let mut last_stage_at: Option<usize> = None;
+        for offer in &self.offers {
+            let Some(at) = self.stages.iter().position(|s| s.stage == offer.stage) else {
+                return bad(format!("the stage {:?} has no recorded clear", offer.stage));
+            };
+            if last_stage_at.is_some_and(|prev| at <= prev) {
+                return bad(format!(
+                    "the offer of {:?} is out of stage order or twice",
+                    offer.stage
+                ));
+            }
+            last_stage_at = Some(at);
+            if offer.cards.is_empty() || offer.cards.len() > usize::from(cat.offer_size) {
+                return bad(format!(
+                    "the offer of {:?} lists {} cards, the limit is {}",
+                    offer.stage,
+                    offer.cards.len(),
+                    cat.offer_size
+                ));
+            }
+            for (k, card) in offer.cards.iter().enumerate() {
+                if offer.cards[..k].contains(card) {
+                    return bad(format!(
+                        "the offer of {:?} lists {card:?} twice",
+                        offer.stage
+                    ));
+                }
+                if cat.card(card.as_str()).is_none_or(|row| !row.supported) {
+                    return Err(SnapshotError::UnknownCard(card.as_str().to_owned()));
+                }
+            }
+            let ids: Vec<&str> = offer.cards.iter().map(FloorModifierId::as_str).collect();
+            let want = ClearReceipt::of_offer(self.stages[at].receipt, &ids, offer.chooser.index());
+            if offer.receipt != want {
+                return bad(format!(
+                    "the receipt of the offer of {:?} does not chain from its stage clear",
+                    offer.stage
+                ));
+            }
+            if offer
+                .taken
+                .as_ref()
+                .is_some_and(|t| !offer.cards.contains(t))
+            {
+                return bad(format!(
+                    "the card taken at {:?} is not one of the offered cards",
+                    offer.stage
+                ));
+            }
+            match (&offer.taken, &offer.replaced) {
+                (None, Some(_)) => {
+                    return bad(format!(
+                        "the offer of {:?} replaces a card but takes none",
+                        offer.stage
+                    ));
+                }
+                (Some(taken), Some(replaced)) if taken == replaced => {
+                    return bad(format!(
+                        "the offer of {:?} replaces a card with itself",
+                        offer.stage
+                    ));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// [`Self::validate`] plus the carry rule (momentum is dropped at a stage
+    /// clear, so a carry holds none) plus the offer replay
+    /// ([`Self::validate_offer_replay`]): the recorded offers, choices, active
+    /// cards and RNG state must be what the floor seed and the stage clears
+    /// produce.
     pub fn validate_carry(&self) -> Result<(), SnapshotError> {
         self.validate()?;
         if self.momentum.iter().any(|b| !b.is_idle()) {
             return Err(SnapshotError::MomentumInCarry);
         }
-        Ok(())
+        self.validate_offer_replay()
     }
 
     /// The `--f01-rewards` value: compact JSON.
@@ -319,6 +510,18 @@ impl RewardSnapshot {
 
     /// Parse a `--f01-rewards` value. See the module docs for what is refused.
     pub fn decode_carry(text: &str) -> Result<Self, SnapshotError> {
+        Self::decode_carry_with(text, true)
+    }
+
+    /// [`Self::decode_carry`] without the offer replay: for tests that inject a
+    /// synthetic card state no run could have produced. Real carries always
+    /// replay.
+    #[cfg(test)]
+    pub(crate) fn decode_carry_synthetic(text: &str) -> Result<Self, SnapshotError> {
+        Self::decode_carry_with(text, false)
+    }
+
+    fn decode_carry_with(text: &str, replay: bool) -> Result<Self, SnapshotError> {
         if text.len() > MAX_CARRY_BYTES {
             return Err(SnapshotError::TooLong(text.len()));
         }
@@ -349,7 +552,14 @@ impl RewardSnapshot {
         // The strict pass: unknown, duplicate, missing and trailing text fail here.
         let snapshot: Self =
             serde_json::from_str(text).map_err(|e| SnapshotError::Malformed(e.to_string()))?;
-        snapshot.validate_carry()?;
+        if replay {
+            snapshot.validate_carry()?;
+        } else {
+            snapshot.validate()?;
+            if snapshot.momentum.iter().any(|b| !b.is_idle()) {
+                return Err(SnapshotError::MomentumInCarry);
+            }
+        }
         Ok(snapshot)
     }
 
@@ -363,6 +573,8 @@ impl RewardSnapshot {
         }
         let mut next = self.clone();
         next.momentum = [BuffSnapshot::default(); 2];
+        // The stage scope closes: every charge is full for the next room.
+        next.refill_modifiers(None);
         if let Some(at) = self.stages.iter().position(|s| s.stage == stage) {
             let event = StageCleared {
                 floor: self.floor.clone(),
@@ -400,38 +612,69 @@ impl RewardSnapshot {
             floor: self.floor.clone(),
             receipt: ClearReceipt::of_floor_exit(self.chain_head(), &self.floor, stages),
             stages_cleared: stages,
-            removed_modifiers: self.modifiers.clone(),
+            removed_modifiers: self.modifier_ids().cloned().collect(),
         };
         (event, Self::fresh(&self.floor))
     }
 
-    /// Activate a floor modifier (REW-C's card choice). Refused as a duplicate or
-    /// at the cap: REW-C chooses a replacement explicitly with
+    /// Activate a floor modifier (REW-C's card choice) with its full charges.
+    /// Refused as a duplicate, as an id that is not a supported card or at the
+    /// cap: REW-C chooses a replacement explicitly with
     /// [`Self::remove_floor_modifier`] first.
     pub fn add_floor_modifier(&mut self, id: FloorModifierId) -> Result<(), SnapshotError> {
-        if self.modifiers.contains(&id) {
+        if self.modifiers.iter().any(|m| m.id == id) {
             return Err(SnapshotError::DuplicateModifier(id.as_str().to_owned()));
         }
-        if self.modifiers.len() >= MAX_FLOOR_MODIFIERS {
+        let cat = cards::catalogue();
+        if cat.card(id.as_str()).is_none_or(|card| !card.supported) {
+            return Err(SnapshotError::UnknownCard(id.as_str().to_owned()));
+        }
+        if self.modifiers.len() >= MAX_FLOOR_MODIFIERS
+            || self.modifiers.len() >= usize::from(cat.team_cap)
+        {
             return Err(SnapshotError::TooManyModifiers(self.modifiers.len() + 1));
         }
-        self.modifiers.push(id);
+        self.modifiers.push(ModifierSlot::fresh(id));
         Ok(())
     }
 
     /// Remove a floor modifier; `true` when it was active.
     pub fn remove_floor_modifier(&mut self, id: &FloorModifierId) -> bool {
         let before = self.modifiers.len();
-        self.modifiers.retain(|m| m != id);
+        self.modifiers.retain(|m| &m.id != id);
         self.modifiers.len() != before
+    }
+
+    /// The ids of the active modifiers, in the order they were taken.
+    pub fn modifier_ids(&self) -> impl Iterator<Item = &FloorModifierId> {
+        self.modifiers.iter().map(|m| &m.id)
+    }
+
+    /// Refill the charges of the modifiers a boundary closes: `Some(Refill::Encounter)`
+    /// refills the encounter-scoped cards only (a respawn or a restart keeps a
+    /// stage-scoped card spent), `None` refills every card (a stage boundary).
+    pub fn refill_modifiers(&mut self, scope: Option<Refill>) {
+        let cat = cards::catalogue();
+        for slot in &mut self.modifiers {
+            let refills = match scope {
+                None => true,
+                Some(only) => cat.refill_of(slot.id.as_str()) == Some(only),
+            };
+            if refills {
+                slot.charges = cat.max_charges(slot.id.as_str());
+            }
+        }
     }
 
     /// The state of a **new** attempt of the same stage: a respawn or a restart
     /// keeps the floor-scoped state, so this is [`Self::clone`] with the momentum
-    /// ended (the encounter closes at either).
+    /// ended and the encounter-scoped cards refilled (the encounter closes at
+    /// either; a stage-scoped card that was spent stays spent, so a retry cannot
+    /// pay it twice).
     pub fn after_respawn(&self) -> Self {
         let mut next = self.clone();
         next.momentum = [BuffSnapshot::default(); 2];
+        next.refill_modifiers(Some(Refill::Encounter));
         next
     }
 }
@@ -443,6 +686,10 @@ mod tests {
 
     fn rf(id: &str) -> FloorModifierId {
         FloorModifierId::new(id).unwrap()
+    }
+
+    fn ids(snap: &RewardSnapshot) -> Vec<&str> {
+        snap.modifier_ids().map(FloorModifierId::as_str).collect()
     }
 
     fn run_of(stages: &[&str]) -> RewardSnapshot {
@@ -467,9 +714,11 @@ mod tests {
         assert!(event.first && event.ordinal == 0 && event.stage == "corral");
         assert_eq!(next.stages.len(), 1);
         assert_eq!(next.stages[0].receipt, event.receipt);
-        assert_eq!(next.modifiers, vec![rf("RF-01")]);
+        assert_eq!(ids(&next), vec!["RF-01"]);
         assert!(next.momentum.iter().all(BuffSnapshot::is_idle));
-        next.validate_carry().unwrap();
+        // A card with no offer behind it is a valid state, but not a valid carry.
+        next.validate().unwrap();
+        assert!(next.validate_carry().is_err());
     }
 
     #[test]
@@ -485,11 +734,11 @@ mod tests {
     #[test]
     fn the_floor_exit_removes_everything_and_reports_what_it_removed() {
         let mut snap = run_of(&["act1_chase", "bos"]);
-        snap.add_floor_modifier(rf("RF-02")).unwrap();
         snap.add_floor_modifier(rf("RF-03")).unwrap();
+        snap.add_floor_modifier(rf("RF-05")).unwrap();
         let (exit, after) = snap.at_floor_exit();
         assert_eq!(exit.stages_cleared, 2);
-        assert_eq!(exit.removed_modifiers, vec![rf("RF-02"), rf("RF-03")]);
+        assert_eq!(exit.removed_modifiers, vec![rf("RF-03"), rf("RF-05")]);
         assert_eq!(after, RewardSnapshot::fresh(FLOOR_F01));
         // The exit receipt is not any stage receipt, and is deterministic.
         assert!(snap.stages.iter().all(|s| s.receipt != exit.receipt));
@@ -529,26 +778,57 @@ mod tests {
     fn the_modifier_slot_is_capped_and_replacement_is_explicit() {
         let mut snap = RewardSnapshot::fresh(FLOOR_F01);
         snap.add_floor_modifier(rf("RF-01")).unwrap();
-        snap.add_floor_modifier(rf("RF-02")).unwrap();
+        snap.add_floor_modifier(rf("RF-03")).unwrap();
         assert_eq!(
-            snap.add_floor_modifier(rf("RF-03")),
+            snap.add_floor_modifier(rf("RF-05")),
             Err(SnapshotError::TooManyModifiers(3))
         );
         assert!(snap.remove_floor_modifier(&rf("RF-01")));
         assert!(!snap.remove_floor_modifier(&rf("RF-01")));
-        snap.add_floor_modifier(rf("RF-03")).unwrap();
-        assert_eq!(snap.modifiers, vec![rf("RF-02"), rf("RF-03")]);
+        snap.add_floor_modifier(rf("RF-05")).unwrap();
+        assert_eq!(ids(&snap), vec!["RF-03", "RF-05"]);
+        // Only a supported card of the catalogue can be added.
+        let mut one = RewardSnapshot::fresh(FLOOR_F01);
+        for id in ["RF-02", "RF-04", "RF-06", "RF-99", "A"] {
+            assert_eq!(
+                one.add_floor_modifier(rf(id)),
+                Err(SnapshotError::UnknownCard(id.into())),
+                "{id}"
+            );
+        }
+        assert!(one.modifiers.is_empty());
+    }
+
+    #[test]
+    fn a_respawn_refills_encounter_cards_but_never_a_spent_stage_card() {
+        let mut snap = run_of(&["corral"]);
+        snap.add_floor_modifier(rf("RF-01")).unwrap();
+        snap.add_floor_modifier(rf("RF-05")).unwrap();
+        snap.modifiers[0].charges = 0;
+        snap.modifiers[1].charges = 0;
+        let retry = snap.after_respawn();
+        assert_eq!(retry.modifiers[0].charges, 1, "RF-01 is per encounter");
+        assert_eq!(retry.modifiers[1].charges, 0, "RF-05 is per stage");
+        // A stage clear refills everything for the next room.
+        let next = snap.at_stage_clear("warren").unwrap().1;
+        assert!(next.modifiers.iter().all(|m| m.charges == 1));
+        next.validate().unwrap();
     }
 
     #[test]
     fn the_carry_round_trips_byte_for_byte() {
-        let mut snap = run_of(&["act1_chase", "act1_shore", "act1_guild"]);
-        snap.add_floor_modifier(rf("RF-04")).unwrap();
+        let snap = genuine_carry(crate::rewards::cards::HumanSlots::SOLO);
         let text = snap.encode_carry();
         let back = RewardSnapshot::decode_carry(&text).unwrap();
         assert_eq!(back, snap);
         assert_eq!(back.encode_carry(), text);
         assert!(!text.contains(char::is_whitespace));
+        assert!(
+            text.contains("\"modifiers\":[{\"id\":\"RF-")
+                && text.contains("\"offers\":[{\"stage\":\"corral\"")
+                && text.contains("\"rng\":\""),
+            "{text}"
+        );
         // The fresh floor round-trips too.
         let fresh = RewardSnapshot::fresh(FLOOR_F01);
         assert_eq!(
@@ -558,15 +838,56 @@ mod tests {
     }
 
     #[test]
-    fn a_wrong_version_is_refused_by_version() {
+    fn a_carry_with_an_offer_receipt_the_charges_and_the_rng_round_trips() {
+        use crate::rewards::cards::{Choice, HumanSlots, OfferContext};
+        let ctx = OfferContext {
+            held: &[],
+            humans: HumanSlots::TWO_PLAYER,
+        };
+        let mut snap = run_of(&["corral"]);
+        let offer = snap.offer_for("corral", &ctx).unwrap();
+        snap = snap
+            .resolve_offer(&offer, &Choice::first_card(&offer, &snap))
+            .unwrap();
+        let next = snap.at_stage_clear("warren").unwrap().1;
+        let text = next.encode_carry();
+        let back = RewardSnapshot::decode_carry(&text).unwrap();
+        assert_eq!(back, next);
+        assert_eq!(back.encode_carry(), text);
+        assert_eq!(back.offers.len(), 1);
+        assert_eq!(back.offers[0].receipt, offer.receipt);
+        assert_ne!(back.rng, RngState::seed(FLOOR_F01));
+        assert_eq!(back.modifiers[0].charges, 1);
+        // The floor exit resets the RNG state, the offers and the cards.
+        let (_, gone) = back.at_floor_exit();
+        assert_eq!(gone, RewardSnapshot::fresh(FLOOR_F01));
+    }
+
+    #[test]
+    fn a_wrong_version_is_refused_by_version_and_a_version_1_carry_by_name() {
         let good = run_of(&["act1_chase"]).encode_carry();
-        let v2 = good.replacen("\"version\":1", "\"version\":2", 1);
+        let v3 = good.replacen("\"version\":2", "\"version\":3", 1);
         assert_eq!(
-            RewardSnapshot::decode_carry(&v2),
+            RewardSnapshot::decode_carry(&v3),
             Err(SnapshotError::Version {
-                found: 2,
+                found: 3,
                 expected: SNAPSHOT_VERSION
             })
+        );
+        // A version 1 carry (REW-B: no charges, offers or RNG state) is rejected
+        // by name, not migrated: it cannot prove an offer was not minted twice.
+        let v1 = r#"{"version":1,"rules":1,"floor":"f01","stages":[],"modifiers":[],"momentum":[{"charges":0,"ticks_left":0,"grants":0},{"charges":0,"ticks_left":0,"grants":0}]}"#;
+        let err = RewardSnapshot::decode_carry(v1).unwrap_err();
+        assert_eq!(
+            err,
+            SnapshotError::Version {
+                found: 1,
+                expected: 2
+            }
+        );
+        assert!(
+            err.to_string().contains("version 1 is not supported"),
+            "{err}"
         );
         // Even when the other version also changed the fields.
         assert_eq!(
@@ -576,7 +897,7 @@ mod tests {
                 expected: SNAPSHOT_VERSION
             })
         );
-        let rules = good.replacen("\"rules\":1", "\"rules\":9", 1);
+        let rules = good.replacen("\"rules\":2", "\"rules\":9", 1);
         assert_eq!(
             RewardSnapshot::decode_carry(&rules),
             Err(SnapshotError::Rules {
@@ -584,14 +905,12 @@ mod tests {
                 expected: LIFETIME_RULES_VERSION
             })
         );
-        assert!(
-            SnapshotError::Version {
-                found: 2,
-                expected: 1
-            }
-            .to_string()
-            .contains("version 2 is not supported")
-        );
+        // The lifetime rules of REW-B (1) are refused too.
+        let rules1 = good.replacen("\"rules\":2", "\"rules\":1", 1);
+        assert!(matches!(
+            RewardSnapshot::decode_carry(&rules1),
+            Err(SnapshotError::Rules { found: 1, .. })
+        ));
     }
 
     #[test]
@@ -613,7 +932,7 @@ mod tests {
             ),
             // A duplicate field.
             (
-                text.replacen("{\"version\":1", "{\"version\":1,\"version\":1", 1),
+                text.replacen("{\"version\":2", "{\"version\":2,\"version\":2", 1),
                 "duplicate field",
             ),
             // A bad id.
@@ -634,8 +953,45 @@ mod tests {
             ),
             // A modifier id outside the id charset.
             (
-                text.replacen("\"modifiers\":[]", "\"modifiers\":[\"RF 01\"]", 1),
+                text.replacen(
+                    "\"modifiers\":[]",
+                    "\"modifiers\":[{\"id\":\"RF 01\",\"charges\":1}]",
+                    1,
+                ),
                 "malformed",
+            ),
+            // A card that is not a supported card of the catalogue.
+            (
+                text.replacen(
+                    "\"modifiers\":[]",
+                    "\"modifiers\":[{\"id\":\"RF-02\",\"charges\":1}]",
+                    1,
+                ),
+                "not a supported card",
+            ),
+            (
+                text.replacen(
+                    "\"modifiers\":[]",
+                    "\"modifiers\":[{\"id\":\"RF-99\",\"charges\":1}]",
+                    1,
+                ),
+                "not a supported card",
+            ),
+            // More charges than the card has.
+            (
+                text.replacen(
+                    "\"modifiers\":[]",
+                    "\"modifiers\":[{\"id\":\"RF-01\",\"charges\":2}]",
+                    1,
+                ),
+                "limit is 1",
+            ),
+            // A bad RNG state.
+            (text.replacen("\"rng\":\"", "\"rng\":\"zz", 1), "malformed"),
+            // A missing field of version 2.
+            (
+                text.replacen("\"offers\":[],", "", 1),
+                "missing field `offers`",
             ),
             // A live momentum buff in a carry.
             (
@@ -670,14 +1026,18 @@ mod tests {
             RewardSnapshot::decode_carry(&dup.encode_carry()),
             Err(SnapshotError::DuplicateStage(_))
         ));
+        let slot = |id: &str| ModifierSlot {
+            id: rf(id),
+            charges: 1,
+        };
         let mut many = good.clone();
-        many.modifiers = vec![rf("A"), rf("B"), rf("C")];
+        many.modifiers = vec![slot("RF-01"), slot("RF-03"), slot("RF-05")];
         assert_eq!(
             RewardSnapshot::decode_carry(&many.encode_carry()),
             Err(SnapshotError::TooManyModifiers(3))
         );
         let mut same = good.clone();
-        same.modifiers = vec![rf("A"), rf("A")];
+        same.modifiers = vec![slot("RF-01"), slot("RF-01")];
         assert!(matches!(
             RewardSnapshot::decode_carry(&same.encode_carry()),
             Err(SnapshotError::DuplicateModifier(_))
@@ -687,6 +1047,202 @@ mod tests {
             RewardSnapshot::decode_carry(&long),
             Err(SnapshotError::TooLong(MAX_CARRY_BYTES + 1))
         );
+    }
+
+    #[test]
+    fn a_forged_offer_receipt_is_rejected() {
+        use crate::rewards::cards::{Choice, HumanSlots, OfferContext};
+        let ctx = OfferContext {
+            held: &[],
+            humans: HumanSlots::SOLO,
+        };
+        let mut snap = run_of(&["corral", "warren"]);
+        let offer = snap.offer_for("corral", &ctx).unwrap();
+        snap = snap.resolve_offer(&offer, &Choice::Skip).unwrap();
+        snap.validate_carry().unwrap();
+        let bad = |edit: &dyn Fn(&mut RewardSnapshot)| {
+            let mut forged = snap.clone();
+            edit(&mut forged);
+            RewardSnapshot::decode_carry(&forged.encode_carry()).expect_err("forged")
+        };
+        let err = bad(&|s| s.offers[0].receipt = ClearReceipt(1));
+        assert!(err.to_string().contains("does not chain"), "{err}");
+        let err = bad(&|s| s.offers[0].cards.reverse());
+        assert!(err.to_string().contains("does not chain"), "{err}");
+        let err = bad(&|s| s.offers[0].stage = "boiler".into());
+        assert!(err.to_string().contains("no recorded clear"), "{err}");
+        let err = bad(&|s| s.offers[0].taken = Some(rf("RF-02")));
+        assert!(err.to_string().contains("not one of the offered"), "{err}");
+        let err = bad(&|s| s.offers[0].replaced = Some(rf("RF-01")));
+        assert!(err.to_string().contains("takes none"), "{err}");
+        let err = bad(&|s| s.offers[0].cards.clear());
+        assert!(err.to_string().contains("lists 0 cards"), "{err}");
+        let err = bad(&|s| {
+            let again = s.offers[0].clone();
+            s.offers.push(again);
+        });
+        assert!(
+            err.to_string().contains("out of stage order or twice"),
+            "{err}"
+        );
+        let err = bad(&|s| s.offers[0].cards.push(rf("RF-01")));
+        assert!(
+            err.to_string().contains("twice") || err.to_string().contains("lists 4 cards"),
+            "{err}"
+        );
+    }
+
+    /// A genuine floor state: the guild and four offering rooms cleared in
+    /// order, each offer resolved by the scripted policy (two cards taken, then
+    /// a replacement at the cap, then a skip) with the given humans.
+    fn genuine_carry(humans: crate::rewards::cards::HumanSlots) -> RewardSnapshot {
+        use crate::rewards::cards::{Choice, OfferContext};
+        let ctx = OfferContext { held: &[], humans };
+        let mut snap = run_of(&["act1_guild"]);
+        for (i, room) in ["corral", "warren", "hoarder", "boiler"].iter().enumerate() {
+            snap = snap.at_stage_clear(room).unwrap().1;
+            let offer = snap.offer_for(room, &ctx).expect("the room offers");
+            let choice = if i == 3 {
+                Choice::Skip
+            } else {
+                Choice::first_card(&offer, &snap)
+            };
+            snap = snap.resolve_offer(&offer, &choice).unwrap();
+        }
+        snap
+    }
+
+    fn refused(snap: &RewardSnapshot) -> String {
+        RewardSnapshot::decode_carry(&snap.encode_carry())
+            .expect_err("a forged carry is refused")
+            .to_string()
+    }
+
+    #[test]
+    fn a_genuine_carry_replays_for_solo_and_two_player() {
+        use crate::rewards::cards::HumanSlots;
+        for humans in [HumanSlots::SOLO, HumanSlots::TWO_PLAYER] {
+            let snap = genuine_carry(humans);
+            assert_eq!(snap.offers.len(), 4);
+            assert!(snap.offers.iter().any(|o| o.replaced.is_some()));
+            assert!(snap.offers.iter().any(|o| o.taken.is_none()));
+            let back = RewardSnapshot::decode_carry(&snap.encode_carry()).unwrap();
+            assert_eq!(back, snap);
+        }
+        let two = genuine_carry(HumanSlots::TWO_PLAYER);
+        let choosers: Vec<ChooserSlot> = two.offers.iter().map(|o| o.chooser).collect();
+        assert_eq!(
+            choosers,
+            [
+                ChooserSlot::P1,
+                ChooserSlot::P2,
+                ChooserSlot::P1,
+                ChooserSlot::P2
+            ]
+        );
+    }
+
+    #[test]
+    fn a_held_card_with_no_offer_is_refused() {
+        let mut snap = run_of(&["act1_guild", "corral"]);
+        snap.add_floor_modifier(rf("RF-01")).unwrap();
+        let why = refused(&snap);
+        assert!(why.contains("active cards"), "{why}");
+        // A genuine floor with an extra card slipped in is refused too.
+        let mut extra = genuine_carry(crate::rewards::cards::HumanSlots::SOLO);
+        extra.modifiers.truncate(1);
+        let want = extra.modifiers[0].id.clone();
+        extra.modifiers[0].id = ["RF-01", "RF-03", "RF-05"]
+            .iter()
+            .map(|id| rf(id))
+            .find(|id| *id != want)
+            .unwrap();
+        assert!(refused(&extra).contains("active cards"));
+    }
+
+    #[test]
+    fn a_zeroed_or_altered_rng_is_refused() {
+        let mut snap = genuine_carry(crate::rewards::cards::HumanSlots::SOLO);
+        snap.rng = RngState(0);
+        assert!(refused(&snap).contains("RNG state"));
+        let mut fresh_floor = run_of(&["act1_guild", "corral"]);
+        fresh_floor.rng = RngState(0);
+        assert!(refused(&fresh_floor).contains("RNG state"));
+    }
+
+    #[test]
+    fn an_offer_in_a_room_that_does_not_offer_is_refused() {
+        use crate::rewards::cards::{Choice, HumanSlots, OfferContext};
+        let ctx = OfferContext {
+            held: &[],
+            humans: HumanSlots::SOLO,
+        };
+        let mut snap = run_of(&["act1_guild", "corral"]);
+        let offer = snap.offer_for("corral", &ctx).unwrap();
+        snap = snap.resolve_offer(&offer, &Choice::Skip).unwrap();
+        // Move the same record onto a rest room: the receipt can be made to chain.
+        let mut forged = snap.clone();
+        forged.stages = run_of(&["act1_guild", "rest_refuge"]).stages;
+        forged.offers[0].stage = "rest_refuge".into();
+        let ids: Vec<&str> = offer.cards.iter().map(FloorModifierId::as_str).collect();
+        forged.offers[0].receipt = ClearReceipt::of_offer(forged.stages[1].receipt, &ids, 0);
+        let why = refused(&forged);
+        assert!(why.contains("not an offering room"), "{why}");
+    }
+
+    #[test]
+    fn swapped_or_replaced_offer_cards_are_refused() {
+        let snap = genuine_carry(crate::rewards::cards::HumanSlots::SOLO);
+        // Cards that differ from the redraw, with a receipt that chains from them.
+        let mut forged = snap.clone();
+        let stage_receipt = forged
+            .stages
+            .iter()
+            .find(|s| s.stage == forged.offers[0].stage)
+            .unwrap()
+            .receipt;
+        let swapped: Vec<FloorModifierId> = forged.offers[0].cards.iter().rev().cloned().collect();
+        let ids: Vec<&str> = swapped.iter().map(FloorModifierId::as_str).collect();
+        forged.offers[0].receipt = ClearReceipt::of_offer(stage_receipt, &ids, 0);
+        forged.offers[0].cards = swapped;
+        forged.offers[0].taken = None;
+        forged.offers[0].replaced = None;
+        let why = refused(&forged);
+        assert!(why.contains("not the seeded draw"), "{why}");
+        // A different choice with the true cards: the active cards no longer fit.
+        let mut other = snap.clone();
+        other.offers[0].taken = other.offers[0].cards.last().cloned();
+        let why = refused(&other);
+        assert!(
+            why.contains("active cards") || why.contains("seeded draw"),
+            "{why}"
+        );
+        // Taking a card that is not in the offer is refused by the structure.
+        let mut outside = snap.clone();
+        outside.offers[0].taken = Some(rf("RF-04"));
+        assert!(refused(&outside).contains("not one of the offered"));
+    }
+
+    #[test]
+    fn a_wrong_chooser_is_refused() {
+        use crate::rewards::cards::HumanSlots;
+        // P2 at the first offer (ordinal 0) breaks the alternation, even with a
+        // receipt that chains from it.
+        let snap = genuine_carry(HumanSlots::SOLO);
+        let mut forged = snap.clone();
+        let stage_receipt = forged.stages[1].receipt;
+        assert_eq!(forged.offers[0].stage, forged.stages[1].stage);
+        let cards = forged.offers[0].cards.clone();
+        let ids: Vec<&str> = cards.iter().map(FloorModifierId::as_str).collect();
+        forged.offers[0].chooser = ChooserSlot::P2;
+        forged.offers[0].receipt = ClearReceipt::of_offer(stage_receipt, &ids, 1);
+        let why = refused(&forged);
+        assert!(why.contains("alternation"), "{why}");
+        // A chooser flipped without chaining the receipt fails the chain.
+        let mut flipped = snap;
+        flipped.offers[1].chooser = ChooserSlot::P2;
+        let why = refused(&flipped);
+        assert!(why.contains("does not chain"), "{why}");
     }
 
     #[test]

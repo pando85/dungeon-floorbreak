@@ -1,7 +1,7 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "rules_version": 2,
-  "provenance": "REW-01 (docs/07-agents/rewards-01-workorder.md, docs/01-design/combat-rewards-and-no-inventory-v1.md section 4). The scoring block of the spectacle evaluator: candidate points, the 180-tick chain window, the 100/50/20 repeat damping, the 350-point and 2-category threshold and the 1800-tick cooldown. Separate from party_tuning (REW-Q2) so that hash stays. Rules version 2 (decision REW-AD-CHAIN): eligibility is per chain, so a chain that ends resets the hero's points, categories and human tally. Adopted defaults, not approved balance; ticks are 60 Hz. Schema version 2 adds the momentum block (REW-02, RM-CARL-01 and RM-DONUT-01, REW-Q4): the 8 s window (480 ticks), the +12 percent kick impulse on the next 2 landed eligible kicks with a launch-impulse cap, and the +6 pounce hold ticks with a hold cap. Every momentum number is an adopted default for the owner's game-feel review, not approved balance. The catalogue block is added by REW-04 as a new top-level key with a schema_version bump.",
+  "provenance": "REW-01 (docs/07-agents/rewards-01-workorder.md, docs/01-design/combat-rewards-and-no-inventory-v1.md section 4). The scoring block of the spectacle evaluator: candidate points, the 180-tick chain window, the 100/50/20 repeat damping, the 350-point and 2-category threshold and the 1800-tick cooldown. Separate from party_tuning (REW-Q2) so that hash stays. Rules version 2 (decision REW-AD-CHAIN): eligibility is per chain, so a chain that ends resets the hero's points, categories and human tally. Adopted defaults, not approved balance; ticks are 60 Hz. Schema version 2 adds the momentum block (REW-02, RM-CARL-01 and RM-DONUT-01, REW-Q4): the 8 s window (480 ticks), the +12 percent kick impulse on the next 2 landed eligible kicks with a launch-impulse cap, and the +6 pounce hold ticks with a hold cap. Every momentum number is an adopted default for the owner's game-feel review, not approved balance. Schema version 3 adds the catalogue block (REW-04, REW-05): the six floor modifier cards RF-01..RF-06 of the design doc section 5, of which RF-01, RF-03 and RF-05 are supported at runtime (the rest are listed with the reason they are not offered), the 3-card offer, the team cap of 2, the rooms that offer cards (REW-Q7) and the knobs of the three supported effects (RF-01 has the stagger cap the spec asks for). Every catalogue number and room list is an adopted default for the owner's game-feel review, not approved balance.",
   "scoring": {
     "chain_window_ticks": 180,
     "damping_pct": [100, 50, 20],
@@ -42,6 +42,114 @@
       "hold_bonus_ticks": 6,
       "charges": 1,
       "hold_cap_ticks": 26
+    }
+  },
+  "catalogue": {
+    "offer_size": 3,
+    "team_cap": 2,
+    "offer_rooms": [
+      "act1_shore",
+      "corral",
+      "warren",
+      "hoarder",
+      "boiler",
+      "dozer",
+      "yard",
+      "hazards",
+      "ring_court",
+      "ring_split",
+      "trog_strength",
+      "juicer",
+      "mastery"
+    ],
+    "no_offer_rooms": [
+      "act1_chase",
+      "act1_guild",
+      "rest_refuge",
+      "rest_camp",
+      "trog_run",
+      "rest_aftermath",
+      "bos"
+    ],
+    "cards": [
+      {
+        "id": "RF-01",
+        "name": "WALL DANCER",
+        "text": "Carl's first wall crash each fight keeps the goblin down.",
+        "hero": "carl",
+        "supported": true,
+        "unsupported_reason": null,
+        "requires_capability": null,
+        "charges": 1,
+        "refill": "encounter"
+      },
+      {
+        "id": "RF-02",
+        "name": "AIR CONTROL",
+        "text": "A clean air landing speeds up the next air attack.",
+        "hero": "carl",
+        "supported": false,
+        "unsupported_reason": "needs a stable aerial-recovery hook in the CF02 air moves; not built yet",
+        "requires_capability": null,
+        "charges": 1,
+        "refill": "encounter"
+      },
+      {
+        "id": "RF-03",
+        "name": "FELINE FOLLOW-UP",
+        "text": "Donut's first pounce each fight holds the goblin longer.",
+        "hero": "donut",
+        "supported": true,
+        "unsupported_reason": null,
+        "requires_capability": null,
+        "charges": 1,
+        "refill": "encounter"
+      },
+      {
+        "id": "RF-04",
+        "name": "MANA CONSERVATION",
+        "text": "Donut's first missile finisher each fight gives 1 mana back.",
+        "hero": "donut",
+        "supported": false,
+        "unsupported_reason": "no Magic Missile finisher fact exists yet, and it must never be offered before the biscuit",
+        "requires_capability": "primary_ranged",
+        "charges": 1,
+        "refill": "encounter"
+      },
+      {
+        "id": "RF-05",
+        "name": "LAST SECOND PATCH",
+        "text": "Once a room, a hit that leaves you on 1 HP heals 1 HP.",
+        "hero": "team",
+        "supported": true,
+        "unsupported_reason": null,
+        "requires_capability": null,
+        "charges": 1,
+        "refill": "stage"
+      },
+      {
+        "id": "RF-06",
+        "name": "TEAM RHYTHM",
+        "text": "A two-hero combo steadies the pair's next positioning.",
+        "hero": "team",
+        "supported": false,
+        "unsupported_reason": "the design keeps it disabled until an interaction playtest; its precise effect is not specified",
+        "requires_capability": null,
+        "charges": 1,
+        "refill": "encounter"
+      }
+    ],
+    "wall_dancer": {
+      "stagger_ticks": 12,
+      "stagger_cap_ticks": 18
+    },
+    "feline_follow_up": {
+      "hold_bonus_ticks": 6,
+      "hold_cap_ticks": 32
+    },
+    "last_second_patch": {
+      "heal_hp": 1,
+      "at_or_below_hp": 1
     }
   }
 }
