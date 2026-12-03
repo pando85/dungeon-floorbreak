@@ -1,0 +1,41 @@
+{
+  "schema": "floor01-encounter-v1",
+  "status": "ENEMY-1 data (docs/01-design/floor-01-remaining-enemies.md sections 9 and 14, ENEMY-Q7, Q10, Q14, Q15): the warren, three rats behind a grate (W1), then a Brood Guardian, an egg clutch and two Scatterers in a pit between two 48 px banks (W2) on ENEMY-SLOT under goal defeat_roster (a clutch spawn counts as roster). No story pin row and no grant: the ledger of the refuge passes through. Validated by src/encounter.rs, launched as the room warren of --scene f01_late (src/f01_warren.rs). ENEMY-AD-CORRIDOR: each rat carries `corridor` [x0, x1] = the W1 trigger_x to the grate x, in which a woken rat never gives up its hunt. Greybox hypotheses; every number is a tuning knob. Coordinates are layout pixels, y down, like the room file.",
+  "id": "F01-WARREN-ENC",
+  "room_file": "f01_warren.room.json",
+  "room_id": "F01-WARREN",
+  "story_pin": "f01_pin_warren_entry",
+  "goal": "defeat_roster",
+  "grants": [],
+  "max_living": 4,
+  "waves": true,
+  "platform_slab_px": 12,
+  "protected_spawn": { "x": 16, "y": 484, "w": 208, "h": 96 },
+  "checkpoint": { "x": 32, "y": 484, "w": 48, "h": 96 },
+  "exit": { "x": 1968, "y": 484, "w": 64, "h": 96 },
+  "locks": [
+    {
+      "id": "warren_grate",
+      "solid": { "x": 1152, "y": 352, "w": 16, "h": 228 },
+      "opens_on": { "event": "beat_cleared", "target": "W1" }
+    }
+  ],
+  "props": [],
+  "hazards": [],
+  "links": [],
+  "roster": [
+    { "id": "rat_a", "kind": "rat", "x": 576, "beat": "W1", "trigger_x": 384, "delay_ticks": 0, "facing": -1, "corridor": [384, 1152] },
+    { "id": "rat_b", "kind": "rat", "x": 640, "beat": "W1", "trigger_x": 384, "delay_ticks": 20, "facing": -1, "corridor": [384, 1152] },
+    { "id": "rat_c", "kind": "rat", "x": 704, "beat": "W1", "trigger_x": 384, "delay_ticks": 40, "facing": -1, "corridor": [384, 1152] },
+    { "id": "clutch", "kind": "swarm_clutch", "x": 1600, "beat": "W2", "trigger_x": 1232, "delay_ticks": 0 },
+    { "id": "guard", "kind": "swarm_guard", "x": 1520, "beat": "W2", "trigger_x": 1232, "delay_ticks": 0, "home": 1600, "facing": -1 },
+    { "id": "scat_a", "kind": "swarmer", "x": 1456, "beat": "W2", "trigger_x": 1232, "delay_ticks": 15, "home": 1600 },
+    { "id": "scat_b", "kind": "swarmer", "x": 1504, "beat": "W2", "trigger_x": 1232, "delay_ticks": 30, "home": 1600 }
+  ],
+  "gates": [],
+  "vantages": [],
+  "statics": [
+    { "id": "left_bank", "kind": "solid", "rect": { "x": 1280, "y": 532, "w": 64, "h": 48 } },
+    { "id": "right_bank", "kind": "solid", "rect": { "x": 1856, "y": 532, "w": 64, "h": 48 } }
+  ]
+}

@@ -521,6 +521,12 @@ pub trait SlotEnemy: fmt::Debug + Send + Sync {
         None
     }
 
+    /// ENEMY-1: the concrete enemy behind the trait object, mutably (the scene glue of the warren: the clutch's
+    /// spawn bookkeeping, the swarmers' scatter hook). The default is `None`: nothing is exposed.
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        None
+    }
+
     /// A new attempt began: the enemy was just put back to its spawn state by a
     /// defeat retry, a checkpoint respawn or a fixture restart (never called for
     /// the first attempt). An enemy whose retry differs from its first entry (the
@@ -650,6 +656,23 @@ pub static SLOT_KINDS: &[SlotKindDef] = &[
         name: "trog_virtuoso",
         build: crate::combat_scene::trog::build_virtuoso,
     },
+    // ENEMY-1: the warren's swarm family (ENEMY-Q1: IP-neutral ids; display names live in data).
+    SlotKindDef {
+        name: crate::combat_scene::rat::KIND,
+        build: crate::combat_scene::rat::build,
+    },
+    SlotKindDef {
+        name: crate::combat_scene::swarmer::SWARMER_KIND,
+        build: crate::combat_scene::swarmer::build_swarmer,
+    },
+    SlotKindDef {
+        name: crate::combat_scene::swarmer::GUARD_KIND,
+        build: crate::combat_scene::swarmer::build_guard,
+    },
+    SlotKindDef {
+        name: crate::combat_scene::swarmer::CLUTCH_KIND,
+        build: crate::combat_scene::swarmer::build_clutch,
+    },
 ];
 
 /// The roster kind names the slot never builds: the existing goblin and
@@ -678,6 +701,7 @@ fn entry_kind_name(entry: &RosterEntry) -> &'static str {
         RosterKind::Slime => "slime",
         RosterKind::Dozer => "dozer",
         RosterKind::Trog(species) => species.kind_name(),
+        RosterKind::Swarm(kind) => kind.kind_name(),
     }
 }
 

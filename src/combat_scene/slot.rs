@@ -163,12 +163,19 @@ impl CombatState {
             .collect();
         check_suppliers(&kinds, self.fixture.boss.is_some())?;
         self.slot.install(enemies);
+        // ENEMY-1: the warren's yard turns on when a swarm kind is in the slot.
+        self.swarm_detect();
         Ok(self)
     }
 
     /// The slot enemies, in roster order.
     pub fn slot_enemies(&self) -> &[Box<dyn SlotEnemy>] {
         &self.slot.enemies
+    }
+
+    /// Fixture hook: the slot enemies, mutably (a setup write of a fixture; never called by a scene).
+    pub fn slot_enemies_mut(&mut self) -> &mut Vec<Box<dyn SlotEnemy>> {
+        &mut self.slot.enemies
     }
 
     /// The env step fills the slot's read access to the env props and hit

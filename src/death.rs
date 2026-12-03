@@ -48,6 +48,12 @@ const ELEMENTAL_OVERLAY_JSON: &str =
 const BLAST_OVERLAY_JSON: &str =
     include_str!("../assets/data/death/species_death_profiles_blast.json");
 
+/// ENEMY-1: the warren's profile rows (`add_species` only: `rat`, `swarmer`, `swarm_guard`, `swarm_clutch`). The
+/// generated blast overlay puts the exploded recipe of the first three in front of theirs, so the swarm rows
+/// are merged first wherever the blast rows are.
+const SWARM_OVERLAY_JSON: &str =
+    include_str!("../assets/data/death/species_death_profiles_swarm.json");
+
 /// What kind of lethal contact it was, coarser than [`DefeatCause`]: profiles
 /// speak in classes so a new cause maps onto an existing recipe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -351,8 +357,8 @@ impl DeathProfiles {
     }
 
     /// GENERIC-BLAST-SLICER: the generated blast rows (`species_death_profiles_blast.json`) in front of whichever
-    /// profiles the presenter has: the cf02 overlay, the troglodyte rows and the elemental rows are each present or
-    /// not. One cached set per combination; no source file changes.
+    /// profiles the presenter has (the warren's rows, ENEMY-1, merged first): the cf02 overlay, the troglodyte rows
+    /// and the elemental rows are each present or not. One cached set per combination; no source file changes.
     pub fn with_blast(cf02: bool, trogs: bool, elemental: bool) -> &'static Self {
         static CELLS: [OnceLock<DeathProfiles>; 8] = [const { OnceLock::new() }; 8];
         let base = if elemental {
@@ -366,7 +372,9 @@ impl DeathProfiles {
         };
         let index = usize::from(cf02) + 2 * usize::from(trogs) + 4 * usize::from(elemental);
         CELLS[index].get_or_init(|| {
-            base.with_overlay(BLAST_OVERLAY_JSON)
+            base.with_overlay(SWARM_OVERLAY_JSON)
+                .expect("embedded swarm death overlay")
+                .with_overlay(BLAST_OVERLAY_JSON)
                 .expect("embedded blast death overlay")
         })
     }
@@ -1772,7 +1780,7 @@ mod tests {
                 .collect();
         assert_eq!(
             excluded,
-            ["pile_boss", "rolling_brute", "slime"]
+            ["pile_boss", "rolling_brute", "slime", "swarm_clutch"]
                 .map(String::from)
                 .into_iter()
                 .collect()
@@ -1796,7 +1804,9 @@ mod tests {
                 .iter()
                 .filter(|s| base.species(&s.species).is_none())
                 .count();
-            assert_eq!(profiles.species.len(), base.species.len() + added);
+            // ENEMY-1: and the warren's overlay, merged under the blast rows, adds the egg clutch's row (the one
+            // kind of the warren the slicer excludes).
+            assert_eq!(profiles.species.len(), base.species.len() + added + 1);
             for species in &profiles.species {
                 let id = species.id.as_str();
                 if id.ends_with("_mock") {
@@ -1807,7 +1817,8 @@ mod tests {
                 if excluded.contains(id) {
                     // Its recipes keep their own (artless) finishes: never an exploded one.
                     assert!(
-                        pick.finish.ends_with("_down") && !pick.finish.ends_with("_exploded"),
+                        (pick.finish.ends_with("_down") || pick.finish == "swarm_clutch_broken")
+                            && !pick.finish.ends_with("_exploded"),
                         "{id} stays excluded: {}",
                         pick.finish
                     );

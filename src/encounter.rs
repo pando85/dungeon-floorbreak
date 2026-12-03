@@ -80,6 +80,8 @@ use crate::rot_sticker::{Orientation, Track, TrackError};
 use crate::slime::AcidPatchSpec;
 
 mod haz;
+#[cfg(test)]
+mod swarm_tests;
 mod trog_v;
 
 pub const SCHEMA: &str = "floor01-encounter-v1";
@@ -139,6 +141,10 @@ pub const LANDING_CONTACT_MARGIN_PX: i32 = 8;
 /// Spawns of the same trigger differ by at least this many ticks (1: no two
 /// share a tick).
 pub const MIN_SPAWN_STAGGER_TICKS: u32 = 1;
+
+/// ENEMY-1: the egg clutch's intact silhouette (42 x 27 px, spec section 11.1) the roster body checks use.
+pub const CLUTCH_BODY_HALF_WIDTH_PX: i16 = 21;
+pub const CLUTCH_BODY_HEIGHT_PX: i16 = 27;
 /// Enemy body used for the spawn checks.
 pub const ENEMY_BODY: (i32, i32) = (24, 52);
 /// Story gates a roster entry may name, each with a required fallback kind.
@@ -458,6 +464,11 @@ pub enum LockEvent {
     /// flag. Valid only in a room whose sidecar has a `dozer` block with profile `opening`
     /// (exactly one such lock, rule O1).
     DozerContact,
+    /// ENEMY-1 (ENEMY-Q15): open exactly when every roster entry of the beat named by the
+    /// lock's target is defeated. Read from the slot enemies each tick (no stored flag), so a
+    /// respawn keeps it open and a restart closes it. `beat` is the position of the named beat among the
+    /// roster's distinct beats in first-seen order ([`Encounter::beat_roster`]).
+    BeatCleared { beat: usize },
 }
 
 /// A solid that stays closed until a named event (an exit that is solid until
@@ -472,6 +483,28 @@ pub struct Lock {
     /// px, y down): the top span and height the env step tests the hero's feet
     /// against. `None` for every other event.
     pub surface_rect: Option<IRect>,
+}
+
+impl Encounter {
+    /// ENEMY-1: the roster indices of the `beat`-th distinct beat (first-seen order), the members of a
+    /// [`LockEvent::BeatCleared`] lock.
+    pub fn beat_roster(&self, beat: usize) -> Vec<usize> {
+        let mut names: Vec<&str> = Vec::new();
+        for e in &self.roster {
+            if !names.contains(&e.beat.as_str()) {
+                names.push(e.beat.as_str());
+            }
+        }
+        let Some(name) = names.get(beat) else {
+            return Vec::new();
+        };
+        self.roster
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.beat == *name)
+            .map(|(i, _)| i)
+            .collect()
+    }
 }
 
 impl Lock {
@@ -645,6 +678,9 @@ pub enum RosterKind {
     /// TROG-A: a troglodyte (a slot enemy of one family, three species;
     /// `docs/01-design/floor-01-troglodyte-integration.md` section 5.5).
     Trog(crate::trog::Species),
+    /// ENEMY-1: a kind of the warren's swarm family (`rat`, `swarmer`, `swarm_guard`, `swarm_clutch`;
+    /// `docs/01-design/floor-01-remaining-enemies.md` sections 3 to 6).
+    Swarm(crate::swarmer::SwarmKind),
 }
 
 impl RosterKind {
@@ -652,7 +688,15 @@ impl RosterKind {
     pub const fn room(self) -> Option<EnemyKind> {
         match self {
             Self::Room(k) => Some(k),
-            Self::Slime | Self::Dozer | Self::Trog(_) => None,
+            Self::Slime | Self::Dozer | Self::Trog(_) | Self::Swarm(_) => None,
+        }
+    }
+
+    /// ENEMY-1: the kind of a swarm entry.
+    pub const fn swarm(self) -> Option<crate::swarmer::SwarmKind> {
+        match self {
+            Self::Swarm(k) => Some(k),
+            _ => None,
         }
     }
 
@@ -690,6 +734,9 @@ pub struct RosterEntry {
     pub home: i32,
     /// Slime only: the acid patch it guards (an `acid_patches` id).
     pub linked_pool: Option<String>,
+    /// ENEMY-AD-CORRIDOR, rat only: the corridor `[x0, x1]` inside which a woken rat never gives up its hunt
+    /// (the W1 `trigger_x` to the grate x); `None` for every other entry.
+    pub corridor: Option<(i32, i32)>,
     pub gate: Option<String>,
     pub fallback: Option<EnemyKind>,
     pub x: i32,
@@ -1610,6 +1657,7 @@ struct RawRoster {
     optional: bool,
     facing: Option<i8>,
     home: Option<i32>,
+    corridor: Option<[i32; 2]>,
     linked_pool: Option<String>,
     /// DR-C (DZ-Q20): the rider's carrier and seat, and its landing values.
     mount: Option<RawMount>,
@@ -2707,6 +2755,8 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
             RosterKind::Dozer
         } else if let Some(species) = crate::trog::Species::from_kind(&r.kind) {
             RosterKind::Trog(species)
+        } else if let Some(swarm) = crate::swarmer::SwarmKind::from_kind(&r.kind) {
+            RosterKind::Swarm(swarm)
         } else if r.kind.starts_with("trog_") {
             // TROG-A: an unknown troglodyte kind is refused with its name.
             errs.push(E::RosterKind {
@@ -2731,21 +2781,64 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
             ids: vec![r.id.clone()],
             reason: reason.into(),
         };
+        let swarm_facing = kind
+            .swarm()
+            .is_some_and(|k| k != crate::swarmer::SwarmKind::Clutch);
         let facing = match (kind, r.facing) {
             (RosterKind::Slime, Some(f)) if f == 1 || f == -1 => f,
             (RosterKind::Slime, _) => {
                 errs.push(haz_roster("a slime needs a facing of 1 or -1"));
                 1
             }
-            (RosterKind::Room(_) | RosterKind::Dozer | RosterKind::Trog(_), None) => 1,
-            (RosterKind::Room(_) | RosterKind::Dozer | RosterKind::Trog(_), Some(_)) => {
-                errs.push(haz_roster("only a slime has a facing"));
+            // ENEMY-1: a rat, a swarmer and a guard take an optional facing of 1 or -1 (default 1).
+            (RosterKind::Swarm(_), Some(f)) if swarm_facing && (f == 1 || f == -1) => f,
+            (RosterKind::Swarm(_), Some(_)) if swarm_facing => {
+                errs.push(haz_roster("a facing is 1 or -1"));
+                1
+            }
+            (
+                RosterKind::Room(_)
+                | RosterKind::Dozer
+                | RosterKind::Trog(_)
+                | RosterKind::Swarm(_),
+                None,
+            ) => 1,
+            (
+                RosterKind::Room(_)
+                | RosterKind::Dozer
+                | RosterKind::Trog(_)
+                | RosterKind::Swarm(_),
+                Some(_),
+            ) => {
+                errs.push(haz_roster(
+                    "only a slime, a rat, a swarmer or a swarm_guard has a facing",
+                ));
                 1
             }
         };
-        if !kind.is_slime() && (r.home.is_some() || r.linked_pool.is_some()) {
-            errs.push(haz_roster("only a slime has a home or a linked_pool"));
+        // The home column: a slime, and (ENEMY-1) a rat, a swarmer or a swarm_guard; a linked pool is a slime's.
+        if (!kind.is_slime() && !swarm_facing && r.home.is_some())
+            || (!kind.is_slime() && r.linked_pool.is_some())
+        {
+            errs.push(haz_roster(
+                "only a slime, a rat, a swarmer or a swarm_guard has a home; only a slime has a linked_pool",
+            ));
         }
+        // ENEMY-AD-CORRIDOR: only a rat takes a corridor, and it is a non-empty span.
+        let corridor = match (kind, r.corridor) {
+            (_, None) => None,
+            (RosterKind::Swarm(crate::swarmer::SwarmKind::Rat), Some([x0, x1])) if x0 < x1 => {
+                Some((x0, x1))
+            }
+            (RosterKind::Swarm(crate::swarmer::SwarmKind::Rat), Some(_)) => {
+                errs.push(haz_roster("a corridor is [x0, x1] with x0 < x1"));
+                None
+            }
+            (_, Some(_)) => {
+                errs.push(haz_roster("only a rat has a corridor"));
+                None
+            }
+        };
         if kind.is_slime() && (r.gate.is_some() || r.fallback_kind.is_some() || r.perch.is_some()) {
             errs.push(haz_roster(
                 "a slime has no gate, fallback_kind or perch (it lives on the floor lane)",
@@ -2807,7 +2900,24 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
             Some(p) => room.platforms[p].rect.y,
             None => room.floor_y,
         };
-        let body = if let Some(species) = kind.trog() {
+        let body = if let Some(swarm) = kind.swarm() {
+            // ENEMY-1: the kind's idle hurtbox mirrored by its facing (the clutch: its 42 x 27 intact rect).
+            let t = crate::swarmer::SwarmTuning::active();
+            let b = match swarm {
+                crate::swarmer::SwarmKind::Rat => t.rat.hurt_idle,
+                crate::swarmer::SwarmKind::Swarmer => t.swarmer.hurt_idle,
+                crate::swarmer::SwarmKind::Guard => t.swarm_guard.hurt_idle,
+                crate::swarmer::SwarmKind::Clutch => crate::cf02::BoxPx {
+                    x0: -CLUTCH_BODY_HALF_WIDTH_PX,
+                    x1: CLUTCH_BODY_HALF_WIDTH_PX,
+                    y0: 0,
+                    y1: CLUTCH_BODY_HEIGHT_PX,
+                },
+            };
+            let (x0, x1) = (i32::from(b.x0), i32::from(b.x1));
+            let left = if facing > 0 { r.x + x0 } else { r.x - x1 };
+            IRect::new(left, top - i32::from(b.y1), x1 - x0, i32::from(b.y1 - b.y0))
+        } else if let Some(species) = kind.trog() {
             // TROG-A: the sleeper's idle hurtbox (it spawns facing left), from the tuning.
             let b = &crate::trog::TrogTuning::active().species(species).hurt_idle;
             let (x0, x1) = (i32::from(b.x0), i32::from(b.x1));
@@ -2883,6 +2993,7 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
             kind,
             facing,
             home: r.home.unwrap_or(r.x),
+            corridor,
             linked_pool: r.linked_pool.clone(),
             gate: r.gate.clone(),
             fallback,
@@ -2903,7 +3014,12 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
             if b.mount.is_some() {
                 continue;
             }
-            let same = a.trigger_x == b.trigger_x
+            // ENEMY-1: the egg clutch never wakes as a body, so it joins no synchronized spawn.
+            let clutch =
+                |e: &RosterEntry| e.kind == RosterKind::Swarm(crate::swarmer::SwarmKind::Clutch);
+            let same = !clutch(a)
+                && !clutch(b)
+                && a.trigger_x == b.trigger_x
                 && a.delay_ticks.abs_diff(b.delay_ticks) < MIN_SPAWN_STAGGER_TICKS;
             if same {
                 errs.push(E::SynchronizedSpawn {
@@ -3140,6 +3256,30 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
                     });
                 }
                 (LockEvent::DonutUnlocked, None)
+            }
+            // ENEMY-1 (ENEMY-Q15): every roster entry of the named beat is defeated; the target is the
+            // beat's name, no surface. A beat with no roster entry is refused.
+            "beat_cleared" => {
+                if l.opens_on.surface.is_some() {
+                    errs.push(E::LockSurfaceField {
+                        lock: l.id.clone(),
+                        reason: "a beat_cleared lock names no surface",
+                    });
+                }
+                let mut beats: Vec<&str> = Vec::new();
+                for e in &roster {
+                    if !beats.contains(&e.beat.as_str()) {
+                        beats.push(e.beat.as_str());
+                    }
+                }
+                let Some(beat) = beats.iter().position(|b| *b == l.opens_on.target) else {
+                    errs.push(E::LockUnknownTarget {
+                        lock: l.id.clone(),
+                        target: l.opens_on.target.clone(),
+                    });
+                    continue;
+                };
+                (LockEvent::BeatCleared { beat }, None)
             }
             // ACT1-B (ACT1-AD19): the room's dozer reports the barricade hit; no target,
             // no surface (the dozer block's rules O1..O10 gate the room).
@@ -3446,7 +3586,8 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
                     )),
                     LockEvent::HeroOnSurface { .. }
                     | LockEvent::DonutUnlocked
-                    | LockEvent::DozerContact => None,
+                    | LockEvent::DozerContact
+                    | LockEvent::BeatCleared { .. } => None,
                 })
                 .collect();
             let only: Vec<LockCheck> = checks.iter().map(|(_, c)| c.clone()).collect();

@@ -228,7 +228,7 @@ class SlicerTests(unittest.TestCase):
 
     def test_an_excluded_species_is_refused(self):
         banned = bp.exclusions()
-        self.assertEqual(set(banned), {"pile_boss", "rolling_brute", "slime"})
+        self.assertEqual(set(banned), {"pile_boss", "rolling_brute", "slime", "swarm_clutch"})
         for species in banned:
             with self.assertRaises(bp.Refused):
                 bp.refuse_if_excluded(species)

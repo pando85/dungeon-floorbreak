@@ -1,0 +1,58 @@
+{
+  "schema_version": 2,
+  "comment": "ENEMY-1 (docs/01-design/floor-01-remaining-enemies.md sections 3.4, 4.4, 5.4, 6.4): the death profiles of the warren, one per kind, read as an overlay (`add_species` only) in front of whichever profiles the presenter has; the global file stays byte-identical. A hit, a kick, a stomp or a pounce keeps the kind's own `down` frames (`rat_down`, `swarmer_down`, `swarm_guard_down`; the presenter of the room draws them); crush and shear degrade onto the blunt row (the validator allows a knockback recipe for blunt only, so one row covers the three causes of the spec at routine force). A point blank blast explodes a rat, a swarmer or a guard into its own cut parts through the generic slicer (the generated blast overlay is layered over this one). The egg clutch has no recipe: its broken frame is its finish (excluded from the slicer). Presentation only: the finish is chosen from the defeat event and stored nowhere authoritative.",
+  "species": [],
+  "add_species": [
+    {
+      "id": "rat",
+      "body_material": "organic",
+      "fallback_finish": "rat_down",
+      "recipes": [
+        {
+          "kind": "knockback_down",
+          "finish": "rat_down",
+          "causes": [
+            "blunt"
+          ],
+          "min_force": "routine"
+        }
+      ]
+    },
+    {
+      "id": "swarmer",
+      "body_material": "organic",
+      "fallback_finish": "swarmer_down",
+      "recipes": [
+        {
+          "kind": "knockback_down",
+          "finish": "swarmer_down",
+          "causes": [
+            "blunt"
+          ],
+          "min_force": "routine"
+        }
+      ]
+    },
+    {
+      "id": "swarm_guard",
+      "body_material": "organic",
+      "fallback_finish": "swarm_guard_down",
+      "recipes": [
+        {
+          "kind": "knockback_down",
+          "finish": "swarm_guard_down",
+          "causes": [
+            "blunt"
+          ],
+          "min_force": "routine"
+        }
+      ]
+    },
+    {
+      "id": "swarm_clutch",
+      "body_material": "organic",
+      "fallback_finish": "swarm_clutch_broken",
+      "recipes": []
+    }
+  ]
+}

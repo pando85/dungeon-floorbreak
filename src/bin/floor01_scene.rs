@@ -90,7 +90,7 @@ use dungeon_floorbreak::{
         EnvKit, IRect, PieceDraw, animation_frame, parallax_copies, parallax_start, to_world_y,
     },
     f01_act1, f01_boiler, f01_corral, f01_dozer, f01_hazards, f01_hoarder, f01_late, f01_mastery,
-    f01_rest, f01_ring, f01_run, f01_trog,
+    f01_rest, f01_ring, f01_run, f01_trog, f01_warren,
     feel::{LLAMA_GLOB_MOUTH_DX, LLAMA_GLOB_MOUTH_DY, LLAMA_GLOB_SPEED},
     goblin::{AttackPhase, GoblinMode},
     gore::{
@@ -143,6 +143,8 @@ mod gym_art;
 mod hazard_decals;
 #[path = "floor01_scene/hazards_art.rs"]
 mod hazards_art;
+#[path = "floor01_scene/swarm_art.rs"]
+mod swarm_art;
 #[path = "floor01_scene/trog_art.rs"]
 mod trog_art;
 // FA-Q23 (HRD-P): the Hoarder's presentation (the HOARD-02 atlas frames and the dressed room kit).
@@ -453,9 +455,16 @@ struct Args {
     f01_trog: Option<f01_trog::TrogRoom>,
     /// The launched troglodyte room (`main` fills it right after parsing).
     trog_run: Option<Box<f01_trog::TrogRun>>,
+    /// ENEMY-1: `--scene f01_late --f01-room warren`, the warren (no scene of its own). Under the room rules.
+    f01_warren: bool,
+    /// The launched warren (`main` fills it right after parsing).
+    warren_run: Option<Box<f01_warren::WarrenRun>>,
     /// TROG-A evidence: `--trog-pilot carl|donut|bait` plays the troglodyte run's scripted run
     /// (`trog_fixtures::pilot`) instead of the walk-right script. Scripted runs only.
     trog_pilot: Option<dungeon_floorbreak::trog_fixtures::Pilot>,
+    /// ENEMY-1 evidence: `--warren-pilot carl|donut|bait|bite|wall` plays the warren's scripted run (`swarm_fixtures::pilot`)
+    /// instead of the walk-right script. Scripted runs only.
+    warren_pilot: Option<dungeon_floorbreak::swarm_fixtures::Pilot>,
     /// ACT1-A evidence: `--act1-pilot walk|donut|strike` plays an Act I room's scripted run
     /// (`act1_fixtures::pilot`) instead of the walk-right script. Scripted runs only.
     act1_pilot: Option<dungeon_floorbreak::act1_fixtures::Pilot>,
@@ -606,6 +615,7 @@ impl Args {
             && self.rest_pilot.is_none()
             && self.act1_pilot.is_none()
             && self.trog_pilot.is_none()
+            && self.warren_pilot.is_none()
     }
 
     /// AUDIENCE-RUN: whether the per-hero viewer counts are enabled for this
@@ -726,6 +736,7 @@ impl Args {
             || self.f01_rest.is_some()
             || self.f01_act1.is_some()
             || self.f01_trog.is_some()
+            || self.f01_warren
             || self.f01_corral
             || self.f01_dozer
     }
@@ -938,6 +949,8 @@ fn resolve_boiler_args(parsed: &mut Args) -> Result<(), String> {
         (act1.scene_name(), act1.id())
     } else if let Some(trog) = parsed.f01_trog {
         (trog.scene_name(), trog.id())
+    } else if parsed.f01_warren {
+        (f01_warren::SCENE_NAME, f01_warren::ROOM_ID)
     } else if parsed.f01_corral {
         (f01_corral::SCENE_NAME, f01_corral::ROOM_ID)
     } else if parsed.f01_dozer {
@@ -1153,6 +1166,7 @@ fn resolve_f01_late_args(parsed: &mut Args) -> Result<(), String> {
         f01_late::RoomScene::TrogRun | f01_late::RoomScene::TrogStrength => {
             parsed.f01_trog = row.scene.trog();
         }
+        f01_late::RoomScene::Warren => parsed.f01_warren = true,
         f01_late::RoomScene::Corral => parsed.f01_corral = true,
         f01_late::RoomScene::Dozer => parsed.f01_dozer = true,
         f01_late::RoomScene::Boss => {
@@ -1677,8 +1691,11 @@ fn parse_args_full(
         act1_run: None,
         f01_trog: None,
         trog_run: None,
+        f01_warren: false,
+        warren_run: None,
         act1_pilot: None,
         trog_pilot: None,
+        warren_pilot: None,
         f01_corral: false,
         corral_run: None,
         f01_dozer: false,
@@ -1889,6 +1906,13 @@ fn parse_args_full(
                     .next()
                     .ok_or("--trog-pilot needs carl, donut or bait")?;
                 parsed.trog_pilot = Some(dungeon_floorbreak::trog_fixtures::Pilot::parse(value)?);
+            }
+            "--warren-pilot" => {
+                let value = iter
+                    .next()
+                    .ok_or("--warren-pilot needs carl, donut, bait, bite or wall")?;
+                parsed.warren_pilot =
+                    Some(dungeon_floorbreak::swarm_fixtures::Pilot::parse(value)?);
             }
             "--room-pilot" => {
                 let value = iter
@@ -2159,6 +2183,27 @@ fn parse_args_full(
         if parsed.f01_run {
             return Err(
                 "--trog-pilot is a one-room evidence pilot: drop --f01-run (a floor run relaunches into the next room)"
+                    .into(),
+            );
+        }
+    }
+    if parsed.warren_pilot.is_some() {
+        if !parsed.f01_warren {
+            return Err(
+                "--warren-pilot needs the warren (--scene f01_late --f01-room warren)".into(),
+            );
+        }
+        if parsed.room_pilot.is_some()
+            || parsed.ring_pilot
+            || parsed.rest_pilot.is_some()
+            || parsed.act1_pilot.is_some()
+            || parsed.trog_pilot.is_some()
+        {
+            return Err("--warren-pilot replaces every other room pilot".into());
+        }
+        if parsed.f01_run {
+            return Err(
+                "--warren-pilot is a one-room evidence pilot: drop --f01-run (a floor run relaunches into the next room)"
                     .into(),
             );
         }
@@ -2901,6 +2946,24 @@ fn build_scene(
             let combat =
                 f01_trog::combat_for(run, &mut sim, args.carl, args.donut, args.cf02.seed)?;
             (sim, combat)
+        } else if let Some(run) = &args.warren_run {
+            // ENEMY-1: the warren, the verifier's constructor.
+            // The wall pilot (the F-W7 geometry) starts Carl 61 px from the guard, facing it.
+            let wall = args.warren_pilot == Some(dungeon_floorbreak::swarm_fixtures::Pilot::Wall);
+            let start_x = if wall {
+                dungeon_floorbreak::swarm_fixtures::WALL_START.0 as i32
+            } else {
+                fixture.carl_x
+            };
+            let mut sim = SceneSim::new_at(kit, view_height(args.deck), start_x)?;
+            let mut combat =
+                f01_warren::combat_for(run, &mut sim, args.carl, args.donut, args.cf02.seed)?;
+            if wall {
+                sim.world.body_mut(HeroId::Carl).facing =
+                    dungeon_floorbreak::swarm_fixtures::WALL_START.1;
+                dungeon_floorbreak::swarm_fixtures::wall_setup(&mut combat);
+            }
+            (sim, combat)
         } else if let Some(run) = &args.corral_run {
             // CORRAL-WIRE: room 0, the verifier's constructor.
             let mut sim = SceneSim::new_at(kit, view_height(args.deck), fixture.carl_x)?;
@@ -2928,6 +2991,7 @@ fn build_scene(
             || args.rest_run.is_some()
             || args.act1_run.is_some()
             || args.trog_run.is_some()
+            || args.warren_run.is_some()
             || args.corral_run.is_some()
             || args.dozer_run.is_some()
         {
@@ -2954,6 +3018,7 @@ fn build_scene(
             && args.rest_run.is_none()
             && args.act1_run.is_none()
             && args.trog_run.is_none()
+            && args.warren_run.is_none()
             && args.corral_run.is_none()
             && args.dozer_run.is_none()
         {
@@ -3034,6 +3099,23 @@ fn build_scene(
                         &run.loaded.encounter,
                         room_exit_x(args),
                     ),
+                    RawInput::default(),
+                ];
+                let hurt = combat.hurt_ticks_of(party.controlled_hero()) > 0;
+                party.request_swap(slots[0].swap, hurt);
+                sim.set_drive(party.drive(true));
+                party.hero_inputs(slots)
+            } else if let (Some(kind), Some(run)) = (args.warren_pilot, &args.warren_run) {
+                // ENEMY-1 evidence: the warren pilot's slot input routed through the party (the Donut
+                // pilot's first press is the solo swap).
+                let view = dungeon_floorbreak::swarm_fixtures::View {
+                    combat: &combat,
+                    scene: &sim,
+                    statics: &run.loaded.encounter.statics,
+                    exit_x: room_exit_x(args),
+                };
+                let slots = [
+                    dungeon_floorbreak::swarm_fixtures::pilot(kind, &view),
                     RawInput::default(),
                 ];
                 let hurt = combat.hurt_ticks_of(party.controlled_hero()) > 0;
@@ -3170,6 +3252,15 @@ fn scripted_input(
             &run.loaded.encounter,
             room_exit_x(args),
         )
+    } else if let (Some(kind), Some(run)) = (args.warren_pilot, &args.warren_run) {
+        // ENEMY-1 evidence: the warren pilots (a pure function of the finished state).
+        let view = dungeon_floorbreak::swarm_fixtures::View {
+            combat,
+            scene: sim,
+            statics: &run.loaded.encounter.statics,
+            exit_x: room_exit_x(args),
+        };
+        dungeon_floorbreak::swarm_fixtures::pilot(kind, &view)
     } else if let (Some(kind), Some(_)) = (args.act1_pilot, &args.act1_run) {
         // ACT1-A evidence: the Act I pilots (a pure function of the finished state).
         dungeon_floorbreak::act1_fixtures::pilot(kind, combat, sim, room_exit_x(args))
@@ -3210,6 +3301,8 @@ fn room_exit_x(args: &Args) -> f32 {
     } else if let Some(run) = &args.act1_run {
         run.loaded.encounter.exit
     } else if let Some(run) = &args.trog_run {
+        run.loaded.encounter.exit
+    } else if let Some(run) = &args.warren_run {
         run.loaded.encounter.exit
     } else if let Some(run) = &args.corral_run {
         run.loaded.encounter.exit
@@ -3727,6 +3820,33 @@ fn main() -> ExitCode {
             }
         }
     }
+    // ENEMY-1: load the warren and its sidecar. The entry line reads the room's tick-0 state, so a
+    // throwaway combat state is built the way the scene builds it (the run's carried ledger applied),
+    // which also proves the carry is accepted.
+    if args.f01_warren {
+        let launched = f01_warren::launch(&root).and_then(|run| {
+            let mut scene = SceneSim::new_at(&run.kit, 360, run.fixture.carl_x)?;
+            let mut combat =
+                f01_warren::combat_for(&run, &mut scene, args.carl, args.donut, args.cf02.seed)?;
+            if let Some(snapshot) = &args.f01_carry {
+                combat
+                    .carry_story(snapshot)
+                    .map_err(|e| format!("--f01-carry: {e}"))?;
+            }
+            Ok(run)
+        });
+        match launched {
+            Ok(run) => {
+                println!("{}", f01_warren::entry_line(&run));
+                args.fixture = Some(run.fixture);
+                args.warren_run = Some(Box::new(run));
+            }
+            Err(error) => {
+                eprintln!("floor01_scene: {error}");
+                return ExitCode::from(2);
+            }
+        }
+    }
     // CORRAL-WIRE: load room 0 and its sidecar.
     if args.f01_corral {
         match f01_corral::launch(&root) {
@@ -3784,6 +3904,8 @@ fn main() -> ExitCode {
     } else if let Some(run) = &args.act1_run {
         Ok(run.kit.clone())
     } else if let Some(run) = &args.trog_run {
+        Ok(run.kit.clone())
+    } else if let Some(run) = &args.warren_run {
         Ok(run.kit.clone())
     } else if let Some(run) = &args.corral_run {
         Ok(run.kit.clone())
@@ -4689,6 +4811,9 @@ fn recording_manifest(
     } else if let Some(trog) = args.f01_trog {
         // TROG-A: and the troglodyte rooms, under their fixture names.
         (f01_late::SESSION_SOURCE, trog.scene_name())
+    } else if args.f01_warren {
+        // ENEMY-1: and the warren, under its fixture name.
+        (f01_late::SESSION_SOURCE, f01_warren::SCENE_NAME)
     } else if args.f01_corral {
         // CORRAL-WIRE: and room 0, under its fixture name.
         (f01_late::SESSION_SOURCE, f01_corral::SCENE_NAME)
@@ -5194,6 +5319,7 @@ fn run_window(
     // `Last`, and the session must be finished in the same frame (FIX-TOOL).
     .add_systems(Last, finish_recording.after(bevy::window::ExitSystems))
     .add_systems(Update, (trog_art::sync_trog_art, trog_art::sync_bench_art))
+    .add_systems(Update, swarm_art::sync_swarm_art)
     .add_systems(
         Update,
         (
@@ -6072,6 +6198,19 @@ fn setup(
             layers_of("prop"),
             layers_of("actors"),
             args.debug_combat,
+        );
+    }
+
+    // ENEMY-1: the warren's atlas bodies (rats, swarmers, the guard and the clutch). Presentation only.
+    if let Some(run) = args.warren_run.as_ref() {
+        swarm_art::spawn(
+            &mut commands,
+            &asset_server,
+            &mut layouts,
+            &mut combat_handles,
+            &run.loaded.encounter,
+            kit,
+            layers_of("actors"),
         );
     }
 
@@ -10424,6 +10563,7 @@ fn headless_smoke(kit: &EnvKit, args: &Args, actors: &Actors, root: &Path) -> Re
         || args.rest_run.is_some()
         || args.act1_run.is_some()
         || args.trog_run.is_some()
+        || args.warren_run.is_some()
         || args.corral_run.is_some()
         || args.dozer_run.is_some()
     {
@@ -10613,6 +10753,13 @@ fn headless_slot_room(
             },
             run.loaded.encounter.story_pin.clone(),
             f01_trog::SMOKE_TICKS,
+        )
+    } else if let Some(run) = &args.warren_run {
+        (
+            f01_warren::ROOM_ID,
+            "F01_WARREN_SMOKE_OK",
+            run.loaded.encounter.story_pin.clone(),
+            f01_warren::SMOKE_TICKS,
         )
     } else if let Some(run) = &args.corral_run {
         (
@@ -11357,6 +11504,7 @@ mod tests {
         let locked = ["act1_chase", "act1_shore", "act1_guild", "corral"];
         let live = [
             "rest_refuge",
+            "warren",
             "hoarder",
             "boiler",
             "dozer",
@@ -13504,7 +13652,7 @@ mod tests {
         let error = args(&["--scene", "f01_late", "--f01-room", "cellar"]).expect_err("unknown");
         assert!(
             error.contains(
-                "corral, rest_refuge, hoarder, boiler, dozer, hazards, ring_court, ring_split, rest_camp, trog_run, trog_strength, juicer, rest_aftermath, mastery"
+                "corral, rest_refuge, warren, hoarder, boiler, dozer, hazards, ring_court, ring_split, rest_camp, trog_run, trog_strength, juicer, rest_aftermath, mastery"
             ),
             "{error}"
         );
@@ -14635,7 +14783,7 @@ mod tests {
         assert!(
             error.contains("unknown room")
                 && error.contains(
-                    "corral, rest_refuge, hoarder, boiler, dozer, hazards, ring_court, ring_split, rest_camp, trog_run, trog_strength, juicer, rest_aftermath, mastery"
+                    "corral, rest_refuge, warren, hoarder, boiler, dozer, hazards, ring_court, ring_split, rest_camp, trog_run, trog_strength, juicer, rest_aftermath, mastery"
                 ),
             "{error}"
         );

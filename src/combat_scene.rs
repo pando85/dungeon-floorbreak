@@ -71,9 +71,11 @@ mod evade;
 mod interact;
 mod morale_cf02;
 pub mod pile_boss;
+pub mod rat;
 pub mod slime;
 mod slot;
 mod story;
+pub mod swarmer;
 mod thrown;
 pub mod trog;
 pub mod tuskling;
@@ -981,6 +983,9 @@ pub struct CombatState {
     /// BOSB: the Ball's detach bookkeeping (impacts, budget spent, kick launches seen). Empty
     /// and unhashed on every other fixture and until the first qualifying impact.
     tusk: self::tuskling::TuskYard,
+    /// ENEMY-1: the warren's scene bookkeeping (the scatter fan-out cursor). Disabled and unhashed on
+    /// every fixture without a swarm enemy.
+    swarm: self::swarmer::SwarmYard,
     /// BOIL-B wire and BOIL-C wire: the env props, hazards and runtime solids
     /// of a room with a sidecar (the Goblin Boiler), `None` everywhere else:
     /// nothing is stepped, evented or hashed then.
@@ -1170,6 +1175,7 @@ impl CombatState {
             companion: CompanionRuntime::default(),
             slot: SlotRuntime::default(),
             tusk: self::tuskling::TuskYard::default(),
+            swarm: self::swarmer::SwarmYard::default(),
             env: None,
             interact: None,
             story: None,
@@ -1451,6 +1457,8 @@ impl CombatState {
         self.clear_thrower();
         // ENEMY-SLOT: a living slot enemy returns to its spawn state.
         self.slot_respawn();
+        // ENEMY-1: the swarmers a clutch pushed into the room leave with the respawn.
+        self.swarm_respawn();
         // DR-C: a living rider is carried again, a dead one stays dead.
         self.crew_respawn();
         self.carl_cf02 = CarlCf02::default();
@@ -1568,6 +1576,8 @@ impl CombatState {
         self.slot.reset();
         // BOSB: a restart sheds no Tuskling: the impacts, the budget and the kicks are new.
         self.tusk = self::tuskling::TuskYard::default();
+        // ENEMY-1: the spawned swarmers left with the slot's reset; the yard reads the log from here on.
+        self.swarm_reset();
         // BOIL-B wire: every prop is back at its first state.
         self.env_reset();
         self.contacts.clear();
@@ -2096,6 +2106,8 @@ impl CombatState {
         self.step_llamas(scene, tick);
         self.step_globs(scene, tick);
         self.step_slot_enemies(scene, tick);
+        // ENEMY-1: the warren's scatter fan-out, separation and clutch spawn.
+        self.step_swarm(scene, tick);
         // DR-C: the riders land on the tick the machine is disabled.
         self.step_crew(scene);
         self.resolve_contacts(scene, tick);
@@ -3677,6 +3689,7 @@ impl CombatState {
         self.slot.mix_into(&mut put);
         // BOSB: nothing is mixed before the first qualifying impact.
         self.tusk.mix_into(&mut put);
+        self.swarm.mix_into(&mut put);
         // BOIL-B wire: nothing is mixed in a room without env props.
         if let Some(env) = &self.env {
             env.mix_into(&mut put);

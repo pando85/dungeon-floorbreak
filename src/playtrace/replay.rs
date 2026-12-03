@@ -410,11 +410,17 @@ pub(super) fn check_f01_source(
         {
             Ok(())
         }
+        // ENEMY-1: the warren.
+        (crate::f01_late::SESSION_SOURCE, Some(crate::f01_warren::ROOM_ID))
+            if reset.name == crate::f01_warren::SCENE_NAME =>
+        {
+            Ok(())
+        }
         ("boss", Some("juicer")) if reset.name == crate::boss_scene::BOSS01_SCENE.name => Ok(()),
         // BOS-AD33: the Ball's room (room 18).
         ("boss", Some("bos")) if reset.name == crate::boss_scene::BALL01_SCENE.name => Ok(()),
         (crate::f01_late::SESSION_SOURCE, _) => Err(bad(
-            "the f01_room source replays the Act I rooms, corral, refuge, camp, aftermath, boiler, hoarder, dozer, hazards, ring, troglodyte and mastery rooms only"
+            "the f01_room source replays the Act I rooms, corral, refuge, camp, aftermath, boiler, hoarder, dozer, hazards, ring, troglodyte, warren and mastery rooms only"
                 .to_owned(),
         )),
         (source, _) if labelled => Err(bad(format!(
@@ -485,6 +491,7 @@ fn rebuild_f01_room(manifest: &SessionManifest, root: &Path) -> Result<Reset, Ve
                 | "ring_split"
                 | "trog_run"
                 | "trog_strength"
+                | "warren"
         )
     ) || !reset.cf02_rules
         || reset.demo
@@ -552,6 +559,10 @@ fn rebuild_f01_room(manifest: &SessionManifest, root: &Path) -> Result<Reset, Ve
             reset.cf02_seed,
         )
         .map(|(_, scene, combat)| (scene, combat)),
+        Some("warren") => {
+            crate::f01_late::warren_start(root, reset.view_height, carl, donut, reset.cf02_seed)
+                .map(|(_, scene, combat)| (scene, combat))
+        }
         Some(id @ ("trog_run" | "trog_strength")) => crate::f01_late::trog_start(
             root,
             crate::f01_trog::TrogRoom::from_id(id).expect("a troglodyte room id"),

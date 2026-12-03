@@ -221,6 +221,29 @@ fn body_x(e: &RosterEntry) -> (i32, i32) {
             let b = &crate::trog::TrogTuning::active().species(species).hurt_idle;
             (e.x - i32::from(b.x1), e.x - i32::from(b.x0))
         }
+        // ENEMY-1: the kind's idle hurtbox mirrored by its facing (the clutch: its 42 x 27 intact rect).
+        RosterKind::Swarm(kind) => {
+            let t = crate::swarmer::SwarmTuning::active();
+            let (x0, x1) = match kind {
+                crate::swarmer::SwarmKind::Rat => (t.rat.hurt_idle.x0, t.rat.hurt_idle.x1),
+                crate::swarmer::SwarmKind::Swarmer => {
+                    (t.swarmer.hurt_idle.x0, t.swarmer.hurt_idle.x1)
+                }
+                crate::swarmer::SwarmKind::Guard => {
+                    (t.swarm_guard.hurt_idle.x0, t.swarm_guard.hurt_idle.x1)
+                }
+                crate::swarmer::SwarmKind::Clutch => (
+                    -super::CLUTCH_BODY_HALF_WIDTH_PX,
+                    super::CLUTCH_BODY_HALF_WIDTH_PX,
+                ),
+            };
+            let (x0, x1) = (i32::from(x0), i32::from(x1));
+            if e.facing > 0 {
+                (e.x + x0, e.x + x1)
+            } else {
+                (e.x - x1, e.x - x0)
+            }
+        }
         // DOZER-CORE: the parked machine, push box rear to spike tips, with its
         // wheel front at the entry's x.
         RosterKind::Dozer => {

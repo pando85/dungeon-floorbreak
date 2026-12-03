@@ -577,6 +577,8 @@ impl CombatState {
 
         // ENEMY-SLOT: the slot enemies' hurtboxes, after the boss.
         self.blast_slot_enemies(scene, charge_index, charge, tick);
+        // ENEMY-1: the swarmers within the blast's outer radius plus the extra scatter.
+        self.swarm_blast_scatter(scene, charge.centre().0, charge.profile.outer_radius, tick);
 
         self.blast_heroes(scene, charge, tick);
     }
