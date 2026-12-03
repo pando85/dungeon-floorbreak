@@ -301,12 +301,22 @@ pub(super) fn rebuild(manifest: &SessionManifest, root: &Path) -> Result<Reset, 
         if manifest.reset.f01_room.is_none() {
             return Err(rules("a carried reward state needs a late-Floor-1 room"));
         }
+        // The same checks the binary runs on `--f01-rewards`: a carry (no live
+        // momentum buff), this floor's, exactly the listed rooms before this one.
+        let content = |e: crate::rewards::snapshot::SnapshotError| {
+            VerifyFailure::new("content_mismatch", e.to_string())
+        };
+        carry.validate_carry().map_err(content)?;
+        let room = manifest.reset.f01_room.as_deref().unwrap_or_default();
+        let listed = crate::f01_late::Manifest::load(root)
+            .map_err(|e| VerifyFailure::new("content_mismatch", e))?;
+        crate::f01_run::check_rewards_carry(&listed, carry, room).map_err(content)?;
         rebuilt
             .combat
             .as_mut()
             .ok_or_else(|| rules("a carried reward state needs a combat room"))?
             .restore_rewards(carry, 0)
-            .map_err(|e| VerifyFailure::new("content_mismatch", e.to_string()))?;
+            .map_err(content)?;
     }
     Ok(rebuilt)
 }

@@ -335,23 +335,26 @@ pub fn on_exit(input: &ExitInput<'_>) -> Result<(RoomFacts, PanelText, Decision)
     let mut facts = RoomFacts::of(row, input.combat, input.carried);
     let tally = input.tally.with(&facts);
     // STAGE-BOUNDARY-01: the room is a stage (REW-Q5). The receipt chains from the
-    // reward state the room ran with; with the rewards off nothing is carried, so
-    // the receipt chains from a fresh floor and is the stage's own.
+    // reward state the room ran with. REW-AD-STAGE-OFF: with the rewards off the
+    // run layer emits neither event and carries nothing (`--no-rewards` is identity).
     let ledger = input.combat.rewards_floor_ledger();
-    let base = ledger
-        .clone()
-        .unwrap_or_else(|| RewardSnapshot::fresh(FLOOR_F01));
-    let (cleared, after_stage) = base
-        .at_stage_clear(&row.id)
-        .map_err(|e| format!("stage clear of {}: {e}", row.id))?;
-    facts.run_events.push(RunEvent::StageCleared(cleared));
+    let after_stage = match &ledger {
+        Some(base) => {
+            let (cleared, after) = base
+                .at_stage_clear(&row.id)
+                .map_err(|e| format!("stage clear of {}: {e}", row.id))?;
+            facts.run_events.push(RunEvent::StageCleared(cleared));
+            Some(after)
+        }
+        None => None,
+    };
     match next_room(input.manifest, input.room)? {
         NextStep::Room(next) => {
             let carry = carry_for(input.loadout, row.scene, input.combat);
             let mut argv =
                 relaunch_argv(input.argv, &next.id, carry.as_ref(), tally, input.audience);
-            if ledger.is_some() {
-                argv.extend([FLAG_REWARDS.to_owned(), after_stage.encode_carry()]);
+            if let Some(after) = &after_stage {
+                argv.extend([FLAG_REWARDS.to_owned(), after.encode_carry()]);
             }
             let panel = room_clear_panel(
                 input.manifest,
@@ -373,8 +376,10 @@ pub fn on_exit(input: &ExitInput<'_>) -> Result<(RoomFacts, PanelText, Decision)
         }
         NextStep::FloorEnd => {
             // The floor exit removes everything: nothing is carried past it.
-            let (exited, _) = after_stage.at_floor_exit();
-            facts.run_events.push(RunEvent::FloorExited(exited));
+            if let Some(after) = &after_stage {
+                let (exited, _) = after.at_floor_exit();
+                facts.run_events.push(RunEvent::FloorExited(exited));
+            }
             let panel = floor_end_panel(
                 input.manifest,
                 &facts,
@@ -388,11 +393,14 @@ pub fn on_exit(input: &ExitInput<'_>) -> Result<(RoomFacts, PanelText, Decision)
     }
 }
 
-/// REW-03: check a carried reward snapshot against the run: it must be this
-/// floor's, and every stage it records must be a listed room of the run.
+/// REW-03: check a carried reward snapshot against the run and the room it is
+/// carried into (`room`). It must be this floor's, and the stages it records
+/// must be exactly the listed rooms **before** `room`, in run order: nothing out
+/// of order, nothing missing, and neither `room` itself nor a later room.
 pub fn check_rewards_carry(
     manifest: &Manifest,
     carry: &RewardSnapshot,
+    room: &str,
 ) -> Result<(), SnapshotError> {
     if carry.floor != FLOOR_F01 {
         return Err(SnapshotError::FloorMismatch {
@@ -400,12 +408,29 @@ pub fn check_rewards_carry(
             expected: FLOOR_F01.to_owned(),
         });
     }
+    let listed = |id: &str| manifest.rooms.iter().position(|r| r.id == id);
+    let at = listed(room).ok_or_else(|| SnapshotError::NotAListedRoom(room.to_owned()))?;
     for clear in &carry.stages {
-        if !manifest.rooms.iter().any(|r| r.id == clear.stage) {
-            return Err(SnapshotError::BadId(format!(
-                "{} (not a listed room of the run)",
-                clear.stage
-            )));
+        match listed(&clear.stage) {
+            None => return Err(SnapshotError::NotAListedRoom(clear.stage.clone())),
+            Some(i) if i >= at => {
+                return Err(SnapshotError::StageNotBeforeRoom {
+                    stage: clear.stage.clone(),
+                    room: room.to_owned(),
+                });
+            }
+            Some(_) => {}
+        }
+    }
+    for (i, expected) in manifest.rooms[..at].iter().enumerate() {
+        match carry.stages.get(i) {
+            Some(clear) if clear.stage == expected.id => {}
+            other => {
+                return Err(SnapshotError::StageGap {
+                    expected: expected.id.clone(),
+                    found: other.map(|c| c.stage.clone()),
+                });
+            }
         }
     }
     Ok(())
@@ -2294,6 +2319,11 @@ mod tests {
     /// and its story ledger, `modifiers` are active from the first room, and
     /// `buff` gives Carl a live momentum buff at each room's exit.
     fn walk(rooms: usize, modifiers: &[&str], buff: bool) -> Vec<Exit> {
+        walk_with(rooms, modifiers, buff, true)
+    }
+
+    /// [`walk`] with the rewards on or off (`--no-rewards`).
+    fn walk_with(rooms: usize, modifiers: &[&str], buff: bool, rewards_on: bool) -> Vec<Exit> {
         let manifest = manifest();
         let mut ledger: Option<LedgerSnapshot> = None;
         let mut rewards: Option<RewardSnapshot> = (!modifiers.is_empty()).then(|| {
@@ -2306,14 +2336,16 @@ mod tests {
         let mut out = Vec::new();
         for (i, row) in manifest.rooms.iter().take(rooms).enumerate() {
             let (mut combat, snapshot) = room_run(row, ledger.as_ref());
-            combat.enable_rewards();
-            if let Some(carry) = &rewards {
+            if rewards_on {
+                combat.enable_rewards();
+            }
+            if let Some(carry) = rewards.as_ref().filter(|_| rewards_on) {
                 let carry = RewardSnapshot::decode_carry(&carry.encode_carry()).unwrap();
-                check_rewards_carry(&manifest, &carry).unwrap();
+                check_rewards_carry(&manifest, &carry, &row.id).unwrap();
                 combat.restore_rewards(&carry, 0).unwrap();
                 assert_eq!(combat.rewards_floor_ledger().unwrap(), carry, "{}", row.id);
             }
-            if buff {
+            if buff && rewards_on {
                 combat.probe_grant_momentum(crate::party::HeroId::Carl, 0);
                 assert_eq!(combat.momentum_charges(1)[0], 2);
             }
@@ -2506,9 +2538,26 @@ mod tests {
         assert_eq!(carry, first, "no second receipt");
     }
 
+    /// REW-AD-STAGE-OFF: with the rewards off (`--no-rewards`) the run layer emits
+    /// neither `StageCleared` nor `FloorExited` and writes no reward carry, in
+    /// every room of the run, the last one included.
     #[test]
-    fn with_the_rewards_off_the_events_exist_and_no_reward_carry_is_written() {
+    fn with_the_rewards_off_no_event_is_emitted_and_no_reward_carry_is_written() {
         let manifest = manifest();
+        let n = manifest.rooms.len();
+        let exits = walk_with(n, &[], false, false);
+        assert_eq!(exits.len(), n);
+        for (i, exit) in exits.iter().enumerate() {
+            assert!(
+                exit.events.is_empty(),
+                "{}: {:?}",
+                manifest.rooms[i].id,
+                exit.events
+            );
+            assert!(exit.carry.is_none(), "{}", manifest.rooms[i].id);
+            assert_eq!(exit.quit, i + 1 == n);
+        }
+        // A stale `--f01-rewards` on the argument list is dropped, not forwarded.
         let row = manifest.room("hoarder").unwrap();
         let (combat, _) = room_run(row, None);
         assert!(!combat.rewards_on());
@@ -2535,31 +2584,124 @@ mod tests {
         let (facts, _, Decision::Relaunch { argv: next, .. }) = on_exit(&input).unwrap() else {
             panic!("relaunch");
         };
-        assert!(matches!(facts.run_events.as_slice(), [RunEvent::StageCleared(e)] if e.first));
+        assert!(facts.run_events.is_empty());
         assert!(rewards_arg(&next).is_none(), "{next:?}");
         assert!(!next.iter().any(|a| a == "x"));
     }
 
+    /// With the rewards on, the whole 20-room run chains: ordinals 0..n, each
+    /// receipt derived from the previous one, and the floor exit reports every
+    /// stage and chains from the last receipt.
     #[test]
-    fn a_carry_for_another_floor_or_an_unlisted_room_is_refused() {
+    fn the_whole_run_chains_every_receipt_and_the_floor_exit_counts_every_stage() {
         let manifest = manifest();
-        let good = RewardSnapshot::fresh(FLOOR_F01)
-            .at_stage_clear("act1_chase")
-            .unwrap()
-            .1;
-        assert_eq!(check_rewards_carry(&manifest, &good), Ok(()));
-        let other = RewardSnapshot::fresh("f02");
+        let n = manifest.rooms.len();
+        assert_eq!(n, 20, "the run lists 20 rooms");
+        let exits = walk(n, &[], false);
+        let mut prev = ClearReceipt::seed(FLOOR_F01);
+        for (i, (exit, row)) in exits.iter().zip(&manifest.rooms).enumerate() {
+            let event = cleared(exit);
+            assert_eq!(event.ordinal as usize, i, "{}", row.id);
+            assert_eq!(event.stage, row.id);
+            assert!(event.first);
+            let want = ClearReceipt::of_stage(prev, FLOOR_F01, &row.id, i as u32);
+            assert_eq!(
+                event.receipt, want,
+                "{} chains from the previous receipt",
+                row.id
+            );
+            prev = event.receipt;
+        }
+        let [_, RunEvent::FloorExited(exited)] = exits[n - 1].events.as_slice() else {
+            panic!("stage clear then floor exit");
+        };
+        assert_eq!(exited.stages_cleared as usize, n);
+        assert_eq!(
+            exited.receipt,
+            ClearReceipt::of_floor_exit(prev, FLOOR_F01, n as u32)
+        );
+        // Only the last room exits the floor.
+        assert!(exits[..n - 1].iter().all(|e| e.events.len() == 1));
+    }
+
+    /// The listed rooms before `room`, cleared in run order.
+    fn prefix_carry(manifest: &Manifest, room: &str) -> RewardSnapshot {
+        let mut snap = RewardSnapshot::fresh(FLOOR_F01);
+        for row in &manifest.rooms {
+            if row.id == room {
+                break;
+            }
+            snap = snap.at_stage_clear(&row.id).unwrap().1;
+        }
+        snap
+    }
+
+    #[test]
+    fn a_reward_carry_must_be_exactly_the_rooms_before_this_one_in_order() {
+        let manifest = manifest();
+        // Every room accepts its own prefix (the first room, the empty one).
+        for row in &manifest.rooms {
+            let carry = prefix_carry(&manifest, &row.id);
+            assert_eq!(
+                check_rewards_carry(&manifest, &carry, &row.id),
+                Ok(()),
+                "{}",
+                row.id
+            );
+        }
+        let room = "warren";
+        let rooms: Vec<&str> = manifest.rooms.iter().map(|r| r.id.as_str()).collect();
+        let at = rooms.iter().position(|r| *r == room).unwrap();
+        let clear = |ids: &[&str]| {
+            let mut snap = RewardSnapshot::fresh(FLOOR_F01);
+            for id in ids {
+                snap = snap.at_stage_clear(id).unwrap().1;
+            }
+            snap
+        };
+        // Out of order.
+        let mut ids = rooms[..at].to_vec();
+        ids.swap(0, 1);
+        let err = check_rewards_carry(&manifest, &clear(&ids), room).unwrap_err();
+        assert!(matches!(err, SnapshotError::StageGap { .. }), "{err}");
+        assert!(err.to_string().contains("run order"), "{err}");
+        // The current room.
+        let mut ids = rooms[..at].to_vec();
+        ids.push(room);
+        let err = check_rewards_carry(&manifest, &clear(&ids), room).unwrap_err();
+        assert!(matches!(&err, SnapshotError::StageNotBeforeRoom { stage, .. } if stage == room));
+        // A later room.
+        let mut ids = rooms[..at].to_vec();
+        ids.push(rooms[at + 1]);
+        let err = check_rewards_carry(&manifest, &clear(&ids), room).unwrap_err();
+        assert!(
+            matches!(err, SnapshotError::StageNotBeforeRoom { .. }),
+            "{err}"
+        );
+        // A missing stage (a gap), a carry with nothing before a later room, and
+        // a stage listed once too few.
+        let err = check_rewards_carry(&manifest, &clear(&rooms[..at - 1]), room).unwrap_err();
+        assert!(
+            matches!(&err, SnapshotError::StageGap { found: None, .. }),
+            "{err}"
+        );
+        let err = check_rewards_carry(&manifest, &clear(&[]), room).unwrap_err();
+        assert!(matches!(err, SnapshotError::StageGap { .. }), "{err}");
+        // A hole in the middle.
+        let mut ids = rooms[..at].to_vec();
+        ids.remove(2);
+        let err = check_rewards_carry(&manifest, &clear(&ids), room).unwrap_err();
+        assert!(matches!(err, SnapshotError::StageGap { .. }), "{err}");
+        // An unlisted stage, an unlisted room, another floor.
+        let err = check_rewards_carry(&manifest, &clear(&["not_a_room"]), room).unwrap_err();
+        assert!(matches!(err, SnapshotError::NotAListedRoom(_)), "{err}");
         assert!(matches!(
-            check_rewards_carry(&manifest, &other),
-            Err(SnapshotError::FloorMismatch { .. })
+            check_rewards_carry(&manifest, &prefix_carry(&manifest, room), "not_a_room"),
+            Err(SnapshotError::NotAListedRoom(_))
         ));
-        let unlisted = RewardSnapshot::fresh(FLOOR_F01)
-            .at_stage_clear("not_a_room")
-            .unwrap()
-            .1;
         assert!(matches!(
-            check_rewards_carry(&manifest, &unlisted),
-            Err(SnapshotError::BadId(_))
+            check_rewards_carry(&manifest, &RewardSnapshot::fresh("f02"), rooms[0]),
+            Err(SnapshotError::FloorMismatch { .. })
         ));
     }
 }

@@ -761,4 +761,46 @@ mod tests {
         third.restore(&spent, 41).unwrap();
         assert!(third.hold_boost(41).is_none());
     }
+
+    /// The lifetime table of `stage.rs` is what the runtime does: the carry a
+    /// stage clear hands on and what a floor exit leaves are read back through
+    /// `restore` and compared with `RewardItem::survives`.
+    #[test]
+    fn the_lifetime_table_is_the_runtimes_behaviour() {
+        use crate::rewards::stage::{Boundary, RewardItem};
+        let mut rt = RewardsRuntime::new();
+        rt.restore(&carried(), 0).unwrap();
+        carl_chain(&mut rt, 100);
+        assert!(rt.momentum().live(HeroId::Carl, 160));
+        // A stage clear: what the next room starts from.
+        let (_, after_stage) = rt.floor_ledger().at_stage_clear("warren").unwrap();
+        let mut next = RewardsRuntime::new();
+        next.restore(&after_stage, 0).unwrap();
+        assert_eq!(
+            next.momentum().live(HeroId::Carl, 1),
+            RewardItem::MomentumBuff.survives(Boundary::StageClear)
+        );
+        assert_eq!(
+            !next.floor_modifiers().is_empty(),
+            RewardItem::FloorModifier.survives(Boundary::StageClear)
+        );
+        assert_eq!(
+            next.floor_ledger().stages.len() == 3,
+            RewardItem::StageReceipt.survives(Boundary::StageClear)
+        );
+        // The floor exit: everything is removed.
+        let (_, after_exit) = after_stage.at_floor_exit();
+        let mut gone = RewardsRuntime::new();
+        gone.restore(&after_exit, 0).unwrap();
+        assert_eq!(
+            !gone.floor_modifiers().is_empty(),
+            RewardItem::FloorModifier.survives(Boundary::FloorExit)
+        );
+        assert_eq!(
+            !gone.floor_ledger().stages.is_empty(),
+            RewardItem::StageReceipt.survives(Boundary::FloorExit)
+        );
+        assert_eq!(gone.floor_ledger(), RewardSnapshot::fresh(FLOOR_F01));
+        assert_eq!(gone.digest(), RewardsRuntime::new().digest());
+    }
 }

@@ -86,6 +86,7 @@ Prefer existing domain IDs / ordered sets and structs from the live repo. Use at
 - Tests must distinguish encounter, stage, floor, attempt; verify repeated stage re-entry, full restart and death. Assign file ownership to existing scene/checkpoint lead.
 - This is a first-class dependency in the roadmap, **not a hidden responsibility** of REW-02.
 - **Implemented (REW-B, merged, game-feel review pending):** `StageCleared` / `FloorExited` are run-layer events of `f01_run::on_exit` (room = stage, floor end = floor exit, REW-Q5) with chained clear receipts; the lifetime table is `src/rewards/stage.rs`. See the [rewards roadmap ledger](../04-production/rewards-roadmap.md).
+- **REW-AD-STAGE-OFF (adopted default, orchestrator):** `StageCleared` and `FloorExited` are emitted **only while the rewards are on**. With `--no-rewards` the run layer emits neither and writes no reward carry (`--no-rewards` = identity), because their receipts chain through the carried reward state. The carry a room accepts is exactly the listed rooms before it, in run order (no gap, no later room, not the room itself); the PLAYTRACE verifier runs the same checks. REW-C will bump the carry to version 2 (offer receipt, charges, RNG seed).
 
 ### REW-03 — Snapshot and lifetime engine
 

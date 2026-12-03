@@ -2191,17 +2191,23 @@ fn a_carried_floor_run_room_verifies_strict_from_its_descriptor() {
 fn a_room_with_a_carried_reward_state_verifies_strict_from_its_descriptor() {
     use crate::rewards::snapshot::RewardSnapshot;
     use crate::rewards::stage::{FLOOR_F01, FloorModifierId};
-    let mut carry = RewardSnapshot::fresh(FLOOR_F01)
-        .at_stage_clear("act1_chase")
-        .unwrap()
-        .1
-        .at_stage_clear("hoarder")
-        .unwrap()
-        .1;
-    carry
-        .add_floor_modifier(FloorModifierId::new("RF-01").unwrap())
-        .unwrap();
+    let manifest = crate::f01_late::Manifest::load(&root()).unwrap();
+    // The carry a run hands the room: exactly the listed rooms before it, plus a modifier.
+    let carry_for = |room: &str| {
+        let mut carry = RewardSnapshot::fresh(FLOOR_F01);
+        for row in &manifest.rooms {
+            if row.id == room {
+                break;
+            }
+            carry = carry.at_stage_clear(&row.id).unwrap().1;
+        }
+        carry
+            .add_floor_modifier(FloorModifierId::new("RF-01").unwrap())
+            .unwrap();
+        carry
+    };
     for room in ["boiler", "juicer"] {
+        let carry = carry_for(room);
         let dir = TempDir::new("f01-run-rewards");
         let mut rig = RoomRig::start_rewards(&dir.0, room, None, Some(&carry));
         assert_eq!(rig.combat.rewards_floor_ledger().as_ref(), Some(&carry));
@@ -2223,6 +2229,43 @@ fn a_room_with_a_carried_reward_state_verifies_strict_from_its_descriptor() {
             verify(&session).expect_err("forged receipt").code,
             "content_mismatch"
         );
+        // The verifier runs the binary's checks: a recorded live buff, another
+        // floor, a stage that is not a listed room, an out-of-order or a later
+        // stage are all refused as content.
+        let mut live = carry.clone();
+        live.momentum[0] = crate::rewards::snapshot::BuffSnapshot {
+            charges: 1,
+            ticks_left: 10,
+            grants: 1,
+        };
+        let mut other_floor = RewardSnapshot::fresh("f02");
+        other_floor
+            .add_floor_modifier(FloorModifierId::new("RF-01").unwrap())
+            .unwrap();
+        let unlisted = RewardSnapshot::fresh(FLOOR_F01)
+            .at_stage_clear("not_a_room")
+            .unwrap()
+            .1;
+        let mut reordered = RewardSnapshot::fresh(FLOOR_F01);
+        for id in ["act1_shore", "act1_chase"] {
+            reordered = reordered.at_stage_clear(id).unwrap().1;
+        }
+        let mut later = carry.clone();
+        later = later.at_stage_clear("bos").unwrap().1;
+        for (what, bad) in [
+            ("a live buff", live),
+            ("another floor", other_floor),
+            ("an unlisted room", unlisted),
+            ("out of order", reordered),
+            ("a later room", later),
+        ] {
+            tamper_manifest(&session, |m| m.reset.f01_rewards = Some(bad.clone()));
+            assert_eq!(
+                verify(&session).expect_err(what).code,
+                "content_mismatch",
+                "{room}: {what}"
+            );
+        }
         // A carry needs the rewards on, and a room.
         tamper_manifest(&session, |m| m.reset.f01_rewards = Some(carry.clone()));
         verify(&session).unwrap_or_else(|e| panic!("{room} restored: {e}"));

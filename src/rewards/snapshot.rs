@@ -81,6 +81,19 @@ pub enum SnapshotError {
     },
     DuplicateStage(String),
     TooManyStages(usize),
+    /// A stage that is not a listed room of the run.
+    NotAListedRoom(String),
+    /// A carried stage that is the room it is carried into, or a later one.
+    StageNotBeforeRoom {
+        stage: String,
+        room: String,
+    },
+    /// The carried stages are not the listed rooms before this one, in order:
+    /// `expected` was due at this position, `found` is what the carry had.
+    StageGap {
+        expected: String,
+        found: Option<String>,
+    },
     /// A stage receipt that does not chain from the floor seed.
     ReceiptMismatch {
         stage: String,
@@ -117,6 +130,20 @@ impl core::fmt::Display for SnapshotError {
             Self::DuplicateStage(stage) => {
                 write!(f, "reward carry lists the stage {stage:?} twice")
             }
+            Self::NotAListedRoom(id) => {
+                write!(f, "reward carry: {id:?} is not a listed room of the run")
+            }
+            Self::StageNotBeforeRoom { stage, room } => write!(
+                f,
+                "reward carry lists the stage {stage:?}, which is not before the room {room:?} it is carried into"
+            ),
+            Self::StageGap { expected, found } => write!(
+                f,
+                "reward carry stages are not the listed rooms before this one in run order: expected {expected:?}, found {}",
+                found
+                    .as_deref()
+                    .map_or_else(|| "nothing".to_owned(), |s| format!("{s:?}"))
+            ),
             Self::TooManyStages(n) => write!(
                 f,
                 "reward carry lists {n} stages, over the limit of {MAX_STAGES}"

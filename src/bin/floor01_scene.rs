@@ -1210,8 +1210,8 @@ fn resolve_f01_late_args(parsed: &mut Args) -> Result<(), String> {
         ));
     }
     if let Some(carry) = &parsed.f01_rewards {
-        // REW-03: the carry must be this floor's and name listed rooms only.
-        f01_run::check_rewards_carry(&manifest, carry)
+        // REW-03: the carry must be this floor's: exactly the listed rooms before this one, in order.
+        f01_run::check_rewards_carry(&manifest, carry, &row.id)
             .map_err(|e| format!("bad {}: {e}", f01_run::FLAG_REWARDS))?;
     }
     if loadout == f01_late::Loadout::All && parsed.f01_carry.is_some() {
@@ -15099,7 +15099,24 @@ mod tests {
             .unwrap()
             .1
             .encode_carry();
+        let carry_of = |ids: &[&str]| {
+            let mut snap = RewardSnapshot::fresh(FLOOR_F01);
+            for id in ids {
+                snap = snap.at_stage_clear(id).unwrap().1;
+            }
+            snap.encode_carry()
+        };
+        // The room is act1_shore: only act1_chase may be carried, nothing else.
+        let current = carry_of(&["act1_chase", "act1_shore"]);
+        let later = carry_of(&["act1_guild"]);
+        let empty = carry_of(&[]);
         for (extra, want) in [
+            (
+                vec!["--f01-rewards", current.as_str()],
+                "not before the room",
+            ),
+            (vec!["--f01-rewards", later.as_str()], "not before the room"),
+            (vec!["--f01-rewards", empty.as_str()], "run order"),
             (vec!["--f01-rewards", "{"], "bad --f01-rewards"),
             (vec!["--f01-rewards"], "--f01-rewards needs"),
             (
