@@ -1,0 +1,34 @@
+{
+ "schema_version": 1,
+ "id": "floor01_egg_clutch_keys_v1",
+ "type": "decor_atlas",
+ "source_path": "assets/source/props/floor01/egg_clutch_keys.ase",
+ "grid_source": "assets/source/props/floor01/egg_clutch_keys.grid.json",
+ "output_atlas": "generated/art/floor01_egg_clutch_keys.png",
+ "output_metadata": "generated/art/floor01_egg_clutch_keys.json",
+ "palette_id": "scatterer-floor01-v1",
+ "frame_size": [
+  48,
+  32
+ ],
+ "pivot": [
+  24,
+  31
+ ],
+ "animation_tags": [],
+ "required_alpha": true,
+ "owner": "AI-authored prop pixel art (fan-concept layer: the Brood Guardian's egg clutch; runtime role IP-neutral destructible spawner prop). ENEMY-D route-C keys intact, damaged and broken, designed and drawn by Claude Opus; execution of the other frames follows in ENEMY-1",
+ "tool_version": "LibreSprite=1.3 / Aseprite-compatible",
+ "license": "Fan-concept art published under owner-reported scope ART-PUBLICATION-ALL-V1; no public reuse license; no game/asset-pack distribution rights",
+ "review_status": "prototype_fixture_unapproved",
+ "provenance": {
+  "origin": "Egg clutch keys (ENEMY-D): seven ridged, keeled egg capsules on a pale crust mound in the approved SCAT-01/BROOD-01 palette; nothing cropped, traced or resampled from concept art; no text, logos, brands, faces or likenesses",
+  "generator": "Deterministic authoring script scripts/author_enemyd_keys.py written by an AI agent (route C keys designed and drawn by Claude Opus; execution of the other frames by Claude Sonnet in ENEMY-1); no image-model raster output",
+  "generated_art": true,
+  "publication_scope": "ART-PUBLICATION-ALL-V1 (owner-reported; docs/04-production/rights-and-release.md)",
+  "input_reference_ids": [
+   "scatterer_floor01_v1_candidate (SCAT-01 palette and chitin language)",
+   "scatterer_brood_guardian_floor01_v1_candidate (BROOD-01 crust key; the spec's future egg-clutch prop order)"
+  ]
+ }
+}
