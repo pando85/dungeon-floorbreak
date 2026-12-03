@@ -17,9 +17,14 @@ use std::path::Path;
 
 use serde::Deserialize;
 
+use crate::boss::BossMove;
 use crate::cf02::Cf02Tuning;
 use crate::combat::{CombatEvent, ForceTier, MoveId, PropPhase};
+use crate::dozer::DozerEvent;
 use crate::llama_rush::RushEnd;
+use crate::pile_boss::PileEvent;
+use crate::trog::TrogAct;
+use crate::tuskling::TuskAct;
 
 /// Directory of the Floor 01 pack, relative to the repository root.
 pub const PACK_DIR: &str = "assets/audio/floor01";
@@ -43,7 +48,8 @@ pub enum CueId {
     WallBreak,
     /// A heavy prop (for example gym weights) crashed.
     HeavyPropCrash,
-    /// A warning siren (future hook, no gameplay event emits it yet).
+    /// A warning siren: a boss or enemy tell, the dozer's rumble and charge, a
+    /// prop's pressure tell (AUDIO-02 hooks all of them).
     Warning,
     // CF02-AUDIO (COMBAT-FUN-02 Q24): the cf02 cue overlay. These five ids are
     // only ever emitted by [`cues_from_combat_event_cf02`] (so only under
@@ -103,8 +109,9 @@ impl CueId {
         }
     }
 
-    /// Loud contact transients. At most [`Mixer::max_major_contacts`] may
-    /// overlap, so a pile-up never turns into a wall of noise.
+    /// Loud contact transients (and, since AUDIO-02, the warning siren). At most
+    /// [`Mixer::max_major_contacts`] may overlap, so a pile-up never turns into
+    /// a wall of noise.
     pub fn is_major_contact(self) -> bool {
         matches!(
             self,
@@ -112,6 +119,9 @@ impl CueId {
                 | Self::EnemyBodyCollision
                 | Self::WallBreak
                 | Self::HeavyPropCrash
+                // AUDIO-02 (AUD2-AD3): the siren counts against the same
+                // two-transient cap, so a pile-up of tells never stacks sirens.
+                | Self::Warning
                 | Self::PlayerPunchHitConfirmed
                 | Self::PlayerStomp
                 | Self::EnemyWallSlam
@@ -136,9 +146,9 @@ pub enum MusicState {
     Tension,
     /// A fight is running (the combat fixtures).
     Combat,
-    /// A pursuit (future hook).
+    /// A pursuit (AUDIO-02: the first chase and the dozer room).
     Chase,
-    /// The gym section (future hook).
+    /// The heavy track (AUDIO-02: the boss rooms and the gym-like rooms).
     Gym,
 }
 
@@ -159,6 +169,7 @@ impl MusicState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AmbienceState {
     Ventilation,
+    /// The fluorescent hum bed (AUDIO-02: the refuge and the gym-like rooms).
     Gym,
 }
 
@@ -179,6 +190,10 @@ pub enum AudioCommand {
     Cue(CueId),
     Music(MusicState),
     Ambience(AmbienceState),
+    /// AUDIO-02: stop the music loop (a quiet room has none).
+    StopMusic,
+    /// AUDIO-02: stop the ambience loop (the chase has no bed).
+    StopAmbience,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -244,6 +259,40 @@ pub fn cues_from_combat_event(event: &CombatEvent) -> Vec<CueId> {
         CombatEvent::BossCrash { .. } => vec![CueId::WallBreak],
         CombatEvent::RackLanded { .. } => vec![CueId::HeavyPropCrash],
         CombatEvent::BossHurt { .. } => vec![CueId::EnemyHitReaction],
+        // AUDIO-02 (AUD2-AD3): the pound is a heavy slam, the other strikes are
+        // already announced by their tell and the crash.
+        CombatEvent::BossStrike { mv, .. } => match mv {
+            BossMove::Pound | BossMove::SecondPound => vec![CueId::HeavyPropCrash],
+            BossMove::Charge | BossMove::PhaseRoar => Vec::new(),
+        },
+        // AUDIO-02 (AUD2-AD3): the body-contact family on the existing events.
+        // The cf02 overlay gives the wall slam its own cue; the global map (the
+        // boss rooms, `--demo`) reuses the body collision.
+        CombatEvent::BodyContact { .. }
+        | CombatEvent::WallSlam { .. }
+        | CombatEvent::RamBonk { .. } => vec![CueId::EnemyBodyCollision],
+        // AUDIO-02: an enemy hurt by the room (steam, acid, a wheel) reacts.
+        CombatEvent::EnvironmentHurt { .. } => vec![CueId::EnemyHitReaction],
+        // AUDIO-02: the Rot sticker's provoke is a tell.
+        CombatEvent::RotProvoked { .. } => vec![CueId::Warning],
+        CombatEvent::Dozer { event, .. } => cues_from_dozer_event(event),
+        CombatEvent::PileBoss { event, .. } => match event {
+            PileEvent::Tell { .. } => vec![CueId::Warning],
+            PileEvent::Strike { .. } => vec![CueId::EnemyBodyCollision],
+            PileEvent::Jammed { .. } => vec![CueId::HeavyPropCrash],
+            _ => Vec::new(),
+        },
+        CombatEvent::Trog { act, .. } => match act {
+            TrogAct::Tell { .. } => vec![CueId::Warning],
+            TrogAct::Strike => vec![CueId::EnemyBodyCollision],
+            TrogAct::BenchSmash { .. } => vec![CueId::HeavyPropCrash],
+            _ => Vec::new(),
+        },
+        CombatEvent::Tuskling { act, .. } => match act {
+            TuskAct::TellStart => vec![CueId::Warning],
+            TuskAct::Strike | TuskAct::KickContact { .. } => vec![CueId::EnemyBodyCollision],
+            _ => Vec::new(),
+        },
         // BOIL-E (cue reuse, no new sound): a struck prop clanks, a prop's tell
         // (the valve's pressure, the brace letting go, the drum's fuse) is the
         // siren, the pipe's rupture the wall break, the landing the heavy crash.
@@ -256,6 +305,21 @@ pub fn cues_from_combat_event(event: &CombatEvent) -> Vec<CueId> {
             PropPhase::Landed => vec![CueId::HeavyPropCrash],
             PropPhase::Spent | PropPhase::Falling | PropPhase::Detonated => Vec::new(),
         },
+        _ => Vec::new(),
+    }
+}
+
+/// AUDIO-02 (AUD2-AD3): the Murder Dozer. The rumble at the rear gate and the
+/// charge tell are the siren; the wheel meeting a hero is a body collision; the
+/// front hitting the barricade or a stop frame landing on it is the heavy crash;
+/// the front reaching timber is the wall break. The chase itself is carried by
+/// the room's music, not by a cue.
+fn cues_from_dozer_event(event: &DozerEvent) -> Vec<CueId> {
+    match event {
+        DozerEvent::Rumble { .. } | DozerEvent::ChargeTell => vec![CueId::Warning],
+        DozerEvent::WheelHit { .. } => vec![CueId::EnemyBodyCollision],
+        DozerEvent::BarrierImpact | DozerEvent::Stunned { .. } => vec![CueId::HeavyPropCrash],
+        DozerEvent::TimberSmashed { .. } => vec![CueId::WallBreak],
         _ => Vec::new(),
     }
 }
@@ -362,6 +426,138 @@ pub fn scene_music(has_combat: bool) -> MusicState {
 /// Ambience for the corridor scene (the vent bed under everything).
 pub fn scene_ambience() -> AmbienceState {
     AmbienceState::Ventilation
+}
+
+// ------------------------------------------------------ per-room audio --
+
+/// Pack-relative file of the per-room music and ambience table (AUDIO-02).
+pub const ROOM_AUDIO_FILE: &str = "room_audio.json";
+
+impl MusicState {
+    /// The state named `name` in `room_audio.json`.
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.name() == name)
+    }
+}
+
+impl AmbienceState {
+    /// The state named `name` in `room_audio.json`.
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.name() == name)
+    }
+}
+
+/// What one room plays: a music loop and an ambience bed, either of which may be
+/// absent (a quiet room has no music, the chase has no bed).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RoomAudio {
+    pub music: Option<MusicState>,
+    pub ambience: Option<AmbienceState>,
+}
+
+impl RoomAudio {
+    /// The commands that start this room's audio from nothing: the scene's
+    /// initial queue.
+    pub fn commands(self) -> Vec<AudioCommand> {
+        vec![
+            self.music
+                .map_or(AudioCommand::StopMusic, AudioCommand::Music),
+            self.ambience
+                .map_or(AudioCommand::StopAmbience, AudioCommand::Ambience),
+        ]
+    }
+
+    /// The commands of a room transition: only what changes. A loop that stays
+    /// the same keeps playing (no restart), one that changes cuts to the new
+    /// loop, one that ends stops.
+    pub fn transition(self, next: RoomAudio) -> Vec<AudioCommand> {
+        let mut out = Vec::new();
+        if self.music != next.music {
+            out.push(
+                next.music
+                    .map_or(AudioCommand::StopMusic, AudioCommand::Music),
+            );
+        }
+        if self.ambience != next.ambience {
+            out.push(
+                next.ambience
+                    .map_or(AudioCommand::StopAmbience, AudioCommand::Ambience),
+            );
+        }
+        out
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct RoomAudioEntry {
+    music: Option<String>,
+    ambience: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RoomAudioFile {
+    rooms: std::collections::BTreeMap<String, RoomAudioEntry>,
+}
+
+/// The per-room music and ambience table (`room_audio.json`, data only): room
+/// id (the `f01_late` manifest id) to [`RoomAudio`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoomAudioTable {
+    rooms: std::collections::BTreeMap<String, RoomAudio>,
+}
+
+impl RoomAudioTable {
+    pub fn load(pack_dir: &Path) -> Result<Self, BankError> {
+        let text = std::fs::read_to_string(pack_dir.join(ROOM_AUDIO_FILE))
+            .map_err(|e| BankError::Io(format!("cannot read {ROOM_AUDIO_FILE}: {e}")))?;
+        Self::from_json(&text)
+    }
+
+    pub fn from_json(text: &str) -> Result<Self, BankError> {
+        let file: RoomAudioFile =
+            serde_json::from_str(text).map_err(|e| BankError::Parse(e.to_string()))?;
+        let mut rooms = std::collections::BTreeMap::new();
+        for (id, entry) in file.rooms {
+            let music = match entry.music {
+                None => None,
+                Some(name) => Some(MusicState::parse(&name).ok_or_else(|| {
+                    BankError::Parse(format!("room {id}: unknown music state {name:?}"))
+                })?),
+            };
+            let ambience = match entry.ambience {
+                None => None,
+                Some(name) => Some(AmbienceState::parse(&name).ok_or_else(|| {
+                    BankError::Parse(format!("room {id}: unknown ambience state {name:?}"))
+                })?),
+            };
+            rooms.insert(id, RoomAudio { music, ambience });
+        }
+        Ok(Self { rooms })
+    }
+
+    pub fn room(&self, id: &str) -> Option<RoomAudio> {
+        self.rooms.get(id).copied()
+    }
+
+    pub fn room_ids(&self) -> impl Iterator<Item = &str> {
+        self.rooms.keys().map(String::as_str)
+    }
+}
+
+/// The scene's initial audio commands: the room's table row when the room has
+/// one, else the legacy fixture-or-tension music with the vent bed.
+pub fn room_initial_commands(
+    table: Option<&RoomAudioTable>,
+    room: Option<&str>,
+    has_combat: bool,
+) -> Vec<AudioCommand> {
+    match room.and_then(|id| table?.room(id)) {
+        Some(audio) => audio.commands(),
+        None => vec![
+            AudioCommand::Music(scene_music(has_combat)),
+            AudioCommand::Ambience(scene_ambience()),
+        ],
+    }
 }
 
 // -------------------------------------------------------------- settings --
@@ -1574,5 +1770,291 @@ mod tests {
         ] {
             assert!(seen.contains(&cue), "no CF02 fixture sounds {}", cue.name());
         }
+    }
+
+    // ------------------------------------------------------------ AUDIO-02 --
+
+    /// AUD2-AD5: each new hook emits its cue from a synthetic event, under the
+    /// global map and the cf02 overlay alike (the overlay's own causes aside).
+    #[test]
+    fn audio_02_every_new_hook_emits_its_cue() {
+        use crate::dozer::DozerEvent;
+        use crate::party::HeroId;
+        use crate::pile_boss::{ObstacleKind, PileAttack, PileEvent};
+        use crate::trog::TrogAct;
+        use crate::tuskling::TuskAct;
+        let on = cf02();
+        let all = |event: CombatEvent, want: &[CueId]| {
+            assert_eq!(cues_from_combat_event(&event), want, "global {event:?}");
+            assert_eq!(
+                cues_from_combat_event_cf02(&event, on),
+                want,
+                "overlay {event:?}"
+            );
+        };
+        let dozer = |event| CombatEvent::Dozer { tick: 1, event };
+        let pile = |event| CombatEvent::PileBoss { tick: 1, event };
+        let trog = |act| CombatEvent::Trog {
+            tick: 1,
+            enemy: 0,
+            act,
+        };
+        let tusk = |act| CombatEvent::Tuskling {
+            tick: 1,
+            enemy: 0,
+            act,
+        };
+        let strike = |mv| CombatEvent::BossStrike { tick: 1, mv };
+        // Enemy body collision.
+        let contact = CombatEvent::BodyContact {
+            tick: 1,
+            launch: 1,
+            source: 0,
+            target: 1,
+            instigator: None,
+        };
+        all(contact, &[CueId::EnemyBodyCollision]);
+        all(
+            dozer(DozerEvent::WheelHit { hero: HeroId::Carl }),
+            &[CueId::EnemyBodyCollision],
+        );
+        all(
+            pile(PileEvent::Strike {
+                attack: PileAttack::Shove,
+            }),
+            &[CueId::EnemyBodyCollision],
+        );
+        all(trog(TrogAct::Strike), &[CueId::EnemyBodyCollision]);
+        all(tusk(TuskAct::Strike), &[CueId::EnemyBodyCollision]);
+        all(
+            tusk(TuskAct::KickContact {
+                launch: 1,
+                staggered: true,
+            }),
+            &[CueId::EnemyBodyCollision],
+        );
+        // The wall slam and the ram: the global map reuses the body collision,
+        // the overlay gives them the wall slam.
+        let slam = CombatEvent::WallSlam {
+            tick: 1,
+            launch: 1,
+            goblin: 0,
+            instigator: None,
+        };
+        assert_eq!(cues_from_combat_event(&slam), [CueId::EnemyBodyCollision]);
+        assert_eq!(
+            cues_from_combat_event_cf02(&slam, on),
+            [CueId::EnemyWallSlam]
+        );
+        let bonk = CombatEvent::RamBonk {
+            tick: 1,
+            goblin: 0,
+            instigator: None,
+        };
+        assert_eq!(cues_from_combat_event(&bonk), [CueId::EnemyBodyCollision]);
+        // Heavy prop crash.
+        all(strike(BossMove::Pound), &[CueId::HeavyPropCrash]);
+        all(strike(BossMove::SecondPound), &[CueId::HeavyPropCrash]);
+        all(dozer(DozerEvent::BarrierImpact), &[CueId::HeavyPropCrash]);
+        all(
+            dozer(DozerEvent::Stunned {
+                front_x: 0,
+                by: None,
+            }),
+            &[CueId::HeavyPropCrash],
+        );
+        all(
+            pile(PileEvent::Jammed {
+                obstacle: ObstacleKind::Post,
+            }),
+            &[CueId::HeavyPropCrash],
+        );
+        all(
+            trog(TrogAct::BenchSmash { bait: HeroId::Carl }),
+            &[CueId::HeavyPropCrash],
+        );
+        all(
+            dozer(DozerEvent::TimberSmashed { id: 0 }),
+            &[CueId::WallBreak],
+        );
+        // Warning.
+        all(
+            dozer(DozerEvent::Rumble { by_trigger: false }),
+            &[CueId::Warning],
+        );
+        all(dozer(DozerEvent::ChargeTell), &[CueId::Warning]);
+        all(
+            pile(PileEvent::Tell {
+                attack: PileAttack::Swipe,
+                target: HeroId::Carl,
+            }),
+            &[CueId::Warning],
+        );
+        all(
+            trog(TrogAct::Tell {
+                target: HeroId::Carl,
+            }),
+            &[CueId::Warning],
+        );
+        all(tusk(TuskAct::TellStart), &[CueId::Warning]);
+        all(
+            CombatEvent::RotProvoked {
+                tick: 1,
+                sticker: 0,
+                cause: crate::rot_sticker::RotCause::Proximity,
+                hit: None,
+                player: None,
+            },
+            &[CueId::Warning],
+        );
+        // An enemy hurt by the room reacts.
+        all(
+            CombatEvent::EnvironmentHurt {
+                tick: 1,
+                target: 0,
+                prop: 0,
+                class: crate::env_hazard::HazardClass::Steam,
+                damage: 1,
+                health_left: 1,
+                player: None,
+            },
+            &[CueId::EnemyHitReaction],
+        );
+        // Events that stay silent: the strike that another cue already covers,
+        // and states with no sound of their own.
+        for silent in [
+            strike(BossMove::Charge),
+            strike(BossMove::PhaseRoar),
+            dozer(DozerEvent::Disabled),
+            dozer(DozerEvent::Wedged),
+            pile(PileEvent::Flinch),
+            trog(TrogAct::Whiff),
+            tusk(TuskAct::Hurt),
+        ] {
+            all(silent, &[]);
+        }
+    }
+
+    /// AUD2-AD3: the siren shares the two-transient cap, so a third overlapping
+    /// transient (a siren included) is dropped, not queued.
+    #[test]
+    fn audio_02_the_warning_counts_against_the_two_transient_cap() {
+        assert!(CueId::Warning.is_major_contact());
+        let mut limiter = VoiceLimiter::new(2);
+        assert!(limiter.try_acquire(0.0, 0.5));
+        assert!(limiter.try_acquire(0.1, 0.5));
+        assert!(
+            !limiter.try_acquire(0.2, 0.5),
+            "third overlapping transient"
+        );
+        assert!(limiter.try_acquire(0.7, 0.5), "free again after the first");
+    }
+
+    fn table() -> RoomAudioTable {
+        RoomAudioTable::load(&resolve_pack()).expect("the committed room table loads")
+    }
+
+    fn resolve_pack() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(PACK_DIR)
+    }
+
+    /// AUD2-AD5: the music cue changes on a room transition, a loop that stays
+    /// the same does not restart, and a loop that ends stops.
+    #[test]
+    fn audio_02_music_changes_on_a_room_transition() {
+        let t = table();
+        let chase = t.room("act1_chase").unwrap();
+        let shore = t.room("act1_shore").unwrap();
+        let guild = t.room("act1_guild").unwrap();
+        let refuge = t.room("rest_refuge").unwrap();
+        let hoarder = t.room("hoarder").unwrap();
+        assert_eq!(chase.music, Some(MusicState::Chase));
+        // chase to shore: the music changes (and the bed starts).
+        assert_eq!(
+            chase.transition(shore),
+            [
+                AudioCommand::Music(MusicState::Tension),
+                AudioCommand::Ambience(AmbienceState::Ventilation)
+            ]
+        );
+        // shore to guild: the same loops keep playing, no command.
+        assert!(shore.transition(guild).is_empty());
+        // guild to the refuge: the music stops, the bed changes.
+        assert_eq!(
+            guild.transition(refuge),
+            [
+                AudioCommand::StopMusic,
+                AudioCommand::Ambience(AmbienceState::Gym)
+            ]
+        );
+        // the refuge to the Hoarder: a music loop starts again.
+        assert_eq!(
+            refuge.transition(hoarder),
+            [
+                AudioCommand::Music(MusicState::Gym),
+                AudioCommand::Ambience(AmbienceState::Ventilation)
+            ]
+        );
+        // A launch starts from nothing: both commands, always.
+        assert_eq!(
+            chase.commands(),
+            [
+                AudioCommand::Music(MusicState::Chase),
+                AudioCommand::StopAmbience
+            ]
+        );
+    }
+
+    /// AUD2-AD3: chase music in the chase rooms, gym music in the boss rooms,
+    /// a bed and no music in the rest rooms.
+    #[test]
+    fn audio_02_the_table_puts_each_state_where_the_brief_says() {
+        let t = table();
+        for room in ["act1_chase", "dozer"] {
+            assert_eq!(
+                t.room(room).unwrap().music,
+                Some(MusicState::Chase),
+                "{room}"
+            );
+        }
+        for room in ["hoarder", "juicer", "bos"] {
+            assert_eq!(t.room(room).unwrap().music, Some(MusicState::Gym), "{room}");
+        }
+        for room in ["rest_refuge", "rest_camp", "rest_aftermath"] {
+            let row = t.room(room).unwrap();
+            assert_eq!(row.music, None, "{room}");
+            assert!(row.ambience.is_some(), "{room} has a bed");
+        }
+    }
+
+    #[test]
+    fn audio_02_a_room_without_a_row_keeps_the_legacy_music() {
+        let t = table();
+        assert_eq!(
+            room_initial_commands(Some(&t), None, true),
+            [
+                AudioCommand::Music(MusicState::Combat),
+                AudioCommand::Ambience(AmbienceState::Ventilation)
+            ]
+        );
+        assert_eq!(
+            room_initial_commands(Some(&t), Some("not_a_room"), false),
+            [
+                AudioCommand::Music(MusicState::Tension),
+                AudioCommand::Ambience(AmbienceState::Ventilation)
+            ]
+        );
+        assert_eq!(
+            room_initial_commands(None, Some("corral"), false)[0],
+            AudioCommand::Music(MusicState::Tension)
+        );
+        assert_eq!(
+            room_initial_commands(Some(&t), Some("corral"), false)[0],
+            AudioCommand::Music(MusicState::Combat)
+        );
+        assert!(
+            RoomAudioTable::from_json(r#"{"rooms":{"x":{"music":"Nope","ambience":null}}}"#)
+                .is_err()
+        );
     }
 }

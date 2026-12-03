@@ -1,0 +1,23 @@
+{
+  "comment": "AUDIO-02: the music loop and the ambience bed of each Floor 1 run room (ids of assets/levels/f01_late/manifest.json). Values are the engine state names of src/audio.rs (music: Tension, Combat, Chase, Gym; ambience: Ventilation, Gym) or null for none. A room is one launch of the scene binary, so the room transition is the new launch starting its row. A room missing here plays the legacy scene music (Combat with a fixture, else Tension) over the vent bed. Adopted defaults, changeable here without code: AUD2-AD3a boss rooms and the gym-like rooms (the bench-stack Test of Strength, the Mastery Arena) play Gym; the other fight rooms Combat; the chase rooms Chase; the first two Act I rooms and the guild Tension; the rest rooms have no music, only a bed.",
+  "rooms": {
+    "act1_chase":      { "music": "Chase",   "ambience": null },
+    "act1_shore":      { "music": "Tension", "ambience": "Ventilation" },
+    "act1_guild":      { "music": "Tension", "ambience": "Ventilation" },
+    "corral":          { "music": "Combat",  "ambience": "Ventilation" },
+    "rest_refuge":     { "music": null,      "ambience": "Gym" },
+    "hoarder":         { "music": "Gym",     "ambience": "Ventilation" },
+    "boiler":          { "music": "Combat",  "ambience": "Ventilation" },
+    "dozer":           { "music": "Chase",   "ambience": null },
+    "hazards":         { "music": "Combat",  "ambience": "Ventilation" },
+    "ring_court":      { "music": "Combat",  "ambience": "Ventilation" },
+    "ring_split":      { "music": "Combat",  "ambience": "Ventilation" },
+    "rest_camp":       { "music": null,      "ambience": "Ventilation" },
+    "trog_run":        { "music": "Combat",  "ambience": "Ventilation" },
+    "trog_strength":   { "music": "Gym",     "ambience": "Gym" },
+    "juicer":          { "music": "Gym",     "ambience": "Ventilation" },
+    "rest_aftermath":  { "music": null,      "ambience": "Ventilation" },
+    "mastery":         { "music": "Gym",     "ambience": "Gym" },
+    "bos":             { "music": "Gym",     "ambience": "Ventilation" }
+  }
+}

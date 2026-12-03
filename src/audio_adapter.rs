@@ -206,6 +206,16 @@ fn play_queue(
             AudioCommand::Cue(cue) => play_cue(&mut commands, rt, cue),
             AudioCommand::Music(state) => start_music(&mut commands, rt, state),
             AudioCommand::Ambience(state) => start_ambience(&mut commands, rt, state),
+            AudioCommand::StopMusic => {
+                if let Some((_, entity)) = rt.music.take() {
+                    commands.entity(entity).despawn();
+                }
+            }
+            AudioCommand::StopAmbience => {
+                if let Some((_, entity)) = rt.ambience.take() {
+                    commands.entity(entity).despawn();
+                }
+            }
         }
     }
 }

@@ -267,3 +267,42 @@ fn the_sha256_helper_matches_known_vectors() {
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     );
 }
+
+/// AUDIO-02 (AUD2-AD5): the per-room table covers every room of the 18-room
+/// run, nothing else, and every state it names has a file.
+#[test]
+fn the_room_audio_table_covers_all_eighteen_run_rooms() {
+    use dungeon_floorbreak::audio::RoomAudioTable;
+    let manifest: Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/levels/f01_late/manifest.json"),
+        )
+        .expect("the f01_late manifest"),
+    )
+    .expect("manifest json");
+    let run: Vec<&str> = manifest["rooms"]
+        .as_array()
+        .expect("rooms")
+        .iter()
+        .map(|r| r["id"].as_str().expect("room id"))
+        .collect();
+    assert_eq!(run.len(), 18, "the run is eighteen rooms");
+    let table = RoomAudioTable::load(&pack()).expect("room table");
+    let bank = bank();
+    for id in &run {
+        let row = table
+            .room(id)
+            .unwrap_or_else(|| panic!("room {id} has no audio row"));
+        if let Some(state) = row.music {
+            assert!(bank.music_plan(state).is_some(), "{id} music");
+        }
+        if let Some(state) = row.ambience {
+            assert!(bank.ambience_asset(state).is_some(), "{id} ambience");
+        }
+    }
+    let mut table_ids: Vec<&str> = table.room_ids().collect();
+    let mut run_ids = run.clone();
+    table_ids.sort_unstable();
+    run_ids.sort_unstable();
+    assert_eq!(table_ids, run_ids, "no stray or missing room rows");
+}
