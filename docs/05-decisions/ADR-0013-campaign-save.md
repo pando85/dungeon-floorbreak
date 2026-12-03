@@ -17,7 +17,9 @@ ADR-0010 already fixed the principle: story-earned capabilities are campaign pro
 
 2. **Save points.** Written only at a run boundary decided by `f01_run::on_exit`: `room_entry` of the next room after a room is cleared, and `floor_complete` after the floor ends. Never mid-room, on death, on an attempt restart or on quit, so a save always describes a state the relaunch chain already produces.
 
-3. **Who writes.** A windowed `--f01-run`, or any run given an explicit `--save-dir`. Never a fixture, autoplay, a PLAYTRACE replay, a pilot, the smoke or any other headless path without `--save-dir`. `--no-save` disables writing. A test or a fixture never reads the default save directory.
+3. **Who writes: live input only (the ADR-0011 scope, PT-Q12).** Only a live-input, non-scripted `--f01-run` session writes the save: `save_enabled = live_input() && !--no-save && FLOORBREAK_SAVE != "off"`, where `live_input()` is the same predicate that decides PLAYTRACE recording. Scripted, headless, CI, capture, presim, fixture, party-fixture, autopilot, pilot, smoke and PLAYTRACE-replay paths never write a save, whatever else they are given. `--save-dir <dir>` only moves the directory; it never turns writing on.
+   - **Fail closed.** `--no-save` and the environment switch `FLOORBREAK_SAVE=off` each disable writing. They are mandatory in every script, check, evidence capture and agent run: the agent shell line in `AGENTS.md` and `docs/07-agents/agent-orchestration.md` gains `FLOORBREAK_SAVE=off` next to `FLOORBREAK_AUDIO=off`, every script that launches a game binary exports it and passes `--no-save`, and a test enforces this.
+   - A test proves that scripted and autopilot runs never write the save (an empty temporary `XDG_DATA_HOME` stays empty). A test or a fixture never reads the default save directory.
 
 4. **Schema v1.**
 
@@ -48,7 +50,7 @@ ADR-0010 already fixed the principle: story-earned capabilities are campaign pro
    - `floor.rewards` is the REW-03 floor snapshot (its own versioned JSON), or `null` with rewards off.
    - `floor.tally` and `floor.audience` use the existing carry encodings (`--f01-run-tally`, `--f01-audience`).
    - `position.kind` is `room_entry` or `floor_complete`; `room` is a manifest room id, never an index.
-   - `gameplay_flags` is an allowlist of sim-affecting launch flags (the companion profile id, the rewards switch, the story-flag switches the run passes). Display, audio, window and debug flags are never saved.
+   - `gameplay_flags` is an allowlist of sim-affecting launch flags (the companion profile id, the rewards switch, `campaign_rewards`, the story-flag switches the run passes). Display, audio, window and debug flags are never saved.
    - Every struct uses `deny_unknown_fields`; the file holds no absolute path, user name or host name.
    - `content` hashes are diagnostic: a mismatch prints a one-line warning and the load continues, because content changes between builds are expected during development. Ids are what must resolve (item 5).
 
@@ -66,9 +68,12 @@ ADR-0010 already fixed the principle: story-earned capabilities are campaign pro
    - **Dropped:** the floor section: floor modifiers, momentum, pending supplies, notoriety, sponsor eligibility receipts (pending or resolved), the audience carry. The tally is archived into `floors_completed` as `{floor, tally}` and the new floor starts a fresh tally.
    - This is ADR-0010 item 3 (distinct reward lifetimes) made concrete: nothing floor-scoped survives, nothing campaign-scoped is lost.
 
-8. **The capability record.** A persistent capability is one ledger receipt: `{hero, capability, tick, source}`, granted through `UnlockLedger::grant`, which is idempotent (a second grant of a held id returns `None` and records nothing). There is no separate inventory, no equip slot and no removal. Source conventions: `trigger:<trigger id>` for story triggers (with a `:exit` suffix for an exit fallback), `sponsor:<receipt id>` for REW-07 `story_capability` grants. Capability rows that improve another capability name it in an optional `enhances` field (additive and defaulted, so the story table's `schema_version` stays 1); such rows are campaign records and are never held by a room pin or by `Loadout::All`, so existing goldens are unchanged.
+8. **The capability record.** This item squares with ADR-0010 item 2 ("canon-verified or human-approved exceptional objects"): the owner's scheduling answer of 2026-12-03 (rewards roadmap, section G) is the human approval of the path, namely that named persistent objects are drafted as adopted defaults and flagged for lore review, and nothing appears before its story chapter. Each such object therefore stays a draft under owner lore review until the owner approves its name and text; the engine record below is name-neutral. A persistent capability is one ledger receipt: `{hero, capability, tick, source}`, granted through `UnlockLedger::grant`, which is idempotent (a second grant of a held id returns `None` and records nothing). There is no separate inventory, no equip slot and no removal. Source conventions: `trigger:<trigger id>` for story triggers (with a `:exit` suffix for an exit fallback), `sponsor:<receipt id>` for REW-07 `story_capability` grants. Capability rows that improve another capability name it in an optional `enhances` field (additive and defaulted, so the story table's `schema_version` stays 1); such rows are campaign records and are never held by a room pin or by `Loadout::All`, so existing goldens are unchanged.
 
-9. **Gating.** Writing saves is independent of the rewards switch; what the save carries follows it (with `--no-rewards`, `floor.rewards` is `null` and no sponsor or REW-08 grant happens). Every existing golden and fixture stays byte-identical because no fixture writes or reads a save.
+9. **Gating.** Writing saves is independent of the rewards switch; what the save carries follows it (with `--no-rewards`, `floor.rewards` is `null` and no sponsor or REW-08 grant happens).
+   - **`campaign_rewards`.** Campaign-scoped grants (REW-08 and later campaign records) need both: the gate flag `campaign_rewards` is on exactly when rewards are on **and** the save is enabled (item 3). `--no-rewards`, `--no-save`, `FLOORBREAK_SAVE=off` and every scripted path, fixture, pilot and smoke leave it off. Story triggers read it through the optional `requires_flag` field (F01-EXTRAS EXT-AD-GATE); triggers without that field arm exactly as before.
+   - **PLAYTRACE.** The session header records `campaign_rewards` (an appended field), and a replay uses the recorded value instead of recomputing it, so a replay is never a save-enabled session but still re-simulates the grant the live session made.
+   - Every existing golden and fixture stays byte-identical because no fixture writes or reads a save and none enables `campaign_rewards`.
 
 ## Consequences
 
