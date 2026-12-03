@@ -15109,14 +15109,30 @@ mod tests {
         // The room is act1_shore: only act1_chase may be carried, nothing else.
         let current = carry_of(&["act1_chase", "act1_shore"]);
         let later = carry_of(&["act1_guild"]);
-        let empty = carry_of(&[]);
+        // A run started mid-floor carries a contiguous run from its first room (the
+        // Hoarder's room here); a run that does not end right before it has a gap.
+        let mid = carry_of(&["rest_refuge", "warren"]);
+        let gap = carry_of(&["corral"]);
+        let in_hoarder = |carry: &str| {
+            args(&[
+                "--scene",
+                "f01_late",
+                "--f01-run",
+                "--f01-room",
+                "hoarder",
+                "--f01-rewards",
+                carry,
+            ])
+        };
+        assert!(in_hoarder(&mid).is_ok());
+        assert!(in_hoarder(&carry_of(&["warren"])).is_ok());
+        assert!(in_hoarder(&gap).unwrap_err().contains("run order"));
         for (extra, want) in [
             (
                 vec!["--f01-rewards", current.as_str()],
                 "not before the room",
             ),
             (vec!["--f01-rewards", later.as_str()], "not before the room"),
-            (vec!["--f01-rewards", empty.as_str()], "run order"),
             (vec!["--f01-rewards", "{"], "bad --f01-rewards"),
             (vec!["--f01-rewards"], "--f01-rewards needs"),
             (

@@ -2274,6 +2274,29 @@ fn a_room_with_a_carried_reward_state_verifies_strict_from_its_descriptor() {
         tamper_manifest(&session, |m| m.reset.f01_room = Some(room.into()));
         verify(&session).unwrap_or_else(|e| panic!("{room} restored again: {e}"));
     }
+    // A run started mid-floor (`--f01-room hoarder`) hands the Boiler a carry that starts at
+    // the Hoarder: it verifies, and a gap inside the run is refused as content.
+    {
+        let mid = RewardSnapshot::fresh(FLOOR_F01)
+            .at_stage_clear("hoarder")
+            .unwrap()
+            .1;
+        let dir = TempDir::new("f01-run-rewards-mid");
+        let mut rig = RoomRig::start_rewards(&dir.0, "boiler", None, Some(&mid));
+        rig.walk(120);
+        let manifest = rig.rec.finish("test").expect("finished");
+        let session = dir.0.join(manifest.session_id);
+        verify(&session).unwrap();
+        let gap = RewardSnapshot::fresh(FLOOR_F01)
+            .at_stage_clear("corral")
+            .unwrap()
+            .1;
+        tamper_manifest(&session, |m| m.reset.f01_rewards = Some(gap.clone()));
+        assert_eq!(
+            verify(&session).expect_err("a gap").code,
+            "content_mismatch"
+        );
+    }
     // A first room (no carry) and a carried room with no modifier still verify,
     // and only the carried one writes the field.
     let dir = TempDir::new("f01-run-rewards-first");

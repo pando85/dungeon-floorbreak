@@ -139,6 +139,18 @@ try ok --cf02 --cf02-engineer --donut-biscuit --carl-dynamite --companion cf02_f
 try ok --cf02 --cf02-engineer --carl-dynamite --carl-gauntlet --donut-puddle --scale 2
 try ok --scene boss_f01 --carl-prog --donut-prog --scale 2
 try ok --scene f01_boiler --scale 2
+# REW-03: a floor run started mid-floor (the owner command `--f01-run --f01-room hoarder`) with the rewards on (the default)
+# writes a carry that starts at the Hoarder, and the relaunch into the next listed room (the Boiler) accepts it (headless, one
+# relaunch; the 30-tick `try` runs above never reach an exit).
+midlog="$(mktemp -t owner_mid.XXXXXX)"
+timeout 300 xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-audio --no-record --headless-floor01-smoke $S --f01-run --f01-room hoarder > "$midlog" 2>&1
+midcarry="$(sed -n 's/^REWARD_STAGE_CARRY room=hoarder in=0 out=1 .* carry=\(.*\)$/\1/p' "$midlog" | head -n 1)"
+if [[ -n "$midcarry" ]] && timeout 300 xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-audio --no-record --headless-floor01-smoke $S --f01-run --f01-room boiler --f01-rewards "$midcarry" > "$midlog" 2>&1 && grep -q '^REWARD_STAGE_CARRY room=boiler in=1 out=2 ' "$midlog"; then
+  echo "[ok] ok :: --f01-run --f01-room hoarder, one relaunch into boiler with --f01-rewards (rewards on, headless)" >> "$out"
+else
+  echo "[ok] FAILED :: --f01-run --f01-room hoarder, one relaunch into boiler with --f01-rewards" >> "$out"; fail=1
+fi
+rm -f "$midlog"
 evaldir="$(mktemp -d -t corral_eval.XXXXXX)"
 if timeout 300 "${EVAL:-./target/debug/corral_eval}" --out "$evaldir" > /dev/null 2>&1; then
   echo "[ok] ok :: corral_eval --out DIR" >> "$out"

@@ -395,8 +395,12 @@ pub fn on_exit(input: &ExitInput<'_>) -> Result<(RoomFacts, PanelText, Decision)
 
 /// REW-03: check a carried reward snapshot against the run and the room it is
 /// carried into (`room`). It must be this floor's, and the stages it records
-/// must be exactly the listed rooms **before** `room`, in run order: nothing out
-/// of order, nothing missing, and neither `room` itself nor a later room.
+/// must be a **contiguous run of listed rooms in manifest order that ends
+/// immediately before `room`**, starting at any listed room: a run can start
+/// mid-floor (`--f01-run --f01-room hoarder`), so its carry begins there. An
+/// empty carry is the run's first room. Rejected: an unlisted room, `room`
+/// itself or a later room, rooms out of order, and a gap inside the run or
+/// before `room`.
 pub fn check_rewards_carry(
     manifest: &Manifest,
     carry: &RewardSnapshot,
@@ -422,16 +426,26 @@ pub fn check_rewards_carry(
             Some(_) => {}
         }
     }
-    for (i, expected) in manifest.rooms[..at].iter().enumerate() {
-        match carry.stages.get(i) {
-            Some(clear) if clear.stage == expected.id => {}
-            other => {
-                return Err(SnapshotError::StageGap {
-                    expected: expected.id.clone(),
-                    found: other.map(|c| c.stage.clone()),
-                });
-            }
+    let Some(first) = carry.stages.first().and_then(|c| listed(&c.stage)) else {
+        return Ok(());
+    };
+    for (k, clear) in carry.stages.iter().enumerate() {
+        // `first + k < at`: every stage is before `room`.
+        let expected = &manifest.rooms[first + k];
+        if clear.stage != expected.id {
+            return Err(SnapshotError::StageGap {
+                expected: expected.id.clone(),
+                found: Some(clear.stage.clone()),
+            });
         }
+    }
+    // The run must end immediately before `room`.
+    let end = first + carry.stages.len();
+    if end != at {
+        return Err(SnapshotError::StageGap {
+            expected: manifest.rooms[end].id.clone(),
+            found: None,
+        });
     }
     Ok(())
 }
@@ -2319,11 +2333,18 @@ mod tests {
     /// and its story ledger, `modifiers` are active from the first room, and
     /// `buff` gives Carl a live momentum buff at each room's exit.
     fn walk(rooms: usize, modifiers: &[&str], buff: bool) -> Vec<Exit> {
-        walk_with(rooms, modifiers, buff, true)
+        walk_with(0, rooms, modifiers, buff, true)
     }
 
     /// [`walk`] with the rewards on or off (`--no-rewards`).
-    fn walk_with(rooms: usize, modifiers: &[&str], buff: bool, rewards_on: bool) -> Vec<Exit> {
+    /// A run that starts at the listed room `start` (0 = the first room) and walks `rooms` rooms.
+    fn walk_with(
+        start: usize,
+        rooms: usize,
+        modifiers: &[&str],
+        buff: bool,
+        rewards_on: bool,
+    ) -> Vec<Exit> {
         let manifest = manifest();
         let mut ledger: Option<LedgerSnapshot> = None;
         let mut rewards: Option<RewardSnapshot> = (!modifiers.is_empty()).then(|| {
@@ -2334,7 +2355,7 @@ mod tests {
             snap
         });
         let mut out = Vec::new();
-        for (i, row) in manifest.rooms.iter().take(rooms).enumerate() {
+        for (i, row) in manifest.rooms.iter().skip(start).take(rooms).enumerate() {
             let (mut combat, snapshot) = room_run(row, ledger.as_ref());
             if rewards_on {
                 combat.enable_rewards();
@@ -2545,7 +2566,7 @@ mod tests {
     fn with_the_rewards_off_no_event_is_emitted_and_no_reward_carry_is_written() {
         let manifest = manifest();
         let n = manifest.rooms.len();
-        let exits = walk_with(n, &[], false, false);
+        let exits = walk_with(0, n, &[], false, false);
         assert_eq!(exits.len(), n);
         for (i, exit) in exits.iter().enumerate() {
             assert!(
@@ -2624,6 +2645,58 @@ mod tests {
         assert!(exits[..n - 1].iter().all(|e| e.events.len() == 1));
     }
 
+    /// A run started mid-floor (`--f01-run --f01-room hoarder`, the owner commands) with
+    /// the rewards on walks to the floor end: the carry starts at the Hoarder, ordinals
+    /// count from it, each relaunch accepts the carry, and `FloorExited` counts the rooms
+    /// actually cleared.
+    #[test]
+    fn a_run_started_mid_floor_chains_from_its_first_room_to_the_floor_end() {
+        let manifest = manifest();
+        let n = manifest.rooms.len();
+        let start = manifest
+            .rooms
+            .iter()
+            .position(|r| r.id == "hoarder")
+            .unwrap();
+        let cleared_rooms = n - start;
+        let exits = walk_with(start, cleared_rooms, &[], false, true);
+        assert_eq!(exits.len(), cleared_rooms);
+        let mut prev = ClearReceipt::seed(FLOOR_F01);
+        for (i, (exit, row)) in exits.iter().zip(&manifest.rooms[start..]).enumerate() {
+            let event = cleared(exit);
+            assert_eq!(
+                (event.ordinal as usize, event.stage.as_str()),
+                (i, row.id.as_str())
+            );
+            let want = ClearReceipt::of_stage(prev, FLOOR_F01, &row.id, i as u32);
+            assert_eq!(event.receipt, want);
+            prev = event.receipt;
+            if i + 1 < cleared_rooms {
+                let carry = exit.carry.as_ref().unwrap();
+                let ids: Vec<&str> = carry.stages.iter().map(|s| s.stage.as_str()).collect();
+                let want: Vec<&str> = manifest.rooms[start..=start + i]
+                    .iter()
+                    .map(|r| r.id.as_str())
+                    .collect();
+                assert_eq!(ids, want, "the carry starts at the Hoarder");
+                // The next room accepts it (walk_with also checks it before each room).
+                assert_eq!(
+                    check_rewards_carry(&manifest, carry, &manifest.rooms[start + i + 1].id),
+                    Ok(())
+                );
+            }
+        }
+        let [_, RunEvent::FloorExited(exited)] = exits[cleared_rooms - 1].events.as_slice() else {
+            panic!("floor exit");
+        };
+        assert_eq!(exited.stages_cleared as usize, cleared_rooms);
+        assert_eq!(
+            exited.receipt,
+            ClearReceipt::of_floor_exit(prev, FLOOR_F01, cleared_rooms as u32)
+        );
+        assert!(cleared_rooms < n);
+    }
+
     /// The listed rooms before `room`, cleared in run order.
     fn prefix_carry(manifest: &Manifest, room: &str) -> RewardSnapshot {
         let mut snap = RewardSnapshot::fresh(FLOOR_F01);
@@ -2678,14 +2751,28 @@ mod tests {
             matches!(err, SnapshotError::StageNotBeforeRoom { .. }),
             "{err}"
         );
-        // A missing stage (a gap), a carry with nothing before a later room, and
-        // a stage listed once too few.
+        // A run may start mid-floor: a contiguous run that ends right before the room
+        // is accepted wherever it starts, and an empty carry is a run's first room.
+        assert_eq!(
+            check_rewards_carry(&manifest, &clear(&rooms[at - 2..at]), room),
+            Ok(())
+        );
+        assert_eq!(
+            check_rewards_carry(&manifest, &clear(&rooms[2..at]), room),
+            Ok(())
+        );
+        assert_eq!(check_rewards_carry(&manifest, &clear(&[]), room), Ok(()));
+        // A run that stops short of the room (a gap before it).
         let err = check_rewards_carry(&manifest, &clear(&rooms[..at - 1]), room).unwrap_err();
         assert!(
             matches!(&err, SnapshotError::StageGap { found: None, .. }),
             "{err}"
         );
-        let err = check_rewards_carry(&manifest, &clear(&[]), room).unwrap_err();
+        assert!(err.to_string().contains("run order"), "{err}");
+        // A hole in the middle of a run that starts mid-floor.
+        let mut ids = rooms[2..at].to_vec();
+        ids.remove(1);
+        let err = check_rewards_carry(&manifest, &clear(&ids), room).unwrap_err();
         assert!(matches!(err, SnapshotError::StageGap { .. }), "{err}");
         // A hole in the middle.
         let mut ids = rooms[..at].to_vec();
