@@ -95,7 +95,7 @@ pub enum Plan {
     /// Tusklings, stands in the arch pocket and kicks the one that comes within reach into the ball
     /// ([`crate::ball_fixtures::kick_pilot`]). Only valid in the Ball's room, solo.
     BosKick,
-    /// BOSC-1 (evidence harness, room 19): `gate_timed`. Carl and the follower bot start in the right
+    /// BOSC-1 (evidence harness, room 20): `gate_timed`. Carl and the follower bot start in the right
     /// alcove (the launch places them, a tick-0 column) and Carl times the floor lever to the tell of
     /// a roll across the drop gate ([`crate::ball_fixtures::gate_pilot`]). Only valid in the Ball's
     /// room, solo.

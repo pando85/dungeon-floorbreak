@@ -1,5 +1,5 @@
 # BOSC-1 byte-identical pins: the diff against origin/main (empty output = unchanged)
-origin/main = 08c59575
+origin/main = aedc19cf
 git diff --stat origin/main -- assets/data/bosses/brute_boss_f01.json : 0 lines
 git diff --stat origin/main -- src/story_unlock.rs : 0 lines
 git diff --stat origin/main -- src/f01_late.rs : 0 lines
@@ -7,34 +7,39 @@ git diff --stat origin/main -- assets/levels/f01_late/manifest.json : 0 lines
 git diff --stat origin/main -- assets/levels/floor01/boss01_arena.room.json : 0 lines
 git diff --stat origin/main -- src/pile_boss.rs : 0 lines
 git diff --stat origin/main -- src/combat_scene/pile_boss.rs : 0 lines
+git diff --stat origin/main -- docs/evidence (every committed golden, but docs/evidence/bosc-1) : 0 lines
+git diff --stat origin/main -- assets/levels (but the new ball_arena_wide.room.json) : 0 lines
 TABLE_HASH: 33:pub const TABLE_HASH: u64 = 0xf41a_f63c_e01b_a84f;
-MANIFEST_HASH: 57:pub const MANIFEST_HASH: u64 = 0x46f7_ab78_89f9_30f5;
+MANIFEST_HASH: 58:pub const MANIFEST_HASH: u64 = 0xee1a_b3d5_b32a_19c6;
 SCOPED_PIN_KEYS: 0 diff lines in src/f01_late.rs
-brute_boss_f01.json fnv pin (ball_fixtures f1): 0xd3fe_e768_9e51_a614 unchanged in the test
+scripts/ci_floor01_combat.sh headless (compares every committed golden of docs/evidence): ok on this head
+F01_BOS_PILOT_OK final hash=383fab9703ce5c7e (unchanged: the bos room-pilot run does not meet the new bot rule)
 files changed vs origin/main:
  assets/data/bosses/ball_boss_f01.json           |   60 +-
  assets/levels/floor01/ball_arena_wide.room.json |   27 +
+ docs/01-design/floor-01-bos-c-arena.md          |   16 +-
  docs/04-production/f01-playtest-ready-01.md     |    7 +-
- scripts/make_bosc1_evidence.sh                  |   91 ++
- src/ball_fixtures.rs                            |  294 +++-
- src/ball_fixtures/wide.rs                       |  797 +++++++++++
+ scripts/make_bosc1_evidence.sh                  |   92 ++
+ src/ball_fixtures.rs                            |  259 +++-
+ src/ball_fixtures/wide.rs                       | 1021 +++++++++++++
  src/ball_kit.rs                                 |   49 +-
  src/ball_kit/tests.rs                           |   71 +-
  src/bin/floor01_scene.rs                        |   45 +-
  src/bin/floor01_scene/ball_art.rs               |   78 +-
- src/bos_eval.rs                                 |  400 +++++-
- src/bosc_art.rs                                 |  311 +++++
+ src/bos_eval.rs                                 |  374 ++++-
+ src/bosc_art.rs                                 |  311 ++++
  src/bosc_art/tests.rs                           |  169 +++
- src/boss.rs                                     |  217 ++-
- src/boss/wide.rs                                | 1710 +++++++++++++++++++++++
+ src/boss.rs                                     |  224 ++-
+ src/boss/wide.rs                                | 1794 +++++++++++++++++++++++
  src/boss_scene.rs                               |   91 +-
  src/combat.rs                                   |   68 +
  src/combat_scene.rs                             |   62 +-
  src/combat_scene/donut.rs                       |   18 +
- src/combat_scene/tuskling.rs                    |   20 +-
+ src/combat_scene/tuskling.rs                    |   61 +-
  src/danger_fx_art/tests.rs                      |    2 +
  src/encounter_physics.rs                        |   13 +
+ src/follower.rs                                 |   50 +
  src/lib.rs                                      |    1 +
  src/room_pilots.rs                              |   15 +
- src/scene_camera.rs                             |   78 ++
- 25 files changed, 4589 insertions(+), 105 deletions(-)
+ src/scene_camera.rs                             |   83 ++
+ 36 files changed, 6367 insertions(+), 105 deletions(-)

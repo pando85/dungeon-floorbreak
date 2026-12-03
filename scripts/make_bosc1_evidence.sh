@@ -41,7 +41,7 @@ rm -rf "$caps"
 mkdir -p "$caps" "$out"
 # name:pilot:first:step:count
 gifs=(
-  gate_hit:bos_gate:790:3:40
+  gate_hit:bos_gate:620:3:40
   support:bos_weight:460:2:32
   e0:bos:20:3:40
   e6:bos:1950:6:40
