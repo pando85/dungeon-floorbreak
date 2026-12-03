@@ -1,6 +1,6 @@
-# seed=1 events=3000 facts=115 eligible=10 suppressed=0 rejected=1822 scopes=26 records=0e89da187522123b
-REWARD_STYLE_STATE v1 rules=1 tuning=13df06b3d43ca842 attempt=4 segment=12 carl=0/0/0 donut=440/4/1 facts=4 digest=702e5ee259b84f8b
-# seed=7 events=3000 facts=123 eligible=9 suppressed=2 rejected=1823 scopes=25 records=fde6a7f48a21d826
-REWARD_STYLE_STATE v1 rules=1 tuning=13df06b3d43ca842 attempt=5 segment=1 carl=160/2/0 donut=220/4/0 facts=7 digest=8334fcdd5d847b56
-# seed=12648430 events=3000 facts=219 eligible=13 suppressed=0 rejected=1560 scopes=29 records=cfc5b2533f9f5e9d
-REWARD_STYLE_STATE v1 rules=1 tuning=13df06b3d43ca842 attempt=10 segment=0 carl=485/5/0 donut=945/6/1 facts=17 digest=47771dd90ad000de
+# seed=1 events=3000 facts=115 eligible=3 suppressed=0 rejected=1822 scopes=26 records=6a500b515c150584
+REWARD_STYLE_STATE v1 rules=2 tuning=0ea70d2f4932b6a7 attempt=4 segment=12 carl=0/0/0 donut=440/4/1 facts=4 digest=e0bb394c4aab32bc
+# seed=7 events=3000 facts=123 eligible=3 suppressed=1 rejected=1823 scopes=25 records=04a3e6b9baba6350
+REWARD_STYLE_STATE v1 rules=2 tuning=0ea70d2f4932b6a7 attempt=5 segment=1 carl=60/1/0 donut=220/4/0 facts=7 digest=a701225f10dbfdbc
+# seed=12648430 events=3000 facts=219 eligible=5 suppressed=0 rejected=1560 scopes=29 records=eeae78fae0abe102
+REWARD_STYLE_STATE v1 rules=2 tuning=0ea70d2f4932b6a7 attempt=10 segment=0 carl=120/2/0 donut=440/4/1 facts=17 digest=7d0f1dbb8a0b9078

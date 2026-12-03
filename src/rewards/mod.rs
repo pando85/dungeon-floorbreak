@@ -32,7 +32,7 @@ pub const TUNING_JSON: &str = include_str!("../../assets/data/gameplay/rewards_v
 /// The committed FNV-1a 64 content hash of [`TUNING_JSON`]. Editing the file
 /// without updating this value fails [`RewardsTuning::pinned`] and the pin
 /// test, so a knob edit never changes a recorded reward outcome silently.
-pub const TUNING_HASH: u64 = 0x13df_06b3_d43c_a842;
+pub const TUNING_HASH: u64 = 0x0ea7_0d2f_4932_b6a7;
 
 /// The schema version [`RewardsTuning`] accepts.
 pub const SCHEMA_VERSION: u32 = 1;
@@ -41,7 +41,7 @@ pub const SCHEMA_VERSION: u32 = 1;
 /// is printed in `REWARD_STYLE_STATE`. Changing how a fact is scored, not just
 /// a number, bumps it and regenerates the reward digests (never the legacy
 /// goldens, which pin `rewards=off`).
-pub const REWARD_RULES_VERSION: u32 = 1;
+pub const REWARD_RULES_VERSION: u32 = 2;
 
 /// The most categories the evaluator keeps a bit for (a `u8` mask).
 pub const CATEGORY_COUNT: usize = 7;
@@ -124,7 +124,9 @@ pub struct CategoryRule {
 #[serde(deny_unknown_fields)]
 pub struct ScoringTuning {
     /// A chain ends after this many ticks without a meaningful action. A gap of
-    /// exactly this many ticks has already ended it.
+    /// exactly this many ticks has already ended it, and with it the hero's
+    /// points, categories and human tally (REW-AD-CHAIN: eligibility is per
+    /// chain).
     pub chain_window_ticks: u16,
     /// The share of the candidate points for the first, second, third and later
     /// repeat of one category inside a chain (integer truncation).
@@ -303,10 +305,11 @@ impl RewardsTuning {
         if s.threshold_points == 0 || s.threshold_min_categories == 0 {
             return bad("threshold_points", "a threshold of points and categories");
         }
-        if usize::from(s.threshold_min_categories) > CATEGORY_COUNT - 1 {
+        let meaningful = s.categories.iter().filter(|row| row.meaningful).count();
+        if usize::from(s.threshold_min_categories) > meaningful {
             return bad(
                 "threshold_min_categories",
-                "at most the meaningful categories",
+                "at most the number of meaningful category rows",
             );
         }
         if s.per_target_cap_points == 0 || s.per_target_cap_points >= s.threshold_points {
@@ -478,6 +481,15 @@ mod tests {
             (
                 "threshold_min_categories",
                 Box::new(|v| v["scoring"]["threshold_min_categories"] = 7.into()),
+            ),
+            (
+                // Two meaningful rows turned off leave four: 5 cannot be met.
+                "threshold_min_categories",
+                Box::new(|v| {
+                    v["scoring"]["categories"][5]["meaningful"] = false.into();
+                    v["scoring"]["categories"][6]["meaningful"] = false.into();
+                    v["scoring"]["threshold_min_categories"] = 5.into();
+                }),
             ),
         ];
         for (field, edit) in cases {

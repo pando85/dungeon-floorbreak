@@ -10,21 +10,26 @@
 //!   `instigator`, a hit through [`crate::combat::MoveId::hero`]. An unknown
 //!   credit fails closed (no points).
 //! - **Event ids** are derived (attempt, attempt-local tick, per-tick ordinal).
-//! - **Chain**: per hero, a meaningful fact keeps the chain alive; a gap of
-//!   `chain_window_ticks` (180) ends it and resets the repeat counts. Inside a
-//!   chain the same category scores 100%, 50%, then 20% (integer truncation,
-//!   damping affects style points only). A plain defeat is neither damped nor a
-//!   meaningful category.
+//! - **Chain** (decision REW-AD-CHAIN): per hero, a meaningful fact keeps the
+//!   chain alive; a gap of `chain_window_ticks` (180) ends it and resets that
+//!   hero's points, categories, human-point tally and repeat counts, so
+//!   eligibility is **per chain** and spaced-out repeats can never add up.
+//!   Inside a chain the same category scores 100%, 50%, then 20% (integer
+//!   truncation, damping affects style points only). A plain defeat is neither
+//!   damped nor a meaningful category; it adds to a live chain and never starts
+//!   one.
 //! - **Dedupe**: one credit per defeated target per attempt, one fact per
 //!   dedupe key per scope, one fact per event id, a per-target point cap, a
 //!   per-scope fact budget and a bounded receipt store.
-//! - **Threshold**: 350 weighted points and 2 distinct meaningful categories,
-//!   once per hero per scope, never for a chain with no human-sourced points,
+//! - **Threshold**: 350 weighted points and 2 distinct meaningful categories
+//!   inside one chain, once per hero per scope, never for a chain with no
+//!   human-sourced points (the human tally is per chain too),
 //!   never within `cooldown_ticks` of that hero's last eligibility.
 //! - **Scope** (provisional M1): `Restart` starts a new attempt (everything,
 //!   including the cooldown and the defeated set, starts again); `Respawn` and
 //!   `BossEngaged` start a new segment (the accumulators and chains start
-//!   again, the defeated set and the cooldown carry over).
+//!   again, the defeated set and the cooldown carry over). Ticks restart per
+//!   room relaunch, so a wiring that relaunches must emit a boundary there.
 //!
 //! No float, no wall clock, no RNG: the same stream gives the same records.
 
@@ -55,27 +60,76 @@ const KEY_WALL: u8 = 2;
 const KEY_BODY: u8 = 3;
 const KEY_SETUP: u8 = 4;
 
-/// What one hero accumulated in the current scope.
+/// The last landed hit of one hero on one target.
+type HitMark = (MoveId, u64, SourceAuthority);
+
+/// What one hero accumulated in its current chain (REW-AD-CHAIN: eligibility
+/// is per chain, so the points, categories and human tally all end with it).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct HeroScope {
     human_points: u32,
     companion_points: u32,
     /// Bit `StyleCategory::index` for every meaningful category scored.
     categories: u8,
-    /// The tick of the last meaningful fact of this hero (the chain).
+    /// The tick of the last meaningful fact of this hero. `None` means no live
+    /// chain.
     chain_last: Option<u64>,
     /// Per category: how many times it scored in the current chain.
     repeat: [u8; CATEGORY_COUNT],
+    /// Scope-level flags: they survive the end of a chain.
     granted: bool,
     cooldown_reported: bool,
+}
+
+impl HeroScope {
+    /// End the chain if `window` ticks passed since its last meaningful fact:
+    /// the points, categories, human tally and repeat counts all reset. The
+    /// grant and cooldown flags belong to the scope and stay.
+    fn expire(&mut self, tick: u64, window: u64) {
+        if self
+            .chain_last
+            .is_some_and(|last| tick.saturating_sub(last) >= window)
+        {
+            self.human_points = 0;
+            self.companion_points = 0;
+            self.categories = 0;
+            self.chain_last = None;
+            self.repeat = [0; CATEGORY_COUNT];
+        }
+    }
+
+    /// Credit `points` by `source`. A meaningful fact starts or keeps the chain
+    /// and counts its category. A plain defeat adds only to a chain that is
+    /// live: it never starts one, so routine kills cannot pre-load a chain.
+    fn credit(
+        &mut self,
+        tick: u64,
+        bit: u8,
+        meaningful: bool,
+        source: SourceAuthority,
+        points: u32,
+    ) {
+        if meaningful {
+            self.chain_last = Some(tick);
+            self.categories |= bit;
+        } else if self.chain_last.is_none() {
+            return;
+        }
+        match source {
+            SourceAuthority::Human => self.human_points += points,
+            SourceAuthority::Companion => self.companion_points += points,
+        }
+    }
 }
 
 /// Everything that restarts with a scope.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct ScopeState {
     heroes: [HeroScope; 2],
-    /// Per target: the last landed (move, tick) of each hero.
-    hits: BTreeMap<u32, [Option<(MoveId, u64)>; 2]>,
+    /// Per target: the last landed (move, tick, who drove the hero then) of
+    /// each hero. The driver is recorded when the hit lands, so a later setup
+    /// credits its helper with the authority of that moment.
+    hits: BTreeMap<u32, [Option<HitMark>; 2]>,
     keys: BTreeSet<FactKey>,
     target_points: BTreeMap<u32, u32>,
     facts: u32,
@@ -309,9 +363,9 @@ impl SpectacleEvaluator {
         let entry = self.scope.hits.entry(target).or_insert([None; 2]);
         let previous_own = entry[me];
         let previous_other = entry[1 - me];
-        entry[me] = Some((move_id, id.tick));
+        entry[me] = Some((move_id, id.tick, sources.get(hero)));
 
-        if let Some((prev_move, prev_tick)) = previous_own
+        if let Some((prev_move, prev_tick, _)) = previous_own
             && prev_move != move_id
             && id.tick.saturating_sub(prev_tick) < window
         {
@@ -333,7 +387,7 @@ impl SpectacleEvaluator {
                 out,
             );
         }
-        if let Some((_, other_tick)) = previous_other
+        if let Some((_, other_tick, other_source)) = previous_other
             && id.tick.saturating_sub(other_tick) < window
         {
             let helper = hero.other();
@@ -343,7 +397,7 @@ impl SpectacleEvaluator {
                 StyleCategory::HeroSetup,
                 target,
                 hero,
-                Some(helper),
+                Some((helper, other_source)),
                 key,
                 sources,
                 out,
@@ -450,7 +504,7 @@ impl SpectacleEvaluator {
         category: StyleCategory,
         target: u32,
         actor: HeroId,
-        helper: Option<HeroId>,
+        helper: Option<(HeroId, SourceAuthority)>,
         key: FactKey,
         sources: HeroSources,
         out: &mut Vec<RewardRecord>,
@@ -485,13 +539,10 @@ impl SpectacleEvaluator {
         let a = actor.index();
         let repeat = {
             let hs = &mut self.scope.heroes[a];
-            if rule.meaningful {
-                if hs
-                    .chain_last
-                    .is_some_and(|last| id.tick.saturating_sub(last) >= window)
-                {
-                    hs.repeat = [0; CATEGORY_COUNT];
-                }
+            // REW-AD-CHAIN: a chain that ended takes its points, categories and
+            // human tally with it before this fact is scored.
+            hs.expire(id.tick, window);
+            if rule.meaningful && hs.chain_last.is_none() {
                 hs.chain_last = Some(id.tick);
             }
             if rule.damped {
@@ -515,19 +566,16 @@ impl SpectacleEvaluator {
             0
         };
         let awarded = (damped + fresh).min(cap - used);
-        if rule.meaningful {
-            hs.categories |= bit;
-        }
-        Self::add_points(hs, sources.get(actor), awarded);
+        hs.credit(id.tick, bit, rule.meaningful, sources.get(actor), awarded);
 
         let helper_points = match helper {
-            Some(h) => {
+            Some((h, helper_source)) => {
                 let points = awarded * share / 100;
                 let hh = &mut self.scope.heroes[h.index()];
-                if rule.meaningful {
-                    hh.categories |= bit;
-                }
-                Self::add_points(hh, sources.get(h), points);
+                hh.expire(id.tick, window);
+                // The helper is labelled with who drove it when its setup hit
+                // landed, not who drives it now.
+                hh.credit(id.tick, bit, rule.meaningful, helper_source, points);
                 points
             }
             None => 0,
@@ -544,22 +592,15 @@ impl SpectacleEvaluator {
             category,
             target,
             actor,
-            helper,
+            helper: helper.map(|(h, _)| h),
             source: sources.get(actor),
             base_points: rule.points,
             awarded_points: awarded as u16,
             helper_points: helper_points as u16,
         }));
         self.check_threshold(actor, id, out);
-        if let Some(h) = helper {
+        if let Some((h, _)) = helper {
             self.check_threshold(h, id, out);
-        }
-    }
-
-    fn add_points(hs: &mut HeroScope, source: SourceAuthority, points: u32) {
-        match source {
-            SourceAuthority::Human => hs.human_points += points,
-            SourceAuthority::Companion => hs.companion_points += points,
         }
     }
 
@@ -645,9 +686,10 @@ impl SpectacleEvaluator {
             h.mix(u64::from(*target));
             for entry in per_hero {
                 match entry {
-                    Some((mv, tick)) => {
+                    Some((mv, tick, source)) => {
                         h.mix(*mv as u64 + 1);
                         h.mix(*tick);
+                        h.mix(u64::from(matches!(source, SourceAuthority::Companion)));
                     }
                     None => h.mix(0),
                 }
@@ -918,19 +960,28 @@ mod tests {
     fn a_plain_defeat_never_counts_as_a_meaningful_category() {
         // A low threshold isolates the category rule from the points rule.
         let mut ev = tuned(|t| t.scoring.threshold_points = 30);
+        // Plain defeats alone never start a chain, so they bank nothing.
         let r = feed(&mut ev, &[melee(5, 1, 0), melee(9, 2, 0), melee(12, 3, 0)]);
-        assert_eq!(ev.weighted_points(HeroId::Carl), 60);
+        assert_eq!(facts(&r).len(), 3, "the defeats are still facts");
+        assert_eq!(ev.weighted_points(HeroId::Carl), 0);
         assert_eq!(ev.category_count(HeroId::Carl), 0);
-        assert!(eligible(&r).is_empty());
-        // One meaningful category is still one short.
+        // One meaningful category is one short, however many plain defeats
+        // join the live chain.
         let r = feed(
             &mut ev,
-            &[hit(20, MoveId::Jab, 7), hit(24, MoveId::Haymaker, 7)],
+            &[
+                hit(20, MoveId::Jab, 7),
+                hit(24, MoveId::Haymaker, 7),
+                melee(30, 4, 0),
+                melee(34, 5, 0),
+                melee(38, 6, 0),
+            ],
         );
         assert_eq!(ev.category_count(HeroId::Carl), 1);
+        assert_eq!(ev.weighted_points(HeroId::Carl), 130);
         assert!(eligible(&r).is_empty());
         // The second meaningful category completes it.
-        let r = feed(&mut ev, &[wall(30, 900, 8, Some(0))]);
+        let r = feed(&mut ev, &[wall(40, 900, 8, Some(0))]);
         assert_eq!(eligible(&r).len(), 1);
     }
 
@@ -1310,12 +1361,41 @@ mod tests {
             "but an AI-only chain is never eligible"
         );
         assert_eq!(ev.human_points(HeroId::Carl), 0);
-        // One human fact of enough weight unlocks it.
-        let r = feed(
-            &mut ev,
-            &[hit(600, MoveId::Jab, 90), hit(604, MoveId::Haymaker, 90)],
-        );
+        // One human fact of enough weight, in the same chain, unlocks it: a
+        // first blast defeat is worth 100 undamped.
+        let r = feed(&mut ev, &[blast(150, 90, 0, Some(0))]);
         assert_eq!(eligible(&r).len(), 1);
+    }
+
+    #[test]
+    fn the_human_tally_belongs_to_the_chain() {
+        // A human chain, then (200 ticks later) a companion-only chain that is
+        // large enough: the human points of the first chain do not carry over.
+        let mut ev = tuned(|t| t.scoring.companion_weight_pct = 100);
+        let r = feed(&mut ev, &[blast(10, 1, 0, Some(0))]);
+        assert_eq!(ev.human_points(HeroId::Carl), 100);
+        assert!(eligible(&r).is_empty());
+        let companion = HeroSources::new(SourceAuthority::Companion, SourceAuthority::Companion);
+        let r = feed_with(&mut ev, &full_chain(400, 10, 0), companion);
+        assert_eq!(ev.human_points(HeroId::Carl), 0);
+        assert!(ev.weighted_points(HeroId::Carl) >= 350);
+        assert!(eligible(&r).is_empty());
+    }
+
+    #[test]
+    fn the_helper_is_labelled_with_the_driver_when_the_setup_hit_landed() {
+        // Carl (human) lands the setup hit; the human then swaps to Donut and
+        // Carl becomes the companion before Donut's finishing hit.
+        let mut ev = evaluator();
+        let before = HeroSources::new(SourceAuthority::Human, SourceAuthority::Companion);
+        let after = HeroSources::new(SourceAuthority::Companion, SourceAuthority::Human);
+        feed_with(&mut ev, &[hit(10, MoveId::Jab, 5)], before);
+        let r = feed_with(&mut ev, &[hit(40, MoveId::Pounce, 5)], after);
+        assert_eq!(facts(&r)[0].source, SourceAuthority::Human, "Donut now");
+        // Carl's 70 helper points are human (his driver at tick 10), not companion.
+        assert_eq!(ev.human_points(HeroId::Carl), 70);
+        assert_eq!(ev.weighted_points(HeroId::Carl), 70);
+        assert_eq!(ev.human_points(HeroId::Donut), 140);
     }
 
     // ------------------------------------------------------- ids and scope --
@@ -1504,7 +1584,7 @@ mod tests {
         let mut ev = evaluator();
         let r = feed(&mut ev, &full_chain(10, 1, 0));
         assert_eq!(eligible(&r)[0].id.tick, 50);
-        // A new segment 100 ticks later: the same points arrive at tick ~190.
+        // A new segment 100 ticks later: the same points arrive at tick 170.
         feed(
             &mut ev,
             &[CombatEvent::Respawn {
@@ -1527,11 +1607,115 @@ mod tests {
                 ..
             }
         ));
-        // 1800 ticks after the first eligibility (tick 50) a fact may release it.
-        let r = feed(&mut ev, &[melee(1849, 60, 0)]);
-        assert!(eligible(&r).is_empty(), "1799 ticks after is still inside");
-        let r = feed(&mut ev, &[melee(1850, 61, 0)]);
-        assert_eq!(eligible(&r).len(), 1);
+        // The chain is per scope and per chain: the suppressed chain is lost.
+        // A new chain whose threshold fact lands 1799 ticks after the first
+        // eligibility (tick 50) is still inside; one at 1800 is released.
+        let late = |t: u64| {
+            let mut ev = evaluator();
+            feed(&mut ev, &full_chain(10, 1, 0));
+            feed(
+                &mut ev,
+                &[CombatEvent::Respawn {
+                    tick: 1000,
+                    checkpoint: 1,
+                }],
+            );
+            eligible(&feed(&mut ev, &full_chain(t, 20, 0))).len()
+        };
+        assert_eq!(late(1809), 0, "the threshold fact is at tick 1849");
+        assert_eq!(late(1810), 1, "the threshold fact is at tick 1850");
+    }
+
+    // ----------------------------------------------- REW-AD-CHAIN: per chain --
+
+    /// One routine kill: a jab into a haymaker on a fresh target, then the kill.
+    fn routine_kill(t: u64, target: u32) -> Vec<CombatEvent> {
+        vec![
+            hit(t, MoveId::Jab, target),
+            hit(t + 6, MoveId::Haymaker, target),
+            melee(t + 8, target, 0),
+        ]
+    }
+
+    #[test]
+    fn routine_play_is_never_eligible() {
+        // rwd_routine_goblin_no_momentum: one jab-haymaker kill every 5 s
+        // (300 ticks) plus one wall slam in the middle, for a long fight.
+        let mut ev = evaluator();
+        let mut stream = Vec::new();
+        for i in 0..40u32 {
+            stream.extend(routine_kill(10 + 300 * i as u64, i));
+        }
+        stream.push(wall(10 + 300 * 20 + 100, 900, 100, Some(0)));
+        stream.sort_by_key(|e| RewardInput::from_combat(e).unwrap().tick());
+        let r = feed(&mut ev, &stream);
+        assert!(eligible(&r).is_empty());
+        assert!(!ev.is_granted(HeroId::Carl));
+        assert!(
+            ev.weighted_points(HeroId::Carl) < 350,
+            "got {}",
+            ev.weighted_points(HeroId::Carl)
+        );
+        // A single routine kill is a chained pair and a plain defeat: 90.
+        let mut one = evaluator();
+        feed(&mut one, &routine_kill(10, 1));
+        assert_eq!(one.weighted_points(HeroId::Carl), 90);
+        assert_eq!(one.category_count(HeroId::Carl), 1);
+    }
+
+    #[test]
+    fn slow_repeats_never_add_up() {
+        // Four wall slams and a jab-haymaker pair, each 200 ticks apart (more
+        // than the 180-tick window): spaced-out facts are separate chains.
+        let mut ev = evaluator();
+        let stream = vec![
+            wall(10, 700, 1, Some(0)),
+            wall(210, 701, 2, Some(0)),
+            hit(410, MoveId::Jab, 3),
+            hit(412, MoveId::Haymaker, 3),
+            wall(612, 702, 4, Some(0)),
+            wall(812, 703, 5, Some(0)),
+        ];
+        let r = feed(&mut ev, &stream);
+        assert!(eligible(&r).is_empty());
+        // Every chain started again at the full 100% of its first fact.
+        let pts: Vec<u16> = facts(&r).iter().map(|f| f.awarded_points).collect();
+        assert_eq!(pts, vec![100, 100, 70, 100, 100]);
+        assert_eq!(ev.weighted_points(HeroId::Carl), 100, "only the live chain");
+        assert_eq!(ev.category_count(HeroId::Carl), 1);
+    }
+
+    #[test]
+    fn the_same_slams_inside_one_chain_still_score_the_damped_total() {
+        // The contrast: the same four slams 20 ticks apart are one chain.
+        let mut ev = evaluator();
+        let slams: Vec<CombatEvent> = (0..4)
+            .map(|i| wall(10 + 20 * i as u64, 700 + i, 1 + i, Some(0)))
+            .collect();
+        let pts: Vec<u16> = facts(&feed(&mut ev, &slams))
+            .iter()
+            .map(|f| f.awarded_points)
+            .collect();
+        assert_eq!(pts, vec![100, 50, 20, 20]);
+    }
+
+    #[test]
+    fn a_chain_that_ends_resets_points_categories_and_repeats_but_not_the_grant() {
+        let mut ev = evaluator();
+        feed(&mut ev, &full_chain(10, 1, 0));
+        assert!(ev.is_granted(HeroId::Carl));
+        assert_eq!(ev.category_count(HeroId::Carl), 4);
+        // 200 ticks after the last fact (tick 50) the chain is over.
+        let r = feed(&mut ev, &[wall(250, 900, 60, Some(0))]);
+        assert_eq!(facts(&r)[0].awarded_points, 100, "repeat count reset");
+        assert_eq!(ev.weighted_points(HeroId::Carl), 100);
+        assert_eq!(ev.category_count(HeroId::Carl), 1);
+        assert!(ev.is_granted(HeroId::Carl), "once per scope still holds");
+        // A plain defeat after the chain ended banks nothing and starts nothing.
+        let mut ev = evaluator();
+        feed(&mut ev, &[wall(10, 700, 1, Some(0))]);
+        feed(&mut ev, &[melee(300, 2, 0)]);
+        assert_eq!(ev.weighted_points(HeroId::Carl), 0);
     }
 
     #[test]
