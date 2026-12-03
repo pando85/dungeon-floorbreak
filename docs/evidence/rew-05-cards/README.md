@@ -26,5 +26,5 @@ The panel is the Hoarder's: `--scene f01_late --f01-run --f01-room hoarder --roo
 
 - **Not run:** a human on a real pad, two real pads (the 2P chooser rule is unit-tested, not played), the whole run played with cards, real hardware. Game feel is the owner's call.
 - The GIF's "use" half is the QA probe (`--rewards-probe-cards`, fixture runs only, never recorded), not a play-through of the next room: the room pilots do not reliably trigger a card (RF-01 needs a wall crash that leaves a goblin alive, RF-05 a hit that leaves a hero on 1 HP). The unit tests drive each card's effect (`combat_scene::rewards::tests::rf01_*`, `rf03_*`, `rf05_*`).
-- No cue shows a card firing (momentum has its plate chip; a card has none): raised as REW-Q10 for after the owner plays it.
+- No cue shows a card firing (momentum has its plate chip; a card has none): raised as REW-Q12 for after the owner plays it.
 - `docs/evidence/rew-02-momentum/rewards_on_golden.txt` changed only its `tuning=` hash (the data file grew with the catalogue); its `COMBAT_STATE` and `REWARD_STATE` digests are the ones it had. The committed REW-02 report files still show the REW-02 tuning hash; they are not regenerated.
