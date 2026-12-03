@@ -99,6 +99,20 @@ Owner request, 2026-11-21, after the disk filled up: parallel agents must not mu
 - **Cleanup on report and after merge.** An agent removes its own worktree (with `git worktree remove <absolute path>`) and its own `targets/<stage>` directory when CI or the local check list is green, unless a fix round follows. After a merge the orchestrator removes what is left.
 - **Deletion safety.** Delete only literal, absolute paths inside the session scratch directory or the agent worktree directory, through a guarded script that runs a dry run first, rejects globs, `..`, symlinks and anything outside those two prefixes, and removes registered worktrees only through `git worktree remove`. Never delete anything elsewhere in the user's home directory.
 
+## Headless and silent agent runs
+
+Owner request, 2026-12-03, after agent runs opened game windows and played sound on the owner's desktop. Agents work on the owner's machine while the owner uses it, so no agent run may show a window or make a sound there. The rule binds every agent, including reviewers and orchestrators, and every harness.
+
+- **Fail closed in every shell.** Each agent shell starts with `export FLOORBREAK_AUDIO=off; unset DISPLAY WAYLAND_DISPLAY`. A window run that forgets the virtual display then errors instead of appearing on the desktop.
+- **Every window or render run goes through a private virtual display:** `xvfb-run -a -s '-screen 0 1920x1080x24' <command>`, or the agent's own `Xvfb :N` with `DISPLAY=:N` set for that command only. This covers:
+  - `scripts/ci_floor01_combat.sh render` and the other render, cine and replay lanes;
+  - `scripts/check_f01_owner_commands.sh`;
+  - GIF and still captures;
+  - anything else that opens a Bevy window.
+- **No sound:** pass `--no-audio` to the game binaries wherever they accept it, in addition to `FLOORBREAK_AUDIO=off`.
+- **Never** use the owner's real display, their PulseAudio or PipeWire session, `xdotool` against the real display, or `tools/record-run.sh` on the real desktop. Those are for the owner's own manual playtests.
+- **Results do not change.** The simulation runs on a fixed tick, and the window and audio are presentation-only (the window hash equals the headless hash), so a run under Xvfb with audio off gives the same hashes, goldens and evidence as one on a real display. Under Xvfb, wall-clock frame timing is bound by the virtual display, so it is not a performance benchmark (see [testing](../03-tech/testing.md)).
+
 ## Reading discipline
 
 Read docs by headings first (`grep -n "^#" <file>`), then read only the sections needed, using offsets and limits. Do not read a large file whole "just in case". Look at images sparingly: a reviewer looks at about 3 images per review, and an orchestrator spot check looks at 1. Pixel-level checks belong to the reviewers, not the orchestrator.
