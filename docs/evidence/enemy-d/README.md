@@ -10,7 +10,7 @@ Regenerate with `python3 scripts/author_enemyd_keys.py evidence` (needs Pillow).
 | `silhouette_1x.png` | The 1x silhouette gate: every key black on mid grey, white on brick-dark, then in colour on brick-dark and on cold stone |
 | `warren_nest_1x.png`, `warren_nest_x3.png` | The nest at 1x (and x3): Carl, two Scatterers, the Brood Guardian, then the intact, damaged and broken clutch, on brick-dark and on cold stone. Red ticks: the jab band (29 to 35 px); yellow: the kick band (18 to 28 px); the dotted red line is the jab band's bottom edge across the clutches |
 | `yard_crash_1x.png`, `yard_crash_x3.png` | The crash at 1x (and x3): Carl for scale, the Chopper's down key (CHOP-01 frame 13) with its nose at a stone wall, the burst key anchored at the wall face on the floor |
-| `bard_check_1x.png`, `bard_check_x3.png` | The Bomb Bard check (ENEMY-Q12): Carl, BARD-01 idle (frame 0) and the lit-bomb tell hold (frame 8), on brick-dark and on cold stone. A check of the committed key, not a redraw |
+| `bard_check_1x.png`, `bard_check_x3.png` | The Bomb Bard check (ENEMY-Q12): Carl, BARD-01 idle (frame 0) and the lit-bomb tell hold (frame 8), both mirrored to face Carl (facing -1, as in the yard roster), on brick-dark and on cold stone. A check of the committed key, not a redraw |
 | `measurements.txt` | Sizes, opaque counts, bounding boxes, colour keys, the jab and kick band checks, the broken height, the contact rows, the VFX wall-face check and the `KEY` pins (pinned by `tests/test_art_enemyd_keys.py`) |
 | `SHA256SUMS` | Checksums of every file here |
 

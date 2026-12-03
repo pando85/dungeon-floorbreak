@@ -587,18 +587,22 @@ def gate_sheets(out_dir: Path) -> list[Path]:
     p = out_dir / "yard_crash_x3.png"
     crash.resize((W * 3, H * 3), Image.NEAREST).save(p)
     written.append(p)
-    # 5. The Bomb Bard 1x check (ENEMY-Q12): Carl, Bard idle (frame 0) and the lit-bomb hold (frame 8), on brick-dark
+    # 5. The Bomb Bard 1x check (ENEMY-Q12): Carl, Bard idle (frame 0) and the lit-bomb hold (frame 8) facing Carl, on brick-dark
     #    and on cold stone, at 1x and x3. A check of the committed BARD-01 key, not a redraw.
     W, H = 240, 80
     bard = Image.new("RGBA", (W, H * 2))
     b0, bpv = grid_frame(BARD, 0)
     b8, _ = grid_frame(BARD, 8)
+    # The Bard faces Carl (facing -1, as in the yard roster): mirror the frames about the pivot column.
+    b0 = b0.transpose(Image.FLIP_LEFT_RIGHT)
+    b8 = b8.transpose(Image.FLIP_LEFT_RIGHT)
+    bpx = b0.width - 1 - bpv[0]
     for row, ground in enumerate((brick, cold)):
         band = Image.new("RGBA", (W, H), ground)
         ImageDraw.Draw(band).rectangle([0, 70, W - 1, H - 1], fill=floor_rgb)
         band.alpha_composite(carl, (40 - cp[0], 70 - cp[1] - 1))
-        band.alpha_composite(b0, (110 - bpv[0], 70 - bpv[1] - 1))
-        band.alpha_composite(b8, (180 - bpv[0], 70 - bpv[1] - 1))
+        band.alpha_composite(b0, (110 - bpx, 70 - bpv[1] - 1))
+        band.alpha_composite(b8, (180 - bpx, 70 - bpv[1] - 1))
         bard.paste(band, (0, row * H))
     p = out_dir / "bard_check_1x.png"
     bard.save(p)

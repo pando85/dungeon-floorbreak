@@ -15,7 +15,9 @@ Sources: the art specs and manifests [RAT-01](../02-art/rat-01-spec.md), [SCAT-0
 - **Ticks:** 60 Hz fixed update. "Tick n" of a state counts from 0 on the state's first tick.
 - **Boxes:** pivot-relative, half-open `[x0, x1) x [y0, y1)`, y up from the feet, authored facing **right** (all five sprites face right); mirror x for facing left (`[-x1, -x0)`). The JSON shape is the troglodyte one (`{ "x0", "x1", "y0", "y1" }`, `assets/data/gameplay/enemy_trog_v0.json`). Where a manifest gives frame pixels, this spec has already converted them.
 - **Speeds:** px per tick unless marked px/s.
-- **Hero bands** (grounded hero, from the feet, half-open): jab `[29,35)`, haymaker `[27,38)`, push kick `[18,28)`, magic missile bolt `[16,22)`, swat `[5,11)` (0 damage), pounce `[0,17)`. Air verbs are relative to the airborne hero's feet: stomp `[0,10)` below the feet, air kick `[-16,20)`, dive `[-14,4)`; they reach any enemy whose top they meet from above. Every verb deals 1 damage (swat 0). Hero health 4.
+- **Hero bands** (grounded hero, from the feet, half-open): jab `[29,35)`, haymaker `[27,38)`, push kick `[18,28)`, magic missile bolt `[16,22)`, swat `[5,11)` (0 damage), pounce `[0,17)`, and the **stomp**: Down + Physical on the ground, box `[6,26) x [0,10)` in front of the grounded Carl (`q02_stomp_box`). In the air, Down + Physical is the **dive stomp** `[-10,16) x [-14,4)` (`q52_dive_box`) and Physical the **air kick** `[4,30) x [-16,20)` (`q50_air_kick_box`), both from the airborne hero's feet: they reach any enemy whose top they meet from above. Every verb deals 1 damage (swat 0). Hero health 4.
+- **Front gap:** the horizontal distance from the enemy's **pivot** to the target hero's **near hurtbox edge** (the edge of the hero's hurtbox closest to the pivot), measured along the enemy's facing; negative when the edge is behind the pivot. Every `*_range_px`, `stop_px`, `keep_*_px` and `throw_*_px` below is a front gap.
+- **In-view rule (ENEMY-AD-SEEN):** a new kind may enter `Tell` only on a tick on which its idle hurtbox (`hurt_idle`, mirrored by its facing) lies fully inside the simulation camera's view: `body.left >= ctx.view_x.0 && body.right() <= ctx.view_x.1` (`SlotStepCtx::view_x`, the hashed 640 px scroll camera; the slime's `in_view` precedent in `src/combat_scene/slime.rs`, margin 0). It binds every kind with a tell (`rat`, `swarmer`, `swarm_guard`, `bomb_lobber`, `sidecar_ram`). For the three melee kinds it never blocks in practice (their tell ranges keep the body within 80 px of a hero, and the camera keeps a hero at least 96 px from either view edge); a unit test asserts that. For the Bard and the Chopper it is the gate that keeps a tell from starting off screen; their states say what they do while out of view.
 - **Blast on a slot enemy:** the troglodyte rule. A blast in reach deals `profile.boss_damage` (4 for the thrown charge); 0 means immune (`apply_blast` returns `None`). The defeat cause is `SlotBlast::cause()` (Explosion, credited to the charge owner).
 - **Engine ids** (ENEMY-Q1): `rat`, `swarmer` (Scatterer), `swarm_guard` (Brood Guardian), `swarm_clutch` (egg clutch, ENEMY-Q14), `bomb_lobber` (Bomb Bard), `sidecar_ram` (Copper Chopper). Display names live in data only (`display_name` in the tuning file), never in code paths. The fan-concept names are the replaceable layer.
 - **Tuning files** (new, IP-neutral, pinned with a `TUNING_HASH` like `enemy_trog_v0.json`): `assets/data/gameplay/enemy_swarm_v0.json` (rat, swarmer, swarm_guard, swarm_clutch; ENEMY-1) and `assets/data/gameplay/enemy_yard_v0.json` (bomb_lobber, sidecar_ram; ENEMY-2). Every field named in sections 3 to 8 is a key in those files.
@@ -33,9 +35,10 @@ Sources: the art specs and manifests [RAT-01](../02-art/rat-01-spec.md), [SCAT-0
 | bolt | no | **yes** | no | yes | yes | yes | yes | yes |
 | swat (0 dmg) | yes | yes | yes | yes | yes | yes | yes | yes |
 | pounce | yes | yes | yes | yes | yes | yes | yes | yes |
-| stomp, air kick | yes | yes | yes | yes | yes | yes | yes | yes |
+| stomp (ground) `[0,10)` | yes | yes | yes | yes | yes | yes | yes | yes |
+| air kick, dive stomp (airborne, from above) | yes | yes | yes | yes | yes | yes | yes | yes |
 
-The low row is the point: under the punch line only feet, pounces and timed counters work. A unit test per kind asserts every cell of its column against the shipped boxes.
+The low row is the point: under the punch line only feet (the ground stomp, the air kick and the dive stomp), pounces and timed counters work. The ground stomp reaches the Guardian only at its 8 to 10 px foot band, which is enough. A unit test per kind asserts every cell of its column against the shipped boxes.
 
 ## 2. Roster summary
 
@@ -98,7 +101,7 @@ Target: the nearest living hero by pivot distance (ties: Carl). One bite per lun
 | jab, haymaker | pass over (no overlap at any state) |
 | push kick | only in `Lunge` (`hurt_lunge` reaches 18 to 20): defeat, cause Melee |
 | bolt | only in `Lunge` (16 to 20): defeat |
-| stomp, air kick, dive | defeat (stomp: crush class, Heavy) |
+| stomp (ground), dive stomp, air kick | defeat (stomp and dive stomp: crush class) |
 | pounce | defeat |
 | swat | `Stun` 30 ticks, knock 60 px/s away, no damage |
 | blast | `boss_damage` ≥ 1: defeat, cause Explosion |
@@ -109,12 +112,12 @@ Target: the nearest living hero by pivot distance (ties: Carl). One bite per lun
 
 - `DefeatCause` as above; the finish is presentation only.
 - Profile row in the new overlay `assets/data/death/species_death_profiles_swarm.json` (schema 2, `add_species`, the troglodyte overlay's shape): `rat`, `body_material` organic, `fallback_finish` `rat_down`, recipes `knockback_down` → `rat_down` for causes `blunt`, `crush`, `shear` at `routine`.
-- `rat_down` plays 14 (4), 15 (8), 16 (4), 17 (8), 18 held for a blunt defeat; a crush defeat (stomp) skips to 16, 17, 18.
+- `rat_down` plays 14 (4), 15 (8), 16 (4), 17 (8), 18 held for a blunt defeat; a crush defeat (stomp or dive stomp) skips to 16, 17, 18.
 - **Blast cut** (`assets/data/death/blast_cuts/rat.json`, `wired: generic`, source frame 0 layer `body`, `recolour: "auto"`), rules in source pixels, first match wins: `head` `x [41, null]`; `leg_far` (the tail) `x [null, 14]`; `leg_near` `x [34, 40], y [23, null]`; `torso_lower` `x [15, 27]`; rest `torso_upper`. Then `author_blast_parts.py sheets` writes `rat_exploded` (blast, catastrophic).
 
 ### 3.5 Bot answer
 
-Carl: walk at the pack; when a rat is within 48 px in front, jump and stomp it (or air kick). If a rat enters `Lunge` within 30 px in front, push kick it. Donut: pounce the nearest rat; swat a rat in `Tell` within 20 px, then pounce it.
+Carl: walk at the pack; when a rat's pivot is 8 to 40 px in front of Carl's pivot, ground stomp it (Down + Physical: the box `[6,26)` meets the rat's mirrored `[-20,14)` body up to 46 px). If a rat enters `Lunge` with a front gap of 30 px or less, push kick it. Two rats within 24 px of each other: jump and dive stomp onto the pair. Donut: pounce the nearest rat; swat a rat in `Tell` within 20 px, then pounce it.
 
 ## 4. Scatterer (`swarmer`, display "Scatterer")
 
@@ -167,7 +170,7 @@ A stimulus during `Tell` or `Strike` before tick 28 cancels the attack and relea
 | Stimulus | Reaction |
 | --- | --- |
 | jab, haymaker, push kick, bolt | pass over (no overlap) |
-| stomp, air kick, dive, pounce | defeat, cause Melee (stomp crush) |
+| stomp (ground), dive stomp, air kick, pounce | defeat, cause Melee (stomp and dive stomp: crush class) |
 | swat | `Stun` 30, knock 60 px/s |
 | blast | defeat if in reach (`boss_damage` ≥ 1); every surviving swarmer within `outer_radius + 48` of the centre scatters |
 | wall slam | a goblin `CombatEvent::WallSlam` or a `swarm_guard` wall impact (5.3) within 96 px: scatter |
@@ -181,7 +184,7 @@ A stimulus during `Tell` or `Strike` before tick 28 cancels the attack and relea
 
 ### 4.5 Bot answer
 
-Carl: hop and stomp the nearest swarmer; air kick if two are close together. Donut: pounce. Both: break the clutch before chasing spawns (section 6).
+Carl: ground stomp the nearest swarmer when its pivot is 8 to 40 px in front (the stomp box `[6,26) x [0,10)` meets the `[3,12)` body); jump and dive stomp onto two that are within 24 px of each other. Donut: pounce. Both: break the clutch before chasing spawns (section 6).
 
 ## 5. Brood Guardian (`swarm_guard`, display "Brood Guardian")
 
@@ -234,13 +237,15 @@ Carl: hop and stomp the nearest swarmer; air kick if two are close together. Don
 | Stimulus | Reaction |
 | --- | --- |
 | jab | only in `Tell` (the raised front reaches 29 to 35): 1 damage, armored |
-| haymaker, bolt, stomp, air kick, pounce | 1 damage; `Hurt` 12 when not armored |
+| haymaker, bolt, stomp (ground, at its 8 to 10 px foot band), dive stomp, air kick, pounce | 1 damage; `Hurt` 12 when not armored |
 | push kick | 1 damage; when not armored → `Slide` 48 px away from the kicker |
 | swat | no effect (0 damage, no stun) |
 | blast | `boss_damage` (4); `Hurt` when not armored |
-| **wall impact** | `Slide` meets a solid face (static solid, solid prop or remnant, closed lock, world bound) → `wall_impact_damage` 1, `ForceTier::Heavy`, slide ends; logs `CombatEvent` act `swarm_guard_wall_impact` (new, append-only) at the contact point, which is a scatter stimulus (4.3) and plays `EnemyWallSlam` |
+| **wall impact** | `Slide` meets a solid face (collision body below) (static solid, solid prop or remnant, closed lock, world bound) → `wall_impact_damage` 1, `ForceTier::Heavy`, slide ends; logs `CombatEvent` act `swarm_guard_wall_impact` (new, append-only) at the contact point, which is a scatter stimulus (4.3) and plays `EnemyWallSlam` |
 | goblin wall slam nearby | none |
 | launched body | no damage, no flinch |
+
+**Slide collision body:** the Guardian's `hurt_idle` box `[-23,36) x [8,29)` mirrored by its facing, swept along the slide each tick; its leading edge (the edge in the slide direction) meets a solid face when it would cross the face of a solid rect that overlaps the body's y span `[8,29)` (the 48 px banks, any static or prop of 9 px or more, a lock and the world bounds all do). The body stops flush with the face on that tick; the impact point is that face at y 18. The same rule with `hurt_idle` `[-10,9) x [0,35)` is the Bard's knock body (7.4).
 
 `WallSlam` stays goblin-only (`CombatEvent::WallSlam` is unchanged); the slot impact is its own event (ENEMY-Q16).
 
@@ -281,7 +286,7 @@ Carl: if the clutch is intact, jump over the guard and kick the clutch (section 
 | Stimulus | Reaction |
 | --- | --- |
 | jab, haymaker | pass over |
-| push kick, bolt, stomp, air kick, pounce | 1 damage |
+| push kick, bolt, stomp (ground), dive stomp, air kick, pounce | 1 damage |
 | swat | no effect |
 | blast | `boss_damage` (4): breaks |
 | launched body | no effect |
@@ -301,8 +306,8 @@ Excluded from the blast slicer (add `swarm_clutch` to `blast_cuts/exclusions.jso
 | `hp` | 3 | |
 | `walk_px_tick`, `retreat_px_tick` | 0.75, 1.0 | |
 | `leash_px` | 160 | from `home` |
-| `keep_min_px`, `keep_max_px` | 128, 208 | preferred gap to the nearest hero |
-| `throw_min_px`, `throw_max_px` | 64, 240 | it throws only with the target's gap in this band |
+| `keep_min_px`, `keep_max_px` | 128, 208 | preferred front gap to the nearest hero |
+| `throw_min_px`, `throw_max_px` | 64, 240 | it throws only with the target's front gap in this band |
 | `retreat_max_ticks` | 60 | too close: retreats this long, then throws anyway |
 | `first_throw_delay_ticks` | 30 | after the beat trigger |
 | `rest_after_burst_ticks` | 60 | one live bomb per Bard; the next tell waits for the burst plus this |
@@ -330,9 +335,9 @@ Excluded from the blast slicer (add `swarm_clutch` to `blast_cuts/exclusions.jso
 | State | Frames (ticks) | Exit |
 | --- | --- | --- |
 | `Idle` | 0, 1, 2 loop (14, 10, 14) | trigger → `Position` |
-| `Position` | 3 to 6 loop (5 each) | holds the gap in [128, 208] inside the leash; gap in [64, 240], no live bomb, rest done → `Tell`; gap < 64 → `Retreat` |
-| `Retreat` | 3 to 6 backwards | gap ≥ 64 → `Position`; blocked or 60 ticks → `Tell` |
-| `Tell` | 7 (10), 8 (30) | tick 40 → `Throw` |
+| `Position` | 3 to 6 loop (5 each) | **in view:** holds the front gap in [128, 208] inside the leash; gap in [64, 240], no live bomb, rest done → `Tell`; gap < 64 → `Retreat`. **Out of view** (1, in-view rule): walks toward the target hero at `walk_px_tick` inside the leash, never tells; at the leash end it holds |
+| `Retreat` | 3 to 6 backwards | gap ≥ 64 → `Position`; blocked or 60 ticks → `Tell` if in view, else `Position` |
+| `Tell` | 7 (10), 8 (30); entered only in view | tick 40 → `Throw` |
 | `Throw` | 9 (3), 10 (4); bomb spawns on attack tick 46 | → `Recover` |
 | `Recover` | 11 (14) | → `Position` |
 | `Hurt` | 12 (12) | → `Position`; a hurt in `Tell` or `Throw` before tick 46 cancels the throw: **no bomb, no drop** |
@@ -342,14 +347,14 @@ Excluded from the blast slicer (add `swarm_clutch` to `blast_cuts/exclusions.jso
 
 - Flight on the `thrown_charge` stick rules (`Stick`, `step_stick`): gravity 1050, no bounce or slide, stops dead on a walking surface, loses `vx` on a wall face, never detonates on contact, hits nothing in flight.
 - It is a `BlastCharge` with the enemy profile, `owner: None`, the new append-only owner kind `Enemy { source: BOMB_LOBBER_SOURCE, enemy: <bard id> }`, `detonate_tick = spawn + 90`. Hashed only when present, so every existing charge hashes as before (the Hoarder, Boiler and CP goldens stay byte-identical).
-- **Kick return:** a Carl push kick or air kick whose active box overlaps `bomb_kick_box` (flying or landed) sets the owner kind to `Returned { player }`, swaps in the returned profile, sets `vx = facing * 240`, `vy = 220`, `landed = false`. Jab, haymaker, stomp, bolt, swat and pounce do nothing to a bomb.
+- **Kick return:** a Carl push kick or air kick whose active box overlaps `bomb_kick_box` (flying or landed) sets the owner kind to `Returned { player }`, swaps in the returned profile, sets `vx = facing * 240`, `vy = 220`, `landed = false`. Jab, haymaker, stomp, dive stomp, bolt, swat and pounce do nothing to a bomb.
 - Presentation: VFX-01 `bomb_flight` loops in flight and on the floor (the fuse spark); `burst` plays at the detonation centre (`BLAST_CENTRE_DY` as for the hero charge). The burst damage is the profile's, on the detonation tick only.
 
 ### 7.4 Reactions
 
 | Stimulus | Reaction |
 | --- | --- |
-| jab, haymaker, bolt, stomp, air kick, pounce | 1 damage; `Hurt` (cancels a pending throw) |
+| jab, haymaker, bolt, stomp (ground), dive stomp, air kick, pounce | 1 damage; `Hurt` (cancels a pending throw) |
 | push kick | 1 damage, knock (150, 120) away; a solid met at ≥ 120 px/s → wall impact 1 damage (act `bomb_lobber_wall_impact`, `EnemyWallSlam`) |
 | swat | 0 damage; cancels `Tell` or `Throw` before tick 46 (→ `Hurt`) |
 | blast | `boss_damage`: its own returned bomb (4) kills it; its own unreturned bomb (0) does nothing |
@@ -378,7 +383,8 @@ Carl: close in while it tells (40 ticks is enough at a walk from 128 px only wit
 | `brake_ticks` | 20 | linear to 0 from the target point |
 | `turn_ticks` | 8 | |
 | `rest_ticks` | 72 | the punish window |
-| `first_tell_delay_ticks` | 20 | after the trigger |
+| `first_tell_delay_ticks` | 20 | after the trigger; the in-view rule also applies |
+| `creep_px_tick` | 1.0 | out-of-view creep after `Rest` (8.2), no ram box |
 | `tell_ticks` | 48 | frame 7 for 8, frame 8 for 40 (art hold 22 extended, ENEMY-Q6) |
 | `ram_damage` | 2 | |
 | `ram_knock_vx`, `ram_knock_vy` | 300, 220 | px/s, charge direction |
@@ -390,17 +396,18 @@ Carl: close in while it tells (40 ticks is enough at a walk from 128 px only wit
 
 | State | Frames (ticks) | Exit |
 | --- | --- | --- |
-| `Parked` | 0, 1, 2 loop (12, 8, 12) | trigger + 20 → `Tell` |
+| `Parked` | 0, 1, 2 loop (12, 8, 12) | trigger + 20 **and** its body `[-44,44)` fully in view → `Tell` (it waits parked while out of view) |
 | `Tell` | 7 (8), 8 (40); `Warning` cue on tick 0 | tick 48 → `Charge` (target point locked on tick 47) |
 | `Charge` | 3 to 6 loop at 3 ticks each; exhaust puff every 6 ticks, wheel dust every 4 (11.2) | target reached → `Brake`; ram box touches a crash solid → `Crash` |
 | `Ram` overlay | on a ram hit: 9 (3), 10 (9) play once over the charge, motion unchanged | back to the charge loop |
 | `Brake` | 3 to 6 at 5 ticks each, 20 ticks | → `Turn` |
 | `Turn` | 0 held 8, then faces the nearest hero | → `Rest` |
-| `Rest` | 0, 1, 2 loop | 72 ticks → `Tell` |
+| `Rest` | 0, 1, 2 loop | 72 ticks and in view → `Tell`; 72 ticks and out of view → `Creep` |
+| `Creep` | 3 to 6 loop at 6 ticks each, facing the target hero, `creep_px_tick` 1.0, **no ram box** | the first tick its body is fully in view → `Tell`; a crash solid ahead → holds there (no crash at creep speed) |
 | `Crash` | 10 (9), 11 (4), 12 (8), 13 (6), 14 (10), 15 held; crash VFX at the contact point | defeated on the crash tick |
 | `Down` | 13 (6), 14 (10), 15 held; wreck smoke loop | none |
 
-**Crash solids:** an intact static of kind `solid`, an intact solid-intact prop (partition, drum) **or its remnant**, a closed lock, and the room's left and right world bounds. The Chopper never brakes for a solid: a target past a solid is a crash. A crash wrecks it at any HP: `DefeatCause::Environment { player: Some(target hero), prop: <prop index or 0 for a static, lock or bound>, class: HazardClass::Impact }`, `ForceTier::Heavy`, cue `HeavyPropCrash` then `EnemyDefeatHeavy`. A crash into a partition prop also deals the prop's full `break_hits` (it breaks to its remnant, cue `WallBreak`).
+**Crash solids:** an intact static of kind `solid`, an intact solid-intact prop (partition, drum) **or its remnant**, a closed lock, and the room's left and right world bounds. The Chopper never brakes for a solid: a target past a solid is a crash. A crash wrecks it at any HP: `DefeatCause::Environment { player: Some(target hero), prop: <crash solid id>, class: HazardClass::Impact }`, `ForceTier::Heavy`, cue `HeavyPropCrash` then `EnemyDefeatHeavy`. The crash solid id (`u16`) is the prop index for a prop or its remnant (as every `Environment` cause today), and a sentinel for the others, as new constants in `src/sidecar_ram.rs`: `CRASH_STATIC_BASE = 0xFF00` plus the static's index, `CRASH_LOCK_BASE = 0xFE00` plus the lock's index, `CRASH_WORLD_BOUND = 0xFFFF`; the encounter validator refuses a room with 256 or more statics or locks. A crash into a partition prop also deals the prop's full `break_hits` (it breaks to its remnant, cue `WallBreak`).
 
 The body is not solid and deals no contact damage. Enemies are ignored by the ram. Hits never interrupt a state; every hit shows frames 11 (4) and 12 (8) only in `Rest`, `Turn` and `Parked`, a 4-tick flash elsewhere.
 
@@ -408,7 +415,7 @@ The body is not solid and deals no contact damage. Enemies are ignored by the ra
 
 | Stimulus | Reaction |
 | --- | --- |
-| jab, haymaker, push kick, bolt, stomp, air kick, pounce | 1 damage; no knock, no slide (a vehicle) |
+| jab, haymaker, push kick, bolt, stomp (ground), dive stomp, air kick, pounce | 1 damage; no knock, no slide (a vehicle) |
 | swat | no effect |
 | blast | `boss_damage` (4); the Bard's unreturned bomb does nothing |
 | jump | the ram box tops out at 28 px: a hero whose feet are at 28 px or higher passes over (test for both heroes) |
@@ -422,7 +429,7 @@ The body is not solid and deals no contact damage. Enemies are ignored by the ra
 
 ### 8.5 Bot answer
 
-Carl and Donut: stand 24 to 96 px in front of a solid face (the scrap stack, its remnant or the tank) facing the Chopper; jump when the gap between the ram's front edge and your near edge is 40 px or less; land behind it. The crash wrecks it. Fallback: hit it 8 times in `Rest` windows; Carl may add one thrown charge (4).
+Carl and Donut: stand 64 to 96 px in front of a solid face (in the yard: the scrap stack's right face at 1248, so x 1312 to 1344) facing the Chopper; during `Charge`, jump on the first tick on which the ram gap (the ram box's front edge to your near hurtbox edge) is **between 16 and 40 px**; never jump above 40 (you land in it) or below 16 (the feet reach 28 px about 4 ticks after take-off, so a later jump is hit); land behind it. The window comes from Carl's jump (440 px/s, gravity 1050: feet above 28 px from about tick 4 to tick 46) against the ram's 3.667 px/tick and its 26 px box plus the hero's width; F-Y6 checks it for Donut. The crash wrecks it. Fallback: hit it 8 times in `Rest` windows; Carl may add one thrown charge (4).
 
 ## 9. Room `warren` (ENEMY-1)
 
@@ -485,7 +492,7 @@ Schema `floor01-demo-hall-v1`, scenario `F01-WARREN`, act 1, setting `dry-cataco
 
 ### 9.6 Audio (AUDIO-02 room table)
 
-`"warren": { "music": "Combat", "ambience": "Ventilation" }`. Cues, existing only: tell start of the guard → `Warning`; bite or shove on a hero → `EnemyBodyCollision`; enemy hurt and clutch hit → `EnemyHitReaction`; guard wall impact → `EnemyWallSlam`; clutch break → `WallBreak` (placeholder, ENEMY-Q21); guard defeat → `EnemyDefeatHeavy`. Hero verb cues unchanged. If AUDIO-02 is not merged when ENEMY-1 lands, the row is added by whichever lands second (AUDIO-03 lists it).
+ENEMY-1 adds the row `"warren": { "music": "Combat", "ambience": "Ventilation" }` to `assets/audio/floor01/room_audio.json` and moves the room-count test `the_room_audio_table_covers_all_eighteen_run_rooms` in `tests/audio_assets.rs` from 18 to 19 rooms (rename it with the count). Cues, existing only: tell start of the guard → `Warning`; bite or shove on a hero → `EnemyBodyCollision`; enemy hurt and clutch hit → `EnemyHitReaction`; guard wall impact → `EnemyWallSlam`; clutch break → `WallBreak` (placeholder, ENEMY-Q21); guard defeat → `EnemyDefeatHeavy`. Hero verb cues unchanged.
 
 ## 10. `enemy_eval` (new headless binary, ENEMY-1 creates it, ENEMY-2 extends it)
 
@@ -508,7 +515,7 @@ Shape: the `trog_eval` gate table (`GateRow { id, name, passes: Option<bool>, de
 | WE-4 | no softlock: in every run, at every tick, each living enemy is on the floor lane inside `[16, width - 16]` and inside its pit or corridor; the clutch spawn total ≤ 6; all five policy runs end either cleared or with every hero defeated, never with a live roster and an idle state for 600 ticks |
 | WE-5 | living slot enemies ≤ 4 at every tick of every run |
 | WE-6 | clutch spawns ≤ 6 in every run, 0 after its break tick; `carl_direct` breaks it with spawns ≤ 3 |
-| WE-7 | no unseen hit: every hero damage from a warren enemy lands ≥ 18 ticks after that attacker's tell start, and the attacker's pivot was inside the 640 px view at the tell start (0 violations) |
+| WE-7 | no unseen hit: every hero damage from a warren enemy lands ≥ 18 ticks after that attacker's tell start, and the attacker's idle hurtbox was fully inside the 640 px view on the tell's first tick (0 violations) |
 | WE-8 | `HoldAttackTrivial` does **not** clear by the horizon (the low profile matters) |
 | WE-9 | `NoInteraction` takes ≥ 1 hit (the room threatens) and does not clear |
 | WE-10 | damage taken: `carl_direct` ≤ 2, `duo` ≤ 2 per hero |
@@ -523,12 +530,13 @@ Shape: the `trog_eval` gate table (`GateRow { id, name, passes: Option<bool>, de
 | YE-3 | `duo` clears in [700, 2400] |
 | YE-4 | no softlock (as WE-4; the Chopper never leaves Y2 alive: the stack, its remnant and the tank bound the lane) |
 | YE-5 | living ≤ 4 at every tick |
-| YE-6 | no unseen hit: a bomb hurts a hero only on its detonation tick, ≥ 90 ticks after its spawn, from a Bard whose tell started in view; a ram hit comes ≥ 48 ticks after a tell that started in view |
+| YE-6 | no unseen hit (0 violations): every hero damage from a yard enemy traces to a tell whose first tick had the attacker's idle hurtbox fully inside the 640 px view: a bomb hurts only on its detonation tick, which is ≥ 136 ticks after the Bard's tell start (40 tell + 6 throw + 90 fuse); a ram hit comes ≥ 48 ticks after the Chopper's tell start; a goblin hit ≥ 18 ticks after its tell start |
 | YE-7 | `carl_direct` returns ≥ 1 bomb by kick and wrecks the Chopper by a crash |
 | YE-8 | no ram hit on a hero whose feet are at ≥ 28 px (0 violations) |
 | YE-9 | no Bard bomb damages an enemy, a prop or a charge before a return (0); at most one live bomb per Bard at every tick |
 | YE-10 | damage taken: `carl_direct` ≤ 3, `duo` ≤ 3 per hero |
 | YE-11 | `NoInteraction` takes ≥ 1 hit and does not clear |
+| YE-12 | no `bomb_lobber` or `sidecar_ram` enters `Tell` with its body outside the view (0 in every run); `carl_direct`'s first Chopper tell starts within 120 ticks of Carl passing x 1264 |
 
 Bands are the adopted targets. An executor whose bot misses a band reports the measured value; a design change goes back to Opus.
 
@@ -606,13 +614,13 @@ Room `f01_yard.room.json`: scenario `F01-YARD`, `width` 2048, `height` 660, `flo
 | `gob_a` | `goblin` | 608 | Y1 | 400 | 0 | |
 | `gob_b` | `goblin` | 672 | Y1 | 400 | 20 | |
 | `bard_a` | `bomb_lobber` | 928 | Y1 | 448 | 40 | `home` 928, facing -1 |
-| `chop_a` | `sidecar_ram` | 1792 | Y2 | 1264 | 0 | facing -1 |
+| `chop_a` | `sidecar_ram` | 1568 | Y2 | 1264 | 0 | facing -1 (body `[1524,1612)`) |
 
 ### 12.3 Beats
 
 - **Y0 approach (0 to 400).**
 - **Y1 the Bard behind the line (400 to 1152):** two goblins screen the Bard, who lobs over them (its bomb spares them). The cart's 32 px face behind the Bard is a slam wall for goblins and for the Bard itself. Kicking a bomb back over the goblins is the lesson; Donut's bolts outrange the Bard's keep band.
-- **Y2 the lane (1184 to 1968):** the grate opens on the scrap stack. The Chopper wakes as the heroes pass 1264 and charges at once: anyone standing in front of the stack who jumps wrecks it on the first pass. The stack (48 px, stand on it and the ram passes under), its remnant (16 px, still a crash face) and the tank at the far end bound the lane, so it never leaves Y2 alive. Hop the tank to the exit.
+- **Y2 the lane (1184 to 1968):** the grate opens on the scrap stack. The Chopper wakes as the heroes pass 1264 and tells as soon as its body `[1524,1612)` is fully in view: for a solo hero walking right (camera centre 16 px behind the hero, view right edge at hero + 304) that is when the hero reaches about x 1308, 44 px past the trigger and just in front of the stack; in `duo` it is when the heroes' midpoint reaches about 1292. Anyone standing in front of the stack who jumps wrecks it on the first pass. The stack (48 px, stand on it and the ram passes under), its remnant (16 px, still a crash face) and the tank at the far end bound the lane, so it never leaves Y2 alive. Hop the tank to the exit.
 
 ### 12.4 Fixtures
 
@@ -622,20 +630,25 @@ Room `f01_yard.room.json`: scenario `F01-YARD`, `width` 2048, `height` 660, `flo
 | F-Y2 | Carl push kicks a landed bomb toward the Bard at 120 px | owner kind `Returned { player 0 }`, the Bard is defeated with `Explosion { player: Some(0) }` |
 | F-Y3 | a bomb lands between two goblins | both goblins untouched, no chain, no prop damage |
 | F-Y4 | Bard hit on tell tick 30 | no bomb ever spawns from that tell |
-| F-Y5 | Chopper charge at Carl standing 64 px in front of the stack, Carl jumps at a 40 px gap | Carl unhurt, Chopper wrecked by `Environment { class: Impact }`, stack broken to its remnant |
+| F-Y5 | Chopper parked at 1568; Carl walks in and stops at 1312 (64 px in front of the stack); the Chopper tells; Carl jumps at a ram gap of 40 px | Carl unhurt, Chopper wrecked by `Environment { class: Impact }`, stack broken to its remnant |
 | F-Y6 | same with Donut | Donut unhurt (her jump clears 28 px) |
 | F-Y7 | Chopper charge with no solid before the target | brakes, turns, rests 72 ticks |
 | F-Y8 | Chopper hurtbox vs every hero verb | only the ram box ever damages a hero |
 | F-Y9 | the full room, `carl_direct` | clears |
+| F-Y10 | Chopper parked at 1568, Carl held at 1200 for 600 ticks, then walks right | no `Tell` while Carl is at 1200 (view right edge 1504); `Tell` starts on the first tick the body `[1524,1612)` is inside the view |
+| F-Y11 | Bard at 928, Carl held at 400, then at 700 | no `Tell` while its body is out of view; it walks toward Carl inside the leash and tells only once fully in view |
+| F-Y12 | Chopper ends a charge with its body out of view (duo, Donut trailing) | `Rest` 72, then `Creep` at 1.0 px/tick without a ram box until in view, then `Tell` |
 
 ### 12.5 Audio
 
-`"yard": { "music": "Combat", "ambience": "Ventilation" }`. Bard tell → `Warning`; bomb burst → `BlastDetonation`; Chopper tell → `Warning`; ram hit → `EnemyBodyCollision`; crash → `HeavyPropCrash`; stack broken by a crash → `WallBreak`; Chopper defeat → `EnemyDefeatHeavy`; Bard and goblin wall impacts → `EnemyWallSlam`.
+ENEMY-2 adds `"yard": { "music": "Combat", "ambience": "Ventilation" }` to `assets/audio/floor01/room_audio.json` and moves the room-count test from 19 to 20 rooms. Bard tell → `Warning`; bomb burst → `BlastDetonation`; Chopper tell → `Warning`; ram hit → `EnemyBodyCollision`; crash → `HeavyPropCrash`; stack broken by a crash → `WallBreak`; Chopper defeat → `EnemyDefeatHeavy`; Bard and goblin wall impacts → `EnemyWallSlam`.
 
 ## 13. Execution boundaries
 
 - **ENEMY-1:** sections 1 to 6, 9, 10.1 and 11.1; `src/{rat,swarmer}.rs` (guard and clutch in `swarmer.rs`), `src/combat_scene/{rat,swarmer}.rs`, `scene_enemy.rs` rows `rat`, `swarmer`, `swarm_guard`, `swarm_clutch`, `encounter.rs` roster kinds plus the `beat_cleared` lock event (append-only, unused by every existing sidecar), `enemy_swarm_v0.json`, the death overlay and three cut tables plus the clutch exclusion, the clutch atlas, `combat_lab/descriptor.rs` status, the warren room, `enemy_eval` with the warren rows, PLAYTRACE golden, `RUN_SMOKE 19/19`.
 - **ENEMY-2:** sections 7, 8, 10.2, 11.2 and 12; `src/{bomb_lobber,sidecar_ram}.rs`, the append-only owner kind on `BlastCharge` and the bomb hooks in `thrown_charge.rs`, `HazardClass::Impact` (append-only), `encounter.rs` allows the kinds (the "bard rejected" test changes on purpose), `enemy_yard_v0.json`, the cut table and the Chopper exclusion, the VFX atlases, the yard room, `enemy_eval` yard rows, golden, `RUN_SMOKE 20/20`.
+- **`src/encounter.rs` validator extension (ENEMY-1 for the warren kinds, ENEMY-2 for the yard kinds):** new `RosterKind` variants (or `Room(EnemyKind)` rows) for `rat`, `swarmer`, `swarm_guard`, `swarm_clutch`, `bomb_lobber`, `sidecar_ram`; the facing match in `validate` (today "a slime needs a facing of 1 or -1" / "only a slime has a facing") accepts an optional facing of 1 or -1 on every new kind except `swarm_clutch` (default 1; any other value is an error); the "only a slime has a home or a linked_pool" rule becomes "home" allowed on `rat`, `swarmer`, `swarm_guard` and `bomb_lobber` (default: the roster x), `linked_pool` still slime-only, both messages reworded to name the kinds; the body rect used by the overlap and bounds checks is each kind's `hurt_idle` mirrored by its facing (the clutch: its 42 x 27 intact rect); a room with 256 or more statics or locks is refused (the crash sentinels, 8.2); the yard's "bard rejected" test changes on purpose in ENEMY-2; `beat_cleared` as in the ENEMY-1 line. Every existing room still validates with byte-identical output.
+- **Scene glue in `src/combat_scene/` (ENEMY-1; precedent `src/combat_scene/tuskling.rs`):** a `SwarmYard` struct beside `TuskYard` on the scene (clutch spawn queue, per-clutch spawn and living counts, scatter requests, the spawned ids), mixed into the state hash only when non-empty so every other room hashes unchanged. Clutch spawns are pushed into the slot at runtime (`self.slot.enemies.push(Box::new(..))`, as `tusk_spawn_one` does) with `ids` after the roster's; the living count is counted from `slot.enemies` by kind and clutch link (as `tusklings_live()`), and it is what caps the clutch (section 6.2). Scatter (section 4) is fanned out by the scene, never by an enemy: the scene reads the tick's slot defeat events and the tick's goblin `CombatEvent::WallSlam` events and calls the swarmers' scatter hook for every swarmer within `scatter_radius_px` of the point, in slot order. Swarmer separation (section 4) runs in the scene after all slot steps, over the live swarmers in slot order, so it is order-stable. On retry, next to `self.slot.reset(); self.tusk = TuskYard::default();` in `combat_scene.rs`, the spawned swarmers are removed from the slot (the slot resets to its roster) and `SwarmYard` resets to its default. ENEMY-2 adds no new scene state except the bomb, which lives in `thrown_charge.rs`.
 - **Byte-identical in both:** every existing room golden, eval, blast and thrown-charge golden (Hoarder, Boiler, CP fixtures), the Juicer and Ball data.
 
 ## 14. Questions
@@ -669,10 +682,11 @@ Room `f01_yard.room.json`: scenario `F01-YARD`, `width` 2048, `height` 660, `flo
 | ENEMY-Q18 | The Chopper crash cause has no fitting `HazardClass`. | Append `HazardClass::Impact` (cause class `crush`, `ForceTier::Heavy`), credited to the charge's target hero. Overshoot 128 px; crash solids as section 8.2. |
 | ENEMY-Q19 | Blast cuts for a vehicle and a prop. | Hand cut tables for `rat`, `swarmer`, `swarm_guard`; the automatic fallback for `bomb_lobber`; `sidecar_ram` and `swarm_clutch` excluded (machine and prop; their wreck and broken art are the finishes). |
 | ENEMY-Q20 | No `enemy_eval`, no `carl_direct` policy anywhere; `donut_mobile` only in a doc. | ENEMY-1 creates `enemy_eval` with the three policies defined in section 10. |
-| ENEMY-Q21 | Audio: AUDIO-02 is not merged; no cue fits a clutch break or an enemy tell exactly. | Rows as sections 9.6 and 12.5; `WallBreak` for the clutch break and `Warning` for heavy tells as placeholders; AUDIO-03 owns dedicated cues. |
+| ENEMY-Q21 | Audio: no cue fits a clutch break or an enemy tell exactly. | AUDIO-02 is merged: ENEMY-1 and ENEMY-2 each add their room row to `room_audio.json` and bump the room-count test (9.6, 12.5); `WallBreak` for the clutch break and `Warning` for the heavy tells are placeholders; AUDIO-03 owns dedicated cues. |
 | ENEMY-Q22 | The warren has no blast source in the run (the thrown charge comes from the Hoarder). | Accepted: blast reactions are unit-tested and combat-lab only in the warren. |
 | ENEMY-Q23 | Who screens the Bard in Y1? | Two existing `goblin`s, so the kick return and the goblin wall slam (the cart) meet in one beat; the Bard's bomb spares them. |
 | ENEMY-Q24 | Tells longer than the art's tick tables (Guardian 30, Bard 40, Chopper 48 against 32, 30, 30). | The hold frame is held longer (Bard frame 8: 30, Chopper frame 8: 40); the Guardian's frame 7 is trimmed to 6. No frame is redrawn. |
+| ENEMY-Q25 | ENEMY-AD-SEEN (review of PR #347): a Bard or a Chopper could start its tell off screen (at the trigger, 1264, the view's right edge is about 1568, and the Chopper's body at 1792 began about 180 px beyond it, so its first tell and charge started unseen). | Adopted: the in-view rule (section 1) on every kind with a tell; `chop_a` moves to 1568; the Bard walks in and the Chopper waits parked or creeps until fully in view; YE-6, YE-12, F-Y5, F-Y10 to F-Y12 check it. |
 
 ## 15. Credits
 
