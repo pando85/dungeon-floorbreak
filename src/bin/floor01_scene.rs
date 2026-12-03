@@ -354,6 +354,19 @@ struct Args {
     /// that never touches the simulation, so every other line is unchanged.
     audience_probe: bool,
     audience_cue_x: i32,
+    /// REW-02 (ADR-0012): `--rewards[=on|off]` / `--rewards on|off` / `--no-rewards`,
+    /// the last one on the command line wins. `None` takes the run default
+    /// ([`Args::rewards_default`]).
+    rewards_flag: Option<bool>,
+    /// REW-02 QA probe (`--rewards-probe`): both heroes start the run with a
+    /// momentum buff (a forced grant at tick 0), so an A/B capture shows what the
+    /// buff does without waiting for a chain. A probe of a `--fixture` or
+    /// `--party-fixture` only; it implies the rewards on and is never recorded.
+    rewards_probe: bool,
+    /// REW-02: the **resolved** rewards state of this run (spectacle scoring and
+    /// the two momentum buffs). Written into the PLAYTRACE descriptor; false is
+    /// the exact pre-reward behaviour (no state, no digest, no line).
+    rewards: bool,
     /// AUDIENCE-RUN (`--audience[=on|off]`, AR-AD6): the per-hero viewer counts
     /// of a floor run. `None` takes the run default (on in a live `--f01-run`
     /// only, see [`Args::run_broadcast_default`]); `Some(true)` needs
@@ -716,6 +729,31 @@ impl Args {
         // refuses a user `--fixture` or `--party-fixture` up front.
         self.party_fixture.is_some()
             || (self.fixture.is_some() && !self.f01_room_scene() && !self.juicer_room())
+    }
+
+    /// REW-02 (ADR-0012): the rewards default of this run, **on** for every run a
+    /// player plays or smokes (the floor run, a room, the demo hall, the CF02
+    /// arena, the boss rooms) and **off** for a scripted golden: a named
+    /// `--fixture` or `--party-fixture`, an `--autopilot`, a room or evidence pilot
+    /// and the combat lab. Those runs pin `rewards=off` in their invocation by
+    /// default (their goldens, committed replays and eval logs stay byte-identical);
+    /// an explicit `--rewards` still turns the rewards on for them.
+    fn rewards_default(&self) -> bool {
+        // The demo hall and the CF02 arena set their own fixture: that is not a named one.
+        let named_fixture = self.party_fixture.is_some()
+            || (self.fixture.is_some()
+                && !self.demo
+                && !self.f01_room_scene()
+                && !self.juicer_room());
+        !(named_fixture
+            || self.autopilot
+            || self.room_pilot.is_some()
+            || self.act1_pilot.is_some()
+            || self.rest_pilot.is_some()
+            || self.trog_pilot.is_some()
+            || self.ring_pilot
+            || self.lab_scene
+            || self.lab_autopilot)
     }
 
     /// FA-Q08: this run is the Juicer's room (`--scene f01_late --f01-room juicer`), room 5.
@@ -1652,6 +1690,9 @@ fn parse_args_full(
         donut: DonutProgFlags::OFF,
         audience_probe: false,
         audience_cue_x: AUDIENCE_PROBE_CUE_X,
+        rewards_flag: None,
+        rewards_probe: false,
+        rewards: false,
         audience: None,
         cine_showcase: None,
         f01_audience: None,
@@ -1757,6 +1798,24 @@ fn parse_args_full(
             "--donut-puddle" => {
                 parsed.donut.puddle = true;
                 parsed.donut_biscuit |= parsed.donut.implies_biscuit();
+            }
+            // REW-02 (ADR-0012): the rewards are on by default; `--no-rewards` opts out
+            // and `--rewards`, `--rewards on|off`, `--rewards=on|off` are the explicit
+            // spellings. The last one wins.
+            "--no-rewards" => parsed.rewards_flag = Some(false),
+            "--rewards-probe" => parsed.rewards_probe = true,
+            "--rewards" => {
+                parsed.rewards_flag = Some(true);
+                if let Some(value) = iter.clone().next().and_then(|v| parse_switch(v)) {
+                    parsed.rewards_flag = Some(value);
+                    iter.next();
+                }
+            }
+            other if other.starts_with("--rewards=") => {
+                let value = &other["--rewards=".len()..];
+                parsed.rewards_flag = Some(parse_switch(value).ok_or_else(|| {
+                    format!("bad value {value:?} for --rewards (expected on or off)")
+                })?);
             }
             "--audience-probe" => parsed.audience_probe = true,
             "--audience" => parsed.audience = Some(true),
@@ -2537,6 +2596,23 @@ fn parse_args_full(
                 .into(),
         );
     }
+    parsed.rewards = parsed
+        .rewards_flag
+        .unwrap_or_else(|| parsed.rewards_default());
+    if parsed.rewards_probe {
+        if parsed.rewards_flag == Some(false) {
+            return Err("--rewards-probe needs the rewards on: drop --no-rewards".into());
+        }
+        if !parsed.user_fixture() {
+            return Err(
+                "--rewards-probe is a QA probe of a --fixture or --party-fixture run".into(),
+            );
+        }
+        if parsed.record == RecordMode::On {
+            return Err("--rewards-probe runs are never recorded: drop --record".into());
+        }
+        parsed.rewards = true;
+    }
     Ok(parsed)
 }
 
@@ -3032,6 +3108,18 @@ fn build_scene(
                 .carry_story(snapshot)
                 .map_err(|e| format!("--f01-carry: {e}"))?;
         }
+        // REW-02 (ADR-0012): the rewards, after every other builder (the replay
+        // rebuild applies them at the same point). A run with them off builds no
+        // state at all.
+        if args.rewards {
+            combat.enable_rewards();
+            if args.rewards_probe {
+                // The QA probe: both heroes start with the buff (tick 0, 8 s window).
+                for hero in HeroId::ALL {
+                    combat.probe_grant_momentum(hero, 0);
+                }
+            }
+        }
         let (mut anim, mut death) = combat_presentation(actors, root, args, &sim, &combat, hud)?;
         // A party fixture runs the live party exactly like the interactive
         // scene (slot inputs, solo swap, drive); a plain fixture stays legacy.
@@ -3373,6 +3461,11 @@ fn scripted_inputs(
 /// The combat state lines of a fixture: the sim state, then the frames drawn.
 fn print_combat_state(sim: &SceneSim, anim: &SceneAnimators, combat: &CombatState) {
     println!("{}", combat.state_line(sim));
+    // REW-02: the versioned reward line, printed only while the rewards are on
+    // (a rewards-off run prints exactly the lines it printed before).
+    if let Some(rewards) = combat.rewards() {
+        println!("{}", rewards.state_line());
+    }
     if let Some(art) = anim.art.as_ref() {
         println!("{}", art.state_line(sim.world.tick));
     }
@@ -4847,6 +4940,9 @@ fn recording_manifest(
         donut_prog: args.donut.prog,
         donut_light_feet: args.donut.light_feet,
         donut_puddle: args.donut.puddle,
+        // REW-02 (ADR-0012): the resolved rewards state of this run, true only when the
+        // combat state really carries them (a corridor story run has none).
+        rewards: args.rewards && combat.is_some_and(CombatState::rewards_on),
         f01_room: args.f01_room.clone(),
         f01_loadout: args.f01_loadout.map(|l| l.name().to_owned()),
         // PR-C (BOIL-FU): the Boiler's roster, explicit (the verifier reads it).
@@ -11020,6 +11116,150 @@ mod tests {
         parse_args_with(&full, HudSettings::default())
     }
 
+    /// REW-02 (ADR-0012): the invocation of a golden. The tests that compare the
+    /// binary's built state with the verifier's library constructor pin
+    /// `--no-rewards` (the library constructor has no rewards; a rewards-on
+    /// run is compared against `enable_rewards` in its own test).
+    fn args_off(list: &[&str]) -> Result<Args, String> {
+        let mut full = list.to_vec();
+        full.push("--no-rewards");
+        args(&full)
+    }
+
+    /// REW-02 (ADR-0012): the rewards are on by default for every run a player
+    /// plays or smokes and off for a scripted golden; `--no-rewards` opts out and
+    /// `--rewards` (alone, with `on|off`, or `=on|off`) opts in, the last one wins.
+    #[test]
+    fn rewards_are_on_by_default_and_a_scripted_golden_pins_them_off() {
+        let on = |list: &[&str]| args(list).unwrap().rewards;
+        // The default run, a room, the smoke, the CF02 arena and the demo hall.
+        assert!(on(&["--scene", "f01_late", "--f01-run"]));
+        assert!(on(&["--scene", "f01_late", "--f01-room", "corral"]));
+        assert!(on(&[
+            "--headless-floor01-smoke",
+            "--scene",
+            "f01_late",
+            "--f01-room",
+            "hoarder"
+        ]));
+        assert!(on(&["--cf02"]));
+        assert!(on(&["--demo"]));
+        // The opt-out and its aliases; the last one on the command line wins.
+        let run = ["--scene", "f01_late", "--f01-run"];
+        let with = |extra: &[&str]| {
+            let mut list = run.to_vec();
+            list.extend_from_slice(extra);
+            on(&list)
+        };
+        assert!(!with(&["--no-rewards"]));
+        assert!(!with(&["--rewards", "off"]));
+        assert!(!with(&["--rewards=off"]));
+        assert!(with(&["--rewards"]));
+        assert!(with(&["--rewards", "on"]));
+        assert!(with(&["--rewards=on"]));
+        assert!(with(&["--no-rewards", "--rewards"]));
+        assert!(with(&["--no-rewards", "--rewards", "on"]));
+        assert!(!with(&["--rewards", "--no-rewards"]));
+        assert!(!with(&["--rewards", "on", "--rewards", "off"]));
+        assert!(args(&["--rewards=maybe"]).is_err());
+        // The QA probe: a fixture run with the rewards on, never a recording.
+        let probe = args(&[
+            "--party-fixture",
+            "cf02_jab_over_lying",
+            "--headless-floor01-smoke",
+            "--rewards-probe",
+        ])
+        .unwrap();
+        assert!(probe.rewards && probe.rewards_probe);
+        for bad in [
+            &[
+                "--party-fixture",
+                "cf02_jab_over_lying",
+                "--headless-floor01-smoke",
+                "--rewards-probe",
+                "--no-rewards",
+            ][..],
+            &["--scene", "f01_late", "--f01-run", "--rewards-probe"][..],
+        ] {
+            assert!(args(bad).is_err(), "{bad:?}");
+        }
+        // A scripted golden defaults off, whatever the room or fixture.
+        assert!(!on(&["--fixture", "cp01_kick", "--headless-floor01-smoke"]));
+        assert!(!on(&["--demo", "--autopilot", "--headless-floor01-smoke"]));
+        assert!(!on(&["--cf02", "--autopilot", "--headless-floor01-smoke"]));
+        assert!(!on(&[
+            "--scene",
+            "f01_late",
+            "--f01-room",
+            "hazards",
+            "--room-pilot",
+            "haz_tactical",
+            "--capture-tick",
+            "100"
+        ]));
+        // An explicit flag still wins for it.
+        assert!(on(&[
+            "--fixture",
+            "cp01_kick",
+            "--headless-floor01-smoke",
+            "--rewards"
+        ]));
+    }
+
+    /// REW-02 (ADR-0012): a default room run is the verifier's library constructor
+    /// with the rewards enabled (the replay rebuild applies them at the same
+    /// point), its descriptor records `rewards=on` with the tuning pin, and a
+    /// `--no-rewards` run is the library constructor itself with a descriptor
+    /// that is exactly the pre-reward one (no field, no flag, no pin).
+    #[test]
+    fn a_default_room_run_is_the_library_constructor_with_the_rewards_enabled() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let actors =
+            Actors::load(root, FrameSource::GridSource, true, false, false, false).unwrap();
+        let id = f01_corral::ROOM_ID;
+        let build = |list: &[&str]| {
+            let mut run = args(list).unwrap();
+            let launched = f01_corral::launch(root).unwrap();
+            run.fixture = Some(launched.fixture);
+            let kit = launched.kit.clone();
+            run.corral_run = Some(Box::new(launched));
+            let mut hud = new_hud(&run, &kit, &actors);
+            let (sim, _, combat, _, _) = build_scene(&kit, &run, &actors, root, &mut hud).unwrap();
+            let party = run.live_party();
+            let combat = combat.expect("a combat state");
+            let manifest = recording_manifest(&run, &sim, Some(&combat), &party, root);
+            (run, sim, combat, manifest)
+        };
+        let probe = args(&["--scene", "f01_late", "--f01-room", id]).unwrap();
+        let (_, scene, library) =
+            f01_late::corral_start(root, 360, probe.carl, probe.donut, probe.cf02.seed).unwrap();
+        let (run, sim, on, on_manifest) = build(&["--scene", "f01_late", "--f01-room", id]);
+        assert!(run.rewards && on.rewards_on());
+        let (_, off_sim, off, off_manifest) =
+            build(&["--scene", "f01_late", "--f01-room", id, "--no-rewards"]);
+        assert!(!off.rewards_on() && off.rewards().is_none());
+        let mut expected_on = library.clone();
+        expected_on.enable_rewards();
+        assert_eq!(on.state_hash(&sim), expected_on.state_hash(&scene));
+        assert_eq!(off.state_hash(&off_sim), library.state_hash(&scene));
+        assert_ne!(on.state_hash(&sim), off.state_hash(&off_sim));
+        assert!(on_manifest.reset.rewards);
+        assert_eq!(
+            on_manifest.feature_flags.get("rewards").map(String::as_str),
+            Some("true")
+        );
+        assert!(on_manifest.content_hashes.contains_key("rewards_tuning"));
+        assert!(!off_manifest.reset.rewards);
+        assert!(!off_manifest.feature_flags.contains_key("rewards"));
+        assert!(!off_manifest.content_hashes.contains_key("rewards_tuning"));
+        // The pre-reward descriptor serializes without the field.
+        let text = serde_json::to_string(&off_manifest.reset).unwrap();
+        assert!(!text.contains("rewards"), "{text}");
+        // The headless state line is printed only with the rewards on.
+        let line = on.rewards().expect("on").state_line();
+        assert!(line.starts_with("REWARD_STATE v1 "), "{line}");
+    }
+
     /// PLAYTRACE-01 (PT-Q12): which runs record by default.
     #[test]
     fn recording_defaults_on_for_live_input_and_off_for_scripted_paths() {
@@ -13673,7 +13913,7 @@ mod tests {
         let actors =
             Actors::load(root, FrameSource::GridSource, true, false, false, false).unwrap();
         let id = f01_corral::ROOM_ID;
-        let late = args(&["--scene", "f01_late", "--f01-room", id]).unwrap();
+        let late = args_off(&["--scene", "f01_late", "--f01-room", id]).unwrap();
         assert!(late.f01_late && late.cf02.rules && !late.demo);
         assert!(late.f01_corral && late.f01_ring.is_none());
         assert!(!late.f01_boiler && !late.f01_hoarder && !late.f01_hazards && !late.f01_mastery);
@@ -13681,14 +13921,14 @@ mod tests {
         assert_eq!(late.f01_room.as_deref(), Some(id));
         assert!(late.carl.prog && late.donut.prog && late.donut_biscuit);
         assert!(late.recording_enabled());
-        let run = args(&["--scene", "f01_late", "--f01-room", id, "--f01-run"]).unwrap();
+        let run = args_off(&["--scene", "f01_late", "--f01-room", id, "--f01-run"]).unwrap();
         assert!(run.f01_run && run.f01_corral);
         // ACT1-F: the run starts in the first Act I room (the chase), and the corral follows the
         // guild.
-        let first = args(&["--scene", "f01_late", "--f01-run"]).unwrap();
+        let first = args_off(&["--scene", "f01_late", "--f01-run"]).unwrap();
         assert!(!first.f01_corral && first.f01_room.as_deref() == Some("act1_chase"));
         assert_eq!(first.f01_hud, Some(("The First Chase".to_owned(), false)));
-        let direct = args(&["--scene", "f01_late", "--f01-run", "--f01-room", id]).unwrap();
+        let direct = args_off(&["--scene", "f01_late", "--f01-run", "--f01-room", id]).unwrap();
         assert!(direct.f01_corral);
         assert_eq!(
             direct.f01_hud,
@@ -13696,12 +13936,12 @@ mod tests {
         );
         for flag in ["--cf02", "--demo", "--autopilot", "--cf02-engineer"] {
             assert!(
-                args(&["--scene", "f01_late", "--f01-room", id, flag]).is_err(),
+                args_off(&["--scene", "f01_late", "--f01-room", id, flag]).is_err(),
                 "{flag}"
             );
         }
         assert!(
-            args(&["--scene", f01_corral::SCENE_NAME]).is_err(),
+            args_off(&["--scene", f01_corral::SCENE_NAME]).is_err(),
             "no scene arm"
         );
         for list in [
@@ -13716,7 +13956,7 @@ mod tests {
             ][..],
             &["--scene", "f01_late", "--f01-room", id, "--cf02-seed", "7"][..],
         ] {
-            let mut run = args(list).unwrap();
+            let mut run = args_off(list).unwrap();
             let launched = f01_corral::launch(root).unwrap();
             run.fixture = Some(launched.fixture);
             let kit = launched.kit.clone();
@@ -13770,7 +14010,7 @@ mod tests {
                     "1:600:0:0",
                 ]);
             }
-            let mut run = args(&list).unwrap();
+            let mut run = args_off(&list).unwrap();
             let launched = f01_hoarder::launch(root).unwrap();
             run.fixture = Some(launched.fixture);
             let kit = launched.kit.clone();
@@ -13803,7 +14043,7 @@ mod tests {
             Actors::load(root, FrameSource::GridSource, true, false, false, false).unwrap();
         for room in f01_ring::RingRoom::ALL {
             let id = room.id();
-            let late = args(&["--scene", "f01_late", "--f01-room", id]).unwrap();
+            let late = args_off(&["--scene", "f01_late", "--f01-room", id]).unwrap();
             assert!(late.f01_late && late.cf02.rules && !late.demo, "{id}");
             assert_eq!(late.f01_ring, Some(room));
             assert!(
@@ -13818,12 +14058,12 @@ mod tests {
             assert!(late.recording_enabled());
             for flag in ["--cf02", "--demo", "--autopilot", "--cf02-engineer"] {
                 assert!(
-                    args(&["--scene", "f01_late", "--f01-room", id, flag]).is_err(),
+                    args_off(&["--scene", "f01_late", "--f01-room", id, flag]).is_err(),
                     "{id} {flag}"
                 );
             }
             assert!(
-                args(&["--scene", room.scene_name()]).is_err(),
+                args_off(&["--scene", room.scene_name()]).is_err(),
                 "no scene arm"
             );
             for list in [
@@ -13838,7 +14078,7 @@ mod tests {
                 ][..],
                 &["--scene", "f01_late", "--f01-room", id, "--cf02-seed", "7"][..],
             ] {
-                let mut run = args(list).unwrap();
+                let mut run = args_off(list).unwrap();
                 let launched = f01_ring::launch(root, room).unwrap();
                 run.fixture = Some(launched.fixture);
                 let kit = launched.kit.clone();
@@ -13968,7 +14208,7 @@ mod tests {
             Actors::load(root, FrameSource::GridSource, true, false, false, false).unwrap();
         for room in f01_act1::Act1Room::ALL {
             let id = room.id();
-            let late = args(&["--scene", "f01_late", "--f01-room", id]).unwrap();
+            let late = args_off(&["--scene", "f01_late", "--f01-room", id]).unwrap();
             assert!(late.f01_late && late.cf02.rules && !late.demo);
             assert_eq!(late.f01_act1, Some(room));
             assert!(late.f01_rest.is_none() && !late.f01_corral && !late.f01_hoarder);
@@ -13984,7 +14224,7 @@ mod tests {
                 late.uncontrolled_hero(),
                 UncontrolledHero::Companion(ProfileSetId::Cf02Free)
             );
-            let all = args(&[
+            let all = args_off(&[
                 "--scene",
                 "f01_late",
                 "--f01-room",
@@ -13996,15 +14236,15 @@ mod tests {
             assert!(all.donut_biscuit, "the All loadout implies the biscuit");
             for flag in ["--cf02", "--demo", "--autopilot", "--cf02-engineer"] {
                 assert!(
-                    args(&["--scene", "f01_late", "--f01-room", id, flag]).is_err(),
+                    args_off(&["--scene", "f01_late", "--f01-room", id, flag]).is_err(),
                     "{flag}"
                 );
             }
             assert!(
-                args(&["--scene", room.scene_name()]).is_err(),
+                args_off(&["--scene", room.scene_name()]).is_err(),
                 "no scene arm"
             );
-            let run = args(&["--scene", "f01_late", "--f01-run", "--f01-room", id]).unwrap();
+            let run = args_off(&["--scene", "f01_late", "--f01-run", "--f01-room", id]).unwrap();
             assert!(run.f01_run && run.f01_act1 == Some(room));
             let title = match room {
                 f01_act1::Act1Room::Chase => "The First Chase",
@@ -14024,7 +14264,7 @@ mod tests {
                 ][..],
                 &["--scene", "f01_late", "--f01-room", id, "--cf02-seed", "7"][..],
             ] {
-                let mut run = args(list).unwrap();
+                let mut run = args_off(list).unwrap();
                 let launched = f01_act1::launch(root, room).unwrap();
                 run.fixture = Some(launched.fixture);
                 let kit = launched.kit.clone();
@@ -14133,7 +14373,7 @@ mod tests {
             Actors::load(root, FrameSource::GridSource, true, false, false, false).unwrap();
         for room in f01_rest::RestRoom::ALL {
             let id = room.id();
-            let late = args(&["--scene", "f01_late", "--f01-room", id]).unwrap();
+            let late = args_off(&["--scene", "f01_late", "--f01-room", id]).unwrap();
             assert!(late.f01_late && late.cf02.rules && !late.demo);
             assert_eq!(late.f01_rest, Some(room));
             assert!(late.f01_ring.is_none() && !late.f01_corral && !late.f01_hoarder);
@@ -14148,16 +14388,17 @@ mod tests {
             );
             for flag in ["--cf02", "--demo", "--autopilot", "--cf02-engineer"] {
                 assert!(
-                    args(&["--scene", "f01_late", "--f01-room", id, flag]).is_err(),
+                    args_off(&["--scene", "f01_late", "--f01-room", id, flag]).is_err(),
                     "{flag}"
                 );
             }
             assert!(
-                args(&["--scene", room.scene_name()]).is_err(),
+                args_off(&["--scene", room.scene_name()]).is_err(),
                 "no scene arm"
             );
             // The run: each room walks in with its title in the HUD.
-            let refuge_run = args(&["--scene", "f01_late", "--f01-run", "--f01-room", id]).unwrap();
+            let refuge_run =
+                args_off(&["--scene", "f01_late", "--f01-run", "--f01-room", id]).unwrap();
             assert!(refuge_run.f01_run && refuge_run.f01_rest == Some(room));
             let title = match room {
                 f01_rest::RestRoom::Refuge => "The Wrong Restaurant",
@@ -14177,7 +14418,7 @@ mod tests {
                 ][..],
                 &["--scene", "f01_late", "--f01-room", id, "--cf02-seed", "7"][..],
             ] {
-                let mut run = args(list).unwrap();
+                let mut run = args_off(list).unwrap();
                 let launched = f01_rest::launch(root, room).unwrap();
                 run.fixture = Some(launched.fixture);
                 let kit = launched.kit.clone();
@@ -14234,7 +14475,7 @@ mod tests {
             ][..],
             &["--scene", "f01_dozer"][..],
         ] {
-            let mut run = args(list).unwrap();
+            let mut run = args_off(list).unwrap();
             assert!(run.f01_dozer && run.f01_room_scene(), "{list:?}");
             assert!(
                 !run.f01_boiler && !run.f01_hoarder && !run.f01_hazards && !run.f01_mastery,
@@ -14279,7 +14520,7 @@ mod tests {
             let mut list: Vec<&str> = scene.to_vec();
             list.extend_from_slice(&["--room-pilot", plan]);
             list.extend_from_slice(&smoke);
-            args(&list)
+            args_off(&list)
         };
         let room3 = ["--scene", "f01_late", "--f01-room", "dozer"];
         for plan in [
@@ -14312,7 +14553,7 @@ mod tests {
     #[test]
     fn the_mastery_arena_resolves_through_the_late_launcher() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let late = args(&["--scene", "f01_late", "--f01-room", "mastery"]).unwrap();
+        let late = args_off(&["--scene", "f01_late", "--f01-room", "mastery"]).unwrap();
         assert!(late.f01_late && late.f01_mastery && late.cf02.rules && !late.demo);
         assert!(!late.f01_boiler && !late.f01_hoarder && !late.f01_hazards);
         assert!(late.f01_room_scene() && !late.arena_room(), "its own room");
@@ -14320,7 +14561,7 @@ mod tests {
         assert_eq!(late.f01_loadout, Some(f01_late::Loadout::Story));
         assert!(late.carl.prog && late.donut.prog && late.donut_biscuit);
         assert!(late.recording_enabled());
-        let all = args(&[
+        let all = args_off(&[
             "--scene",
             "f01_late",
             "--f01-room",
@@ -14332,7 +14573,7 @@ mod tests {
         assert!(all.carl.dynamite && all.donut.puddle && !all.carl.prog);
         // The goblins draw temperaments, so the seed is accepted; what the room
         // replaces is refused; there is no scene of that name.
-        let seeded = args(&[
+        let seeded = args_off(&[
             "--scene",
             "f01_late",
             "--f01-room",
@@ -14344,11 +14585,11 @@ mod tests {
         assert_eq!(seeded.cf02.seed, Some(7));
         for flag in ["--cf02", "--demo", "--autopilot", "--cf02-engineer"] {
             assert!(
-                args(&["--scene", "f01_late", "--f01-room", "mastery", flag]).is_err(),
+                args_off(&["--scene", "f01_late", "--f01-room", "mastery", flag]).is_err(),
                 "{flag}"
             );
         }
-        assert!(args(&["--scene", "f01_mastery"]).is_err());
+        assert!(args_off(&["--scene", "f01_mastery"]).is_err());
         // The descriptor and the tick-0 state.
         let actors =
             Actors::load(root, FrameSource::GridSource, true, false, false, false).unwrap();
@@ -14371,7 +14612,7 @@ mod tests {
                 "7",
             ][..],
         ] {
-            let mut run = args(list).unwrap();
+            let mut run = args_off(list).unwrap();
             let launched = f01_mastery::launch(root).unwrap();
             run.fixture = Some(launched.fixture);
             let kit = launched.kit.clone();
@@ -14425,7 +14666,7 @@ mod tests {
         for (room, extra) in cases {
             let mut list = vec!["--scene", "f01_late", "--f01-room", room];
             list.extend_from_slice(extra);
-            let mut run = args(&list).unwrap();
+            let mut run = args_off(&list).unwrap();
             let (library, scene_hash) = if room == "hoarder" {
                 let launched = f01_hoarder::launch(root).unwrap();
                 run.fixture = Some(launched.fixture);
@@ -14589,7 +14830,7 @@ mod tests {
                     "2:1200:0:1",
                 ]);
             }
-            let mut run = args(&list).unwrap();
+            let mut run = args_off(&list).unwrap();
             let kit = match room {
                 "hazards" => {
                     let launched = f01_hazards::launch(root).unwrap();

@@ -121,6 +121,11 @@ pub enum RewardInput {
     Respawn { tick: u64 },
     /// `BossEngaged`: the boss gate closed, a new segment.
     BossEngaged { tick: u64 },
+    /// A room relaunch (REW-02): attempt-local ticks and target ids start again
+    /// because the room is a new process (or a new constructor). Not a combat
+    /// event: only the wiring emits it, so the evaluator never carries a stale
+    /// `chain_last`, cooldown or defeated set into the new room.
+    RoomRelaunch { tick: u64 },
 }
 
 impl RewardInput {
@@ -195,7 +200,8 @@ impl RewardInput {
             | Self::BodyContact { tick, .. }
             | Self::Restart { tick }
             | Self::Respawn { tick }
-            | Self::BossEngaged { tick } => tick,
+            | Self::BossEngaged { tick }
+            | Self::RoomRelaunch { tick } => tick,
         }
     }
 }
@@ -206,6 +212,8 @@ pub enum ScopeCause {
     Restart,
     Respawn,
     BossEngaged,
+    /// The room was relaunched (REW-02): the same reset as `Restart`.
+    RoomRelaunch,
 }
 
 /// Why an input scored nothing. Diagnostics, never a penalty.

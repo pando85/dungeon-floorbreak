@@ -280,6 +280,17 @@ pub(super) fn rebuild(manifest: &SessionManifest, root: &Path) -> Result<Reset, 
             .carry_story(carry)
             .map_err(|e| VerifyFailure::new("content_mismatch", e.to_string()))?;
     }
+    // REW-02: the rewards of a rewards-on recording, applied after every other
+    // builder (the binary applies them at the same point).
+    if manifest.reset.rewards {
+        rebuilt
+            .combat
+            .as_mut()
+            .ok_or_else(|| {
+                VerifyFailure::new("rules_mismatch", "rewards need a combat room".to_owned())
+            })?
+            .enable_rewards();
+    }
     Ok(rebuilt)
 }
 
@@ -792,6 +803,22 @@ pub(super) fn check_content(
             continue;
         }
         check_hash(manifest, key, hash)?;
+    }
+    // REW-02: a rewards-on recording pins the rewards tuning it ran with, and the
+    // flag must agree with the descriptor; a rewards-off one has neither.
+    let rewards_flag = manifest.feature_flags.get("rewards").map(String::as_str);
+    if rewards_flag != manifest.reset.rewards.then_some("true") {
+        return Err(VerifyFailure::new(
+            "rules_mismatch",
+            "the rewards flag disagrees with the reset descriptor",
+        ));
+    }
+    if manifest.reset.rewards {
+        check_hash(
+            manifest,
+            super::live::REWARDS_PIN_KEY,
+            crate::rewards::TUNING_HASH,
+        )?;
     }
     if let Some(flag) = manifest.feature_flags.get("donut_motion")
         && flag != manifest.reset.donut_motion.name()

@@ -219,6 +219,14 @@ struct ReserveTrack {
 /// A marker word of a reserve track in the companion block ("RESV").
 const RESERVE_MARK: u64 = 0x5245_5356_0000_0001;
 
+impl CompanionRuntime {
+    /// Which heroes the companion drove on the last stepped tick (REW-02 reads
+    /// it as each hero's source authority).
+    pub(super) const fn driven(&self) -> [bool; 2] {
+        self.driven
+    }
+}
+
 impl Default for CompanionRuntime {
     fn default() -> Self {
         Self {

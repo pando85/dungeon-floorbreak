@@ -6,6 +6,8 @@
 //! flag, no hash reads it), so every sim hash, golden and manifest stays
 //! byte-identical. Under ADR-0012 reward changes are on by default once they
 //! are wired (`--no-rewards` opts out); fixtures and goldens pin `rewards=off`.
+//! REW-02 wires them: a `CombatState` carries a [`runtime::RewardsRuntime`] only
+//! after `with_rewards`, so every library fixture and golden is unchanged.
 //!
 //! - [`events`]: the plain-data input mapped from a combat event, the derived
 //!   event id (attempt, attempt-local tick, per-tick ordinal), hero attribution
@@ -13,6 +15,11 @@
 //! - [`spectacle`]: the [`spectacle::SpectacleEvaluator`] (chain window, repeat
 //!   damping, category uniqueness, dedupe, cooldown, threshold) and the
 //!   versioned `REWARD_STYLE_STATE` line.
+//! - [`momentum`] (REW-02): the two momentum buffs an eligibility grants
+//!   (`RM-CARL-01`, `RM-DONUT-01`) and their pure state.
+//! - [`runtime`] (REW-02): the evaluator and the momentum state wired together
+//!   for one run, the value `CombatState` owns while rewards are on, and the
+//!   versioned `REWARD_STATE` line.
 //!
 //! Every number lives in `assets/data/gameplay/rewards_v0.json`, loaded and
 //! validated by [`RewardsTuning`] and pinned by [`TUNING_HASH`] (REW-Q2: a
@@ -20,6 +27,8 @@
 //! IP-neutral (REW-Q1).
 
 pub mod events;
+pub mod momentum;
+pub mod runtime;
 pub mod spectacle;
 
 use serde::Deserialize;
@@ -32,10 +41,10 @@ pub const TUNING_JSON: &str = include_str!("../../assets/data/gameplay/rewards_v
 /// The committed FNV-1a 64 content hash of [`TUNING_JSON`]. Editing the file
 /// without updating this value fails [`RewardsTuning::pinned`] and the pin
 /// test, so a knob edit never changes a recorded reward outcome silently.
-pub const TUNING_HASH: u64 = 0x0ea7_0d2f_4932_b6a7;
+pub const TUNING_HASH: u64 = 0xcdb6_d8c8_0ab1_e306;
 
 /// The schema version [`RewardsTuning`] accepts.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// The version of the scoring **rules** (the code's reading of the tuning). It
 /// is printed in `REWARD_STYLE_STATE`. Changing how a fact is scored, not just
@@ -167,6 +176,8 @@ pub struct RewardsTuning {
     pub rules_version: u32,
     pub provenance: String,
     pub scoring: ScoringTuning,
+    /// REW-02 (schema version 2): the two momentum effects.
+    pub momentum: momentum::MomentumTuning,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -252,7 +263,7 @@ impl RewardsTuning {
 
     pub fn validate(&self) -> Result<(), TuningError> {
         if self.schema_version != SCHEMA_VERSION {
-            return bad("schema_version", "must be 1");
+            return bad("schema_version", "must be 2");
         }
         if self.rules_version != REWARD_RULES_VERSION {
             return bad("rules_version", "must equal REWARD_RULES_VERSION");
@@ -327,6 +338,9 @@ impl RewardsTuning {
         if s.min_human_points > s.threshold_points {
             return bad("min_human_points", "at most threshold_points");
         }
+        if let Err((field, reason)) = self.momentum.validate() {
+            return bad(field, reason);
+        }
         Ok(())
     }
 }
@@ -385,7 +399,7 @@ mod tests {
         });
         assert!(matches!(top, TuningError::Parse(_)));
         let version = rejects(|v| {
-            v["schema_version"] = 2.into();
+            v["schema_version"] = 1.into();
         });
         assert!(matches!(
             version,

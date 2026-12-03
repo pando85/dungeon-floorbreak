@@ -42,6 +42,7 @@ pub(super) fn reset() -> ResetDescriptor {
         donut_prog: false,
         donut_light_feet: false,
         donut_puddle: false,
+        rewards: false,
         f01_room: None,
         f01_loadout: None,
         f01_roster: None,

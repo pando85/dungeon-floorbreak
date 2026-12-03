@@ -64,6 +64,7 @@ fn manifest_for(fixture: &PartyFixture, scene: &SceneSim, combat: &CombatState) 
         donut_prog: false,
         donut_light_feet: false,
         donut_puddle: false,
+        rewards: false,
         f01_room: None,
         f01_loadout: None,
         f01_roster: None,
@@ -341,6 +342,7 @@ impl DemoRig {
             donut_prog: false,
             donut_light_feet: false,
             donut_puddle: false,
+            rewards: false,
             f01_room: None,
             f01_loadout: None,
             f01_roster: None,
@@ -363,15 +365,28 @@ impl DemoRig {
     /// CF02-F: a rig for `--cf02` (the microarena, `arena::RULES`, the CF02 rules,
     /// the party the caller built): the descriptor the binary writes for the flag.
     pub(super) fn cf02(base: &Path, party: PartyState) -> Self {
+        Self::cf02_with(base, party, false)
+    }
+
+    /// REW-02 (ADR-0012): [`Self::cf02`] with the rewards on, the descriptor the
+    /// binary writes for a default `--cf02` run.
+    pub(super) fn cf02_rewards(base: &Path, party: PartyState) -> Self {
+        Self::cf02_with(base, party, true)
+    }
+
+    fn cf02_with(base: &Path, party: PartyState, rewards: bool) -> Self {
         let kit = crate::cf02::arena::load_arena(&root()).expect("arena");
         let fixture = crate::cf02::arena::fixture_for_beat(0);
         let scene = SceneSim::new_at(&kit, 360, fixture.carl_x).unwrap();
-        let combat = CombatState::new(fixture, &kit, &scene)
+        let mut combat = CombatState::new(fixture, &kit, &scene)
             .unwrap()
             .with_donut(crate::donut_mana::DonutSetup::NONE)
             .with_demo(&crate::cf02::arena::RULES)
             .with_cf02()
             .with_cf02_seed(None);
+        if rewards {
+            combat.enable_rewards();
+        }
         let reset = ResetDescriptor {
             source: "demo".to_owned(),
             name: fixture.name.to_owned(),
@@ -388,6 +403,7 @@ impl DemoRig {
             donut_prog: false,
             donut_light_feet: false,
             donut_puddle: false,
+            rewards,
             f01_room: None,
             f01_loadout: None,
             f01_roster: None,

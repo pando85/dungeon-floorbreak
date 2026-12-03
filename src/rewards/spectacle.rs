@@ -28,8 +28,9 @@
 //! - **Scope** (provisional M1): `Restart` starts a new attempt (everything,
 //!   including the cooldown and the defeated set, starts again); `Respawn` and
 //!   `BossEngaged` start a new segment (the accumulators and chains start
-//!   again, the defeated set and the cooldown carry over). Ticks restart per
-//!   room relaunch, so a wiring that relaunches must emit a boundary there.
+//!   again, the defeated set and the cooldown carry over). A room relaunch
+//!   restarts ticks and target ids, so the wiring emits a `RoomRelaunch` input
+//!   there (REW-02): the same reset as `Restart`, with its own scope cause.
 //!
 //! No float, no wall clock, no RNG: the same stream gives the same records.
 
@@ -257,7 +258,10 @@ impl SpectacleEvaluator {
             return out;
         }
         match input {
-            RewardInput::Restart { .. } => self.restart(id, &mut out),
+            RewardInput::Restart { .. } => self.restart(id, ScopeCause::Restart, &mut out),
+            RewardInput::RoomRelaunch { .. } => {
+                self.restart(id, ScopeCause::RoomRelaunch, &mut out)
+            }
             RewardInput::Respawn { .. } => self.new_segment(id, ScopeCause::Respawn, &mut out),
             RewardInput::BossEngaged { .. } => {
                 self.new_segment(id, ScopeCause::BossEngaged, &mut out)
@@ -307,7 +311,7 @@ impl SpectacleEvaluator {
 
     // ------------------------------------------------------------- scope --
 
-    fn restart(&mut self, id: EventId, out: &mut Vec<RewardRecord>) {
+    fn restart(&mut self, id: EventId, cause: ScopeCause, out: &mut Vec<RewardRecord>) {
         self.attempt += 1;
         self.segment = 0;
         self.last_tick = None;
@@ -319,7 +323,7 @@ impl SpectacleEvaluator {
         out.push(RewardRecord::ScopeStarted {
             id,
             scope: self.scope_id(),
-            cause: ScopeCause::Restart,
+            cause,
         });
     }
 
