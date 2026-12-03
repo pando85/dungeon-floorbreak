@@ -1912,6 +1912,30 @@ pub enum CombatEvent {
         enemy: u32,
         act: crate::bomb_lobber::YardAct,
     },
+    /// BOSC-1, appended: a device of the Ball's wide arena was triggered by player `by`
+    /// (`device` 0 the floor lever, 1 and 2 the left and right latch arm). Only a trigger that
+    /// starts a cycle is an event (BOSC section 5.4).
+    GateTriggered {
+        tick: u64,
+        by: u32,
+        device: u8,
+    },
+    /// BOSC-1, appended: the drop gate entered `state` (0 raised, 1 warning, 2 descending, 3 down,
+    /// 4 ascending).
+    GateState {
+        tick: u64,
+        state: u8,
+    },
+    /// BOSC-1, appended: a swept hit of the gate on the rolling Ball, credited to `by`.
+    GateHit {
+        tick: u64,
+        by: u32,
+    },
+    /// BOSC-1, appended: the outer support is now `state` (0 intact, 1 damaged, 2 broken).
+    SupportState {
+        tick: u64,
+        state: u8,
+    },
 }
 
 /// BOIL-B wire: the phases of an environmental prop that are logged
@@ -2619,6 +2643,28 @@ impl CombatEvent {
                 mix(u64::from(enemy));
                 act.mix_into(mix);
             }
+            // BOSC-1: "GTRG", "GSTA", "GHIT", "SUPP"; only the Ball's wide room emits them.
+            Self::GateTriggered { tick, by, device } => {
+                mix(0x4754_5247);
+                mix(tick);
+                mix(u64::from(by));
+                mix(u64::from(device));
+            }
+            Self::GateState { tick, state } => {
+                mix(0x4753_5441);
+                mix(tick);
+                mix(u64::from(state));
+            }
+            Self::GateHit { tick, by } => {
+                mix(0x4748_4954);
+                mix(tick);
+                mix(u64::from(by));
+            }
+            Self::SupportState { tick, state } => {
+                mix(0x5355_5050);
+                mix(tick);
+                mix(u64::from(state));
+            }
         }
     }
 }
@@ -3240,6 +3286,28 @@ impl fmt::Display for CombatEvent {
                 }
                 Ok(())
             }
+            Self::GateTriggered { tick, by, device } => write!(
+                f,
+                "COMBAT_EVENT tick={tick} kind=gate_triggered by={by} device={}",
+                match device {
+                    0 => "lever",
+                    1 => "latch_left",
+                    _ => "latch_right",
+                }
+            ),
+            Self::GateState { tick, state } => write!(
+                f,
+                "COMBAT_EVENT tick={tick} kind=gate_state state={}",
+                crate::boss::GateState::name(state)
+            ),
+            Self::GateHit { tick, by } => {
+                write!(f, "COMBAT_EVENT tick={tick} kind=gate_hit by={by}")
+            }
+            Self::SupportState { tick, state } => write!(
+                f,
+                "COMBAT_EVENT tick={tick} kind=support_state state={}",
+                crate::boss::SupportState::name(state)
+            ),
         }
     }
 }

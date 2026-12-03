@@ -277,6 +277,89 @@ pub fn synthetic_interest(
     interest
 }
 
+/// BOSC-1: the Ball room's contribution to the interest list: the Ball's body box is one more thing
+/// to keep in frame (`Auto` rests at 960 at 1080p and 4K, where the whole arena is in view, and at 640
+/// at 1280x800, 720p and 1440p). A roll tell or a roll is a [`InterestKind::Tell`] / [`InterestKind::InFlight`]
+/// threat with the roll's lane ahead of it; the rest is [`InterestKind::Adjacent`]. Simulation state is read
+/// only; nothing flows back.
+pub fn ball_interest(combat: &CombatState, interest: &mut CameraInterest) {
+    use crate::boss::BossMode;
+    let Some(boss) = combat.boss.as_ref() else {
+        return;
+    };
+    // E0 (BOSC-Q6): the presentation pans to the Ball for the data's pan and hold ticks (30 and 30)
+    // and lets go for the last pan (back), at the current rest width.
+    if boss.intro_active() {
+        let (pan, hold) = boss
+            .data()
+            .intro
+            .as_ref()
+            .map_or((30, 30), |i| (i.pan_ticks[0], i.pan_ticks[1]));
+        if boss.intro_ran() < pan + hold {
+            interest.push(InterestThreat {
+                kind: InterestKind::InFlight,
+                x: boss.x,
+                y: boss.floor_y() + 62.0,
+                half_w: 60.0,
+                half_h: 62.0,
+                dir: boss.facing,
+                lane: 0.0,
+            });
+        }
+        return;
+    }
+    let Some(body) = boss.hurtbox() else {
+        return;
+    };
+    let (x, y) = body.center();
+    let dir = if matches!(boss.mode, BossMode::ChargeTell | BossMode::Charge) {
+        boss.run_dir()
+    } else {
+        boss.facing
+    };
+    let (kind, lane) = match boss.mode {
+        BossMode::ChargeTell => (
+            InterestKind::Tell {
+                ticks_left: boss.ticks_to_active().unwrap_or(0),
+            },
+            480.0,
+        ),
+        BossMode::Charge => (InterestKind::InFlight, 480.0),
+        _ => (InterestKind::Adjacent, 0.0),
+    };
+    interest.push(InterestThreat {
+        kind,
+        x,
+        y,
+        half_w: body.width * 0.5,
+        half_h: body.height * 0.5,
+        dir,
+        lane,
+    });
+}
+
+/// BOSC-1 (spec 4.3): the edge arrow, an extra cue only. While the Ball tells or rolls with its body box not
+/// fully inside the **presentation** view, a brass chevron on the nearer screen edge, 8 px in: returns the x
+/// of its left edge and whether it is on the left edge. At the 960 rest the whole arena is in view, so it never
+/// shows there. The sim's fairness frame is the hashed 640 px camera and is the rule; this is not.
+pub fn edge_arrow(boss: &crate::boss::Boss, view: &View) -> Option<(f32, bool)> {
+    use crate::boss::BossMode;
+    if !matches!(boss.mode, BossMode::ChargeTell | BossMode::Charge) {
+        return None;
+    }
+    let body = boss.data().body.standing.x;
+    let (lo, hi) = (boss.x + body[0], boss.x + body[1]);
+    let (view_lo, view_hi) = (view.left as f32, (view.left + view.w) as f32);
+    if lo >= view_lo && hi <= view_hi {
+        return None;
+    }
+    if (lo + hi) * 0.5 < (view_lo + view_hi) * 0.5 {
+        Some((view_lo + 8.0, true))
+    } else {
+        Some((view_hi - 8.0 - 16.0, false))
+    }
+}
+
 /// Subjects, threats and the impact flag of the scene at its current tick, in
 /// layout (y down) pixels.
 fn camera_inputs(

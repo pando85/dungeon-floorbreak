@@ -766,6 +766,12 @@ impl Args {
             || self.lab_autopilot)
     }
 
+    /// BOSC-1: this run is the Ball's wide arena (`--scene f01_ball`, room `bos`): its camera is `auto`
+    /// by default, the Ball's body box one more interest (`scene_camera::ball_interest`).
+    fn ball_room(&self) -> bool {
+        self.boss && self.fixture == Some(boss_scene::BALL01_SCENE)
+    }
+
     /// FA-Q08: this run is the Juicer's room (`--scene f01_late --f01-room juicer`), room 5.
     fn juicer_room(&self) -> bool {
         // BOS-A: and the Ball's room (`bos`), the boss scene on its own data.
@@ -858,7 +864,9 @@ impl Args {
             return CameraChoice::Scroll;
         }
         self.camera.unwrap_or_else(|| {
-            CameraChoice::default_for(self.demo || self.lab_scene || self.f01_room_scene())
+            CameraChoice::default_for(
+                self.demo || self.lab_scene || self.f01_room_scene() || self.ball_room(),
+            )
         })
     }
 }
@@ -2373,6 +2381,7 @@ fn parse_args_full(
                     | room_pilots::Plan::BosWeight
                     | room_pilots::Plan::BosEnv
                     | room_pilots::Plan::BosKick
+                    | room_pilots::Plan::BosGate
             ) != bos
         {
             return Err("--room-pilot mastery needs --f01-room mastery, --room-pilot juicer needs --f01-room juicer and --room-pilot bos needs --f01-room bos, and each of those rooms takes only its own plan".into());
@@ -2407,6 +2416,7 @@ fn parse_args_full(
                     | room_pilots::Plan::BosWeight
                     | room_pilots::Plan::BosEnv
                     | room_pilots::Plan::BosKick
+                    | room_pilots::Plan::BosGate
                     | room_pilots::Plan::HazSpectacular
                     | room_pilots::Plan::HazTactical
             )
@@ -3106,7 +3116,22 @@ fn build_scene(
                 f01_dozer::combat_for(run, &mut sim, args.carl, args.donut, args.cf02.seed)?;
             (sim, combat)
         } else {
-            let sim = SceneSim::new_at(kit, view_height(args.deck), fixture.carl_x)?;
+            // BOSC-1 (evidence harness): the `bos_gate` pilot starts Carl and the follower bot in the
+            // right alcove, the tick-0 column of the gate rows of `bos_eval`.
+            let gate_start = args
+                .room_pilot
+                .is_some_and(|p| p.plan == room_pilots::Plan::BosGate);
+            let start_x = if gate_start {
+                dungeon_floorbreak::ball_fixtures::LEVER_STAND_X as i32
+            } else {
+                fixture.carl_x
+            };
+            let mut sim = SceneSim::new_at(kit, view_height(args.deck), start_x)?;
+            if gate_start {
+                sim.world.donut.x = start_x as f32 + 32.0;
+                sim.world.donut_body.x = start_x as f32 + 32.0;
+                sim.world.sync_donut_for_tests();
+            }
             let combat = CombatState::new(fixture, kit, &sim)?
                 .with_donut(donut_setup(args))
                 .try_with_story(story_setup(args))
@@ -4938,6 +4963,14 @@ fn test_interest(
     };
     if let Some(combat) = combat {
         llama_interest(sim, combat, &mut interest);
+        // BOSC-1: the Ball's body is one more interest in its wide arena.
+        if combat
+            .boss
+            .as_ref()
+            .is_some_and(|b| b.data().wide_arena.is_some())
+        {
+            dungeon_floorbreak::scene_camera::ball_interest(combat, &mut interest);
+        }
     }
     interest
 }
@@ -15873,7 +15906,7 @@ mod tests {
     }
     /// BOS-A: room 18 (`bos`) and `--scene f01_ball` run the boss scene on the Ball's own
     /// fixture constant, never the Juicer's, with the `F01Late` mastery-pin story
-    /// (BOS-AD13, BOS-AD33), the Ball's arena (the hero wall at 608) and a room pilot of its own.
+    /// (BOS-AD13, BOS-AD33), the Ball's arena (the hero wall at 928) and a room pilot of its own.
     #[test]
     fn the_ball_room_runs_on_its_own_fixture_story_and_arena() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -15914,14 +15947,14 @@ mod tests {
             !story_setup(&juicer).trigger_ids().is_empty(),
             "the Juicer arms its own"
         );
-        // The Ball's arena: the hero wall and the exit at 608/612, the boss' right wall at 512.
+        // The Ball's arena (BOSC-1, the wide room): the hero wall and the exit at 928/932.
         let kit = boss_scene::load_ball_arena(root).unwrap();
         assert!(
             kit.solid_rects
                 .iter()
-                .any(|r| r.x == 608 && r.w == 32 && r.h >= 400)
+                .any(|r| r.x == 928 && r.w == 32 && r.h >= 400)
         );
-        assert_eq!(kit.exit.unwrap().x, 612);
+        assert_eq!(kit.exit.unwrap().x, 932);
         // The pilot: `bos` only in the Ball's room, never in the Juicer's.
         let pilot = args(&[
             "--scene",

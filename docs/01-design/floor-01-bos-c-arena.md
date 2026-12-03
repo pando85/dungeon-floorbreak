@@ -120,7 +120,7 @@ While its bottom is at or above 124 the gate does not touch the Ball. For heroes
 | `Ascending` | up to `move_ticks` 30 | back up to 144 at 2.667 px/tick from wherever it is | bottom reaches 144: `Raised`, disarmed for `rearm_ticks` 120 |
 
 - A full cycle from trigger to `Raised` is 42 + 30 + 150 + 30 = **252 ticks**, at most **312** with the longest hero pause. It re-arms 120 ticks later (trigger to re-armed: 372 to 432).
-- **Hero pause:** on a `Descending` tick, if the next bottom would overlap any hero box, the gate holds that tick instead. Paused ticks add up within one descent; past `max_pause_ticks` (60) the gate aborts to `Ascending`. The gate never damages, pushes or pins a hero. A standing hero (52) never pauses it (64 is the lowest bottom); only a hero jumping under the column can.
+- **Hero pause:** on a `Descending` tick, if the next bottom would overlap any hero box, the gate holds that tick instead. Paused ticks add up within one descent; the `max_pause_ticks`-th (60th) paused tick aborts to `Ascending`. The swept hit (5.3) is checked on a paused tick too, against the bottom where it holds. The gate never damages, pushes or pins a hero. A standing hero (52) never pauses it (64 is the lowest bottom); only a hero jumping under the column can.
 - On the Ball's defeat the gate goes to `Ascending` (if it is not raised) and stays raised; the triggers go inert.
 - Restart resets the gate to `Raised`, armed.
 
@@ -203,6 +203,13 @@ Built the way the BOS-A and BOS-B policies are (`src/ball_fixtures.rs` pilots, l
 | `bypass` | each hero walks under the down gate both ways once (4 crossings), triggered by Carl's lever with the Ball parked away |
 | `shove_loop` | report only (BOSC-Q7): Carl stays in contact with the Ball's flank to provoke the body shove repeatedly |
 | `latch_camp` | stationary: Donut stays on L2 and bolts the latch whenever armed; Carl idles in the left alcove |
+
+Pilot details measured in BOSC-1 (PR #354 review, all rows pass):
+
+- Carl's pilots (`gate_*`, `duo_coop`) go out to fight a Tuskling within 120 px unless a roll or a pound is on, keep the lever only for the tells that cross the gate, and step out of the alcove to punish any other crash like `no_gate`.
+- Donut's cue is one function for both ledges, mirrored: she casts while the Ball is 86 px (29 ticks of its 3 px/tick walk) short of the run-up point (384 facing right for L4, 576 facing left for L2). The bolt flies about 41 ticks, so the trigger lands about 10 ticks into the tell (G-12 measures exactly 10).
+- `donut_mobile` spends the stun climbing to L4 when the arm is armed and the Ball faces right, else bolting the stunned Ball from the floor (paced, with 5 charges kept back for the latch and the Tusklings); she steps out of the right zone before the siege commits unless she is climbing to the cue. Her mana (8 charges, about one back per 60 ticks) is the pacing limit.
+- `duo_coop` casts only on the cue (never merely because the arm is armed).
 
 ## 10. Data fields (`ball_boss_f01.json`)
 
@@ -397,6 +404,13 @@ Placements on the 960 room (walking line y 520, so every BOS-ART layout y moves 
 - **BOSC-Q19:** the stairwell before the exit is released. [`bosc_stairwell` shows when the exit is released (the BOS-ART rule); before that the bay is closed (the composite evidence draws a flat stand-in; BOSC-1 draws the closed bay)]. The `bosc_edge_arrow` stays in the kit (spec 3 and 4.3 keep the arrow as an extra cue; BOSC-AD-SEEN removed only the 24-tick offscreen tell bonus), so it has a presenter `y` of 446
 - **BOSC-Q20:** the floor lever and the struck latch arm read thin at 1x. [left as drawn; the owner's play decides whether they need a heavier handle or arm]
 - **BOSC-Q21:** mirroring L3 and L4 flips their upper-left light to the upper right. [left as mirrored; a hand-drawn mirrored pair is the alternative]
+- **BOSC-Q22 (walking line):** the spec says walking line y 520, but the composer snaps a floor to `16 n + 4`, so the real line is 516 (room `floor` 516, layout height 608). [adopted (orchestrator), PR #354 review: every BOSC-ART placement and the `bosc_presenter` numbers are shifted by `walk_y - 520` at load (`ball_kit::wide_dressing`, `bosc_art::draws`); the art data and its tests are untouched. The composer's torches, pools and timber door are removed in code (`WIDE_REMOVE`), because the contract's `remove` is pinned empty]
+- **BOSC-Q23 (device rows):** G-10, G-12 and G-13 pass like every other row; there is no `UNMET` state. [adopted (orchestrator), PR #354 review: the pilots follow section 9 (Carl fights the Tusklings that come for him and steps out of the alcove to punish a crash, Donut bolts on a cue, paced by her mana, and the follower bot keeps out of the Ball's pound range): `bos_eval` exits non-zero when any row fails. The follower bot rule is shipped companion behaviour in the BOS-C arena only (`BossThreat::Crowd`, supplied only by a boss with a `wide_arena`): a bot within the pound's far range plus 40 px of the Ball retreats to the alcove on its own side of it (`bot_flee`), instead of parking beside it to be shoved again and again (BOSC-Q7). Every other room is byte-identical]
+- **BOSC-Q24 (reliefs):** the room parser snaps `platforms` to 16 px tiles (min 32 wide, 32 thick) and the composer draws deck tiles for them, so the 28 x 8 and 56 x 16 reliefs cannot be room platforms. [adopted (orchestrator), PR #354 review: `platforms` is empty, the reliefs are solids built from `reliefs` data in `boss_scene::arena()`, and F1 checks the solids against the data]
+- **BOSC-Q25 (F37 walk-in length):** F37 and G-8 read "124 walk-in ticks from 704", but with the existing no-target growl walk toward the centre the Ball is at 644 when the siege commits, so the walk-in is 64 ticks. [adopted (orchestrator), PR #354 review: keep the growl walk; the tell pivot 580 (380 mirrored), run 388 and travel 412 are exact and tested]
+- **BOSC-Q26 (device triggers):** Donut's swat and pounce are target-resolved, not box-resolved, so only Carl's melee boxes and Donut's bolts trigger devices. [adopted (orchestrator), PR #354 review: the lever answers to Carl's melee, the latches to a bolt or Carl's melee]
+- **BOSC-Q27 (gate kill cause):** the gate's killing blow needs a defeat cause. [adopted (orchestrator), PR #354 review: `DefeatCause::DropHazard { rack: 2 }` (a drop hazard like the racks), not a new variant, so cine, audience and death selection need no new arm; `defeated_cause_gate` is the exact flag]
+- **BOSC-Q28 (G-14 "parked away"):** how the Ball is parked for the bypass row. [adopted (orchestrator), PR #354 review: the Ball is placed at 250 and held 255 ticks by one setup write when the gate fight starts; the crossings are 24 and 23 ticks for Donut and 26 and 26 for Carl]
 
 ## 14. Living-horizon review
 

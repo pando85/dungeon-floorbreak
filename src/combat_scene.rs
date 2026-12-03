@@ -1577,6 +1577,12 @@ impl CombatState {
             shore.hits = hits.min(crate::shore::SHORE_HITS_TO_BREAK - 1);
         }
         self.boss = self.fixture.boss.map(|setup| setup.boss(self.enemy_foot_y));
+        // BOSC-Q6: a restart after a party wipe skips E0.
+        if self.restarts > 0
+            && let Some(boss) = self.boss.as_mut()
+        {
+            boss.skip_intro();
+        }
         self.charges = self
             .fixture
             .charges
@@ -1760,6 +1766,20 @@ impl CombatState {
         // before anything of the first tick moves, so the tick-1 hero step of
         // attempt 1 meets the same solids as a retry.
         self.sync_corral_solids(scene);
+        // BOSC-Q6, E0: while the intro runs the heroes' inputs are ignored; a Jump press from
+        // `skip_after_ticks` on ends it at once.
+        let inputs = match self.boss.as_mut() {
+            Some(boss) if boss.intro_active() => {
+                let pressed = (inputs[0].jump && !self.input.held.jump)
+                    || (inputs[1].jump && !self.donut_input.held.jump);
+                if boss.intro_gate(pressed) {
+                    [RawInput::default(); 2]
+                } else {
+                    inputs
+                }
+            }
+            _ => inputs,
+        };
         // DP-Q17: Donut's launch of this tick, from the ledger, before anything
         // reads her reach (the companion's view, the follower bot, the nav).
         let donut_launch = self.donut_launch_now();
@@ -2192,14 +2212,26 @@ impl CombatState {
             && let Some(boxed) = hit_box(&move_tick.spec.shape, &attacker)
         {
             let mut events = Vec::new();
-            boss.strike_strut_weighted(
-                move_tick.instance,
-                boxed,
-                attacker.player,
-                tick,
-                gauntlet.map_or(1, |t| t.support_hit_weight(move_tick.spec.id)),
-                &mut events,
-            );
+            if boss.data().wide_arena.is_some() {
+                // BOSC-1: the floor lever, the latch arms and the outer support (kicks only).
+                boss.strike_devices(
+                    move_tick.instance,
+                    boxed,
+                    attacker.player,
+                    move_tick.spec.id.name(),
+                    &mut events,
+                    tick,
+                );
+            } else {
+                boss.strike_strut_weighted(
+                    move_tick.instance,
+                    boxed,
+                    attacker.player,
+                    tick,
+                    gauntlet.map_or(1, |t| t.support_hit_weight(move_tick.spec.id)),
+                    &mut events,
+                );
+            }
             let reaches = boss.hurtbox().is_some_and(|b| b.overlaps(boxed));
             let landed = glance(move_tick.spec, u8::try_from(boss.hp).unwrap_or(u8::MAX));
             if reaches
@@ -2274,6 +2306,7 @@ impl CombatState {
             solids: &scene.world.solids,
             solo: live && !drive.two_player,
             tick,
+            view_x: scene.view_x(),
         });
         self.apply_boss_out(scene, &boss, out, tick);
         // BOSB-AD9, AD11: the defeat's cower and fact.
@@ -2309,6 +2342,19 @@ impl CombatState {
                 tick,
                 BOSS_ENEMY_ID,
                 DefeatCause::DropHazard { player, rack },
+                Some(player),
+                None,
+            ));
+        }
+        // BOSC-Q11: the drop gate's killing blow is a drop hazard like the rack's (rack index 2).
+        if let Some(player) = out.gate_kill {
+            self.log(CombatEvent::enemy_defeated(
+                tick,
+                BOSS_ENEMY_ID,
+                DefeatCause::DropHazard {
+                    player,
+                    rack: crate::boss::GATE_RACK,
+                },
                 Some(player),
                 None,
             ));

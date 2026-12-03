@@ -26,12 +26,26 @@ use crate::story_unlock::LedgerSnapshot;
 /// Where the pilot waits inside the left and the right alcove (valid pivots
 /// 40..110 and 530..596).
 pub const ALCOVE_LEFT_X: f32 = 80.0;
-pub const ALCOVE_RIGHT_X: f32 = 560.0;
+/// The right alcove's edge is `right_wall_x + 18` (530 on the 640 px room, 850 on the wide one);
+/// the pilot's columns are offsets from it (the BOSC rule that moves them by +320).
+const ALCOVE_GAP_PX: f32 = 18.0;
+/// Where the pilot waits inside the right alcove, and its safe line, and its step-out line.
+fn alcove_right_x(boss: &Boss) -> f32 {
+    boss.data().arena.right_wall_x + ALCOVE_GAP_PX + 30.0
+}
+fn safe_right_x(boss: &Boss) -> f32 {
+    boss.data().arena.right_wall_x + ALCOVE_GAP_PX + 6.0
+}
+fn step_out_right_x(boss: &Boss) -> f32 {
+    boss.data().arena.right_wall_x + ALCOVE_GAP_PX - 8.0
+}
+fn right_edge_x(boss: &Boss) -> f32 {
+    boss.data().arena.right_wall_x + ALCOVE_GAP_PX
+}
 /// The jab period of the pilot: a first-clear player, not a frame-perfect bot.
 const SWING_PERIOD: u64 = 16;
-/// Where the pilot waits just outside an alcove (reachable pivots 111..529).
+/// Where the pilot waits just outside the left alcove (reachable pivots 111..).
 const STEP_OUT_LEFT_X: f32 = 118.0;
-const STEP_OUT_RIGHT_X: f32 = 522.0;
 /// A hero this far (px, pivot to pivot) from the ball is outside its shove box.
 const SHOVE_CLEAR_PX: f32 = 118.0;
 /// The pilot walks past the engage line to this column to close the gate.
@@ -138,7 +152,7 @@ fn bait_inner(
             let (safe, target) = if side < 0 {
                 (x <= 104.0, ALCOVE_LEFT_X)
             } else {
-                (x >= 536.0, ALCOVE_RIGHT_X)
+                (x >= safe_right_x(boss), alcove_right_x(boss))
             };
             if safe {
                 // In the alcove the roll cannot reach him: a Tuskling that follows him in is jabbed
@@ -204,7 +218,7 @@ fn bait_inner(
                 if x <= 110.0 && (boss.x - STEP_OUT_LEFT_X).abs() >= 130.0 {
                     return run(1.0);
                 }
-                if x >= 530.0 && (boss.x - STEP_OUT_RIGHT_X).abs() >= 130.0 {
+                if x >= right_edge_x(boss) && (boss.x - step_out_right_x(boss)).abs() >= 130.0 {
                     return run(-1.0);
                 }
                 return idle;
@@ -241,12 +255,24 @@ pub fn weight_pilot(tick: u64, combat: &CombatState, scene: &SceneSim, boss: &Bo
     let x = scene.world.hero.x;
     let live = boss.gate_closed() && !boss.released() && !combat.hero_defeated;
     if let (true, RackState::Idle { hits }) = (live, boss.racks[0].state) {
-        let jab = RawInput {
-            attack: true,
-            move_x: 1.0,
-            ..RawInput::NONE
+        // BOSC-Q4: with the outer support the strut takes two KICKS (a push kick); the Juicer's
+        // and the BOS-A staging's takes three jabs.
+        let support = boss.data().outer_support.as_ref();
+        let needed = support.map_or(boss.data().rack.strut_hits, |s| s.hits);
+        let jab = if support.is_some() {
+            RawInput {
+                physical: true,
+                move_x: 1.0,
+                ..RawInput::NONE
+            }
+        } else {
+            RawInput {
+                attack: true,
+                move_x: 1.0,
+                ..RawInput::NONE
+            }
         };
-        if hits < 2 {
+        if hits + 1 < needed {
             if (x - POST_X).abs() > 3.0 {
                 return run(toward(x, POST_X));
             }
@@ -256,8 +282,17 @@ pub fn weight_pilot(tick: u64, combat: &CombatState, scene: &SceneSim, boss: &Bo
                 RawInput::default()
             };
         }
-        if boss.mode == BossMode::Rebound {
-            return jab;
+        // The last hit lands on the stunned ball: the crash's debris keeps the alcove hero
+        // from acting for a few ticks, so the press may come in the Stun that follows.
+        if matches!(boss.mode, BossMode::Rebound | BossMode::Stun) {
+            if (x - POST_X).abs() > 3.0 {
+                return run(toward(x, POST_X));
+            }
+            return if tick.is_multiple_of(4) {
+                jab
+            } else {
+                RawInput::default()
+            };
         }
         return RawInput::default();
     }
@@ -470,6 +505,28 @@ pub struct Tally {
     pub forbidden: u32,
     /// Party defeats (restarts).
     pub restarts: u32,
+    /// BOSC-1: gate cycles started by a trigger, swept hits, and the hits a latch started.
+    pub gate_triggers: u32,
+    pub gate_hits: u32,
+    pub latch_hits: u32,
+    /// BOSC-1: each cycle as (the Warning tick, the tick the gate was Raised again).
+    pub gate_cycles: Vec<(u64, u64)>,
+    /// BOSC-1: boss damage credited to Carl (0) and Donut (1) by `BossHurt` source.
+    pub credit: [u32; 2],
+    /// BOSC-1: the outer support broke.
+    pub support_broken: bool,
+    /// BOSC-1: a roll contact that damaged a hero while the Ball's body had overlapped the 640 px
+    /// frame by 64 px or more for fewer than 18 ticks (BOSC section 4.3), and the tells that
+    /// started with the body not fully inside the frame.
+    pub unseen_incidents: u32,
+    pub unseen_tells: u32,
+    /// BOSC-1: the travel (px, pivot to pivot) of every finished roll, and how many rolls told.
+    pub travels: Vec<u32>,
+    pub tells: u32,
+    /// BOSC-1: pound strikes, the longest run of them with no crash or gate hit between, and the
+    /// ticks the Ball spent in a pound with a hero within 8 px of the left gate or a wall.
+    pub pound_strikes: u32,
+    pub shove_chain: u32,
 }
 
 /// A sim of the Ball's room with a running [`Tally`].
@@ -478,13 +535,39 @@ pub struct Rig {
     pub tally: Tally,
     seen: usize,
     health: [u8; 2],
+    /// BOSC-1 observation state: the previous mode, the pivot where the current roll's tell began,
+    /// the consecutive ticks the body has been in the frame, the last trigger's device, the open
+    /// gate cycle and the running pound chain.
+    prev_mode: Option<BossMode>,
+    tell_x: f32,
+    last_x: f32,
+    path: f32,
+    visible: u16,
+    last_device: Option<u8>,
+    cycle_start: Option<u64>,
+    chain: u32,
+    charging: bool,
 }
 
 impl Rig {
     /// A fresh room on `fixture`.
     pub fn new(root: &Path, fixture: &'static PartyFixture) -> Result<Self, String> {
-        let kit = load_ball_arena(root)?;
-        let sim = PartyFixtureSim::new(&kit, 360, fixture)?;
+        Self::new_on(root, fixture, crate::boss::ball())
+    }
+
+    /// A fresh room on `fixture` with the boss on `data`: the committed data is the wide room, the
+    /// BOS-A staging (`ball_bos_a`, no `wide_arena`) is the 640 px room it was proven on.
+    pub fn new_on(
+        root: &Path,
+        fixture: &'static PartyFixture,
+        data: &'static crate::boss::BossData,
+    ) -> Result<Self, String> {
+        let kit = crate::boss_scene::load_ball_arena_for(root, data)?;
+        let mut sim = PartyFixtureSim::new(&kit, 360, fixture)?;
+        if !std::ptr::eq(data, crate::boss::ball()) {
+            let floor_y = sim.combat.boss.as_ref().map_or(0.0, Boss::floor_y);
+            sim.combat.boss = Some(Boss::new(data, floor_y));
+        }
         let health = [
             sim.scene.world.hero.health,
             sim.scene.world.donut_body.health,
@@ -494,6 +577,15 @@ impl Rig {
             tally: Tally::default(),
             seen: 0,
             health,
+            prev_mode: None,
+            tell_x: 0.0,
+            last_x: 0.0,
+            path: 0.0,
+            visible: 0,
+            last_device: None,
+            cycle_start: None,
+            chain: 0,
+            charging: false,
         })
     }
 
@@ -506,6 +598,11 @@ impl Rig {
 
     pub fn boss(&self) -> &Boss {
         self.sim.combat.boss.as_ref().expect("a boss fixture")
+    }
+
+    /// The combat tick the entrance gate closed (0 before it did).
+    pub fn closed_tick(&self) -> u64 {
+        self.boss().gate_closed_tick().unwrap_or(0)
     }
 
     pub fn boss_mut(&mut self) -> &mut Boss {
@@ -532,13 +629,57 @@ impl Rig {
     /// One tick with explicit slot inputs, then the tally of the new events.
     pub fn step(&mut self, slots: [RawInput; 2]) {
         self.sim.step_slots(slots);
+        self.observe();
         self.read_events();
     }
 
     /// One tick of the fixture's own pilot, then the tally.
     pub fn step_scripted(&mut self) {
         self.sim.step_scripted();
+        self.observe();
         self.read_events();
+    }
+
+    /// BOSC-1: the per-tick observations the events do not carry: the rolls' tells and travels, the
+    /// 640 px frame (BOSC-AD-SEEN) and the unseen-charge visibility counter.
+    fn observe(&mut self) {
+        let (mode, x) = {
+            let boss = self.boss();
+            (boss.mode, boss.x)
+        };
+        let view = self.sim.scene.view_x();
+        let overlap = ((x + 60.0).min(view.1) - (x - 60.0).max(view.0)).max(0.0);
+        self.visible = if overlap >= 64.0 {
+            self.visible.saturating_add(1)
+        } else {
+            0
+        };
+        if mode == BossMode::ChargeTell && self.prev_mode != Some(BossMode::ChargeTell) {
+            self.tally.tells += 1;
+            self.tell_x = x;
+            self.path = 0.0;
+            if x - 60.0 < view.0 || x + 60.0 > view.1 {
+                self.tally.unseen_tells += 1;
+            }
+        }
+        // The roll's travel is its run plus the rebound (BOSC section 4.1): the path the pivot
+        // covers from the tell to the end of the rebound (or to the gate stun).
+        if matches!(mode, BossMode::Charge | BossMode::Rebound | BossMode::Stun)
+            && matches!(
+                self.prev_mode,
+                Some(BossMode::ChargeTell | BossMode::Charge | BossMode::Rebound)
+            )
+        {
+            self.path += (x - self.last_x).abs();
+        }
+        if mode == BossMode::Stun
+            && matches!(self.prev_mode, Some(BossMode::Rebound | BossMode::Charge))
+        {
+            self.tally.travels.push(self.path.round() as u32);
+        }
+        self.last_x = x;
+        self.charging = mode == BossMode::Charge || self.prev_mode == Some(BossMode::Charge);
+        self.prev_mode = Some(mode);
     }
 
     fn read_events(&mut self) {
@@ -549,7 +690,42 @@ impl Rig {
         let events = &combat.events[combat.events.len() - fresh..];
         for event in events {
             match *event {
-                CombatEvent::BossHurt { damage, .. } => self.tally.boss_damage += u32::from(damage),
+                CombatEvent::BossHurt { damage, source, .. } => {
+                    self.tally.boss_damage += u32::from(damage);
+                    self.tally.credit[(source as usize).min(1)] += u32::from(damage);
+                }
+                CombatEvent::GateTriggered { device, .. } => {
+                    self.tally.gate_triggers += 1;
+                    self.last_device = Some(device);
+                }
+                CombatEvent::GateHit { .. } => {
+                    self.tally.gate_hits += 1;
+                    if self
+                        .last_device
+                        .is_some_and(|d| d != crate::boss::DEVICE_LEVER)
+                    {
+                        self.tally.latch_hits += 1;
+                    }
+                    self.chain = 0;
+                }
+                CombatEvent::GateState { tick, state } => match state {
+                    1 => self.cycle_start = Some(tick),
+                    0 => {
+                        if let Some(start) = self.cycle_start.take() {
+                            self.tally.gate_cycles.push((start, tick));
+                        }
+                    }
+                    _ => {}
+                },
+                CombatEvent::SupportState { state: 2, .. } => self.tally.support_broken = true,
+                CombatEvent::BossStrike {
+                    mv: crate::boss::BossMove::Pound,
+                    ..
+                } => {
+                    self.tally.pound_strikes += 1;
+                    self.chain += 1;
+                    self.tally.shove_chain = self.tally.shove_chain.max(self.chain);
+                }
                 CombatEvent::HeroHurt {
                     source,
                     health_left,
@@ -565,9 +741,15 @@ impl Rig {
                         if lost >= 2 {
                             self.tally.debris_hits += 1;
                         }
+                        if self.charging && self.visible < 18 {
+                            self.tally.unseen_incidents += 1;
+                        }
                     }
                 }
-                CombatEvent::BossCrash { tick, wall } => self.tally.crashes.push((tick, wall)),
+                CombatEvent::BossCrash { tick, wall } => {
+                    self.tally.crashes.push((tick, wall));
+                    self.chain = 0;
+                }
                 CombatEvent::EnemyDefeated { tick, target, .. }
                     if target == crate::boss::BOSS_ENEMY_ID =>
                 {
@@ -609,11 +791,39 @@ impl Rig {
         };
         for _ in 0..limit {
             if self.boss().gate_closed() {
+                self.end_intro();
                 return true;
             }
             self.step([go, go]);
         }
-        self.boss().gate_closed()
+        let closed = self.boss().gate_closed();
+        if closed {
+            self.end_intro();
+        }
+        closed
+    }
+
+    /// BOSC-Q6: run E0 out the way a player may, with a Jump press on the first tick it can be
+    /// skipped (every wide-room staging does, so no fixture spends its ticks in the intro).
+    pub fn end_intro(&mut self) {
+        let mut pressed = false;
+        while self.boss().intro_active() {
+            let skip = self
+                .boss()
+                .data()
+                .intro
+                .as_ref()
+                .map_or(0, |i| i.skip_after_ticks);
+            let press = !pressed && self.boss().intro_ran() + 1 >= skip;
+            pressed |= press;
+            self.step([
+                RawInput {
+                    jump: press,
+                    ..RawInput::NONE
+                },
+                RawInput::NONE,
+            ]);
+        }
     }
 }
 
@@ -710,9 +920,7 @@ mod tests {
         carl: f32,
         donut: f32,
     ) -> Rig {
-        let mut rig = Rig::new(root(), &BALL01_DUO).unwrap();
-        let floor_y = rig.boss().floor_y();
-        rig.sim.combat.boss = Some(Boss::new(data, floor_y));
+        let mut rig = Rig::new_on(root(), &BALL01_DUO, data).unwrap();
         for hero in [HeroId::Carl, HeroId::Donut] {
             rig.place(hero, 150.0);
         }
@@ -752,7 +960,7 @@ mod tests {
         assert_eq!(ball.hp_max, 24);
         assert!(!ball.phase.queue_roar);
         assert!(ball.hud.emblem.is_empty(), "no Juicer emblem (BOS-AD31)");
-        assert_eq!(ball.arena.hero_right_wall(), 608.0);
+        assert_eq!(ball.arena.hero_right_wall(), 928.0);
         assert_eq!(
             ball.siege.as_ref().unwrap().notice,
             crate::hud::LabelId::ItSniffsAtTheArch.text()
@@ -1330,7 +1538,7 @@ mod tests {
         };
         let mut rig = Rig::new(root(), &PARTY).unwrap();
         let (mut dropped, mut pinned, mut landed_at) = (None, 0u32, None);
-        for tick in 1..=500u64 {
+        for tick in 1..=1200u64 {
             rig.step_scripted();
             let boss = rig.boss();
             if matches!(boss.racks[0].state, RackState::Falling { .. }) && dropped.is_none() {
@@ -1405,7 +1613,7 @@ mod tests {
         let mut sim = ball_relaunch(root(), Loadout::Story, None).unwrap();
         let boss = sim.combat.boss.as_ref().unwrap();
         assert!(boss.released() && !boss.alive(), "a real defeat");
-        let wall = |s: &PartyFixtureSim| s.scene.world.solids.iter().any(|b| b.rect.left == 608.0);
+        let wall = |s: &PartyFixtureSim| s.scene.world.solids.iter().any(|b| b.rect.left == 928.0);
         assert!(!wall(&sim), "the right wall is gone");
         for _ in 0..90 {
             sim.step_scripted();
@@ -1421,7 +1629,7 @@ mod tests {
             "Carl walked out through the opened wall"
         );
         let exit = load_ball_arena(root()).unwrap().exit.unwrap();
-        assert_eq!(exit.x, 612, "the exit lies behind the hero wall at 608");
+        assert_eq!(exit.x, 932, "the exit lies behind the hero wall at 928");
         assert!(sim.scene.world.hero.x + crate::prototype::HERO_HALF_WIDTH > exit.x as f32);
         // F14: no grant, the Juicer's trigger is not armed and not fired.
         assert_eq!(
@@ -1476,3 +1684,6 @@ mod tests {
         assert_eq!(hp_before, hp_after, "0 HP damage");
     }
 }
+
+mod wide;
+pub use wide::*;

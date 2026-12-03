@@ -1,0 +1,17 @@
+# BOSC-1 local check list (the final head after FIX-354, rebased on origin/main aedc19cf (ENEMY-2, #355); no GitHub CI wait, per the local-validation merge rule)
+# Every shell: FLOORBREAK_AUDIO=off, DISPLAY and WAYLAND_DISPLAY unset; every window run under xvfb-run -s '-screen 0 1920x1080x24' (render, owner commands, GIF captures, the asset export), --no-audio.
+cargo fmt --check                                              ok
+cargo clippy --all-targets -- -D warnings                      ok
+cargo test --all-targets --no-fail-fast                        ok (lib 4454 passed, floor01_scene 90, the integration targets 5 + 6 + 9 + 10, 0 failed)
+python3 scripts/check_docs.py                                  ok (445 Markdown files, 1192 JSON fixtures)
+scripts/ci_floor01_combat.sh headless                          ok (F01_BOS_PILOT_OK hash=383fab9703ce5c7e, every Juicer and room golden byte-identical)
+scripts/ci_floor01_combat.sh render (xvfb-run, 1920x1080x24)   ok
+scripts/check_f01_owner_commands.sh (EVAL, TROG_EVAL set)      ok (xvfb-run; owner_commands_check.txt unchanged)
+scripts/export_assets.sh twice (xvfb-run, bash)                ok (tree clean after both)
+scripts/validate_assets.py                                     ok
+python3 -m unittest discover -s tests -p 'test_art_*.py'       ok (1436 tests, 2 skipped)
+python3 -m unittest discover -s tests -p 'test_pixelart_*.py'  ok (111 tests)
+scripts/f01_run_smoke.sh                                       ok (RUN_SMOKE 20/20 room=bos next=end status=ok)
+bos_eval (--out docs/evidence/bosc-1/bos_eval)                 exit 0: GATE PASS, every row passes (no UNMET state)
+bos_eval --q11 (--out docs/evidence/bosc-1/bos_eval_q11)       exit 0: GATE PASS
+scripts/make_bosc1_evidence.sh (xvfb-run)                      ok (8 of 8 GIFs: two passes byte-identical, window hash = headless hash)

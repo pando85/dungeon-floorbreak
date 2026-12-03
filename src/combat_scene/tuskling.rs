@@ -7,7 +7,8 @@
 //! Adopted defaults of this step (`BOSB-AD*`, the numbers are data in `ball_boss_f01.json`):
 //!
 //! * AD2: a **qualifying impact** is a `BossCrash` event, or a `RackLanded` that crushed the Ball
-//!   and left it alive (the pin). Nothing else detaches;
+//!   and left it alive (the pin), or (BOSC section 5.3) a `GateHit` that left it alive when the
+//!   boss data's `drop_gate.detach_on_hit` is set. Nothing else detaches;
 //! * AD3, AD4: 2 detach on the first, 1 on each later one; at most 3 live and 5 per attempt. A
 //!   detach that would break either cap is **skipped and spends no budget**; the budget and the
 //!   count of impacts reset on a restart (the whole yard is cleared with the slot);
@@ -286,6 +287,16 @@ impl CombatState {
             let qualifies = match event {
                 CombatEvent::BossCrash { .. } => true,
                 CombatEvent::RackLanded { crushed, .. } => *crushed && boss.alive(),
+                // BOSC section 5.3: a gate hit qualifies when the data says so; a killing blow
+                // does not (the Tusklings cower).
+                CombatEvent::GateHit { .. } => {
+                    boss.alive()
+                        && boss
+                            .data()
+                            .drop_gate
+                            .as_ref()
+                            .is_some_and(|g| g.detach_on_hit)
+                }
                 _ => false,
             };
             if !qualifies {
@@ -568,6 +579,34 @@ mod tests {
     }
 
     #[test]
+    fn a_gate_hit_detaches_like_a_crash_unless_it_kills() {
+        let hit = CombatEvent::GateHit { tick: 2, by: 0 };
+        let mut rig = room(60.0, 80.0);
+        assert!(
+            rig.boss_mut()
+                .data()
+                .drop_gate
+                .as_ref()
+                .is_some_and(|g| g.detach_on_hit),
+            "the committed data detaches on a gate hit"
+        );
+        offer(&mut rig, &[hit]);
+        assert_eq!(
+            (spawned(&rig), rig.sim.combat.tusk_impacts()),
+            (2, 1),
+            "a gate hit is the first impact: two detach"
+        );
+        lay_down(&mut rig, 0);
+        offer(&mut rig, &[hit]);
+        assert_eq!(spawned(&rig), 3, "each later gate hit detaches one");
+        // A killing blow: the Tusklings cower, nothing detaches.
+        let mut rig = room(60.0, 80.0);
+        rig.boss_mut().mode = crate::boss::BossMode::Defeated;
+        offer(&mut rig, &[hit]);
+        assert_eq!((spawned(&rig), rig.sim.combat.tusk_impacts()), (0, 0));
+    }
+
+    #[test]
     fn only_a_crash_or_a_pin_detaches_a_bump_a_miss_or_a_defeat_does_not() {
         let mut rig = room(60.0, 80.0);
         let rack = |crushed| CombatEvent::RackLanded {
@@ -667,8 +706,8 @@ mod tests {
         assert!(gap >= data.clearance_px, "between two Tusklings {gap}");
         // At the right wall (the ball at 448) with Donut on the flank, no candidate is legal: the
         // detach is skipped and nothing is spent.
-        let mut rig = room(380.0, 530.0);
-        rig.boss_mut().x = 448.0;
+        let mut rig = room(700.0, 850.0);
+        rig.boss_mut().x = 744.0;
         offer(&mut rig, &[CRASH]);
         assert_eq!(rig.sim.combat.tusklings_spent(), 0);
         assert!(acts(&rig).iter().all(|a| *a
@@ -706,7 +745,7 @@ mod tests {
     #[test]
     fn the_first_real_crash_detaches_two_costs_the_ball_three_and_writes_one_event() {
         let mut rig = Rig::new(root(), &BALL01_FULL_CLEAR_SOLO).unwrap();
-        for _ in 0..400 {
+        for _ in 0..1200 {
             rig.step_scripted();
             if !rig.tally.crashes.is_empty() {
                 break;
@@ -743,7 +782,7 @@ mod tests {
     fn a_crash_never_takes_the_last_hit_point() {
         let mut rig = Rig::new(root(), &BALL01_FULL_CLEAR_SOLO).unwrap();
         rig.boss_mut().hp = 2;
-        for _ in 0..400 {
+        for _ in 0..1200 {
             rig.step_scripted();
             if !rig.tally.crashes.is_empty() {
                 break;
@@ -830,8 +869,8 @@ mod tests {
         rig.step([IDLE, IDLE]);
         assert_ne!(rig.boss().x, x0, "then it walks again");
         // A roll tell is delayed, not cancelled: its clock stands still for the 20 ticks.
-        let mut busy = room(320.0, 80.0);
-        for _ in 0..200 {
+        let mut busy = room(600.0, 500.0);
+        for _ in 0..900 {
             busy.step([IDLE, IDLE]);
             if busy.boss().mode == BossMode::ChargeTell {
                 let at = busy.boss().mode_tick;
@@ -924,11 +963,15 @@ mod tests {
             move_x: 1.0,
             ..RawInput::NONE
         };
+        // (The 2P separation wall is on in the scrolling wide room: both heroes walk.)
         for _ in 0..400 {
-            rig.step([go, IDLE]);
+            rig.step([go, go]);
+            if rig.sim.scene.world.complete {
+                break;
+            }
         }
         assert!(
-            rig.x_of(HeroId::Carl) >= 590.0,
+            rig.sim.scene.world.complete,
             "reached the exit: {}",
             rig.x_of(HeroId::Carl)
         );

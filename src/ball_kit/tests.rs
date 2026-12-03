@@ -25,7 +25,17 @@ fn dump_bos_layouts() {
     .unwrap();
 }
 
+/// The 640 px arena of the BOS-A staging, plain and dressed (the `bos` block).
 fn kits() -> (EnvKit, EnvKit) {
+    let data = crate::boss::ball_bos_a();
+    (
+        boss_scene::load_ball_arena_for(&root(), data).unwrap(),
+        boss_scene::load_ball_arena_dressed_for(&root(), data).unwrap(),
+    )
+}
+
+/// The wide arena, plain and dressed (the `bos_wide` block).
+fn wide_kits() -> (EnvKit, EnvKit) {
     (
         boss_scene::load_ball_arena(&root()).unwrap(),
         boss_scene::load_ball_arena_dressed(&root()).unwrap(),
@@ -143,7 +153,7 @@ fn the_torches_are_clear_of_the_alcoves_the_lane_and_every_piece() {
 fn the_arches_stand_on_the_gameplay_rects_and_the_girder_is_at_the_ceiling() {
     let (_, dressed) = kits();
     let walk = dressed.base_walk_line_y;
-    let data = crate::boss::ball();
+    let data = crate::boss::ball_bos_a();
     for (wall, left_post, right_post) in [
         (data.arena.left_wall_x as i32, true, true),
         (data.arena.right_wall_x as i32, true, false),
@@ -237,4 +247,63 @@ fn the_presenter_pieces_match_the_geometry_the_art_module_draws() {
 fn the_dressed_arena_loads() {
     let kit = boss_scene::load_ball_arena_dressed(&root()).unwrap();
     assert!(kit.pieces.iter().any(|p| p.piece == "bos_post_cap"));
+}
+
+/// BOSC-1: the wide dressing is presentation only too, and stands on the real walking line (the
+/// BOSC-ART placements, authored for 520, shifted to the composer's 516).
+#[test]
+fn the_wide_dressing_changes_no_collider_spawn_exit_view_or_walk_line() {
+    let (plain, dressed) = wide_kits();
+    assert_eq!(dressed.solid_rects, plain.solid_rects);
+    assert_eq!(dressed.spawn, plain.spawn);
+    assert_eq!(dressed.exit, plain.exit);
+    assert_eq!(dressed.views, plain.views);
+    assert_eq!(dressed.base_walk_line_y, plain.base_walk_line_y);
+    assert_eq!((dressed.width, dressed.height), (plain.width, plain.height));
+    assert_eq!(dressed.collidable_cells, plain.collidable_cells);
+    assert_eq!(dressed.tiles.len(), plain.tiles.len());
+    assert_eq!((dressed.width, plain.base_walk_line_y), (960, 516));
+    // Four arch posts (two arches) and four lintels; the composer's torches and the timber door are
+    // gone, two torches stand on the pier faces.
+    assert_eq!(count(&dressed, "bos_post_cap"), 4);
+    assert_eq!(count(&dressed, "bos_lintel"), 4);
+    assert_eq!(count(&dressed, "torch_wall"), 2);
+    assert_eq!(count(&dressed, "door_timber"), 0);
+    // Every post base stands on the real walking line.
+    let walk = dressed.base_walk_line_y;
+    for p in dressed.pieces.iter().filter(|p| p.piece == "bos_post_base") {
+        assert_eq!(p.y + p.rect.h, walk, "a post base stands on the floor");
+    }
+    // The girder's underside is the sim ceiling.
+    for p in dressed.pieces.iter().filter(|p| p.piece == "gym_girder") {
+        assert_eq!(p.y + p.rect.h, walk - 224);
+    }
+    // BOSC-AD-TORCH: the torches hang on the pier faces, their foot above a standing hero's head
+    // (52 px) and clear of the floor lane (y over the floor 52..).
+    for t in dressed.pieces.iter().filter(|p| p.piece == "torch_wall") {
+        assert!(
+            walk - (t.y + t.rect.h) >= 52,
+            "the torch's foot clears a hero's head"
+        );
+    }
+}
+
+/// The reliefs of the data are the solids of the room (BOSC-Q5).
+#[test]
+fn the_reliefs_of_the_data_are_the_solids_of_the_wide_room() {
+    let (plain, _) = wide_kits();
+    let walk = plain.base_walk_line_y;
+    for r in crate::boss::ball().reliefs.as_ref().unwrap() {
+        let rect = crate::env_kit::IRect {
+            x: r.x[0] as i32,
+            y: walk - r.top_px as i32,
+            w: (r.x[1] - r.x[0]) as i32,
+            h: r.h_px as i32,
+        };
+        assert!(
+            plain.solid_rects.contains(&rect),
+            "relief {} is a solid",
+            r.id
+        );
+    }
 }

@@ -436,6 +436,7 @@ fn the_gate_follows_the_sims_gate_over_its_collider() {
         solids: &[],
         solo: false,
         tick: 1,
+        view_x: (0.0, 640.0),
     };
     for _ in 0..30 {
         let _ = b.step(&ctx);
@@ -471,6 +472,7 @@ fn the_gate_drops_from_its_close_tick_and_slams_dust_on_the_impact() {
             solids: &[],
             solo: false,
             tick,
+            view_x: (0.0, 640.0),
         };
         let out = b.step(&ctx);
         if out

@@ -95,6 +95,11 @@ pub enum Plan {
     /// Tusklings, stands in the arch pocket and kicks the one that comes within reach into the ball
     /// ([`crate::ball_fixtures::kick_pilot`]). Only valid in the Ball's room, solo.
     BosKick,
+    /// BOSC-1 (evidence harness, room 20): `gate_timed`. Carl and the follower bot start in the right
+    /// alcove (the launch places them, a tick-0 column) and Carl times the floor lever to the tell of
+    /// a roll across the drop gate ([`crate::ball_fixtures::gate_pilot`]). Only valid in the Ball's
+    /// room, solo.
+    BosGate,
     /// PT-GATE-D (room 4, the spectacular route): the mastery pilot clears pocket A, then
     /// throws dynamite so that its blast lights the latched Rot Sticker of pocket B
     /// ([`haz_spectacular`]). Only valid in the hazards room.
@@ -189,6 +194,7 @@ impl Plan {
             Self::BosWeight => "bos_weight",
             Self::BosEnv => "bos_env",
             Self::BosKick => "bos_kick",
+            Self::BosGate => "bos_gate",
             Self::HazSpectacular => "haz_spectacular",
             Self::HazTactical => "haz_tactical",
             Self::Hazards => "hazards",
@@ -436,6 +442,7 @@ impl RoomPilot {
             "bos_weight" => Plan::BosWeight,
             "bos_env" => Plan::BosEnv,
             "bos_kick" => Plan::BosKick,
+            "bos_gate" => Plan::BosGate,
             "haz_spectacular" => Plan::HazSpectacular,
             "haz_tactical" => Plan::HazTactical,
             "hoarder" => Plan::Hoarder,
@@ -550,6 +557,13 @@ impl RoomPilot {
             )[0],
             Plan::BosKick => crate::boss_scene::pilot_inputs(
                 Pilot::CarlKick,
+                [RawInput::NONE; 2],
+                sim.world.tick + 1,
+                combat,
+                sim,
+            )[0],
+            Plan::BosGate => crate::boss_scene::pilot_inputs(
+                Pilot::GateTimed,
                 [RawInput::NONE; 2],
                 sim.world.tick + 1,
                 combat,
@@ -2862,6 +2876,7 @@ mod tests {
             ("bos_weight", Plan::BosWeight, false),
             ("bos_env", Plan::BosEnv, false),
             ("bos_kick", Plan::BosKick, false),
+            ("bos_gate", Plan::BosGate, false),
         ] {
             let pilot = RoomPilot::parse(text).unwrap();
             assert_eq!((pilot.plan, pilot.two_player), (plan, two));

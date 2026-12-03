@@ -22,8 +22,25 @@ use crate::ring_kit::{Dressing, dress_with};
 
 /// The Ball's kit contract (extends the gym kit, which extends the opening kit and ENV-01).
 pub const BOS_CONTRACT: &str = "assets/source/terrain/floor01/floor01_bos_kit.json";
-/// The room id of the dressing block.
+/// The room id of the dressing block (the 640 px arena of BOS-ART).
 pub const ROOM_ID: &str = "bos";
+/// BOSC-ART: the room id of the 960 px arena's dressing block.
+pub const WIDE_ROOM_ID: &str = "bos_wide";
+/// The walking line the BOSC-ART placements were authored for (`bosc_presenter.room`). The composer
+/// snaps a floor to `16 n + 4`, so the real walking line is 516: every BOSC placement is shifted by
+/// the difference when it is applied (BOSC-Q22, an adopted default; the art data is untouched).
+pub const WIDE_AUTHORED_WALK_Y: i32 = 520;
+/// The composer's own pieces the wide dressing replaces (torches, their pools, the timber door).
+/// The art contract's `remove` stays empty (pinned by `tests/test_art_bosc_kit.py`); BOSC-1 lists
+/// the removals here.
+const WIDE_REMOVE: [&str; 6] = [
+    "door_timber",
+    "torch_wall",
+    "torch_pool_a",
+    "torch_pool_b",
+    "torch_pool_a_m",
+    "torch_pool_b_m",
+];
 
 /// The presenter pieces of the chain weight (ids of the contract).
 pub const WEIGHT_PIECES: [&str; 2] = ["bos_weight_hung", "bos_weight_landed"];
@@ -50,11 +67,27 @@ fn read_contract(root: &Path) -> Result<serde_json::Value, EnvError> {
     serde_json::from_str(&text).map_err(|e| EnvError::Parse(format!("{}: {e}", path.display())))
 }
 
-/// The dressing block of the Ball's room.
+/// The dressing block of the Ball's room (the 640 px arena).
 pub fn dressing(root: &Path) -> Result<Dressing, EnvError> {
+    dressing_of(root, ROOM_ID)
+}
+
+fn dressing_of(root: &Path, id: &str) -> Result<Dressing, EnvError> {
     let contract = read_contract(root)?;
-    serde_json::from_value(contract["room_dressing"][ROOM_ID].clone())
-        .map_err(|e| EnvError::Parse(format!("{BOS_CONTRACT} room_dressing.{ROOM_ID}: {e}")))
+    serde_json::from_value(contract["room_dressing"][id].clone())
+        .map_err(|e| EnvError::Parse(format!("{BOS_CONTRACT} room_dressing.{id}: {e}")))
+}
+
+/// The dressing block of the 960 px arena for a room whose walking line is `walk_y`: the BOSC-ART
+/// placements shifted by `walk_y - 520`, and the composer's torches and pools removed.
+pub fn wide_dressing(root: &Path, walk_y: i32) -> Result<Dressing, EnvError> {
+    let mut dressing = dressing_of(root, WIDE_ROOM_ID)?;
+    let dy = walk_y - WIDE_AUTHORED_WALK_Y;
+    for p in &mut dressing.place {
+        p.y += dy;
+    }
+    dressing.remove = WIDE_REMOVE.iter().map(|id| (*id).to_owned()).collect();
+    Ok(dressing)
 }
 
 /// The composed layout of the arena room (plain), before any dressing.
@@ -72,7 +105,13 @@ pub fn composed(root: &Path, room: &Room) -> Result<serde_json::Value, EnvError>
 pub fn build_arena_kit(root: &Path, room: &Room) -> Result<EnvKit, EnvError> {
     let contract = load_contract(root, BOS_CONTRACT)?;
     let mut value = composed(root, room)?;
-    let missed = dress_with(&mut value, &dressing(root)?, BOS_CONTRACT);
+    // BOSC-1: the 960 px arena is dressed by `bos_wide`, the 640 px one (the BOS-A staging) by `bos`.
+    let dress = if room.render.0 > 640 {
+        wide_dressing(root, room.floor_y)?
+    } else {
+        dressing(root)?
+    };
+    let missed = dress_with(&mut value, &dress, BOS_CONTRACT);
     if missed != 0 {
         return Err(EnvError::Parse(format!(
             "{BOS_CONTRACT}: {missed} remove_at entries match no piece"
