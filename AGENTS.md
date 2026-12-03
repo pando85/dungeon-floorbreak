@@ -20,6 +20,11 @@ You are implementing **Dungeon Floorbreak**, a 2D controller-first Linux game co
 
 ## Rules
 
+- **Headless and silent runs (owner, 2026-12-03).** Never show a window or play sound on the owner's desktop.
+  - Every agent shell starts with `export FLOORBREAK_AUDIO=off; unset DISPLAY WAYLAND_DISPLAY`.
+  - Every render, window or capture run goes through `xvfb-run -a` (or a private `Xvfb :N`), with `--no-audio` where the binary accepts it.
+  - Results are identical: the window and audio are presentation-only.
+  - Details: [headless and silent agent runs](docs/07-agents/agent-orchestration.md#headless-and-silent-agent-runs).
 - **No private agent memory.** Never use an agent tool's persistent memory (for example Claude Code memory) for this repository. Owner rules, decisions and process changes are recorded in the repository (AGENTS.md, docs, ADRs, backlog) so every agent and harness sees them.
 - **English only** in source code, comments, documentation, PR descriptions, issues, commit messages, tests and generated prompts.
 - **Creative canon for every contributor:** apply `docs/01-design/antihero-tone.md` across characters, writing, enemies, VFX, animation, level art, UX and audio. Carl is a believable, somewhat plain-looking everyman whose practical strength and charisma grow **gradually through hardship**. Reject superhero anatomy, handsome action-star faces, effortless bravado and gratuitous armor/capes. Use 1980s–1990s action cinema for *attitude and tone*, never copied designs or dialogue.
