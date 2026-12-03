@@ -74,6 +74,41 @@ impl RoomRig {
         carry: Option<&crate::story_unlock::LedgerSnapshot>,
         view_h: i32,
     ) -> Self {
+        Self::build_full(base, room, loadout, seed, carry, view_h, false, None)
+    }
+
+    /// REW-03: a room of a floor run with the rewards on, started from the reward
+    /// state the run carried in (`None` in the run's first room, the binary's
+    /// fresh start), the same order as the binary and the verifier.
+    fn start_rewards(
+        base: &Path,
+        room: &str,
+        carry: Option<&crate::story_unlock::LedgerSnapshot>,
+        rewards: Option<&crate::rewards::snapshot::RewardSnapshot>,
+    ) -> Self {
+        Self::build_full(
+            base,
+            room,
+            Some(Loadout::Story),
+            None,
+            carry,
+            360,
+            true,
+            rewards,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_full(
+        base: &Path,
+        room: &str,
+        loadout: Option<Loadout>,
+        seed: Option<u64>,
+        carry: Option<&crate::story_unlock::LedgerSnapshot>,
+        view_h: i32,
+        rewards_on: bool,
+        rewards_carry: Option<&crate::rewards::snapshot::RewardSnapshot>,
+    ) -> Self {
         let (carl, donut) = loadout.map_or_else(Default::default, Loadout::flags);
         // The live party of a CF02-rules room: `cf02_assist` and the 12-tick swap.
         let room_party = || {
@@ -274,6 +309,14 @@ impl RoomRig {
         if let Some(snapshot) = carry {
             combat.carry_story(snapshot).expect("the carry applies");
         }
+        if rewards_on {
+            combat.enable_rewards();
+            if let Some(snapshot) = rewards_carry {
+                combat
+                    .restore_rewards(snapshot, 0)
+                    .expect("the reward carry applies");
+            }
+        }
         let reset = ResetDescriptor {
             source: source.to_owned(),
             name: name.to_owned(),
@@ -290,7 +333,7 @@ impl RoomRig {
             donut_prog: donut.prog,
             donut_light_feet: donut.light_feet,
             donut_puddle: donut.puddle,
-            rewards: false,
+            rewards: rewards_on,
             f01_room: Some(room.to_owned()),
             f01_loadout: loadout.map(|l| l.name().to_owned()),
             f01_roster: (room == "boiler").then(|| {
@@ -299,6 +342,7 @@ impl RoomRig {
                     .to_owned()
             }),
             f01_carry: carry.cloned(),
+            f01_rewards: rewards_carry.cloned().filter(|_| rewards_on),
             kit_hash: real_kit_hash(),
             start_hash: combat.state_hash(&scene),
         };
@@ -2136,4 +2180,74 @@ fn a_carried_floor_run_room_verifies_strict_from_its_descriptor() {
     // Absent from every older descriptor's text.
     let plain = serde_json::to_string(&super::tests::reset()).unwrap();
     assert!(!plain.contains("f01_carry"));
+}
+
+/// REW-03: a room of a floor run with the rewards on records the reward state the
+/// run carried into it (`f01_rewards`) and verifies strict from its descriptor,
+/// in the Boiler and in the Juicer's boss scene. A dropped, forged or other
+/// carry is another start state and fails, and a carry without the rewards or
+/// without a room is refused. Absent from every older descriptor's text.
+#[test]
+fn a_room_with_a_carried_reward_state_verifies_strict_from_its_descriptor() {
+    use crate::rewards::snapshot::RewardSnapshot;
+    use crate::rewards::stage::{FLOOR_F01, FloorModifierId};
+    let mut carry = RewardSnapshot::fresh(FLOOR_F01)
+        .at_stage_clear("act1_chase")
+        .unwrap()
+        .1
+        .at_stage_clear("hoarder")
+        .unwrap()
+        .1;
+    carry
+        .add_floor_modifier(FloorModifierId::new("RF-01").unwrap())
+        .unwrap();
+    for room in ["boiler", "juicer"] {
+        let dir = TempDir::new("f01-run-rewards");
+        let mut rig = RoomRig::start_rewards(&dir.0, room, None, Some(&carry));
+        assert_eq!(rig.combat.rewards_floor_ledger().as_ref(), Some(&carry));
+        rig.walk(300);
+        let manifest = rig.rec.finish("test").expect("finished");
+        let session = dir.0.join(manifest.session_id);
+        let report = verify(&session).unwrap_or_else(|e| panic!("{room}: {e}"));
+        assert_eq!((report.ticks, report.scope), (300, VerifyScope::Full));
+        let loaded = read_session(&session, false).unwrap();
+        assert_eq!(loaded.manifest.reset.f01_rewards.as_ref(), Some(&carry));
+        // Dropped: the modifier is in the reward digest, so the start hashes differently.
+        tamper_manifest(&session, |m| m.reset.f01_rewards = None);
+        assert!(verify(&session).is_err(), "{room}: a dropped carry");
+        // A forged receipt is refused as content.
+        let mut forged = carry.clone();
+        forged.stages[1].receipt = crate::rewards::stage::ClearReceipt(7);
+        tamper_manifest(&session, |m| m.reset.f01_rewards = Some(forged.clone()));
+        assert_eq!(
+            verify(&session).expect_err("forged receipt").code,
+            "content_mismatch"
+        );
+        // A carry needs the rewards on, and a room.
+        tamper_manifest(&session, |m| m.reset.f01_rewards = Some(carry.clone()));
+        verify(&session).unwrap_or_else(|e| panic!("{room} restored: {e}"));
+        tamper_manifest(&session, |m| m.reset.f01_room = None);
+        assert!(verify(&session).is_err(), "{room}: a carry without a room");
+        tamper_manifest(&session, |m| m.reset.f01_room = Some(room.into()));
+        verify(&session).unwrap_or_else(|e| panic!("{room} restored again: {e}"));
+    }
+    // A first room (no carry) and a carried room with no modifier still verify,
+    // and only the carried one writes the field.
+    let dir = TempDir::new("f01-run-rewards-first");
+    let mut rig = RoomRig::start_rewards(&dir.0, "boiler", None, None);
+    rig.walk(120);
+    let manifest = rig.rec.finish("test").expect("finished");
+    let session = dir.0.join(manifest.session_id);
+    verify(&session).unwrap();
+    assert!(
+        read_session(&session, false)
+            .unwrap()
+            .manifest
+            .reset
+            .f01_rewards
+            .is_none()
+    );
+    // Absent from every older descriptor's text.
+    let plain = serde_json::to_string(&super::tests::reset()).unwrap();
+    assert!(!plain.contains("f01_rewards"));
 }

@@ -85,6 +85,7 @@ Prefer existing domain IDs / ordered sets and structs from the live repo. Use at
 - Audit current demo progression/respawn, checkpoint state, room stage clear and floor exit; write the smallest authoritative `StageCleared` and `FloorExited` contract with unique clear receipt + snapshot integration. Existing route progression is not proof of this API.
 - Tests must distinguish encounter, stage, floor, attempt; verify repeated stage re-entry, full restart and death. Assign file ownership to existing scene/checkpoint lead.
 - This is a first-class dependency in the roadmap, **not a hidden responsibility** of REW-02.
+- **Implemented (REW-B, merged, game-feel review pending):** `StageCleared` / `FloorExited` are run-layer events of `f01_run::on_exit` (room = stage, floor end = floor exit, REW-Q5) with chained clear receipts; the lifetime table is `src/rewards/stage.rs`. See the [rewards roadmap ledger](../04-production/rewards-roadmap.md).
 
 ### REW-03 — Snapshot and lifetime engine
 
@@ -92,6 +93,7 @@ Prefer existing domain IDs / ordered sets and structs from the live repo. Use at
 - On respawn restore exact defined checkpoint snapshot with no duplicate reward. Stage clear retains floor modifiers; floor exit removes them; campaign capability flags remain. `--no-rewards` (rewards off) = identity.
 - Test three distinct transitions: stage clear -> checkpoint death, floor boundary, complete replay from same seed, plus mixed swap ownership.
 - Do not invent a general cross-session persistence layer.
+- **Implemented (REW-B):** `src/rewards/snapshot.rs`, `--f01-rewards` carry version 1, strictly parsed; the floor-modifier slot is typed for REW-C; no cross-session persistence (REW-Q6).
 
 ### REW-04 — Floor modifier catalogue and offers
 

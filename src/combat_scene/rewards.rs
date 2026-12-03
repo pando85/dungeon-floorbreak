@@ -44,6 +44,26 @@ impl CombatState {
         })
     }
 
+    /// REW-03: the floor-scoped reward state a stage clear hands the next room
+    /// (momentum dropped), `None` while the rewards are off.
+    pub fn rewards_floor_ledger(&self) -> Option<crate::rewards::snapshot::RewardSnapshot> {
+        self.rewards.as_deref().map(RewardsRuntime::floor_ledger)
+    }
+
+    /// REW-03: start this room from the reward state the floor run carried into
+    /// it (`--f01-rewards`), applied after every other builder. A state with the
+    /// rewards off ignores it (the binary refuses the combination first).
+    pub fn restore_rewards(
+        &mut self,
+        snapshot: &crate::rewards::snapshot::RewardSnapshot,
+        tick: u64,
+    ) -> Result<(), crate::rewards::snapshot::SnapshotError> {
+        match self.rewards.as_deref_mut() {
+            Some(rewards) => rewards.restore(snapshot, tick),
+            None => Ok(()),
+        }
+    }
+
     /// Whether the rewards are on.
     pub fn rewards_on(&self) -> bool {
         self.rewards.is_some()

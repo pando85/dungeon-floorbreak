@@ -20,6 +20,12 @@
 //! - [`runtime`] (REW-02): the evaluator and the momentum state wired together
 //!   for one run, the value `CombatState` owns while rewards are on, and the
 //!   versioned `REWARD_STATE` line.
+//! - [`stage`] (STAGE-BOUNDARY-01): the authoritative `StageCleared` and
+//!   `FloorExited` run-layer facts with their unique clear receipts, and the
+//!   versioned lifetime table (encounter, attempt, stage and floor scopes).
+//! - [`snapshot`] (REW-03): the typed, versioned `RewardSnapshot`, its strict
+//!   `--f01-rewards` carry between room processes and the stage-clear and
+//!   floor-exit transitions.
 //!
 //! Every number lives in `assets/data/gameplay/rewards_v0.json`, loaded and
 //! validated by [`RewardsTuning`] and pinned by [`TUNING_HASH`] (REW-Q2: a
@@ -29,7 +35,9 @@
 pub mod events;
 pub mod momentum;
 pub mod runtime;
+pub mod snapshot;
 pub mod spectacle;
+pub mod stage;
 
 use serde::Deserialize;
 

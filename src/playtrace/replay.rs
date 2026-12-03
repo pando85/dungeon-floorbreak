@@ -291,6 +291,23 @@ pub(super) fn rebuild(manifest: &SessionManifest, root: &Path) -> Result<Reset, 
             })?
             .enable_rewards();
     }
+    // REW-03: the reward state the floor run carried into this room, applied right
+    // after `enable_rewards` (the binary does the same).
+    if let Some(carry) = &manifest.reset.f01_rewards {
+        let rules = |why: &str| VerifyFailure::new("rules_mismatch", why);
+        if !manifest.reset.rewards {
+            return Err(rules("a carried reward state needs the rewards on"));
+        }
+        if manifest.reset.f01_room.is_none() {
+            return Err(rules("a carried reward state needs a late-Floor-1 room"));
+        }
+        rebuilt
+            .combat
+            .as_mut()
+            .ok_or_else(|| rules("a carried reward state needs a combat room"))?
+            .restore_rewards(carry, 0)
+            .map_err(|e| VerifyFailure::new("content_mismatch", e.to_string()))?;
+    }
     Ok(rebuilt)
 }
 

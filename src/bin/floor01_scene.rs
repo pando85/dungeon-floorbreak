@@ -533,6 +533,10 @@ struct Args {
     /// F01-RUN: `--f01-carry JSON`, the ledger the run carried into this room
     /// (written by the relaunch; the descriptor's `f01_carry`).
     f01_carry: Option<dungeon_floorbreak::story_unlock::LedgerSnapshot>,
+    /// REW-03: `--f01-rewards JSON`, the reward state the run carried into this
+    /// room (the versioned, strictly parsed `RewardSnapshot`; written by the
+    /// relaunch while the rewards are on; the descriptor's `f01_rewards`).
+    f01_rewards: Option<dungeon_floorbreak::rewards::snapshot::RewardSnapshot>,
     /// F01-RUN: `--f01-run-tally`, the rooms cleared so far (written by the
     /// relaunch; `None` in the run's first room).
     f01_tally: Option<f01_run::RunTally>,
@@ -1115,16 +1119,30 @@ fn resolve_f01_late_args(parsed: &mut Args) -> Result<(), String> {
         if parsed.f01_room.is_some() || parsed.f01_loadout.is_some() {
             return Err("--f01-room and --f01-loadout need --scene f01_late".into());
         }
-        if parsed.f01_run || parsed.f01_carry.is_some() || parsed.f01_tally.is_some() {
-            return Err("--f01-run, --f01-carry and --f01-run-tally need --scene f01_late".into());
+        if parsed.f01_run
+            || parsed.f01_carry.is_some()
+            || parsed.f01_rewards.is_some()
+            || parsed.f01_tally.is_some()
+        {
+            return Err(
+                "--f01-run, --f01-carry, --f01-rewards and --f01-run-tally need --scene f01_late"
+                    .into(),
+            );
         }
         if parsed.f01_audience.is_some() || parsed.audience == Some(true) {
             return Err("--f01-audience and --audience=on need --scene f01_late --f01-run".into());
         }
         return Ok(());
     }
-    if !parsed.f01_run && (parsed.f01_carry.is_some() || parsed.f01_tally.is_some()) {
-        return Err("--f01-carry and --f01-run-tally belong to a floor run: add --f01-run".into());
+    if !parsed.f01_run
+        && (parsed.f01_carry.is_some()
+            || parsed.f01_rewards.is_some()
+            || parsed.f01_tally.is_some())
+    {
+        return Err(
+            "--f01-carry, --f01-rewards and --f01-run-tally belong to a floor run: add --f01-run"
+                .into(),
+        );
     }
     if !parsed.f01_run && (parsed.f01_audience.is_some() || parsed.audience == Some(true)) {
         return Err("--f01-audience and --audience=on belong to a floor run: add --f01-run".into());
@@ -1190,6 +1208,11 @@ fn resolve_f01_late_args(parsed: &mut Args) -> Result<(), String> {
             row.id,
             f01_run::AUDIENCE_UNLOCK_AFTER
         ));
+    }
+    if let Some(carry) = &parsed.f01_rewards {
+        // REW-03: the carry must be this floor's and name listed rooms only.
+        f01_run::check_rewards_carry(&manifest, carry)
+            .map_err(|e| format!("bad {}: {e}", f01_run::FLAG_REWARDS))?;
     }
     if loadout == f01_late::Loadout::All && parsed.f01_carry.is_some() {
         return Err("--f01-carry is the story loadout's ledger: the TEST LOADOUT (--f01-loadout all) carries nothing".into());
@@ -1476,6 +1499,10 @@ fn f01_run_step(
                     tally.rooms,
                     tally.ticks
                 );
+                // STAGE-BOUNDARY-01: the run-layer events of the exit, one line each.
+                for event in &facts.run_events {
+                    println!("{}", event.line());
+                }
                 overlay.end_heading = panel.heading;
                 overlay.end_hint = panel.hint;
                 overlay.end_lock_frames = RUN_PANEL_ARM_FRAMES;
@@ -1771,6 +1798,7 @@ fn parse_args_full(
         f01_loadout: None,
         f01_run: false,
         f01_carry: None,
+        f01_rewards: None,
         f01_tally: None,
         f01_hud: None,
         replay: None,
@@ -2016,6 +2044,15 @@ fn parse_args_full(
                     .next()
                     .ok_or("--f01-carry needs a ledger snapshot (written by the floor run)")?;
                 parsed.f01_carry = Some(f01_run::decode_carry(value)?);
+            }
+            f01_run::FLAG_REWARDS => {
+                let value = iter
+                    .next()
+                    .ok_or("--f01-rewards needs a reward snapshot (written by the floor run)")?;
+                parsed.f01_rewards = Some(
+                    dungeon_floorbreak::rewards::snapshot::RewardSnapshot::decode_carry(value)
+                        .map_err(|e| format!("bad {}: {e}", f01_run::FLAG_REWARDS))?,
+                );
             }
             f01_run::FLAG_TALLY => {
                 let value = iter
@@ -2668,6 +2705,9 @@ fn parse_args_full(
         }
         parsed.rewards = true;
     }
+    if parsed.f01_rewards.is_some() && !parsed.rewards {
+        return Err("--f01-rewards carries the reward state into a room, so it needs the rewards on: drop --no-rewards (or drop --f01-rewards)".into());
+    }
     Ok(parsed)
 }
 
@@ -3193,6 +3233,13 @@ fn build_scene(
         // state at all.
         if args.rewards {
             combat.enable_rewards();
+            // REW-03: the reward state the floor run carried into this room (the
+            // verifier applies the descriptor's `f01_rewards` at the same point).
+            if let Some(snapshot) = &args.f01_rewards {
+                combat
+                    .restore_rewards(snapshot, 0)
+                    .map_err(|e| format!("--f01-rewards: {e}"))?;
+            }
             if args.rewards_probe {
                 // The QA probe: both heroes start with the buff (tick 0, 8 s window).
                 for hero in HeroId::ALL {
@@ -3576,6 +3623,31 @@ fn print_combat_state(sim: &SceneSim, anim: &SceneAnimators, combat: &CombatStat
     }
     if let Some(art) = anim.art.as_ref() {
         println!("{}", art.state_line(sim.world.tick));
+    }
+}
+
+/// REW-03: what a stage clear of this room would hand the next one, printed by a
+/// floor-run room's headless smoke so the smoke can chain the real carry through
+/// every room (`F01_RUN_SMOKE`'s `scripts/f01_run_smoke.sh`). Nothing is printed
+/// without `--f01-run` or while the rewards are off.
+fn print_reward_stage(args: &Args, combat: &CombatState) {
+    if !args.f01_run {
+        return;
+    }
+    let (Some(room), Some(ledger)) = (args.f01_room.as_deref(), combat.rewards_floor_ledger())
+    else {
+        return;
+    };
+    match ledger.at_stage_clear(room) {
+        Ok((event, next)) => println!(
+            "REWARD_STAGE_CARRY room={room} in={} out={} receipt={} first={} carry={}",
+            ledger.stages.len(),
+            next.stages.len(),
+            event.receipt.hex(),
+            event.first,
+            next.encode_carry()
+        ),
+        Err(error) => println!("REWARD_STAGE_CARRY_ERROR room={room} {error}"),
     }
 }
 
@@ -5099,6 +5171,11 @@ fn recording_manifest(
         }),
         // F01-RUN: the carried ledger, so the verifier rebuilds this start state.
         f01_carry: args.f01_carry.clone(),
+        // REW-03: the carried reward state, only while the rewards really run.
+        f01_rewards: args
+            .f01_rewards
+            .clone()
+            .filter(|_| args.rewards && combat.is_some_and(CombatState::rewards_on)),
         kit_hash,
         start_hash,
     };
@@ -10905,6 +10982,7 @@ fn headless_boiler(
     println!("{}", sim.state_line());
     println!("{}", anim.state_line(sim.world.tick));
     print_combat_state(&sim, &anim, &combat);
+    print_reward_stage(&args, &combat);
     // PT-GATE-E: an aligned `boiler:` pilot prints the library fixture's hash.
     print_room_pilot_state(&args, &combat, &sim, &party);
     if run.roster == f01_boiler::Roster::Live {
@@ -11057,6 +11135,7 @@ fn headless_slot_room(
     println!("{}", sim.state_line());
     println!("{}", anim.state_line(sim.world.tick));
     print_combat_state(&sim, &anim, &combat);
+    print_reward_stage(&args, &combat);
     print_room_pilot_state(&args, &combat, &sim, &party);
     println!(
         "{marker} ticks={} checkpoint={} pin={pin} env=live slot_enemies={} enemies={} state_hash={:#018x}",
@@ -11120,6 +11199,7 @@ fn headless_fixture(kit: &EnvKit, args: &Args, actors: &Actors, root: &Path) -> 
         println!("{}", sim.state_line());
         println!("{}", anim.state_line(sim.world.tick));
         print_combat_state(&sim, &anim, &combat);
+        print_reward_stage(&args, &combat);
         if let Some(party_fixture) = args.party_fixture {
             println!(
                 "{}",
@@ -14981,6 +15061,72 @@ mod tests {
         .unwrap();
         // ACT1-F: the first listed room is the chase.
         assert_eq!(ok.f01_room.as_deref(), Some("act1_chase"));
+    }
+
+    /// REW-03: `--f01-rewards` is the versioned, strictly parsed reward carry of a
+    /// floor run. It belongs to a floor run with the rewards on, and a malformed,
+    /// wrong-version, other-floor or unlisted-room carry is refused with a clear
+    /// error before any room is built.
+    #[test]
+    fn the_reward_carry_flag_is_strict() {
+        use dungeon_floorbreak::rewards::snapshot::RewardSnapshot;
+        use dungeon_floorbreak::rewards::stage::FLOOR_F01;
+        let good = RewardSnapshot::fresh(FLOOR_F01)
+            .at_stage_clear("act1_chase")
+            .unwrap()
+            .1;
+        let text = good.encode_carry();
+        let run = |extra: &[&str]| {
+            let mut list = vec![
+                "--scene",
+                "f01_late",
+                "--f01-run",
+                "--f01-room",
+                "act1_shore",
+            ];
+            list.extend_from_slice(extra);
+            args(&list)
+        };
+        let ok = run(&["--f01-rewards", text.as_str()]).unwrap();
+        assert!(ok.rewards, "the floor run's rewards are on by default");
+        assert_eq!(ok.f01_rewards.as_ref(), Some(&good));
+        // Without the flag nothing is carried (a run's first room).
+        assert!(run(&[]).unwrap().f01_rewards.is_none());
+        let wrong_version = text.replacen("\"version\":1", "\"version\":2", 1);
+        let other_floor = RewardSnapshot::fresh("f02").encode_carry();
+        let unlisted = RewardSnapshot::fresh(FLOOR_F01)
+            .at_stage_clear("not_a_room")
+            .unwrap()
+            .1
+            .encode_carry();
+        for (extra, want) in [
+            (vec!["--f01-rewards", "{"], "bad --f01-rewards"),
+            (vec!["--f01-rewards"], "--f01-rewards needs"),
+            (
+                vec!["--f01-rewards", wrong_version.as_str()],
+                "version 2 is not supported",
+            ),
+            (vec!["--f01-rewards", other_floor.as_str()], "is for floor"),
+            (
+                vec!["--f01-rewards", unlisted.as_str()],
+                "not a listed room",
+            ),
+            (
+                vec!["--f01-rewards", text.as_str(), "--no-rewards"],
+                "needs the rewards on",
+            ),
+        ] {
+            let error = run(&extra).expect_err(&format!("{extra:?}"));
+            assert!(error.contains(want), "{extra:?} gave {error}");
+        }
+        // It belongs to a floor run of the late rooms.
+        for list in [
+            &["--f01-rewards", text.as_str()][..],
+            &["--scene", "f01_late", "--f01-rewards", text.as_str()],
+            &["--scene", "f01_boiler", "--f01-rewards", text.as_str()],
+        ] {
+            assert!(args(list).is_err(), "{list:?}");
+        }
     }
 
     /// F01-RUN: a carried room's tick-0 state is the verifier's (the room's
