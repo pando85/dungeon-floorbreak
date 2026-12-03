@@ -53,6 +53,33 @@ fn two_solids_with_the_same_extent_are_refused() {
 }
 
 #[test]
+fn a_crash_table_of_256_props_locks_or_statics_is_refused() {
+    let base = crate::f01_yard::launch(&root()).unwrap();
+    let mut run = base;
+    let prop = run.loaded.encounter.props[0].clone();
+    let lock = run.loaded.encounter.locks[0].clone();
+    let stat = run.loaded.encounter.statics[0].clone();
+    let enc = &mut run.loaded.encounter;
+    let (props, locks, statics) = (enc.props.clone(), enc.locks.clone(), enc.statics.clone());
+    enc.props = vec![prop; 256];
+    let err = face_table(enc).unwrap_err().to_string();
+    assert!(err.contains("256 props"), "{err}");
+    enc.props = props;
+    enc.locks = vec![lock; 256];
+    let err = face_table(enc).unwrap_err().to_string();
+    assert!(err.contains("256 locks"), "{err}");
+    enc.locks = locks;
+    enc.statics = vec![stat; 256];
+    let err = face_table(enc).unwrap_err().to_string();
+    assert!(err.contains("256 statics"), "{err}");
+    enc.statics = statics;
+    assert!(
+        face_table(enc).is_ok(),
+        "the shipped counts stay inside the id space"
+    );
+}
+
+#[test]
 fn the_adapter_takes_hits_blasts_and_no_contact_and_a_swat_does_nothing() {
     let mut s = YardSim::new(&root(), Party::Solo { uncontrolled: BOT }, None).unwrap();
     let tick = s.tick() + 1;

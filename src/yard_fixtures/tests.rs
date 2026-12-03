@@ -299,11 +299,17 @@ fn f_y5_the_chopper_crashes_into_the_stack_when_carl_jumps_its_charge_and_he_is_
         other => panic!("an environment defeat: {other:?}"),
     }
     // The scrap stack broke to its remnant (the crash is the shove that breaks it).
+    // The stack is prop 0 (the crash table's id): the crash deals its break, not just any prop phase.
     assert!(
-        sim.combat
-            .events
-            .iter()
-            .any(|e| matches!(e, CombatEvent::PropPhase { .. }))
+        sim.combat.events.iter().any(|e| matches!(
+            e,
+            CombatEvent::PropPhase {
+                prop: 0,
+                phase: crate::combat::PropPhase::Broken,
+                ..
+            }
+        )),
+        "the scrap stack reaches Broken"
     );
     // The jump window of the spec: the pilot jumped with the ram gap between 16 and 40.
 }

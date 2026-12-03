@@ -43,8 +43,23 @@ struct FaceDef {
 }
 
 /// The crash solids of an encounter: the partition props (standing wall and remnant), the locks and the plain
-/// `solid` statics. A prop, lock or static count of 256 or more is refused by the encounter validator.
+/// `solid` statics. A prop, lock or static count of 256 or more is refused here, when the Chopper's table is built
+/// (the id space of the sentinel bases below is 256 per kind); the encounter validator does not check it.
 fn face_table(enc: &crate::encounter::Encounter) -> Result<Vec<FaceDef>, SlotError> {
+    for (what, n) in [
+        ("props", enc.props.len()),
+        ("locks", enc.locks.len()),
+        ("statics", enc.statics.len()),
+    ] {
+        if n >= 256 {
+            return Err(SlotError::Build {
+                kind: KIND,
+                reason: format!(
+                    "{n} {what}: the crash table's id space holds fewer than 256 of each"
+                ),
+            });
+        }
+    }
     let mut table: Vec<FaceDef> = Vec::new();
     let mut push = |left: i32, width: i32, id: u16, prop: Option<u16>| -> Result<(), SlotError> {
         let def = FaceDef {

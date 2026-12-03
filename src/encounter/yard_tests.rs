@@ -1,6 +1,6 @@
 //! ENEMY-2: the validator extension of the yard's kinds (spec section 13): the two roster kinds, their optional
-//! facing, the Bard's home, the `beat_cleared` lock with goblin members, the 256-solid limit of the crash table and
-//! the retired "bard rejected" rule (the engine id is `bomb_lobber`; the fan-concept name `bard` stays no kind).
+//! facing, the Bard's home, the `beat_cleared` lock with goblin members and the
+//! retired "bard rejected" rule (the engine id is `bomb_lobber`; the fan-concept name `bard` stays no kind).
 
 use super::*;
 use serde_json::{Value, json};
