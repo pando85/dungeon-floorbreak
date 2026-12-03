@@ -510,6 +510,18 @@ impl RewardSnapshot {
 
     /// Parse a `--f01-rewards` value. See the module docs for what is refused.
     pub fn decode_carry(text: &str) -> Result<Self, SnapshotError> {
+        Self::decode_carry_with(text, true)
+    }
+
+    /// [`Self::decode_carry`] without the offer replay: for tests that inject a
+    /// synthetic card state no run could have produced. Real carries always
+    /// replay.
+    #[cfg(test)]
+    pub(crate) fn decode_carry_synthetic(text: &str) -> Result<Self, SnapshotError> {
+        Self::decode_carry_with(text, false)
+    }
+
+    fn decode_carry_with(text: &str, replay: bool) -> Result<Self, SnapshotError> {
         if text.len() > MAX_CARRY_BYTES {
             return Err(SnapshotError::TooLong(text.len()));
         }
@@ -540,7 +552,14 @@ impl RewardSnapshot {
         // The strict pass: unknown, duplicate, missing and trailing text fail here.
         let snapshot: Self =
             serde_json::from_str(text).map_err(|e| SnapshotError::Malformed(e.to_string()))?;
-        snapshot.validate_carry()?;
+        if replay {
+            snapshot.validate_carry()?;
+        } else {
+            snapshot.validate()?;
+            if snapshot.momentum.iter().any(|b| !b.is_idle()) {
+                return Err(SnapshotError::MomentumInCarry);
+            }
+        }
         Ok(snapshot)
     }
 

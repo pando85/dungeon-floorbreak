@@ -2201,10 +2201,8 @@ fn a_room_with_a_carried_reward_state_verifies_strict_from_its_descriptor() {
             }
             carry = carry.at_stage_clear(&row.id).unwrap().1;
         }
-        carry
-            .add_floor_modifier(FloorModifierId::new("RF-01").unwrap())
-            .unwrap();
-        carry
+        // RF-01 is taken from a real offer, so the carry replays.
+        carry.with_cards_from_offers(&["RF-01"])
     };
     for room in ["boiler", "juicer"] {
         let carry = carry_for(room);

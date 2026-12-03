@@ -2510,7 +2510,8 @@ mod tests {
                 combat.enable_rewards();
             }
             if let Some(carry) = rewards.as_ref().filter(|_| rewards_on) {
-                let carry = RewardSnapshot::decode_carry(&carry.encode_carry()).unwrap();
+                // `modifiers` are injected without an offer: a synthetic state, so no replay.
+                let carry = RewardSnapshot::decode_carry_synthetic(&carry.encode_carry()).unwrap();
                 check_rewards_carry(&manifest, &carry, &row.id).unwrap();
                 combat.restore_rewards(&carry, 0).unwrap();
                 assert_eq!(combat.rewards_floor_ledger().unwrap(), carry, "{}", row.id);
@@ -2554,7 +2555,8 @@ mod tests {
                         _ => next,
                     };
                     (
-                        rewards_arg(&next).map(|t| RewardSnapshot::decode_carry(t).unwrap()),
+                        rewards_arg(&next)
+                            .map(|t| RewardSnapshot::decode_carry_synthetic(t).unwrap()),
                         false,
                     )
                 }

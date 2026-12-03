@@ -722,6 +722,33 @@ impl RewardSnapshot {
     }
 }
 
+#[cfg(test)]
+impl RewardSnapshot {
+    /// A genuine state that holds `cards`: each is taken from the seeded offer of
+    /// the next cleared offering room (solo), so the carry replays. Test helper.
+    pub(crate) fn with_cards_from_offers(&self, cards: &[&str]) -> RewardSnapshot {
+        let mut snap = self.clone();
+        let ctx = OfferContext {
+            held: &[],
+            humans: HumanSlots::SOLO,
+        };
+        let rooms: Vec<String> = self
+            .stages
+            .iter()
+            .filter(|s| catalogue().offers_in(&s.stage))
+            .map(|s| s.stage.clone())
+            .collect();
+        for (card, room) in cards.iter().zip(&rooms) {
+            let offer = snap.offer_for(room, &ctx).expect("the room offers");
+            let take = FloorModifierId::new(card).unwrap();
+            assert!(offer.cards.contains(&take), "{card} is in the offer");
+            snap = snap.resolve_offer(&offer, &Choice::Take(take)).unwrap();
+        }
+        assert_eq!(snap.modifiers.len(), cards.len(), "enough offering rooms");
+        snap
+    }
+}
+
 impl ModifierSlot {
     /// A fresh slot of the card `id` with its full charges.
     pub fn fresh(id: FloorModifierId) -> Self {
