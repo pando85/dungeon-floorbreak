@@ -118,6 +118,7 @@ impl RowResult {
         let t = &self.tally;
         let seen = t.unseen_incidents == 0 && t.unseen_tells == 0;
         match self.id {
+            "G-0" => self.defeated && self.in_band(),
             id if id.starts_with("G-0") => self.defeated,
             "G-8" => {
                 let long = t.travels.iter().filter(|&&d| d >= 320).count();
@@ -150,16 +151,7 @@ impl RowResult {
     }
 
     fn ok(&self) -> bool {
-        self.valid() && (self.passes() || self.unmet().is_some())
-    }
-
-    /// BOSC-Q23: the rows whose spec target the reference pilots do not reach yet. They are reported
-    /// as `UNMET` with the question id, never as a pass, and do not fail the stationary gate (they
-    /// are not stationary rows): G-10's clear band, G-12 and G-13 (the follower bot's pound lock
-    /// beside the Ball, the Tusklings on a hero parked at a device, the 58-tick latch window against
-    /// a 41-tick bolt).
-    pub fn unmet(&self) -> Option<&'static str> {
-        (!self.passes() && matches!(self.id, "G-10" | "G-12" | "G-13")).then_some("BOSC-Q23")
+        self.valid() && self.passes()
     }
 
     /// The BOSC-1 metrics of a row (G-8..G-16), one line; `None` for G-0..G-7.
@@ -774,13 +766,7 @@ impl Evaluation {
             out.push_str(&format!(
                 "{:<6} {:<7} {:<6} {:<9} {:>4} {:>8} {:>4} {:>6} {:>7} {:>5}  {}\n",
                 r.id,
-                if r.passes() {
-                    "pass"
-                } else if r.unmet().is_some() {
-                    "UNMET"
-                } else {
-                    "FAIL"
-                },
+                if r.passes() { "pass" } else { "FAIL" },
                 if r.valid() { "valid" } else { "INVALID" },
                 if r.defeated {
                     r.tally
@@ -889,19 +875,13 @@ mod tests {
         }
         for r in &e.rows {
             assert!(r.valid(), "{} is invalid: {:?}", r.id, r.setup);
-            assert!(r.passes() || r.unmet().is_some(), "{} fails", r.id);
+            assert!(r.passes(), "{} fails", r.id);
         }
-        // BOSC-Q23: the three rows the reference pilots do not reach are reported UNMET, never hidden.
-        let unmet: Vec<&str> = e
-            .rows
-            .iter()
-            .filter(|r| r.unmet().is_some())
-            .map(|r| r.id)
-            .collect();
-        assert_eq!(unmet, ["G-10", "G-12", "G-13"]);
-        // The reachable halves of those rows hold: two gate hits (G-10), the support broken and Carl's
-        // credit (G-12), a latch-started hit and Donut's credit (G-13).
+        // Every row passes, the device rows included (BOSC section 11.2): no escape hatch.
         let row = |id: &str| e.rows.iter().find(|r| r.id == id).unwrap();
+        for id in ["G-10", "G-12", "G-13"] {
+            assert!(row(id).passes(), "{id} passes");
+        }
         assert!(row("G-10").tally.gate_hits >= 2);
         assert!(row("G-12").tally.support_broken && row("G-12").tally.credit[0] >= 4);
         assert!(row("G-13").tally.latch_hits >= 1 && row("G-13").tally.credit[1] >= 3);

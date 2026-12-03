@@ -40,6 +40,17 @@ pub fn gate_pilot(
     let x = scene.world.hero.x;
     let live =
         boss.gate_closed() && !boss.released() && !combat.hero_defeated && !boss.intro_active();
+    // A Tuskling that comes for him is fought first (as in `duo_coop`), unless a roll or a pound is on.
+    let busy = matches!(
+        boss.mode,
+        BossMode::ChargeTell | BossMode::Charge | BossMode::PoundTell | BossMode::PoundStrike
+    );
+    if live
+        && !busy
+        && let Some(gap) = nearest_tusk_gap(combat, x, CARL_TUSK_PX)
+    {
+        return fight_tusk(tick, gap);
+    }
     if live && boss.drop_gate_armed() {
         let rolling = matches!(boss.mode, BossMode::ChargeTell | BossMode::Charge);
         let want = match pilot {
@@ -65,10 +76,19 @@ pub fn gate_pilot(
             };
         }
     }
-    // The Ball on the right of the gate with Carl at the lever: stay in the alcove (the siege rolls
-    // it into the right arch, and the recentre then backs it off to the left of the gate, where
-    // its next roll crosses the column). Otherwise play the bait.
-    if live && boss.x > 520.0 && !boss.frozen() {
+    // The lever is kept only for the tells that cross the column. The Ball on the right of the gate
+    // and walking or deciding (the siege rolls it into the right arch, and the recentre then backs
+    // it off to the left of the gate, where its next roll crosses the column): Carl waits at the
+    // lever. Any other state of it (a roll that does not cross the gate, the crash, the stun, the
+    // pounds) is `carl_bait_punish`: he steps out of the alcove to punish it.
+    if live
+        && boss.x > 520.0
+        && !boss.frozen()
+        && matches!(
+            boss.mode,
+            BossMode::Neutral | BossMode::Turn | BossMode::Backstep
+        )
+    {
         // A Tuskling that follows him in is jabbed in place.
         if let Some(gap) = nearest_tusk_gap(combat, x, 70.0) {
             return hold_and_jab(tick, gap, scene.world.hero.facing);
@@ -224,20 +244,29 @@ fn bolt_stand(body: &Hero, right: bool) -> (RawInput, bool) {
     (idle(), true)
 }
 
-/// Whether Donut should cast a bolt at the latch now: the Ball is about to roll across the gate
-/// (the bolt takes about 40 ticks to fly from her ledge to the arm, so she fires before the tell).
+/// The run-up points: every roll across the gate tells at 576 facing left or at 384 facing right.
+const RUNUP_LEFT_X: f32 = 576.0;
+const RUNUP_RIGHT_X: f32 = 384.0;
+/// How far before its run-up point the Ball is when she casts: 86 px, 29 ticks of its 3 px/tick
+/// recentre walk. The bolt flies about 41 ticks to its arm, so the trigger lands about 12 ticks into
+/// the tell (BOSC section 9: about 31 ticks before the tell, about 10 ticks into it).
+const CUE_LEAD_PX: f32 = 86.0;
+
+/// Whether Donut should cast a bolt at the latch now: one cue for both ledges, mirrored. The Ball
+/// backs off from its crash to the run-up point of the other side (to 384 facing right after a
+/// right-wall crash, to 576 facing left after a left-wall one) and rolls across the gate from it, so
+/// she casts while it is [`CUE_LEAD_PX`] short of that point (`right` is L4, else L2). A tell that has
+/// just started and crosses the gate is the late cue.
 fn latch_cue(boss: &Boss, right: bool) -> bool {
     if !boss.drop_gate_armed() || !boss.charge_ready() {
         return false;
     }
     match boss.mode {
         BossMode::Neutral => {
-            // The Ball is walking toward the gate from the far side; the right ledge answers a Ball
-            // on the left of the gate rolling right, the left ledge a Ball on the right rolling left.
             if right {
-                boss.facing > 0 && boss.x <= 470.0
+                boss.facing > 0 && (RUNUP_RIGHT_X..=RUNUP_RIGHT_X + CUE_LEAD_PX).contains(&boss.x)
             } else {
-                boss.facing < 0 && (590.0..=650.0).contains(&boss.x)
+                boss.facing < 0 && (RUNUP_LEFT_X - CUE_LEAD_PX..=RUNUP_LEFT_X).contains(&boss.x)
             }
         }
         BossMode::ChargeTell => boss.roll_age() <= 4 && boss.roll_crosses_gate(),
@@ -245,8 +274,51 @@ fn latch_cue(boss: &Boss, right: bool) -> bool {
     }
 }
 
-/// The solo Donut (`donut_mobile`): the player is Donut, Carl is the follower bot. She climbs to a
-/// ledge on the side of the Ball's walk-in and bolts the latch on the cue.
+/// Where Donut waits in the lane, just outside the right alcove (alcove pivots start at 850): she is
+/// a reachable target there, so the siege counter is at rest.
+const LANE_WAIT_X: f32 = 790.0;
+/// The siege counter (ticks) at which Donut leaves L4 and the alcove: the warning is at 60 and the
+/// roll commits 120 ticks after it, and a siege crash drops its debris on a hero in that zone.
+const SIEGE_LEAVE_TICKS: u16 = 55;
+/// Donut starts her climb to L4 once the Ball, backing off to its left run-up point, is this far left
+/// (the climb takes about 60 ticks and the cue comes 29 ticks before the tell).
+const CLIMB_BALL_X: f32 = 700.0;
+/// The ticks between Donut's bolts at the stunned Ball: a first-clear player bolts it every other
+/// swing, not at the mana's limit.
+const BALL_BOLT_PERIOD: u64 = 2 * SWING_PERIOD;
+/// The charges Donut needs in hand to plan a latch bolt (the climb takes the whole stun).
+const LATCH_MANA: u8 = 3;
+/// The charges Donut keeps back from the Ball for the latch's bolt and a Tuskling (her mana is 8).
+const MANA_RESERVE: u8 = 5;
+/// The signed x gap to the nearest living Tuskling within `within` px that stands at her height (a
+/// bolt flies level: a Tuskling on a relief is out of its line). `None` without one.
+fn tusk_gap_level(combat: &CombatState, body: &Hero, floor: f32, within: f32) -> Option<f32> {
+    use crate::combat_scene::tuskling::TuskEnemy;
+    use crate::tuskling::State;
+    let foot = body.y - crate::prototype::HERO_HALF_HEIGHT;
+    let _ = floor;
+    combat
+        .slot_enemies()
+        .iter()
+        .filter_map(|e| e.as_any()?.downcast_ref::<TuskEnemy>())
+        .filter(|t| !matches!(t.tusk().state, State::Down | State::Cower))
+        .filter(|t| (t.tusk().foot_y - foot).abs() < 24.0)
+        .map(|t| t.tusk().x - body.x)
+        .filter(|gap| gap.abs() <= within)
+        .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+}
+/// Donut bolts a Tuskling this close (px, pivot to pivot).
+const TUSK_BOLT_PX: f32 = 110.0;
+/// The ticks between her bolts at a Tuskling.
+const TUSK_BOLT_PERIOD: u64 = 8;
+/// Donut's stand-off from a stunned Ball when she bolts it from the floor (bolt range 240).
+const BOLT_GAP: (f32, f32) = (120.0, 200.0);
+
+/// The solo Donut (`donut_mobile`, BOSC section 9): the player is Donut, Carl is the follower bot.
+/// She bolts the stunned Ball from the floor between rolls, baits like the other pilots (into the
+/// alcove behind the arch the roll is aimed at), climbs to L4 while the Ball backs off toward its
+/// left run-up point and bolts the latch on the cue, and leaves L4 and the alcove before a siege
+/// crash can drop its debris on her.
 pub fn donut_mobile_pilot(
     tick: u64,
     combat: &CombatState,
@@ -276,22 +348,158 @@ pub fn donut_mobile_pilot(
             idle(),
         );
     }
-    let right = true;
-    if let Some(step) = donut_climb(body, floor, right) {
-        return slots(step, idle());
+    let x = body.x;
+    let feet = body.y - crate::prototype::HERO_HALF_HEIGHT - floor;
+    let on_ledge = feet > 40.0;
+    let alcove = body.x >= boss.data().arena.right_wall_x + 18.0;
+    let right_edge = boss.data().arena.right_wall_x + 18.0;
+    let d = donut_mobile_step(
+        tick,
+        combat,
+        body,
+        boss,
+        (x, feet, on_ledge, alcove, right_edge),
+    );
+    slots(d, idle())
+}
+
+fn donut_mobile_step(
+    tick: u64,
+    combat: &CombatState,
+    body: &Hero,
+    boss: &Boss,
+    (x, _feet, on_ledge, alcove, right_edge): (f32, f32, bool, bool, f32),
+) -> RawInput {
+    let floor = boss.floor_y();
+    let ball_x = boss.x;
+    // A first-clear player's pace, not a frame-perfect bot (`SWING_PERIOD`).
+    let mana = combat.donut_mana_view().map_or(0, |(now, _)| now);
+    let cast_paced = |face: f32, period: u64| -> RawInput {
+        if f32::from(body.facing) != face {
+            run(face)
+        } else {
+            RawInput {
+                attack: tick.is_multiple_of(period),
+                ..RawInput::NONE
+            }
+        }
+    };
+    // Far enough from the Ball for a roll to be told at her (`min_target_px` 128, the room to run).
+    let ball_far = ball_x < LANE_WAIT_X - 150.0;
+    // Leave the right zone before the siege commits (stepping out cancels it): she is a reachable
+    // target in the lane, and the roll that comes is baited from the alcove, never a siege roll.
+    let siege = boss.unreachable_ticks() >= SIEGE_LEAVE_TICKS
+        && matches!(boss.mode, BossMode::Neutral | BossMode::Turn);
+    let backing = boss.facing > 0 && ball_x < CLIMB_BALL_X;
+    if siege && (on_ledge || alcove) && ball_far && !backing {
+        return run(-1.0);
     }
-    let (stand, ready) = bolt_stand(body, right);
-    if !ready {
-        return slots(stand, idle());
+    // A Tuskling within her bolt's reach (two bolts lay one down): she turns to it and casts, once
+    // the Ball's roll (the evasion first) is no longer a threat to where she stands.
+    let tusk = tusk_gap_level(combat, body, floor, TUSK_BOLT_PX).map(|gap| {
+        let side = if gap >= 0.0 { 1.0 } else { -1.0 };
+        // Backs off a closer one only where she has room (the alcove's far end is a corner).
+        if gap.abs() < 50.0
+            && (x - side * 24.0 > right_edge + 8.0 || x - side * 24.0 < 900.0)
+            && !alcove
+        {
+            run(-side)
+        } else {
+            cast_paced(side, TUSK_BOLT_PERIOD)
+        }
+    });
+    let rolling = matches!(boss.mode, BossMode::ChargeTell | BossMode::Charge);
+    if !rolling && let Some(input) = tusk {
+        return input;
     }
-    let cast = latch_cue(boss, right) && tick.is_multiple_of(2);
-    slots(
-        RawInput {
-            attack: cast,
-            ..RawInput::NONE
-        },
-        idle(),
-    )
+    match boss.mode {
+        BossMode::ChargeTell | BossMode::Charge => {
+            let dir = boss.run_dir();
+            if on_ledge {
+                // On L4: the latch, on the cue of a roll across the gate.
+                let (stand, ready) = bolt_stand(body, true);
+                if !ready {
+                    return stand;
+                }
+                return RawInput {
+                    attack: latch_cue(boss, true) && tick.is_multiple_of(4),
+                    ..RawInput::NONE
+                };
+            }
+            // On the floor: out of the path. Behind the Ball or inside the alcove is safe.
+            let behind = (x - ball_x) * f32::from(dir) <= 0.0;
+            let safe = behind || (dir > 0 && x >= safe_right_x(boss)) || (dir < 0 && x <= 104.0);
+            if safe {
+                tusk.unwrap_or_else(idle)
+            } else {
+                run(f32::from(dir))
+            }
+        }
+        BossMode::PoundTell | BossMode::PoundStrike => {
+            let away = x - ball_x;
+            if away.abs() < SHOVE_CLEAR_PX && !on_ledge {
+                run(if away >= 0.0 { 1.0 } else { -1.0 })
+            } else {
+                idle()
+            }
+        }
+        BossMode::Rebound | BossMode::Stun | BossMode::Pinned | BossMode::Flinch => {
+            // Facing right with the arm armed and the charges to spare: the next roll crosses the
+            // gate from its left run-up point, so the stun is spent climbing to L4, not bolting.
+            if boss.facing > 0 && boss.drop_gate_armed() && mana >= LATCH_MANA {
+                if let Some(step) = donut_climb(body, floor, true) {
+                    return step;
+                }
+                return bolt_stand(body, true).0;
+            }
+            if on_ledge {
+                // Down off L4 (its left edge) to the floor.
+                return run(-1.0);
+            }
+            let gap = (x - ball_x).abs();
+            let side = if x > ball_x { 1.0 } else { -1.0 };
+            if gap < BOLT_GAP.0 {
+                return run(side);
+            }
+            if gap > BOLT_GAP.1 {
+                return run(-side);
+            }
+            if mana > MANA_RESERVE {
+                cast_paced(-side, BALL_BOLT_PERIOD)
+            } else {
+                idle()
+            }
+        }
+        _ => {
+            // The Ball backs off to its left run-up point (384, facing right) after a right-wall
+            // crash: L4 and the latch.
+            if boss.facing > 0 && ball_x < CLIMB_BALL_X {
+                if let Some(step) = donut_climb(body, floor, true) {
+                    return step;
+                }
+                let (stand, ready) = bolt_stand(body, true);
+                if !ready {
+                    return stand;
+                }
+                return RawInput {
+                    attack: latch_cue(boss, true) && tick.is_multiple_of(4),
+                    ..RawInput::NONE
+                };
+            }
+            // Otherwise a reachable bait in the lane, just outside the alcove, when the Ball is far
+            // enough to tell a roll at her; with it near she waits where she is.
+            if on_ledge || !ball_far {
+                return idle();
+            }
+            if x > right_edge - 8.0 {
+                return run(-1.0);
+            }
+            if x < LANE_WAIT_X - 6.0 {
+                return run(1.0);
+            }
+            idle()
+        }
+    }
 }
 
 /// `latch_camp` (BOSC-Q7, G-16): stationary. Donut stays on L2 and bolts the latch whenever armed;
@@ -341,6 +549,9 @@ pub fn latch_camp_pilot(
     )
 }
 
+/// Carl goes out to fight a Tuskling within this many px (`duo_coop`) unless a roll or a pound is on.
+const CARL_TUSK_PX: f32 = 120.0;
+
 /// `duo_coop` on the wide room (BOSC section 9, G-12): two players. Carl kicks the support out
 /// early, then baits the rolls; Donut climbs to L2 and bolts the left latch on the cue of a Ball
 /// walking in from the right.
@@ -369,9 +580,17 @@ pub fn duo_wide_pilot(
             idle()
         }
     } else {
-        // After the support Carl baits the rolls and jabs the Tusklings that reach him (Donut's
-        // bolts are for the latch).
-        bait_pilot(tick, combat, scene, boss)
+        // After the support Carl baits the rolls and fights the Tusklings that come for him (Donut's
+        // bolts are for the latch, her ledge is out of their reach): he goes out to one within
+        // [`CARL_TUSK_PX`] unless a roll or a pound is on.
+        let busy = matches!(
+            boss.mode,
+            BossMode::ChargeTell | BossMode::Charge | BossMode::PoundTell | BossMode::PoundStrike
+        );
+        match nearest_tusk_gap(combat, x, CARL_TUSK_PX).filter(|_| !busy) {
+            Some(gap) => fight_tusk(tick, gap),
+            None => bait_pilot(tick, combat, scene, boss),
+        }
     };
     let body = &scene.world.donut_body;
     if !boss.gate_closed() {
@@ -391,9 +610,9 @@ pub fn duo_wide_pilot(
     if !ready {
         return slots(carl, stand);
     }
-    // Whenever the arm is armed: the bolt's 40 ticks of flight make a cue unreliable, and a trigger
-    // inside a roll's 58-tick window is a matter of the cycle's alignment.
-    let cast = boss.drop_gate_armed() && tick.is_multiple_of(2);
+    // On Carl's cue (the roll he baits is about to cross the gate): the same cue as `donut_mobile`,
+    // mirrored for L2.
+    let cast = latch_cue(boss, false) && tick.is_multiple_of(2);
     slots(
         carl,
         RawInput {
@@ -527,7 +746,9 @@ mod probe {
                 let b = rig.boss();
                 let d = &rig.sim.scene.world.donut_body;
                 println!(
-                    "PROBE t={t} mode={} bx={:.1} f={} carl={:.1} donut={:.1}/{:.0} grounded={} hp={} gate={:?} unreach={} view={:?} cd={}",
+                    "PROBE t={t} mana={:?} tusk={:?} mode={} bx={:.1} f={} carl={:.1} donut={:.1}/{:.0} grounded={} hp={} gate={:?} unreach={} view={:?} cd={}",
+                    rig.sim.combat.donut_mana_view(),
+                    nearest_tusk_gap(&rig.sim.combat, d.x, 400.0),
                     b.mode.name(),
                     b.x,
                     b.facing,
@@ -555,8 +776,11 @@ mod probe {
                     || l.contains("boss_crash")
                     || l.contains("hero_hurt")
                     || l.contains("support")
+                    || l.contains("debris")
+                    || l.contains("tusk")
+                    || l.contains("boss_hurt")
             })
-            .take(60)
+            .take(400)
         {
             println!("PROBE {e}");
         }
