@@ -131,6 +131,7 @@ pub mod polish_kit;
 pub mod prototype;
 pub mod refuge;
 pub mod rest_fixtures;
+pub mod rewards;
 #[cfg(test)]
 mod ring_c_wire_tests;
 pub mod ring_fixtures;

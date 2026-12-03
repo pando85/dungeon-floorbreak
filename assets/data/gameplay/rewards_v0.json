@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "rules_version": 2,
+  "provenance": "REW-01 (docs/07-agents/rewards-01-workorder.md, docs/01-design/combat-rewards-and-no-inventory-v1.md section 4). The scoring block of the spectacle evaluator: candidate points, the 180-tick chain window, the 100/50/20 repeat damping, the 350-point and 2-category threshold and the 1800-tick cooldown. Separate from party_tuning (REW-Q2) so that hash stays. Rules version 2 (decision REW-AD-CHAIN): eligibility is per chain, so a chain that ends resets the hero's points, categories and human tally. Adopted defaults, not approved balance; ticks are 60 Hz. Later blocks (momentum, catalogue) are added by REW-02 and REW-04 as new top-level keys with a schema_version bump.",
+  "scoring": {
+    "chain_window_ticks": 180,
+    "damping_pct": [100, 50, 20],
+    "categories": [
+      { "id": "plain_defeat", "points": 20, "meaningful": false, "damped": false },
+      { "id": "chained_impact", "points": 70, "meaningful": true, "damped": true },
+      { "id": "body_contact", "points": 100, "meaningful": true, "damped": true },
+      { "id": "wall_impact", "points": 100, "meaningful": true, "damped": true },
+      { "id": "terrain_defeat", "points": 170, "meaningful": true, "damped": true },
+      { "id": "blast_defeat", "points": 100, "meaningful": true, "damped": true },
+      { "id": "hero_setup", "points": 140, "meaningful": true, "damped": true }
+    ],
+    "fresh_category_bonus": 0,
+    "duo_helper_share_pct": 50,
+    "per_target_cap_points": 300,
+    "scope_fact_budget": 128,
+    "receipt_cap": 2048,
+    "threshold_points": 350,
+    "threshold_min_categories": 2,
+    "cooldown_ticks": 1800,
+    "min_human_points": 70,
+    "companion_weight_pct": 50
+  }
+}
