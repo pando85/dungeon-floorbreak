@@ -22,7 +22,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::rewards::momentum::{MAX_HOLD_BONUS_TICKS, MomentumTuning};
-use crate::rewards::snapshot::{ModifierSlot, OfferReceipt, RewardSnapshot, RngState};
+use crate::rewards::snapshot::{
+    ModifierSlot, OfferReceipt, RewardSnapshot, RngState, SnapshotError,
+};
 use crate::rewards::stage::{ClearReceipt, FloorModifierId, valid_stage_id};
 use crate::rewards::{RewardsTuning, TuningError};
 
@@ -445,7 +447,11 @@ pub enum CardError {
     StageNotCleared(String),
     /// The stage's offer was already resolved: a stage never mints a second one.
     AlreadyOffered(String),
-    /// The offer is not the one this snapshot would draw for the stage.
+    /// The offer's receipt does not chain from the stage's clear receipt, or its
+    /// ordinal is not the next one. (That the cards are the seeded redraw is not
+    /// checked here: the run layer only resolves offers it drew with
+    /// [`RewardSnapshot::offer_for`], and a carry is replayed by
+    /// [`RewardSnapshot::validate_offer_replay`].)
     NotThisOffer,
     /// The chosen card is not in the offer.
     NotOffered(String),
@@ -464,7 +470,7 @@ impl core::fmt::Display for CardError {
         match self {
             Self::StageNotCleared(s) => write!(f, "the stage {s:?} has no recorded clear"),
             Self::AlreadyOffered(s) => write!(f, "the stage {s:?} already had its offer"),
-            Self::NotThisOffer => write!(f, "this is not the offer the floor state draws"),
+            Self::NotThisOffer => write!(f, "the offer does not chain from its stage clear"),
             Self::NotOffered(c) => write!(f, "the card {c:?} is not in the offer"),
             Self::NeedsReplacement => {
                 write!(f, "the team is at its cap: name the card to replace")
@@ -501,6 +507,21 @@ fn advance_rng(rng: RngState, stage: ClearReceipt) -> RngState {
     RngState(splitmix(&mut state))
 }
 
+/// Whether the story capabilities `held` unlock `card`: a card that needs one
+/// is offered only once the hero it helps holds it (a team card: either hero).
+fn card_unlocked(card: &CardRow, held: &[(u8, String)]) -> bool {
+    card.requires_capability.as_deref().is_none_or(|cap| {
+        held.iter().any(|(hero, id)| {
+            id == cap
+                && match card.hero {
+                    CardHero::Carl => *hero == 0,
+                    CardHero::Donut => *hero == 1,
+                    CardHero::Team => true,
+                }
+        })
+    })
+}
+
 impl RewardSnapshot {
     /// The offer the cleared stage `stage` makes, or `None`: the room does not
     /// offer (REW-Q7), the stage has no clear on this floor, its offer was
@@ -516,11 +537,7 @@ impl RewardSnapshot {
         let mut pool: Vec<&CardRow> = cat
             .supported()
             .filter(|card| !self.modifiers.iter().any(|m| m.id.as_str() == card.id))
-            .filter(|card| {
-                card.requires_capability
-                    .as_deref()
-                    .is_none_or(|cap| ctx.held.iter().any(|(_, held)| held == cap))
-            })
+            .filter(|card| card_unlocked(card, ctx.held))
             .collect();
         if pool.is_empty() {
             return None;
@@ -549,9 +566,12 @@ impl RewardSnapshot {
     }
 
     /// Resolve `offer` with `choice`: record its receipt, apply the card (or the
-    /// explicit replacement at the cap) and advance the RNG state. The offer
-    /// must be the one the snapshot would draw for the stage, so a forged or
-    /// stale offer is refused. A card is activated with its full charges.
+    /// explicit replacement at the cap) and advance the RNG state. The offer's
+    /// receipt must chain from the stage's clear receipt and its ordinal must be
+    /// the next one, so a stale or re-minted offer is refused. This does **not**
+    /// redraw the offer: callers resolve offers they drew with
+    /// [`Self::offer_for`], and a carried snapshot is replayed with
+    /// [`Self::validate_offer_replay`]. A card is activated with its full charges.
     pub fn resolve_offer(
         &self,
         offer: &StageOffer,
@@ -618,6 +638,90 @@ impl RewardSnapshot {
     }
 }
 
+impl RewardSnapshot {
+    /// The carry replay: rebuild the floor's card state from the floor seed and
+    /// check it against the recorded one. For each recorded offer, in order, the
+    /// stage must be an offering room of the catalogue, the offer drawn again
+    /// from the replayed chain RNG must equal the record (cards, receipt,
+    /// ordinal), the chooser must follow the alternation of
+    /// [`HumanSlots::chooser_for`] (P2 only at an odd ordinal, P1 otherwise),
+    /// and the recorded take, replacement or skip must be legal. At the end the
+    /// replayed active cards and RNG state must equal the carried ones, so a
+    /// held card with no offer, a zeroed RNG or a swapped card is refused.
+    /// Replay does not know the story capabilities the heroes held, so it draws
+    /// with none: the test `replay_needs_no_capability_while_no_supported_card_requires_one` keeps that sound
+    /// while no supported card needs a capability.
+    pub fn validate_offer_replay(&self) -> Result<(), SnapshotError> {
+        let cat = catalogue();
+        let bad = |why: String| Err(SnapshotError::BadOffer(why));
+        let mut replay = RewardSnapshot::fresh(&self.floor);
+        replay.stages.clone_from(&self.stages);
+        for (n, rec) in self.offers.iter().enumerate() {
+            if !cat.offers_in(&rec.stage) {
+                return bad(format!(
+                    "offer {n} is for {:?}, which is not an offering room",
+                    rec.stage
+                ));
+            }
+            let humans = if rec.chooser == ChooserSlot::P2 {
+                HumanSlots::TWO_PLAYER
+            } else {
+                HumanSlots::SOLO
+            };
+            let ctx = OfferContext { held: &[], humans };
+            let Some(drawn) = replay.offer_for(&rec.stage, &ctx) else {
+                return bad(format!(
+                    "no offer is drawn for {:?} from the replayed state",
+                    rec.stage
+                ));
+            };
+            if drawn.chooser != rec.chooser {
+                return bad(format!(
+                    "the chooser of the offer of {:?} breaks the alternation",
+                    rec.stage
+                ));
+            }
+            if drawn.cards != rec.cards || drawn.receipt != rec.receipt {
+                return bad(format!(
+                    "the cards of the offer of {:?} are not the seeded draw",
+                    rec.stage
+                ));
+            }
+            let choice = match (&rec.taken, &rec.replaced) {
+                (None, _) => Choice::Skip,
+                (Some(take), None) => Choice::Take(take.clone()),
+                (Some(take), Some(drop)) => Choice::Replace {
+                    take: take.clone(),
+                    drop: drop.clone(),
+                },
+            };
+            replay = match replay.resolve_offer(&drawn, &choice) {
+                Ok(next) => next,
+                Err(error) => {
+                    return bad(format!("the choice at {:?} is illegal: {error}", rec.stage));
+                }
+            };
+        }
+        let ids = |s: &RewardSnapshot| -> Vec<String> {
+            s.modifiers
+                .iter()
+                .map(|m| m.id.as_str().to_owned())
+                .collect()
+        };
+        if ids(&replay) != ids(self) {
+            return bad(format!(
+                "the active cards {:?} are not what the offers give, {:?}",
+                ids(self),
+                ids(&replay)
+            ));
+        }
+        if replay.rng != self.rng {
+            return bad("the offer RNG state is not the replayed one".to_owned());
+        }
+        Ok(())
+    }
+}
+
 impl ModifierSlot {
     /// A fresh slot of the card `id` with its full charges.
     pub fn fresh(id: FloorModifierId) -> Self {
@@ -677,6 +781,31 @@ mod tests {
         // RF-01 has its stagger cap; RF-05 fires on at most the last point.
         assert!(cat.wall_dancer.stagger_cap_ticks >= cat.wall_dancer.stagger_ticks);
         assert_eq!(cat.last_second_patch.at_or_below_hp, 1);
+    }
+
+    #[test]
+    fn replay_needs_no_capability_while_no_supported_card_requires_one() {
+        // The carry replay draws with no held capability. When a card that
+        // needs one becomes supported, the carry has to record it first.
+        assert!(
+            catalogue()
+                .supported()
+                .all(|card| card.requires_capability.is_none())
+        );
+    }
+
+    #[test]
+    fn a_capability_card_needs_the_hero_it_helps_to_hold_it() {
+        let rf04 = catalogue().card("RF-04").unwrap();
+        let held = |hero: u8| vec![(hero, "primary_ranged".to_owned())];
+        assert!(card_unlocked(rf04, &held(1)), "Donut holds it");
+        assert!(
+            !card_unlocked(rf04, &held(0)),
+            "Carl holding it is not enough"
+        );
+        assert!(!card_unlocked(rf04, &[]));
+        let rf01 = catalogue().card("RF-01").unwrap();
+        assert!(card_unlocked(rf01, &[]), "no capability needed");
     }
 
     #[test]

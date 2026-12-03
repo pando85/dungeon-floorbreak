@@ -414,9 +414,11 @@ impl RewardSnapshot {
         Ok(())
     }
 
-    /// The offer receipts: one per stage, in stage order, each tied to the
-    /// stage's clear receipt by its own receipt, cards distinct and supported,
-    /// the taken card one of them and a replacement only with a taken card.
+    /// The offer receipts, structure only: one per stage, in stage order, each
+    /// tied to the stage's clear receipt by its own receipt, cards distinct and
+    /// supported, the taken card one of them and a replacement only with a taken
+    /// card. Whether the offers are the seeded draws is the carry replay
+    /// ([`Self::validate_offer_replay`]).
     fn validate_offers(&self) -> Result<(), SnapshotError> {
         let cat = cards::catalogue();
         let bad = |why: String| Err(SnapshotError::BadOffer(why));
@@ -488,14 +490,17 @@ impl RewardSnapshot {
         Ok(())
     }
 
-    /// [`Self::validate`] plus the carry rule: momentum is dropped at a stage
-    /// clear, so a carry holds none.
+    /// [`Self::validate`] plus the carry rule (momentum is dropped at a stage
+    /// clear, so a carry holds none) plus the offer replay
+    /// ([`Self::validate_offer_replay`]): the recorded offers, choices, active
+    /// cards and RNG state must be what the floor seed and the stage clears
+    /// produce.
     pub fn validate_carry(&self) -> Result<(), SnapshotError> {
         self.validate()?;
         if self.momentum.iter().any(|b| !b.is_idle()) {
             return Err(SnapshotError::MomentumInCarry);
         }
-        Ok(())
+        self.validate_offer_replay()
     }
 
     /// The `--f01-rewards` value: compact JSON.
@@ -692,7 +697,9 @@ mod tests {
         assert_eq!(next.stages[0].receipt, event.receipt);
         assert_eq!(ids(&next), vec!["RF-01"]);
         assert!(next.momentum.iter().all(BuffSnapshot::is_idle));
-        next.validate_carry().unwrap();
+        // A card with no offer behind it is a valid state, but not a valid carry.
+        next.validate().unwrap();
+        assert!(next.validate_carry().is_err());
     }
 
     #[test]
@@ -786,21 +793,20 @@ mod tests {
         // A stage clear refills everything for the next room.
         let next = snap.at_stage_clear("warren").unwrap().1;
         assert!(next.modifiers.iter().all(|m| m.charges == 1));
-        next.validate_carry().unwrap();
+        next.validate().unwrap();
     }
 
     #[test]
     fn the_carry_round_trips_byte_for_byte() {
-        let mut snap = run_of(&["act1_chase", "act1_shore", "act1_guild"]);
-        snap.add_floor_modifier(rf("RF-03")).unwrap();
+        let snap = genuine_carry(crate::rewards::cards::HumanSlots::SOLO);
         let text = snap.encode_carry();
         let back = RewardSnapshot::decode_carry(&text).unwrap();
         assert_eq!(back, snap);
         assert_eq!(back.encode_carry(), text);
         assert!(!text.contains(char::is_whitespace));
         assert!(
-            text.contains("\"modifiers\":[{\"id\":\"RF-03\",\"charges\":1}]")
-                && text.contains("\"offers\":[]")
+            text.contains("\"modifiers\":[{\"id\":\"RF-")
+                && text.contains("\"offers\":[{\"stage\":\"corral\"")
                 && text.contains("\"rng\":\""),
             "{text}"
         );
@@ -1065,6 +1071,159 @@ mod tests {
             err.to_string().contains("twice") || err.to_string().contains("lists 4 cards"),
             "{err}"
         );
+    }
+
+    /// A genuine floor state: the guild and four offering rooms cleared in
+    /// order, each offer resolved by the scripted policy (two cards taken, then
+    /// a replacement at the cap, then a skip) with the given humans.
+    fn genuine_carry(humans: crate::rewards::cards::HumanSlots) -> RewardSnapshot {
+        use crate::rewards::cards::{Choice, OfferContext};
+        let ctx = OfferContext { held: &[], humans };
+        let mut snap = run_of(&["act1_guild"]);
+        for (i, room) in ["corral", "warren", "hoarder", "boiler"].iter().enumerate() {
+            snap = snap.at_stage_clear(room).unwrap().1;
+            let offer = snap.offer_for(room, &ctx).expect("the room offers");
+            let choice = if i == 3 {
+                Choice::Skip
+            } else {
+                Choice::first_card(&offer, &snap)
+            };
+            snap = snap.resolve_offer(&offer, &choice).unwrap();
+        }
+        snap
+    }
+
+    fn refused(snap: &RewardSnapshot) -> String {
+        RewardSnapshot::decode_carry(&snap.encode_carry())
+            .expect_err("a forged carry is refused")
+            .to_string()
+    }
+
+    #[test]
+    fn a_genuine_carry_replays_for_solo_and_two_player() {
+        use crate::rewards::cards::HumanSlots;
+        for humans in [HumanSlots::SOLO, HumanSlots::TWO_PLAYER] {
+            let snap = genuine_carry(humans);
+            assert_eq!(snap.offers.len(), 4);
+            assert!(snap.offers.iter().any(|o| o.replaced.is_some()));
+            assert!(snap.offers.iter().any(|o| o.taken.is_none()));
+            let back = RewardSnapshot::decode_carry(&snap.encode_carry()).unwrap();
+            assert_eq!(back, snap);
+        }
+        let two = genuine_carry(HumanSlots::TWO_PLAYER);
+        let choosers: Vec<ChooserSlot> = two.offers.iter().map(|o| o.chooser).collect();
+        assert_eq!(
+            choosers,
+            [
+                ChooserSlot::P1,
+                ChooserSlot::P2,
+                ChooserSlot::P1,
+                ChooserSlot::P2
+            ]
+        );
+    }
+
+    #[test]
+    fn a_held_card_with_no_offer_is_refused() {
+        let mut snap = run_of(&["act1_guild", "corral"]);
+        snap.add_floor_modifier(rf("RF-01")).unwrap();
+        let why = refused(&snap);
+        assert!(why.contains("active cards"), "{why}");
+        // A genuine floor with an extra card slipped in is refused too.
+        let mut extra = genuine_carry(crate::rewards::cards::HumanSlots::SOLO);
+        extra.modifiers.truncate(1);
+        let want = extra.modifiers[0].id.clone();
+        extra.modifiers[0].id = ["RF-01", "RF-03", "RF-05"]
+            .iter()
+            .map(|id| rf(id))
+            .find(|id| *id != want)
+            .unwrap();
+        assert!(refused(&extra).contains("active cards"));
+    }
+
+    #[test]
+    fn a_zeroed_or_altered_rng_is_refused() {
+        let mut snap = genuine_carry(crate::rewards::cards::HumanSlots::SOLO);
+        snap.rng = RngState(0);
+        assert!(refused(&snap).contains("RNG state"));
+        let mut fresh_floor = run_of(&["act1_guild", "corral"]);
+        fresh_floor.rng = RngState(0);
+        assert!(refused(&fresh_floor).contains("RNG state"));
+    }
+
+    #[test]
+    fn an_offer_in_a_room_that_does_not_offer_is_refused() {
+        use crate::rewards::cards::{Choice, HumanSlots, OfferContext};
+        let ctx = OfferContext {
+            held: &[],
+            humans: HumanSlots::SOLO,
+        };
+        let mut snap = run_of(&["act1_guild", "corral"]);
+        let offer = snap.offer_for("corral", &ctx).unwrap();
+        snap = snap.resolve_offer(&offer, &Choice::Skip).unwrap();
+        // Move the same record onto a rest room: the receipt can be made to chain.
+        let mut forged = snap.clone();
+        forged.stages = run_of(&["act1_guild", "rest_refuge"]).stages;
+        forged.offers[0].stage = "rest_refuge".into();
+        let ids: Vec<&str> = offer.cards.iter().map(FloorModifierId::as_str).collect();
+        forged.offers[0].receipt = ClearReceipt::of_offer(forged.stages[1].receipt, &ids, 0);
+        let why = refused(&forged);
+        assert!(why.contains("not an offering room"), "{why}");
+    }
+
+    #[test]
+    fn swapped_or_replaced_offer_cards_are_refused() {
+        let snap = genuine_carry(crate::rewards::cards::HumanSlots::SOLO);
+        // Cards that differ from the redraw, with a receipt that chains from them.
+        let mut forged = snap.clone();
+        let stage_receipt = forged
+            .stages
+            .iter()
+            .find(|s| s.stage == forged.offers[0].stage)
+            .unwrap()
+            .receipt;
+        let swapped: Vec<FloorModifierId> = forged.offers[0].cards.iter().rev().cloned().collect();
+        let ids: Vec<&str> = swapped.iter().map(FloorModifierId::as_str).collect();
+        forged.offers[0].receipt = ClearReceipt::of_offer(stage_receipt, &ids, 0);
+        forged.offers[0].cards = swapped;
+        forged.offers[0].taken = None;
+        forged.offers[0].replaced = None;
+        let why = refused(&forged);
+        assert!(why.contains("not the seeded draw"), "{why}");
+        // A different choice with the true cards: the active cards no longer fit.
+        let mut other = snap.clone();
+        other.offers[0].taken = other.offers[0].cards.last().cloned();
+        let why = refused(&other);
+        assert!(
+            why.contains("active cards") || why.contains("seeded draw"),
+            "{why}"
+        );
+        // Taking a card that is not in the offer is refused by the structure.
+        let mut outside = snap.clone();
+        outside.offers[0].taken = Some(rf("RF-04"));
+        assert!(refused(&outside).contains("not one of the offered"));
+    }
+
+    #[test]
+    fn a_wrong_chooser_is_refused() {
+        use crate::rewards::cards::HumanSlots;
+        // P2 at the first offer (ordinal 0) breaks the alternation, even with a
+        // receipt that chains from it.
+        let snap = genuine_carry(HumanSlots::SOLO);
+        let mut forged = snap.clone();
+        let stage_receipt = forged.stages[1].receipt;
+        assert_eq!(forged.offers[0].stage, forged.stages[1].stage);
+        let cards = forged.offers[0].cards.clone();
+        let ids: Vec<&str> = cards.iter().map(FloorModifierId::as_str).collect();
+        forged.offers[0].chooser = ChooserSlot::P2;
+        forged.offers[0].receipt = ClearReceipt::of_offer(stage_receipt, &ids, 1);
+        let why = refused(&forged);
+        assert!(why.contains("alternation"), "{why}");
+        // A chooser flipped without chaining the receipt fails the chain.
+        let mut flipped = snap;
+        flipped.offers[1].chooser = ChooserSlot::P2;
+        let why = refused(&flipped);
+        assert!(why.contains("does not chain"), "{why}");
     }
 
     #[test]
