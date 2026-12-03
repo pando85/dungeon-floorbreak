@@ -1,0 +1,38 @@
+AUTOPLAY-02a party_solo evaluation: 72 episodes
+  arm: cf02_free  seat: carl  kill_policy: factual  cf02_rules: on
+  scenarios: ap2a_single_goblin, ap2a_two_goblins_wide, ap2a_two_goblins_wide_biscuit, ap2a_two_goblins, ap2a_single_goblin_far, ap2a_two_goblins_biscuit
+  policies: random_legal, approach_and_attack, reactive_survivor
+  seeds 0..3 (policy-side only; the simulation has no RNG), reward combat-party-v1, assist window 90 ticks
+scenario                       split        policy                  n success  ticks   return kills distinct
+ap2a_single_goblin             development  random_legal            4  100.0%    212    10.28   1.0      4
+ap2a_single_goblin             development  approach_and_attack     4  100.0%     88    10.91   1.0      1
+ap2a_single_goblin             development  reactive_survivor       4  100.0%     92    10.91   1.0      1
+ap2a_two_goblins_wide          development  random_legal            4   75.0%    503     7.91   1.8      4
+ap2a_two_goblins_wide          development  approach_and_attack     4  100.0%    184    10.82   2.0      1
+ap2a_two_goblins_wide          development  reactive_survivor       4  100.0%    208    11.79   2.0      1
+ap2a_two_goblins_wide_biscuit  development  random_legal            4   75.0%    127     8.43   1.8      4
+ap2a_two_goblins_wide_biscuit  development  approach_and_attack     4  100.0%    105    11.90   2.0      1
+ap2a_two_goblins_wide_biscuit  development  reactive_survivor       4  100.0%    105    11.90   2.0      1
+ap2a_two_goblins               holdout      random_legal            4  100.0%    381    11.47   2.0      4
+ap2a_two_goblins               holdout      approach_and_attack     4  100.0%    152    11.85   2.0      1
+ap2a_two_goblins               holdout      reactive_survivor       4  100.0%    176    11.83   2.0      1
+ap2a_single_goblin_far         holdout      random_legal            4   50.0%    868     4.26   0.5      4
+ap2a_single_goblin_far         holdout      approach_and_attack     4  100.0%    166     9.84   1.0      1
+ap2a_single_goblin_far         holdout      reactive_survivor       4  100.0%    168    10.83   1.0      1
+ap2a_two_goblins_biscuit       holdout      random_legal            4  100.0%     86    11.92   2.0      4
+ap2a_two_goblins_biscuit       holdout      approach_and_attack     4  100.0%    100    11.90   2.0      1
+ap2a_two_goblins_biscuit       holdout      reactive_survivor       4  100.0%     64    11.94   2.0      1
+
+arm table (pooled over scenarios; legend below):
+arm                                    n success  defeat clr_tick seat_ks  c_dir  c_ind  s_ast  c_ast stl/100  glance  s_hurt pr/min regroup boss/cine
+cf02_free carl cf02=on                72   94.4%    0.0%      238    72.4     32      0      0     59     0.0      13    0.14   22.2    0.00    0/0  
+cf02_free carl cf02=on / random_legal    24   83.3%    0.0%      488    33.3     24      0      0      7     0.0       1    0.08   15.3    0.00    0/0  
+cf02_free carl cf02=on / approach_and_attack    24  100.0%    0.0%      132    90.0      4      0      0     16     0.0       8    0.33   31.7    0.00    0/0  
+cf02_free carl cf02=on / reactive_survivor    24  100.0%    0.0%      136    90.0      4      0      0     36     0.0       4    0.00   48.7    0.00    0/0  
+
+attribution invariants:
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+legend: seat_ks = seat kill share %, c_dir / c_ind = companion direct / indirect kills, s_ast / c_ast = seat / companion assists, stl/100 = steals per 100 defeats, glance = kill-policy glances, s_hurt = seat HeroHurt per episode, pr/min = companion presses per minute, boss/cine = boss_ai_kills / cine_companion_moments.
+distinct = distinct trajectories; 1 means the episodes are copies of one deterministic run.

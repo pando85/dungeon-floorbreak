@@ -8,7 +8,8 @@ use super::env::Outcome;
 pub enum AutoplayError {
     /// The config is inconsistent or asks for something not available yet.
     InvalidConfig(String),
-    /// `cf02_rules = true` is rejected until COMBAT-FUN-02 exposes the switch.
+    /// `cf02_rules = true` is rejected by the `solo` env (it has no CF02 path;
+    /// `party_solo` accepts it, EXT-Q05).
     Cf02Unsupported,
     /// A non-default `sim_seed` is rejected until a seed can reach the sim.
     SimSeedUnsupported,
@@ -38,7 +39,7 @@ impl fmt::Display for AutoplayError {
             Self::InvalidConfig(msg) => write!(f, "invalid autoplay config: {msg}"),
             Self::Cf02Unsupported => write!(
                 f,
-                "cf02_rules = true is not supported yet (COMBAT-FUN-02 has not landed); use false"
+                "cf02_rules = true is not supported by the solo env; use false, or mode party_solo"
             ),
             Self::SimSeedUnsupported => write!(
                 f,

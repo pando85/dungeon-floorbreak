@@ -11,6 +11,10 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::combat::CombatEvent;
+use crate::combat_scene::CombatState;
+use crate::combat_scene::GlanceRecord;
+use crate::companion::events::CompanionEvent;
+use crate::corridor::SceneSim;
 use crate::env_kit::EnvKit;
 use crate::input::{RawInput, SlotInputs};
 use crate::party::HeroId;
@@ -21,17 +25,19 @@ use super::super::config::AutoplayConfig;
 use super::super::env::{CORRIDOR_LAYOUT, Outcome, ResetInfo};
 use super::super::error::AutoplayError;
 use super::super::observation::ObsStats;
+use super::AutoplayMode;
+use super::metrics::{PartyAccumulator, PartyMetrics};
 use super::observation::{ObservationV2, observe_v2};
+use super::reward::{PartyRewardBreakdown, PartyRewardProfile, PartyRewardTracker};
 use super::scenario::{self, PartyRosterEntry};
-use super::{AutoplayMode, PARTY_REWARD_PENDING};
 
 /// Desktop view height, the one the headless fixture path uses.
 const VIEW_H: i32 = 360;
 
 /// The result of one `step` (one to `action_repeat` real ticks). Like the v1
-/// `StepOutcome` it carries nothing hidden (AP-Q08); the reward (AP-Q32)
-/// arrives with 02a-C.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// `StepOutcome` it carries nothing hidden (AP-Q08); the itemised reward is
+/// the AP-Q32 party reward.
+#[derive(Debug, Clone, PartialEq)]
 pub struct PartyStepOutcome {
     /// Ticks executed by this call (less than `action_repeat` when the episode
     /// ended mid-bundle).
@@ -45,6 +51,8 @@ pub struct PartyStepOutcome {
     pub simultaneous_clear: bool,
     /// Which hero's defeat ended the attempt (`Some` only on `Defeat`).
     pub defeated_hero: Option<HeroId>,
+    /// The itemised reward of this call (AP-Q32); expose it in `info`.
+    pub reward: PartyRewardBreakdown,
 }
 
 impl PartyStepOutcome {
@@ -88,8 +96,35 @@ pub struct PartyAutoplayEnv {
     ticks: u64,
     defeated_hero: Option<HeroId>,
     obs_stats: ObsStats,
+    /// AP-Q32: the party reward of the episode (reset events are never paid).
+    reward: PartyRewardTracker,
+    /// AP-Q30: the party metrics accumulator, fed once per real tick (reset
+    /// events included).
+    acc: PartyAccumulator,
     /// Parity probes: `reset` is skipped, no entry and no swap stripping.
     raw_probe: bool,
+}
+
+/// The sim a roster fixture runs: `PartyFixtureSim::new` while `cf02_rules` is
+/// off (byte-identical to the pinned construction), and the same construction
+/// under `CombatState::with_cf02()` through `from_parts` while it is on (EXT-Q05).
+pub(crate) fn build_sim(
+    kit: &EnvKit,
+    fixture: &'static PartyFixture,
+    cf02_rules: bool,
+) -> Result<PartyFixtureSim, AutoplayError> {
+    if !cf02_rules {
+        return PartyFixtureSim::new(kit, VIEW_H, fixture).map_err(AutoplayError::Sim);
+    }
+    let mut scene =
+        SceneSim::new_at(kit, VIEW_H, fixture.base.carl_x).map_err(AutoplayError::Sim)?;
+    let combat = CombatState::new(fixture.base, kit, &scene)
+        .map_err(AutoplayError::Sim)?
+        .with_donut(fixture.donut)
+        .with_story(crate::carl_prog_fixtures::story_setup(fixture.name()))
+        .with_cf02();
+    fixture.place_donut(&mut scene);
+    Ok(PartyFixtureSim::from_parts(scene, combat, fixture))
 }
 
 impl PartyAutoplayEnv {
@@ -128,7 +163,12 @@ impl PartyAutoplayEnv {
             .map_err(|e| AutoplayError::Sim(e.to_string()))?;
         let sim = PartyFixtureSim::new(&kit, VIEW_H, fixture).map_err(AutoplayError::Sim)?;
         let initial_hash = sim.state_hash();
-        let required = (0..fixture.base.enemies.len() as u32).collect();
+        let required: Vec<u32> = (0..fixture.base.enemies.len() as u32).collect();
+        let reward = PartyRewardTracker::new(
+            PartyRewardProfile::by_id(&config.reward_id)?,
+            HeroId::Carl,
+            &required,
+        );
         Ok(Self {
             config,
             seat: HeroId::Carl,
@@ -147,6 +187,8 @@ impl PartyAutoplayEnv {
             ticks: 0,
             defeated_hero: None,
             obs_stats: ObsStats::default(),
+            reward,
+            acc: PartyAccumulator::new(HeroId::Carl),
             raw_probe: true,
         })
     }
@@ -160,8 +202,13 @@ impl PartyAutoplayEnv {
         scenario::validate_fixture(entry.fixture)?;
         let kit = EnvKit::load(assets_root, CORRIDOR_LAYOUT)
             .map_err(|e| AutoplayError::Sim(e.to_string()))?;
-        let sim = PartyFixtureSim::new(&kit, VIEW_H, entry.fixture).map_err(AutoplayError::Sim)?;
-        let required = (0..entry.fixture.base.enemies.len() as u32).collect();
+        let sim = build_sim(&kit, entry.fixture, config.cf02_rules)?;
+        let required: Vec<u32> = (0..entry.fixture.base.enemies.len() as u32).collect();
+        let reward = PartyRewardTracker::new(
+            PartyRewardProfile::by_id(&config.reward_id)?,
+            seat,
+            &required,
+        );
         Ok(Self {
             config,
             seat,
@@ -180,6 +227,8 @@ impl PartyAutoplayEnv {
             ticks: 0,
             defeated_hero: None,
             obs_stats: ObsStats::default(),
+            reward,
+            acc: PartyAccumulator::new(seat),
             raw_probe: false,
         })
     }
@@ -199,10 +248,16 @@ impl PartyAutoplayEnv {
         entry: SlotInputs,
         seed: u64,
     ) -> Result<ResetInfo, AutoplayError> {
-        let mut sim =
-            PartyFixtureSim::new(&self.kit, VIEW_H, self.fixture).map_err(AutoplayError::Sim)?;
+        let mut sim = if self.raw_probe {
+            PartyFixtureSim::new(&self.kit, VIEW_H, self.fixture).map_err(AutoplayError::Sim)?
+        } else {
+            build_sim(&self.kit, self.fixture, self.config.cf02_rules)?
+        };
         let actual = sim.state_hash();
-        if !self.raw_probe && actual != self.initial_hash {
+        // The roster pins are the `cf02_rules = false` construction; a
+        // `cf02_rules = true` run records its own initial hash in the /2 header
+        // and the verifier compares it (EXT-Q05).
+        if !self.raw_probe && !self.config.cf02_rules && actual != self.initial_hash {
             return Err(AutoplayError::InitialHashMismatch {
                 expected: self.initial_hash,
                 actual,
@@ -219,6 +274,12 @@ impl PartyAutoplayEnv {
         self.ticks = 0;
         self.defeated_hero = None;
         self.obs_stats = ObsStats::default();
+        self.reward = PartyRewardTracker::new(
+            PartyRewardProfile::by_id(&self.config.reward_id)?,
+            self.seat,
+            &self.required,
+        );
+        self.acc = PartyAccumulator::new(self.seat);
 
         // Seat entry: slot 0 presses swap for Donut (the game's own
         // `request_swap` runs it and `hero_inputs`, after it, already routes
@@ -253,7 +314,7 @@ impl PartyAutoplayEnv {
             initial_hash: actual,
             event_cursor: drained,
             required_enemies: self.required.len(),
-            reward_id: PARTY_REWARD_PENDING.to_string(),
+            reward_id: self.config.reward_id.clone(),
             observation_version: self.config.obs_version,
         })
     }
@@ -275,6 +336,7 @@ impl PartyAutoplayEnv {
         let mut ticks_executed = 0;
         let mut simultaneous_clear = false;
         let mut outcome = None;
+        let first_new = self.events.len();
         for _ in 0..self.config.action_repeat {
             self.unavailable.record(self.previous_action, action);
             self.previous_action = Some(action);
@@ -294,12 +356,16 @@ impl PartyAutoplayEnv {
             }
         }
         self.record_observation();
+        let reward = self
+            .reward
+            .step(&self.events[first_new..], ticks_executed, outcome);
         Ok(PartyStepOutcome {
             ticks_executed,
             tick: self.ticks,
             outcome,
             simultaneous_clear,
             defeated_hero: self.defeated_hero,
+            reward,
         })
     }
 
@@ -324,6 +390,23 @@ impl PartyAutoplayEnv {
                 self.defeated.insert(*target);
             }
         }
+        // Diagnostics: drained every tick so the logs stay bounded and stamped
+        // with this env tick. Never hashed, never read back by the sim.
+        let glances: Vec<GlanceRecord> = self.sim.combat.take_glances();
+        let companion: Vec<CompanionEvent> = self.sim.combat.take_companion_events();
+        let ally = self.seat.other();
+        let ally_offscreen = self
+            .sim
+            .scene
+            .is_offscreen(self.sim.scene.world.body(ally).x, 0.0);
+        self.acc.on_tick(
+            self.ticks,
+            &self.events[first_new..],
+            &glances,
+            &companion,
+            self.sim.combat.companion_driven(),
+            ally_offscreen,
+        );
     }
 
     /// Terminal decision after a tick (AP-Q29): defeat > success > abandoned,
@@ -422,6 +505,35 @@ impl PartyAutoplayEnv {
     /// never into a step reward.
     pub fn reset_event_count(&self) -> usize {
         self.reset_events
+    }
+
+    /// The episode return so far: the sum of the itemised step rewards (AP-Q32).
+    pub fn episode_return(&self) -> f64 {
+        self.reward.total()
+    }
+
+    /// The reward profile of this env.
+    pub fn reward_profile(&self) -> &PartyRewardProfile {
+        self.reward.profile()
+    }
+
+    /// The seat hero's foot position (privileged: the terminal position of the
+    /// episode metrics).
+    pub fn seat_position(&self) -> (f32, f32) {
+        let body = self.sim.scene.world.body(self.seat);
+        (body.x, body.y - crate::prototype::HERO_HALF_HEIGHT)
+    }
+
+    /// The party metrics of the episode so far (AP-Q30), closed against the
+    /// env's own defeated hero. Privileged diagnostics.
+    pub fn party_metrics(&self, companion_id: &str) -> PartyMetrics {
+        let kill_policy = scenario::kill_policy_label(companion_id).unwrap_or("n/a");
+        self.acc.finish(
+            companion_id,
+            kill_policy,
+            self.config.cf02_rules,
+            self.defeated_hero,
+        )
     }
 
     /// The wrapped sim, read-only (tests).

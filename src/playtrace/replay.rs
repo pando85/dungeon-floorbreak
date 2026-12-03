@@ -230,15 +230,17 @@ fn live_tuning(manifest: &SessionManifest) -> Result<PartyTuning, VerifyFailure>
     use crate::party::UncontrolledHero;
     let uncontrolled_hero = match manifest.feature_flags.get("companion").map(String::as_str) {
         None | Some("off") => UncontrolledHero::FollowAndJumpBot,
-        Some("cf02_assist") => UncontrolledHero::Companion(ProfileSetId::Cf02Assist),
-        Some("companion_v0") => UncontrolledHero::Companion(ProfileSetId::CompanionV0),
-        Some("cf02_free") => UncontrolledHero::Companion(ProfileSetId::Cf02Free),
-        Some(other) => {
-            return Err(VerifyFailure::new(
-                "rules_mismatch",
-                format!("unknown companion flag {other:?}"),
-            ));
-        }
+        // Every profile set name, the EXT-1A kill-policy selector sets included
+        // (`companion_label` writes `ProfileSetId::name`).
+        Some(name) => match ProfileSetId::from_name(name) {
+            Some(set) => UncontrolledHero::Companion(set),
+            None => {
+                return Err(VerifyFailure::new(
+                    "rules_mismatch",
+                    format!("unknown companion flag {name:?}"),
+                ));
+            }
+        },
     };
     let tuning = PartyTuning {
         uncontrolled_hero,

@@ -1,7 +1,8 @@
 //! Versioned environment configuration (AP-Q05, AP-Q11, AP-Q12, AP-Q16).
 
 use super::error::AutoplayError;
-use super::party::{AutoplayMode, PARTY_REWARD_PENDING};
+use super::party::AutoplayMode;
+use super::party::reward::{DEFAULT_PARTY_REWARD_ID, PartyRewardProfile};
 use super::reward::DEFAULT_REWARD_ID;
 use crate::party::HeroId;
 
@@ -28,7 +29,8 @@ pub enum SimSeed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AutoplayConfig {
     pub scenario_id: String,
-    /// COMBAT-FUN-02 ruleset switch (AP-Q12). Must be `false` today.
+    /// COMBAT-FUN-02 ruleset switch (AP-Q12). `solo` requires `false` (the v1
+    /// env has no CF02 path); `party_solo` accepts either (EXT-Q05).
     pub cf02_rules: bool,
     pub sim_seed: SimSeed,
     /// Truncation budget in executed ticks (keyed on `combat.elapsed`).
@@ -61,15 +63,15 @@ impl AutoplayConfig {
     }
 
     /// A `party_solo` config (AP-Q22): the policy drives `seat`, the game's
-    /// own AI drives the other hero. The party reward profile arrives with
-    /// 02a-C, so the reward id is the pending marker until then.
+    /// own AI drives the other hero. The reward is the party profile
+    /// `combat-party-v1` (AP-Q32).
     pub fn party_solo(
         scenario_id: impl Into<String>,
         seat: HeroId,
         companion_profile: impl Into<String>,
     ) -> Self {
         Self {
-            reward_id: PARTY_REWARD_PENDING.to_string(),
+            reward_id: DEFAULT_PARTY_REWARD_ID.to_string(),
             mode: AutoplayMode::PartySolo {
                 seat,
                 companion_profile: companion_profile.into(),
@@ -81,7 +83,7 @@ impl AutoplayConfig {
 
     /// Reject everything this build cannot honour, with a clear error.
     pub fn validate(&self) -> Result<(), AutoplayError> {
-        if self.cf02_rules {
+        if self.cf02_rules && !self.mode.is_party() {
             return Err(AutoplayError::Cf02Unsupported);
         }
         if self.sim_seed != SimSeed::Fixture {
@@ -101,11 +103,11 @@ impl AutoplayConfig {
                 self.mode.name()
             )));
         }
-        let pending = self.reward_id == PARTY_REWARD_PENDING;
-        if self.mode.is_party() != pending {
+        let party_reward = PartyRewardProfile::by_id(&self.reward_id).is_ok();
+        if self.mode.is_party() != party_reward {
             return Err(AutoplayError::InvalidConfig(format!(
                 "reward_id {} does not fit mode {}: party_solo needs a party reward \
-                 profile (pending until 02a-C) and solo needs a v1 profile (AP-Q22)",
+                 profile (sparse-party-v1 or combat-party-v1) and solo needs a v1 profile (AP-Q22)",
                 self.reward_id,
                 self.mode.name()
             )));
