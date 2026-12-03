@@ -146,6 +146,40 @@ fn the_tuning_is_pinned_and_valid_and_the_display_names_live_in_data() {
         SwarmTuning::from_json_pinned(&drifted, TUNING_HASH),
         Err(SwarmTuningError::HashMismatch { .. })
     ));
+    // The values that were code constants live in data and are validated (the break radius, the swat knock
+    // ticks and the wall margin).
+    assert_eq!(
+        (
+            tuning.swarm_clutch.break_scatter_radius_px,
+            tuning.rat.swat_knock_ticks,
+            tuning.swarmer.swat_knock_ticks,
+            tuning.rat.wall_margin_px,
+            tuning.swarmer.wall_margin_px
+        ),
+        (96, 12, 12, 16, 16)
+    );
+    for (from, to, name) in [
+        (
+            "\"break_scatter_radius_px\": 96",
+            "\"break_scatter_radius_px\": 4",
+            "swarm_clutch.break_scatter_radius_px",
+        ),
+        (
+            "\"swat_knock_ticks\": 12",
+            "\"swat_knock_ticks\": 0",
+            "rat.swat_knock_ticks",
+        ),
+        (
+            "\"wall_margin_px\": 16",
+            "\"wall_margin_px\": 99",
+            "rat.wall_margin_px",
+        ),
+    ] {
+        match SwarmTuning::from_json(&text.replacen(from, to, 1)) {
+            Err(SwarmTuningError::Field { field, .. }) => assert_eq!(field, name),
+            other => panic!("{name}: {other:?}"),
+        }
+    }
     let bad = text.replace("\"scatter_ticks\": 90", "\"scatter_ticks\": 0");
     match SwarmTuning::from_json(&bad) {
         Err(SwarmTuningError::Field { field, .. }) => assert_eq!(field, "swarmer.scatter_ticks"),
@@ -793,6 +827,11 @@ fn the_acts_have_distinct_codes_and_names() {
     names.dedup();
     assert_eq!((codes.len(), names.len()), (9, 9));
     assert_eq!(SwarmAct::GuardWallImpact { x: 1344 }.fields(), "x=1344");
+    // Spec section 5.3: the act is `swarm_guard_wall_impact`.
+    assert_eq!(
+        SwarmAct::GuardWallImpact { x: 1344 }.name(),
+        "swarm_guard_wall_impact"
+    );
 }
 
 #[test]

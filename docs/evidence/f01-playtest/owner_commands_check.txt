@@ -51,6 +51,7 @@
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room warren --warren-pilot donut
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room warren --warren-pilot bait
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room warren --warren-pilot bite
+[ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room warren --warren-pilot wall
 [refuse] refused (exit 2): floor01_scene: --warren-pilot needs the warren (--scene f01_late --f01-room warren) :: floor01_scene --scene f01_late --scale 2 --f01-room hoarder --warren-pilot carl
 [refuse] refused (exit 2): floor01_scene: --warren-pilot is a one-room evidence pilot: drop --f01-run (a floor run relaunches into the next room) :: floor01_scene --scene f01_late --scale 2 --f01-run --f01-room warren --warren-pilot carl
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room ring_court --ring-pilot

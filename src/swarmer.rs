@@ -41,7 +41,7 @@ pub const TUNING_JSON: &str = include_str!("../assets/data/gameplay/enemy_swarm_
 
 /// The committed FNV-1a 64 content hash of [`TUNING_JSON`]. Editing the file without updating this
 /// value fails [`SwarmTuning::pinned`] and the pin test.
-pub const TUNING_HASH: u64 = 0x0ac4_9e8d_5482_6e9b;
+pub const TUNING_HASH: u64 = 0x8460_6829_bce2_ae30;
 
 /// The key of the pin in a session manifest's `content_hashes`.
 pub const PIN_KEY: &str = "swarm_tuning";
@@ -209,6 +209,10 @@ pub struct RatTuning {
     pub knock_vy: f32,
     pub swat_stun_ticks: u16,
     pub swat_knock_vx: f32,
+    /// The swat's knock lasts this many of the stun's first ticks (the two hurt frames).
+    pub swat_knock_ticks: u16,
+    /// A walking enemy stays this far inside the room's walls.
+    pub wall_margin_px: u16,
     pub hitbox: BoxPx,
     pub hurt_idle: BoxPx,
     pub hurt_walk: BoxPx,
@@ -247,6 +251,10 @@ pub struct SwarmerTuning {
     pub emerge_ticks: u16,
     pub swat_stun_ticks: u16,
     pub swat_knock_vx: f32,
+    /// The swat's knock lasts this many of the stun's first ticks (the two hurt frames).
+    pub swat_knock_ticks: u16,
+    /// A walking enemy stays this far inside the room's walls.
+    pub wall_margin_px: u16,
     pub hitbox: BoxPx,
     pub hurt_idle: BoxPx,
     pub hurt_walk: BoxPx,
@@ -306,6 +314,8 @@ pub struct ClutchTuning {
     pub spawn_period_ticks: u16,
     pub spawn_total_cap: u8,
     pub spawn_dx_px: i16,
+    /// The break's own scatter radius: every swarmer within it scatters when the clutch is defeated.
+    pub break_scatter_radius_px: u16,
     pub hit_flash_ticks: u16,
 }
 
@@ -368,6 +378,13 @@ impl SwarmTuning {
             );
         }
         in_range("rat.bite_damage", u32::from(r.bite_damage), 1, 4)?;
+        in_range(
+            "rat.swat_knock_ticks",
+            u32::from(r.swat_knock_ticks),
+            1,
+            u32::from(r.swat_stun_ticks),
+        )?;
+        in_range("rat.wall_margin_px", u32::from(r.wall_margin_px), 0, 64)?;
         for (key, b) in [
             ("hitbox", &r.hitbox),
             ("hurt_idle", &r.hurt_idle),
@@ -393,6 +410,13 @@ impl SwarmTuning {
             );
         }
         in_range("swarmer.scatter_ticks", u32::from(s.scatter_ticks), 1, 600)?;
+        in_range(
+            "swarmer.swat_knock_ticks",
+            u32::from(s.swat_knock_ticks),
+            1,
+            u32::from(s.swat_stun_ticks),
+        )?;
+        in_range("swarmer.wall_margin_px", u32::from(s.wall_margin_px), 0, 64)?;
         in_range(
             "swarmer.regroup_ticks_max",
             u32::from(s.regroup_ticks_max),
@@ -461,6 +485,12 @@ impl SwarmTuning {
             1,
             SPAWN_ROW,
         )?;
+        in_range(
+            "swarm_clutch.break_scatter_radius_px",
+            u32::from(c.break_scatter_radius_px),
+            16,
+            512,
+        )?;
         valid_box("swarm_clutch.hurt_intact", &c.hurt_intact)?;
         valid_box("swarm_clutch.hurt_damaged", &c.hurt_damaged)?;
         Ok(())
@@ -525,7 +555,7 @@ impl SwarmAct {
             Self::Regroup => "regroup",
             Self::Stun => "stun",
             Self::Hit { .. } => "hit",
-            Self::GuardWallImpact { .. } => "guard_wall_impact",
+            Self::GuardWallImpact { .. } => "swarm_guard_wall_impact",
             Self::ClutchSpawn { .. } => "clutch_spawn",
         }
     }
@@ -1046,13 +1076,13 @@ impl Swarmer {
             SwarmerState::Stun => {
                 if self.stun_pending {
                     self.stun_pending = false;
-                    // Flip away from the nearest hero: a 60 px/s knock over the first 12 ticks.
+                    // Flip away from the nearest hero: a knock over the first `swat_knock_ticks`.
                     let away = nearest_hero(ctx.heroes, self.x)
                         .map_or(-dir_of(self.facing), |h| signed_away(self.x, h.x, 1.0));
                     self.scatter_dir = if away >= 0.0 { 1 } else { -1 };
                 }
                 let used = sp.swat_stun_ticks - self.timer;
-                if used < 12 {
+                if used < sp.swat_knock_ticks {
                     let next = self.x + f32::from(self.scatter_dir) * sp.swat_knock_vx / 60.0;
                     self.move_to(t, ctx, next);
                 }
@@ -1065,7 +1095,8 @@ impl Swarmer {
     }
 
     fn move_to(&mut self, t: &SwarmTuning, ctx: &SwarmCtx<'_>, next: f32) {
-        let next = next.clamp(ctx.walls.0 + 16.0, ctx.walls.1 - 16.0);
+        let margin = f32::from(t.swarmer.wall_margin_px);
+        let next = next.clamp(ctx.walls.0 + margin, ctx.walls.1 - margin);
         if next == self.x {
             return;
         }

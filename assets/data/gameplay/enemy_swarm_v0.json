@@ -19,6 +19,8 @@
     "knock_vy": 80,
     "swat_stun_ticks": 30,
     "swat_knock_vx": 60,
+    "swat_knock_ticks": 12,
+    "wall_margin_px": 16,
     "hitbox": { "x0": 14, "x1": 27, "y0": 6, "y1": 15 },
     "hurt_idle": { "x0": -14, "x1": 20, "y0": 0, "y1": 12 },
     "hurt_walk": { "x0": -14, "x1": 20, "y0": 0, "y1": 12 },
@@ -53,6 +55,8 @@
     "emerge_ticks": 12,
     "swat_stun_ticks": 30,
     "swat_knock_vx": 60,
+    "swat_knock_ticks": 12,
+    "wall_margin_px": 16,
     "hitbox": { "x0": 16, "x1": 24, "y0": 1, "y1": 7 },
     "hurt_idle": { "x0": -15, "x1": 15, "y0": 3, "y1": 12 },
     "hurt_walk": { "x0": -15, "x1": 15, "y0": 3, "y1": 12 },
@@ -103,6 +107,7 @@
     "spawn_period_ticks": 240,
     "spawn_total_cap": 6,
     "spawn_dx_px": 20,
+    "break_scatter_radius_px": 96,
     "hit_flash_ticks": 4
   }
 }

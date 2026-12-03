@@ -1,6 +1,6 @@
 # Floor 1 remaining enemies: Rat, Scatterer, Brood Guardian, Bomb Bard, Copper Chopper (ENEMY-D)
 
-**Status:** design adopted (orchestrator defaults); owner art review pending. **ENEMY-1 (the `warren`) is implemented**, merged status and game feel pending (executor findings ENEMY-Q26 to Q31 below, answered, adopted or fixed; ENEMY-AD-CORRIDOR answers ENEMY-Q27); ENEMY-2 (the `yard`) is not started. Design and keys: Claude Opus (ENEMY-D). Execution: Claude Sonnet in ENEMY-1 (`warren`: Rat, Scatterer, Brood Guardian, egg clutch) and ENEMY-2 (`yard`: Bomb Bard, Copper Chopper, crash VFX). Nothing here is accepted game feel: the owner judges it in play after merge.
+**Status:** design adopted (orchestrator defaults); owner art review pending. **ENEMY-1 (the `warren`) is implemented**, merged status and game feel pending (executor findings ENEMY-Q26 to Q32 below, answered, adopted or fixed; ENEMY-AD-CORRIDOR answers ENEMY-Q27); ENEMY-2 (the `yard`) is not started. Design and keys: Claude Opus (ENEMY-D). Execution: Claude Sonnet in ENEMY-1 (`warren`: Rat, Scatterer, Brood Guardian, egg clutch) and ENEMY-2 (`yard`: Bomb Bard, Copper Chopper, crash VFX). Nothing here is accepted game feel: the owner judges it in play after merge.
 
 This is an **execution spec**. Every number below is the adopted value for the first implementation: an executor puts it in data and does not re-decide it. A number that cannot be met is reported back (an eval row that fails, a box that does not fit the art) and goes back to design; the executor does not tune around it. Every number is still a tuning knob for the owner's game-feel review.
 
@@ -74,6 +74,7 @@ The low row is the point: under the punch line only feet (the ground stomp, the 
 | `knock_vx`, `knock_vy` | 90, 80 | px/s on the bitten hero |
 | `swat_stun_ticks` | 30 | a swat flips it (hurt frames), no damage |
 | `swat_knock_vx` | 60 | px/s |
+| `swat_knock_ticks`, `wall_margin_px` | 12, 16 | the knock lasts the stun's first 12 ticks; a walker stays 16 px inside the walls (data, were code constants) |
 | `hitbox` | `[14,27) x [6,15)` | the manifest bite box, frame 12 only |
 | `hurt_idle`, `hurt_walk`, `hurt_tell` | `[-14,20) x [0,12)` | manifest `hurtbox_idle_move_tell` |
 | `hurt_lunge` | `[-14,24) x [0,20)` | **new**, frames 11 to 13 (ENEMY-Q13) |
@@ -148,6 +149,7 @@ Carl: walk at the pack; when a rat's pivot is 8 to 40 px in front of Carl's pivo
 | `hurt_idle`, `hurt_walk`, `hurt_recover` | `[-15,15) x [3,12)` | manifest `hurtbox` |
 | `hurt_tell` | `[-16,15) x [3,16)` | manifest `hurtbox_tell_hold` (frame 8) |
 | `swat_stun_ticks`, `swat_knock_vx` | 30, 60 | |
+| `swat_knock_ticks`, `wall_margin_px` | 12, 16 | as the rat (data, were code constants) |
 
 ### 4.2 States
 
@@ -238,7 +240,7 @@ Carl: ground stomp the nearest swarmer when its pivot is 8 to 40 px in front (th
 | --- | --- |
 | jab | only in `Tell` (the raised front reaches 29 to 35): 1 damage, armored |
 | haymaker, bolt, stomp (ground, at its 8 to 10 px foot band), dive stomp, air kick, pounce | 1 damage; `Hurt` 12 when not armored |
-| push kick | 1 damage; when not armored → `Slide` 48 px away from the kicker |
+| push kick | 1 damage; when not armored → `Slide` 48 px away from the kicker. **ENEMY-AD-HURT (orchestrator-adopted):** any fresh hit that lands during the Guardian's `Hurt` cancels a running kick slide (the newest hit wins); the code already behaves so |
 | swat | no effect (0 damage, no stun) |
 | blast | `boss_damage` (4); `Hurt` when not armored |
 | **wall impact** | `Slide` meets a solid face (collision body below) (static solid, solid prop or remnant, closed lock, world bound) → `wall_impact_damage` 1, `ForceTier::Heavy`, slide ends; logs `CombatEvent` act `swarm_guard_wall_impact` (new, append-only) at the contact point, which is a scatter stimulus (4.3) and plays `EnemyWallSlam` |
@@ -272,6 +274,7 @@ Carl: if the clutch is intact, jump over the guard and kick the clutch (section 
 | `spawn_total_cap` | 6 | ENEMY-Q14; then the clutch is spent (no more spawns, still a target) |
 | `spawn_dx_px` | 20 | toward the nearest hero |
 | `hit_flash_ticks` | 4 | |
+| `break_scatter_radius_px` | 96 | the break's own scatter radius (6.2; data, was a code constant; validated 16 to 512) |
 
 ### 6.2 Rules
 
@@ -702,6 +705,7 @@ The executor implemented the warren half as written. Where the text could not be
 | ENEMY-Q29 | Section 6.2 and 10.1 say "living slot enemies" without saying whether a dormant roster entry counts: at tick 0 seven are alive, which would break the cap of 4 and WE-5 before anyone acts. | A **woken** living enemy counts (the trigger fired; `Waking` counts, a dormant one does not); the clutch counts once it is live. The cap is checked at every tick of every run (`max_living <= 4`). **Adopted default (orchestrator).** |
 | ENEMY-Q30 | **The brief asks for `SCOPED_PIN_KEYS` byte-identical, but a new room's pins need scoping.** A pin that is not listed in `SCOPED_PIN_KEYS` is stamped on every recording, which would break every existing room's golden. The warren's three keys (room, encounter, swarm tuning) must be listed and applied to the warren only. | The array is **appended** (37 to 40 keys; the 37 existing entries and their scoping rules are unchanged, as the earlier room steps did); every existing recording stays byte-identical (the verifier tests pass unchanged). A reviewer who wants the array itself frozen can instead stamp the warren's pins through a warren-only path. **Adopted (orchestrator): the append (37 to 40) stands as a deviation from the brief.** |
 | ENEMY-Q31 | **`carl_direct` could not answer a Scatterer bite.** Diagnosis: the bot returned the stomp press (`physical` + `down`) on every tick of the hurt stun, a press that is held through the stun has no fresh edge when the stun ends, so the stomp never started and Carl stood bitten until defeated. | One-line fix in the bot (`swarm_fixtures::carl_direct` returns no input while Carl is hurt); no game or sim code changes, and every pilot that is never hurt (the eval's positive policies) is byte-identical. The Scatterer bite clip (`scatterer-bite.gif`) is captured with the evidence pilot `--warren-pilot bite`: Carl stands idle (no bot) until one bite lands. |
+| ENEMY-Q32 | **`REFUGE_GRANT` is hardcoded.** The warren's story setup holds the refuge's grant (`jump_reach_boost`) under the Donut flag through a constant in `src/f01_warren.rs`. | **Adopted, left as is (orchestrator).** Follow-up: read the grant id from the refuge's own data instead of the constant. |
 
 Smaller readings, each data or code detail rather than a decision: the `knockback_down` recipe is the only one the death validator allows for blunt causes, so crush and shear degrade onto it (the same `*_down` finish for all three, section 3.4); the stomp, dive stomp and air kick reach a rat through its hurtbox geometry (no per-verb gate); the guard's `dash_dx_px` moves its hurtbox, not its pivot (the rat's and the swarmer's `dx` move the pivot, as written); `knock` on the guard's shove is away from the clutch column; the Donut missile stun-locks the guard (6 bolts at the 17-tick cast spacing never let it strike in `donut_mobile`; a game-feel question for the owner, not a number changed).
 

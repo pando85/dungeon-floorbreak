@@ -581,8 +581,32 @@ fn the_bite_pilot_takes_a_scatterer_bite_and_carl_direct_then_clears_the_room() 
     );
 }
 
+/// The wall pilot's clip (F-W7 geometry): launched at `WALL_START` with `wall_setup`, one push kick slams the
+/// resting guard into the left bank: the kick and the impact cost it 2 hp and the impact act is logged.
+#[test]
+fn the_wall_pilot_slams_the_resting_guard_into_the_bank() {
+    let run = || {
+        let mut sim = solo();
+        sim.place(HeroId::Carl, WALL_START.0, WALL_START.1);
+        wall_setup(&mut sim.combat);
+        for _ in 0..60 {
+            let input = pilot(Pilot::Wall, &sim.view());
+            sim.step1(input);
+        }
+        let impact = sim
+            .acts()
+            .into_iter()
+            .any(|(_, _, a)| matches!(a, SwarmAct::GuardWallImpact { x: 1344 }));
+        (sim.guard().unwrap().hp, impact, sim.hash())
+    };
+    let (a, b) = (run(), run());
+    assert_eq!(a, b);
+    assert_eq!((a.0, a.1), (4, true), "the kick (1) and the impact (1)");
+}
+
 #[test]
 fn the_pilots_parse_and_refuse_other_names() {
+    assert_eq!(Pilot::parse("wall"), Ok(Pilot::Wall));
     assert_eq!(Pilot::parse("bite"), Ok(Pilot::Bite));
     assert_eq!(Pilot::parse("bait"), Ok(Pilot::Bait));
     assert_eq!(Pilot::parse("carl"), Ok(Pilot::Carl));

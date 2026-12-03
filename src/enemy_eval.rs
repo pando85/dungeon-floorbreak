@@ -36,9 +36,38 @@ pub const POLICY_VERSION: u32 = 1;
 pub const HORIZON: u64 = 3600;
 /// A hero damage must land this many ticks after the attacker's tell start (WE-7).
 pub const MIN_TELL_TO_HIT_TICKS: u64 = 18;
-/// The pit the guard, the clutch and the swarmers live in, and the corridor of the rats (WE-4).
-pub const PIT: (f32, f32) = (1344.0, 1856.0);
-pub const CORRIDOR: (f32, f32) = (16.0, 1152.0);
+
+/// An x span `(from, to)` in layout pixels.
+pub type Span = (f32, f32);
+
+/// The lanes of WE-4, read from the warren's sidecar data (not copied): the rats' corridor (the union of the rats'
+/// `corridor` spans, ENEMY-AD-CORRIDOR) and the pit the guard, the clutch and the swarmers live in (between the
+/// `left_bank` and `right_bank` statics).
+pub fn lanes(enc: &crate::encounter::Encounter) -> Result<(Span, Span), String> {
+    let spans: Vec<(i32, i32)> = enc
+        .roster
+        .iter()
+        .filter(|r| r.kind.swarm() == Some(SwarmKind::Rat))
+        .filter_map(|r| r.corridor)
+        .collect();
+    let corridor = spans
+        .iter()
+        .copied()
+        .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+        .ok_or("the warren's rats carry no corridor")?;
+    let bank = |id: &str| {
+        enc.statics
+            .iter()
+            .find(|s| s.id == id)
+            .map(|s| s.rect)
+            .ok_or_else(|| format!("the warren's sidecar has no static `{id}`"))
+    };
+    let pit = (bank("left_bank")?.right(), bank("right_bank")?.x);
+    Ok((
+        (corridor.0 as f32, corridor.1 as f32),
+        (pit.0 as f32, pit.1 as f32),
+    ))
+}
 
 /// The policies of a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -292,6 +321,7 @@ pub fn run(root: &Path, policy: Policy) -> Result<RunReport, String> {
     let mut cleared = None;
     let mut defeated = None;
     let floor = sim.floor();
+    let (corridor, pit) = lanes(&sim.run.loaded.encounter)?;
     let heroes_in_play = |policy: Policy| match policy {
         Policy::Duo => 2usize,
         _ => 1,
@@ -313,8 +343,8 @@ pub fn run(root: &Path, policy: Policy) -> Result<RunReport, String> {
                 continue;
             };
             let (lo, hi) = match kind {
-                SwarmKind::Rat => CORRIDOR,
-                _ => PIT,
+                SwarmKind::Rat => corridor,
+                _ => pit,
             };
             let ok = (body.ground_y - floor).abs() < 0.5
                 && body.x >= 16.0

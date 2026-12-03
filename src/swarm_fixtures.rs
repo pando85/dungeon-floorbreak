@@ -836,6 +836,33 @@ pub enum Pilot {
     /// Evidence only (the Scatterer's bite clip): `Bait` for the rats, then Carl stands idle (no bot) once a woken
     /// Scatterer is within `BITE_HOLD_RANGE` and he is on the floor, so its tell and bite land on camera.
     Bite,
+    /// Evidence only (the Guardian's wall-impact clip, the F-W7 geometry): after `wall_setup` the guard rests 17 px
+    /// from the left bank with Carl facing it; Carl push-kicks it into the bank once.
+    Wall,
+}
+
+/// Where the wall pilot's Carl starts and the way he faces (the F-W7 position, 61 px from the guard).
+pub const WALL_START: (f32, i8) = (1445.0, -1);
+
+/// The wall clip's setup (F-W7): the guard at rest 17 px from the left bank, a Scatterer near the wall. A setup
+/// write of a fixture, applied to the freshly launched room (Carl is launched at [`WALL_START`]).
+pub fn wall_setup(combat: &mut CombatState) {
+    let t = SwarmTuning::active();
+    let swarmer_id = SwarmKind::Swarmer.target_id(5);
+    for e in combat.slot_enemies_mut().iter_mut() {
+        if let Some(g) = e.as_any_mut().and_then(|a| a.downcast_mut::<GuardEnemy>()) {
+            let guard = g.guard().clone().resting_at(t, 1384.0, 1);
+            *g = g.clone().with_guard(guard);
+        } else if e.target_id() == swarmer_id
+            && let Some(s) = e
+                .as_any()
+                .and_then(|a| a.downcast_ref::<SwarmerEnemy>())
+                .cloned()
+        {
+            let moved = s.swarmer().clone().hunting_at(1400.0, 1);
+            *e = Box::new(s.with_swarmer(moved));
+        }
+    }
 }
 
 /// The bait pilot holds still while the nearest woken enemy is a rat within this many px and Carl is at full
@@ -850,8 +877,9 @@ impl Pilot {
             "donut" => Ok(Self::Donut),
             "bait" => Ok(Self::Bait),
             "bite" => Ok(Self::Bite),
+            "wall" => Ok(Self::Wall),
             other => Err(format!(
-                "unknown --warren-pilot {other:?} (carl, donut, bait or bite)"
+                "unknown --warren-pilot {other:?} (carl, donut, bait, bite or wall)"
             )),
         }
     }
@@ -903,6 +931,11 @@ pub fn pilot(kind: Pilot, v: &View<'_>) -> RawInput {
         Pilot::Bait => carl_direct(v),
         Pilot::Bite if bite_idles(v) || bait_holds(v) => RawInput::NONE,
         Pilot::Bite => carl_direct(v),
+        // F-W7: one push kick at a time until the guard has taken the kick and the impact.
+        Pilot::Wall if v.scene.world.hero.melee.busy() || v.guard().is_none_or(|g| g.hp < 6) => {
+            RawInput::NONE
+        }
+        Pilot::Wall => kick(),
     }
 }
 

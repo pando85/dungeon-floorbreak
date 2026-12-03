@@ -48,7 +48,8 @@ EVIDENCE = ROOT / "docs/evidence/f01-warren"
 W, H = keys.CLUTCH
 PIVOT = keys.CLUTCH_PIVOT
 CAPSULE_ROWS = (5, 22)            # the capsule band; rows 23 and below are the mound (row 23 is its crust edge)
-FRONT_CENTRE = (15, 22, 13, 23)   # the front-centre capsule: x0, x1, y0, y1 (outline included)
+FRONT_CENTRE = (15, 25)           # the front-centre capsule's x range (spec section 11.1: "x 15 to 25")
+FRONT_INDEX = 4                   # keys.UPRIGHT[4]: cx 20, top row 12, the capsule drawn in front of its neighbours
 CUT_ROW = 17
 SHARDS = [((13, 12), [(0, 0), (1, 0), (1, 1)], "s"),
           ((22, 12), [(0, 0), (1, 0)], "y"),
@@ -88,23 +89,53 @@ def hit_frame(key: keys.Can):
     return out
 
 
+def _owner_cap_behind():
+    """Replay the key's painting order (``keys.clutch("intact")``): the capsule that owns each visible pixel
+    (``0``..``6``, ``"mound"``), the front-centre capsule drawn alone (its whole body, the part bedded in the crust
+    included) and the canvas as it looks WITHOUT it (what its vacated pixels show)."""
+    owner: dict[tuple[int, int], object] = {}
+    behind, cap = keys.Can(*keys.CLUTCH), keys.Can(*keys.CLUTCH)
+    for i, (cx, top, bottom, hw, lean) in enumerate(keys.UPRIGHT):
+        m, centre = keys._capsule_mask(cx, top, bottom, hw, lean, None)
+        for p in m:
+            owner[p] = i
+        shade = keys._capsule_shade(top, hw, centre)
+        keys.paint(cap if i == FRONT_INDEX else behind, m, shade)
+    mound = keys._mound_mask(flatten=0)
+    for p in mound:
+        owner[p] = "mound"
+    keys.paint(behind, mound, keys._mound_shade(mound))
+    return owner, cap, behind
+
+
 def spawn_frames(key: keys.Can):
-    """Frames 2 and 3: the front-centre capsule 1 px up with its keel paled, then its top split open."""
+    """Frames 2 and 3: the front-centre capsule (x 15 to 25) rises 1 px out of the crust with its keel's ``j`` pixels
+    paled to ``y``, then its top is split open by a 2 px ``a``/``b`` slit centred on the capsule. Only that capsule's
+    own pixels move: its neighbours (the back-left capsule at x 15 to 16 included) and the front capsules that overlap
+    it keep their pixels; the vacated pixels show what lies behind (the crust, the back capsules)."""
     px = grid_of(key)
-    x0, x1, y0, y1 = FRONT_CENTRE
+    owner, cap, behind = _owner_cap_behind()
+    x0, x1 = FRONT_CENTRE
+    body = sorted((x, y) for y in range(cap.h) for x in range(x0, x1 + 1) if cap.px[y][x] is not None)
+    top = min(y for (_, y) in body)
     f2 = copy(px)
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            if px[y][x] is not None:
-                f2[y - 1][x] = "y" if px[y][x] == "j" else px[y][x]
-    for x in range(x0, x1 + 1):
-        # The vacated bottom edge shows the crust below it.
-        f2[y1][x] = px[y1 + 1][x] if px[y1][x] is not None else f2[y1][x]
+    for (x, y), o in owner.items():
+        if o == FRONT_INDEX and x0 <= x <= x1:
+            f2[y][x] = behind.px[y][x]
+    for (x, y) in body:
+        o = owner.get((x, y - 1))
+        if o == "mound" or (isinstance(o, int) and o > FRONT_INDEX):
+            continue                                  # still bedded in the crust, or behind a front capsule
+        k = cap.px[y][x]
+        f2[y - 1][x] = "y" if (y <= top + 1 and k == "j") else k
     f3 = copy(f2)
-    cx = (x0 + x1) // 2
-    for dy in (1, 2):
+    cx, _, bottom, _, lean = keys.UPRIGHT[FRONT_INDEX]
+    for y in (top, top + 1):                          # the lifted capsule's rows 1 and 2 (row 0 is its crown)
+        centre = cx + lean * (bottom - (y + 1))
+        left = round(centre) - 1                      # a 2 px slit centred on the capsule
         for dx, k in ((0, "a"), (1, "b")):
-            f3[y0 - 1 + dy][cx + dx] = k
+            if f3[y][left + dx] not in (None, "K"):
+                f3[y][left + dx] = k
     return f2, f3
 
 

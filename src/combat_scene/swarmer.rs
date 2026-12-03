@@ -43,9 +43,6 @@ pub const CLUTCH_SPECIES: &str = "swarm_clutch";
 /// The `HeroBlow` source index of a clutch spawn: above every roster index.
 pub const SPAWN_SOURCE_INDEX_BASE: u16 = 0x100;
 
-/// The clutch's break radius: the break's own scatter radius (spec section 6.2).
-pub const CLUTCH_BREAK_RADIUS_PX: f32 = 96.0;
-
 fn emit(out: &mut SlotOut, tick: u64, enemy: u32, step: &SwarmStep) {
     out.events.extend(
         step.acts
@@ -765,7 +762,7 @@ impl CombatState {
                 CombatEvent::EnemyDefeated { target, .. } => {
                     let radius = match target {
                         id if (CLUTCH_ID_BASE..crate::swarmer::ID_BLOCK_END).contains(&id) => {
-                            Some(CLUTCH_BREAK_RADIUS_PX)
+                            Some(f32::from(t.swarm_clutch.break_scatter_radius_px))
                         }
                         id if (GUARD_ID_BASE..CLUTCH_ID_BASE).contains(&id) => {
                             Some(f32::from(t.swarmer.scatter_ally_px))

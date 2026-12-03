@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ENEMY-1: the real Bevy evidence of the warren (`--scene f01_late --f01-room warren --warren-pilot bait|bite`).
+# ENEMY-1: the real Bevy evidence of the warren (`--scene f01_late --f01-room warren --warren-pilot bait|bite|wall`).
 #
 # Each clip is a window capture (`--capture-sequence TICK:STEP:COUNT`) rendered under xvfb at 640x360 (`--scale 1`, so every
 # GIF is 1x) and assembled by scripts/room_gif.py at game speed. Every clip and the room still are captured TWICE (two full
@@ -7,6 +7,7 @@
 # equals the headless run's of the same tick (the art is presentation only).
 #
 # Output (OUT, default docs/evidence/f01-warren): rat-bite.gif, scatterer-bite.gif, scatterer-scatter.gif, guard-armor.gif,
+# guard-wall-impact.gif, clutch-spawn.gif, clutch-break.gif,
 # scene_warren_640x360.png and capture_lines.txt (one WARREN_CLIP / WARREN_STILL line per file).
 #
 # Needs the debug binary (cargo build --locked --bin floor01_scene), the exported atlases (bash scripts/export_assets.sh),
@@ -36,11 +37,18 @@ res=640x360
 #   scatterer-bite     (bite) a Scatterer's tell, its bite on an idle Carl (no bot) and the stomp that defeats it
 #   scatterer-scatter  (bait) a Scatterer's tell and its defeat, the second one scattering and then regrouping
 #   guard-armor        (bait) the Brood Guardian: tell, the armored window, Carl backing off and jabbing, the defeat
+#   guard-wall-impact  (wall) the F-W7 geometry: the resting Guardian 17 px from the left bank, one push kick slams it
+#                      into the bank (the fixture setup, not a played route), the nearby Scatterer scatters
+#   clutch-spawn       (bait) the egg clutch's spawn twitch and the Scatterer that climbs out (frames 2 and 3)
+#   clutch-break       (bait) the clutch's last hit and break (frames 5 and 6, then the broken remnant)
 clips=(
   rat-bite:bait:150:3:34
   scatterer-bite:bite:630:3:34
   scatterer-scatter:bait:630:3:42
   guard-armor:bait:725:6:46
+  guard-wall-impact:wall:4:2:24
+  clutch-spawn:bait:812:2:26
+  clutch-break:bait:1085:2:26
 )
 still_tick=140
 state() { grep "^COMBAT_STATE " "$1" | tail -n 1 | sed -E 's/.* hash=([0-9a-f]+).*/\1/'; }

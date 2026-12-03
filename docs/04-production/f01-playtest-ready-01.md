@@ -54,7 +54,7 @@ cargo run --release --bin floor01_scene -- --scene f01_late --f01-run --f01-room
 ... --scene f01_late --f01-room rest_refuge --rest-pilot donut      # donut | carl_door | base_jump (refuge), walk (any quiet room)
 ... --scene f01_late --f01-room rest_aftermath --rest-pilot punch   # punch | blink (aftermath): the heavy bag and the blink lane
 ... --scene f01_late --f01-room trog_run --trog-pilot carl          # carl | donut: plays the troglodyte run
-... --scene f01_late --f01-room warren --warren-pilot carl          # carl | donut | bait | bite: plays the warren (ENEMY-1; bait and bite let a rat and a Scatterer bite on camera)
+... --scene f01_late --f01-room warren --warren-pilot carl          # carl | donut | bait | bite | wall: plays the warren (ENEMY-1; bait and bite let a rat and a Scatterer bite on camera)
 ... --scene f01_late --f01-room ring_court --ring-pilot             # plays the Ring room (add --ring-static-gate for the old static gate)
 ... --scene f01_late --f01-room dozer --room-pilot dozer:run        # dozer:run | close_call | wait | brace
 ... --scene f01_late --f01-room hoarder --room-pilot hoarder:carl_solo:0

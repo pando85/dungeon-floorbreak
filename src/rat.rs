@@ -276,7 +276,8 @@ impl Rat {
     }
 
     fn move_to(&mut self, t: &SwarmTuning, ctx: &SwarmCtx<'_>, next: f32) -> bool {
-        let next = next.clamp(ctx.walls.0 + 16.0, ctx.walls.1 - 16.0);
+        let margin = f32::from(t.rat.wall_margin_px);
+        let next = next.clamp(ctx.walls.0 + margin, ctx.walls.1 - margin);
         if next == self.x {
             return false;
         }
@@ -423,9 +424,9 @@ impl Rat {
                 .map_or(-f32::from(self.facing), |h| signed_away(self.x, h.x, 1.0));
             self.stun_dir = if away >= 0.0 { 1 } else { -1 };
         }
-        // The flip: the swat's knock over the first 12 ticks (the two hurt frames).
+        // The flip: the swat's knock over the first `swat_knock_ticks` (the two hurt frames).
         let used = r.swat_stun_ticks - self.stun_left;
-        if used < 12 {
+        if used < r.swat_knock_ticks {
             let next = self.x + f32::from(self.stun_dir) * r.swat_knock_vx / 60.0;
             self.move_to(t, ctx, next);
         }
