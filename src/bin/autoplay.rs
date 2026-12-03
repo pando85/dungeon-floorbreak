@@ -30,6 +30,7 @@
 //!               [--scenario all|dev|holdout|ID[,ID]] [--replays none|first|all]
 //!               [--max-ticks N] --out DIR
 //! autoplay compare --runs DIR[,DIR...]
+//! autoplay companion-report [--quick | --seeds a..b] [--max-ticks N] --out DIR
 //! autoplay benchmark --mode party_solo [--seat carl|donut] [--cf02-rules on|off]
 //!                    [--episodes N] [--repeat N] [--out FILE.json]
 //! ```
@@ -74,6 +75,11 @@ commands:
              (cf02-rules defaults to on, EXT-Q05; seeds default to 0..3 and are inclusive;
               writes party_eval.txt, party_episodes.csv, party_aggregate.csv and /2 replays)
   compare    --runs DIR[,DIR...]   (arm table of runs written by eval)
+  companion-report [--quick | --seeds a..b] [--max-ticks N] --out DIR
+             (the 01E never-against-factual grid of EXT-Q07 and the D-KILL rule of EXT-Q08:
+              6 arms x 2 seats x 6 layouts x 3 policies x seeds, cf02_rules on; --quick is
+              seeds 0..3, the default is 0..15; writes companion_01e.txt, companion_01e.json,
+              companion_01e_arms.csv and companion_01e_timing.txt)
   evaluate   [--scenario all|dev|holdout|ID[,ID]] [--policy all|ID[,ID]] [--episodes N]
              [--seed N] [--max-ticks N] [--replays none|first|all] --out DIR
              (--replays defaults to first; use an empty or new DIR: files from an
@@ -89,7 +95,7 @@ struct Args {
     flags: Vec<String>,
 }
 
-const FLAGS: [&str; 1] = ["verify"];
+const FLAGS: [&str; 2] = ["verify", "quick"];
 
 fn parse_args(raw: &[String]) -> Result<Args, String> {
     let mut values = BTreeMap::new();
@@ -354,6 +360,54 @@ fn run_compare(args: &Args) -> Result<(), String> {
         .collect();
     print!("{}", compare_party(&dirs)?);
     Ok(())
+}
+
+fn run_companion_report(args: &Args) -> Result<bool, String> {
+    use dungeon_floorbreak::autoplay::party::report_01e as r01e;
+    args.check_known(&["quick", "seeds", "max-ticks", "out"])?;
+    if args.flag("quick") && args.get("seeds").is_some() {
+        return Err("--quick and --seeds are exclusive".into());
+    }
+    let (first_seed, seeds) = if args.flag("quick") {
+        (0, 4)
+    } else {
+        parse_seed_range(args.get("seeds").unwrap_or("0..15"))?
+    };
+    let options = r01e::GridOptions {
+        first_seed,
+        seeds,
+        max_ticks: args.number("max-ticks", AutoplayConfig::new("x").max_ticks)?,
+        assets_root: args.assets_root(),
+    };
+    let out = PathBuf::from(args.require("out")?);
+    let grid = r01e::run_grid(&options)?;
+    let report = r01e::build_report(&grid);
+    let text = r01e::report_text(&report);
+    let mut json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
+    json.push('\n');
+    std::fs::create_dir_all(&out).map_err(|e| format!("cannot create {}: {e}", out.display()))?;
+    for (name, body) in [
+        ("companion_01e.txt", text.clone()),
+        ("companion_01e.json", json),
+        ("companion_01e_arms.csv", r01e::arms_csv(&report)),
+        ("companion_01e_timing.txt", r01e::timing_text(&grid)),
+    ] {
+        let path = out.join(name);
+        std::fs::write(&path, body).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    }
+    print!("{text}");
+    println!(
+        "wrote companion_01e.txt, companion_01e.json, companion_01e_arms.csv and companion_01e_timing.txt"
+    );
+    let invariants_hold = report
+        .arms
+        .iter()
+        .all(|a| a.invariants.iter().all(|(_, ok)| *ok));
+    if !invariants_hold || !report.empty_press.pass {
+        eprintln!("a 01E invariant or the empty_press check failed: see the report");
+        return Ok(false);
+    }
+    Ok(true)
 }
 
 fn list_scenarios() {
@@ -628,6 +682,7 @@ fn main() -> ExitCode {
         "evaluate" => run_evaluate(&args).map(|()| true),
         "eval" => run_party_eval(&args).map(|()| true),
         "compare" => run_compare(&args).map(|()| true),
+        "companion-report" => run_companion_report(&args),
         "replay" => run_replay(&args),
         "benchmark" => run_benchmark(&args).map(|()| true),
         "help" | "--help" | "-h" => {

@@ -205,6 +205,8 @@ Both obligations above are met. Code: `src/companion/navfollow.rs` (pure executo
 - A verified physical/environmental combo allows AI assistance without treating all kills as player kills; under `ca19_kill_policy = factual` the AI may earn normal kills but does not monopolize kill credit, and under `never` its lethal hits become glances.
 - Metrics: orders per fight, rejected orders, command latency, useful interrupts, unwanted finisher interceptions, AI hits/resources, stuck time, per-role kill credit; fixtures replay with stable hashes and the existing audience observer reads real events. Runs on AUTOPLAY-02a, comparing `FollowAndJumpBot`, `cf02_assist`, `companion_v0` with `never` and with `factual` on the same seeds; the 01E report records a recommendation for the default kill policy (CA-19); no companion-credited defeat triggers CINE (CA-29); the owner decides D-KILL and D-AUTO.
 
+**01E status (EXT-1B part 1, owner D-KILL decision pending).** The no-orders half is done on AUTOPLAY-02a: `autoplay companion-report` runs the never against factual grid (3456 episodes) and records the mechanical D-KILL recommendation, the `empty_press` verification and the companion CPU profile; see [`docs/evidence/ext-1b/`](../evidence/ext-1b/README.md) and [EXT-Q45 to EXT-Q47](f01-extras-workorder.md#7-questions-and-adopted-values-ext-q). The ordered half stays deferred with 01D (EXT-Q03), and the CA-37 push kick with the CA-20 penalty stays proposed for the AI Carl `brawler` work order (EXT-Q09).
+
 ## AUTOPLAY-02a dependency (01E)
 
 - AUTOPLAY-02a is owned by the AUTOPLAY lead. It is planned after AUTOPLAY stage B, is not part of AUTOPLAY v1, and runs in parallel with AUTOPLAY C to D. 01E depends on 02a, not on a date.

@@ -311,6 +311,11 @@ pub struct PartyBenchOptions {
     pub assets_root: PathBuf,
 }
 
+/// EXT-Q44: the env must reach this share of the raw party sim it wraps, per arm.
+pub const Q44_RAW_RATIO_MIN: f64 = 0.65;
+/// EXT-Q44: the release floor of env ticks per second, per arm.
+pub const Q44_RELEASE_FLOOR_TICKS_PER_SECOND: f64 = 200_000.0;
+
 /// One arm of the party throughput report.
 #[derive(Debug, Clone, Serialize)]
 pub struct PartyArmBench {
@@ -324,6 +329,11 @@ pub struct PartyArmBench {
     /// Party `env_step` divided by the raw party sim it wraps: the harness cost
     /// alone (observation bookkeeping, reward, metrics, CINE feed and logs).
     pub ratio_to_raw_party: f64,
+    /// EXT-Q44 gate 1: `ratio_to_raw_party >= 0.65`.
+    pub q44_raw_ratio_pass: bool,
+    /// EXT-Q44 gate 2: the env median is at least 200k ticks/s. Only a release
+    /// build can pass it (`null` in a build with `debug_assertions` on).
+    pub q44_release_floor_pass: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -437,10 +447,14 @@ pub fn run_party(options: &PartyBenchOptions) -> Result<PartyBenchReport, String
             raw_rates.push(work as f64 / start.elapsed().as_secs_f64());
         }
         let raw = summarise("raw_party_sim", work, &mut raw_rates, true);
+        let ratio_to_raw_party = result.per_second_median / raw.per_second_median;
         arms.push(PartyArmBench {
             companion,
             ratio_to_solo: result.per_second_median / solo_result.per_second_median,
-            ratio_to_raw_party: result.per_second_median / raw.per_second_median,
+            q44_raw_ratio_pass: ratio_to_raw_party >= Q44_RAW_RATIO_MIN,
+            q44_release_floor_pass: (!cfg!(debug_assertions))
+                .then_some(result.per_second_median >= Q44_RELEASE_FLOOR_TICKS_PER_SECOND),
+            ratio_to_raw_party,
             raw_party_sim: raw,
             env_step: result,
         });
@@ -498,7 +512,7 @@ impl PartyBenchReport {
         ));
         for arm in &self.arms {
             text.push_str(&format!(
-                "  {:<22} median {:>12.0} ticks/s (min {:.0}, max {:.0}, work {} per repeat)  ratio to solo {:.3}, raw party sim {:.0} ticks/s, ratio to raw party sim {:.3}\n",
+                "  {:<22} median {:>12.0} ticks/s (min {:.0}, max {:.0}, work {} per repeat)  ratio to solo {:.3}, raw party sim {:.0} ticks/s, ratio to raw party sim {:.3}, Q44 raw-ratio gate (>= 0.65) {}, Q44 release floor (>= 200000 ticks/s) {}\n",
                 arm.companion,
                 arm.env_step.per_second_median,
                 arm.env_step.per_second_min,
@@ -506,7 +520,13 @@ impl PartyBenchReport {
                 arm.env_step.work_per_repeat,
                 arm.ratio_to_solo,
                 arm.raw_party_sim.per_second_median,
-                arm.ratio_to_raw_party
+                arm.ratio_to_raw_party,
+                if arm.q44_raw_ratio_pass { "PASS" } else { "FAIL" },
+                match arm.q44_release_floor_pass {
+                    Some(true) => "PASS",
+                    Some(false) => "FAIL",
+                    None => "n/a (not a release build)",
+                }
             ));
         }
         text

@@ -1,0 +1,20 @@
+== seat carl, cf02_rules on (the EXT-Q44 gate setting)
+AUTOPLAY-02a party throughput: ap2a_two_goblins_wide (party) against ap_two_goblins_wide (solo), seat carl, cf02_rules true, 100 episodes x 15 repeats
+  build: release (debug_assertions off)
+  solo env_step          median      2348195 ticks/s (min 2219249, max 2882975, work 168400 per repeat)
+  follow_and_jump_bot    median       927575 ticks/s (min 884633, max 966763, work 180000 per repeat)  ratio to solo 0.395, raw party sim 1182593 ticks/s, ratio to raw party sim 0.784, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS
+  cf02_assist            median       290553 ticks/s (min 274872, max 301640, work 148900 per repeat)  ratio to solo 0.124, raw party sim 309909 ticks/s, ratio to raw party sim 0.938, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS
+  companion_v0_never     median       644386 ticks/s (min 625406, max 667978, work 180000 per repeat)  ratio to solo 0.274, raw party sim 767961 ticks/s, ratio to raw party sim 0.839, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS
+  companion_v0_factual   median       650187 ticks/s (min 617798, max 682029, work 180000 per repeat)  ratio to solo 0.277, raw party sim 755769 ticks/s, ratio to raw party sim 0.860, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS
+  cf02_free              median       470309 ticks/s (min 448123, max 491736, work 159200 per repeat)  ratio to solo 0.200, raw party sim 519773 ticks/s, ratio to raw party sim 0.905, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS
+  cf02_free_never        median       438488 ticks/s (min 410096, max 452122, work 142200 per repeat)  ratio to solo 0.187, raw party sim 487553 ticks/s, ratio to raw party sim 0.899, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS
+== seat donut, cf02_rules on (the EXT-Q44 gate setting)
+AUTOPLAY-02a party throughput: ap2a_two_goblins_wide (party) against ap_two_goblins_wide (solo), seat donut, cf02_rules true, 100 episodes x 15 repeats
+  build: release (debug_assertions off)
+  solo env_step          median      2348175 ticks/s (min 2172572, max 2721360, work 168400 per repeat)
+  follow_and_jump_bot    median      1028008 ticks/s (min 987277, max 1114675, work 180000 per repeat)  ratio to solo 0.438, raw party sim 1447709 ticks/s, ratio to raw party sim 0.710, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS
+  cf02_assist            median       716616 ticks/s (min 695112, max 757149, work 180000 per repeat)  ratio to solo 0.305, raw party sim 864469 ticks/s, ratio to raw party sim 0.829, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS
+  companion_v0_never     median       658595 ticks/s (min 620628, max 745654, work 113100 per repeat)  ratio to solo 0.280, raw party sim 815622 ticks/s, ratio to raw party sim 0.807, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS
+  companion_v0_factual   median       635151 ticks/s (min 625056, max 681107, work 65600 per repeat)  ratio to solo 0.270, raw party sim 766118 ticks/s, ratio to raw party sim 0.829, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS
+  cf02_free              median       717874 ticks/s (min 694695, max 750077, work 180000 per repeat)  ratio to solo 0.306, raw party sim 857721 ticks/s, ratio to raw party sim 0.837, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS
+  cf02_free_never        median       710981 ticks/s (min 688955, max 758154, work 180000 per repeat)  ratio to solo 0.303, raw party sim 861737 ticks/s, ratio to raw party sim 0.825, Q44 raw-ratio gate (>= 0.65) PASS, Q44 release floor (>= 200000 ticks/s) PASS

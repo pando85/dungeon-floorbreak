@@ -15,6 +15,8 @@
 //! - [`env`]: [`PartyAutoplayEnv`] with seat entry, swap stripping and the
 //!   party terminal rules (AP-Q23, AP-Q29).
 //!
+//! - [`report_01e`]: the COMPANION-AI-01 01E report, the `never` against
+//!   `factual` comparison and the D-KILL recommendation (EXT-1B part 1).
 //! - [`reward`]: the party reward profiles (AP-Q32, 02a-C).
 //! - [`metrics`]: the party episode metrics, assists, kill attribution and the
 //!   `CompanionEvent` counts (AP-Q30, AP-Q31, 02a-C and 02a-D).
@@ -28,6 +30,7 @@
 pub mod env;
 pub mod metrics;
 pub mod observation;
+pub mod report_01e;
 pub mod reward;
 pub mod scenario;
 
@@ -37,6 +40,8 @@ mod tests;
 mod tests_ext;
 #[cfg(test)]
 mod tests_obs;
+#[cfg(test)]
+mod tests_report;
 
 pub use env::{PartyAutoplayEnv, PartyStepOutcome};
 pub use observation::{

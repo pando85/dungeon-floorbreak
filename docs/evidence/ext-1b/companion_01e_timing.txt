@@ -1,0 +1,11 @@
+01E CPU profiling (EXT-1B part 1): the companion layer per active tick, no gate.
+Wall-clock readings of one run of this build on one thread: not reproducible, not part of the byte-identical report.
+The timed region is `CombatState::companion_inputs`: the director step plus the nav follow, the off-screen regroup and the autonomy layer that feed it. Both seats of the arm are pooled.
+arm                           ticks    mean us     p99 us     max us
+follow_and_jump_bot               0        n/a        n/a        n/a
+cf02_assist                  298003       1.26       4.80     201.07
+companion_v0_never           377859       0.59       0.98     233.78
+companion_v0_factual         241639       0.70       1.01     261.11
+cf02_free                    290215       0.86       2.81     236.36
+cf02_free_never              312970       0.87       3.06     229.70
+(follow_and_jump_bot has no companion layer: it never enters the timed region.)
