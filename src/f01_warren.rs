@@ -44,7 +44,7 @@ pub const ROOM_PATH: &str = "assets/levels/floor01/f01_warren.room.json";
 /// FNV-1a 64 of the room file and of the sidecar (the Boiler's precedent: the files live under
 /// `assets/levels`, so the hashes are constants).
 pub const ROOM_HASH: u64 = 0xc09d_97a5_535d_15b7;
-pub const ENCOUNTER_HASH: u64 = 0xb548_5dcf_91b5_eccb;
+pub const ENCOUNTER_HASH: u64 = 0xb065_3af4_0e1a_7374;
 /// The `data_pins()` keys, scoped to this room by [`crate::f01_late::pin_applies`].
 pub const ROOM_PIN_KEY: &str = "f01_warren_room";
 pub const ENCOUNTER_PIN_KEY: &str = "f01_warren_encounter";

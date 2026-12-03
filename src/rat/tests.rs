@@ -58,6 +58,7 @@ fn rat_at(x: f32, facing: i8) -> Rat {
             trigger_x: Some(0.0),
             delay_ticks: 0,
             facing,
+            corridor: None,
         },
     )
 }
@@ -107,6 +108,7 @@ fn a_rat_is_asleep_until_a_hero_crosses_its_trigger() {
             trigger_x: Some(384.0),
             delay_ticks: 20,
             facing: -1,
+            corridor: None,
         },
     );
     for tick in 1..=30u64 {
@@ -239,6 +241,44 @@ fn a_hero_beyond_the_leash_sends_it_home_and_a_hero_back_inside_wakes_the_hunt()
     assert!((r.x - 600.0).abs() < 0.01, "home again");
     step(&mut r, 21, &world(600.0 + 100.0));
     assert_eq!(r.state, RatState::Hunt, "a hero back inside the leash");
+}
+
+/// ENEMY-AD-CORRIDOR (ENEMY-Q27): inside the corridor span a woken rat never gives up whatever the leash says;
+/// the leash applies only once every hero has left the span.
+#[test]
+fn a_hero_inside_the_corridor_keeps_every_rat_hunting_whatever_the_leash_says() {
+    let mut corridor = rat_at(600.0, -1);
+    corridor.corridor = Some((384.0, 1152.0));
+    let mut plain = rat_at(600.0, -1);
+    // 1100 is 500 px from home (leash 256) and inside the corridor.
+    let hero_in = world(1100.0);
+    for tick in 1..=40u64 {
+        step(&mut corridor, tick, &hero_in);
+        step(&mut plain, tick, &hero_in);
+    }
+    assert_ne!(corridor.state, RatState::Return);
+    assert_ne!(corridor.state, RatState::Idle);
+    assert!(
+        corridor.x > 600.0,
+        "it hunts down the corridor: {}",
+        corridor.x
+    );
+    assert!(
+        matches!(plain.state, RatState::Return | RatState::Idle),
+        "the same rat without a corridor gives up"
+    );
+    // Every hero out of the span (back behind the trigger): the leash applies again.
+    let behind = world(300.0);
+    for tick in 41..=45u64 {
+        step(&mut corridor, tick, &behind);
+    }
+    assert_eq!(corridor.state, RatState::Return);
+    // A hero past the grate is also out of the span.
+    let mut past = rat_at(600.0, -1);
+    past.corridor = Some((384.0, 1152.0));
+    step(&mut past, 1, &world(1300.0));
+    step(&mut past, 2, &world(1300.0));
+    assert_eq!(past.state, RatState::Return);
 }
 
 #[test]

@@ -760,6 +760,7 @@ fn every_machine_folds_its_state_into_the_hash() {
             trigger_x: Some(0.0),
             delay_ticks: 0,
             facing: -1,
+            corridor: None,
         },
     );
     let mut r1 = r0.clone();

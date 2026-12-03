@@ -656,6 +656,10 @@ pub fn carl_direct(v: &View<'_>) -> RawInput {
     let body = v.scene.world.body(me);
     let x = body.x;
     let busy = v.scene.world.hero.melee.busy();
+    // ENEMY-Q31: a press held through the hurt stun never has a fresh edge when it ends, so release it.
+    if v.combat.hurt_ticks_of(me) > 0 {
+        return RawInput::NONE;
+    }
     let seen = seen_of(v, x);
     let guard_window = v.guard().is_some_and(|g| {
         g.alive()
@@ -829,6 +833,9 @@ pub enum Pilot {
     /// Evidence only: Carl walks in as `carl_direct` does, then stands still while a woken enemy closes on
     /// him (its tell and its attack land on camera) until the first hit, and fights as `carl_direct` after.
     Bait,
+    /// Evidence only (the Scatterer's bite clip): `Bait` for the rats, then Carl stands idle (no bot) once a woken
+    /// Scatterer is within `BITE_HOLD_RANGE` and he is on the floor, so its tell and bite land on camera.
+    Bite,
 }
 
 /// The bait pilot holds still while the nearest woken enemy is a rat within this many px and Carl is at full
@@ -842,8 +849,9 @@ impl Pilot {
             "carl" => Ok(Self::Carl),
             "donut" => Ok(Self::Donut),
             "bait" => Ok(Self::Bait),
+            "bite" => Ok(Self::Bite),
             other => Err(format!(
-                "unknown --warren-pilot {other:?} (carl, donut or bait)"
+                "unknown --warren-pilot {other:?} (carl, donut, bait or bite)"
             )),
         }
     }
@@ -862,6 +870,26 @@ fn bait_holds(v: &View<'_>) -> bool {
         })
 }
 
+/// How near a woken Scatterer must be before the bite pilot goes idle.
+pub const BITE_HOLD_RANGE: f32 = 60.0;
+
+/// The bite pilot's idle: the nearest woken enemy is a Scatterer within [`BITE_HOLD_RANGE`] and Carl stands on
+/// the floor (on a bank the low bite cannot reach him) and has taken at most the rat's bite: one Scatterer bite.
+fn bite_idles(v: &View<'_>) -> bool {
+    let body = v.scene.world.body(HeroId::Carl);
+    let on_bank = v
+        .statics
+        .iter()
+        .any(|st| body.x >= st.rect.x as f32 - 16.0 && body.x <= st.rect.right() as f32 + 16.0);
+    !on_bank
+        && body.health >= BAIT_FULL_HEALTH - 1
+        && seen_of(v, body.x)
+            .iter()
+            .filter(|s| s.awake)
+            .min_by(|a, b| a.dx.abs().total_cmp(&b.dx.abs()))
+            .is_some_and(|s| s.kind == SwarmKind::Swarmer && s.dx.abs() <= BITE_HOLD_RANGE)
+}
+
 /// The pilot's input for this tick: a pure function of the finished state.
 pub fn pilot(kind: Pilot, v: &View<'_>) -> RawInput {
     match kind {
@@ -873,6 +901,8 @@ pub fn pilot(kind: Pilot, v: &View<'_>) -> RawInput {
         Pilot::Donut => donut_mobile(v),
         Pilot::Bait if bait_holds(v) => RawInput::NONE,
         Pilot::Bait => carl_direct(v),
+        Pilot::Bite if bite_idles(v) || bait_holds(v) => RawInput::NONE,
+        Pilot::Bite => carl_direct(v),
     }
 }
 

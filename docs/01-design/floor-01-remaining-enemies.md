@@ -1,6 +1,6 @@
 # Floor 1 remaining enemies: Rat, Scatterer, Brood Guardian, Bomb Bard, Copper Chopper (ENEMY-D)
 
-**Status:** design adopted (orchestrator defaults); owner art review pending. **ENEMY-1 (the `warren`) is implemented**, merged status and game feel pending (executor findings ENEMY-Q26 to Q30 below); ENEMY-2 (the `yard`) is not started. Design and keys: Claude Opus (ENEMY-D). Execution: Claude Sonnet in ENEMY-1 (`warren`: Rat, Scatterer, Brood Guardian, egg clutch) and ENEMY-2 (`yard`: Bomb Bard, Copper Chopper, crash VFX). Nothing here is accepted game feel: the owner judges it in play after merge.
+**Status:** design adopted (orchestrator defaults); owner art review pending. **ENEMY-1 (the `warren`) is implemented**, merged status and game feel pending (executor findings ENEMY-Q26 to Q31 below, answered, adopted or fixed; ENEMY-AD-CORRIDOR answers ENEMY-Q27); ENEMY-2 (the `yard`) is not started. Design and keys: Claude Opus (ENEMY-D). Execution: Claude Sonnet in ENEMY-1 (`warren`: Rat, Scatterer, Brood Guardian, egg clutch) and ENEMY-2 (`yard`: Bomb Bard, Copper Chopper, crash VFX). Nothing here is accepted game feel: the owner judges it in play after merge.
 
 This is an **execution spec**. Every number below is the adopted value for the first implementation: an executor puts it in data and does not re-decide it. A number that cannot be met is reported back (an eval row that fails, a box that does not fit the art) and goes back to design; the executor does not tune around it. Every number is still a tuning knob for the owner's game-feel review.
 
@@ -62,7 +62,7 @@ The low row is the point: under the punch line only feet (the ground stomp, the 
 | `display_name` | `"Dungeon Rat"` | data only |
 | `hp` | 1 | ENEMY-Q2 |
 | `walk_px_tick` | 1.5 | 90 px/s hunt |
-| `leash_px` | 256 | from `home` (the roster x) |
+| `leash_px` | 256 | from `home` (the roster x); **ENEMY-AD-CORRIDOR:** it applies only while no hero stands in the rat's `corridor` span (sidecar data, below) |
 | `stop_px` | 20 | stops this far from the target hero's near edge |
 | `tell_range_px` | 30 | front gap at or under which it may tell |
 | `tell_ticks` | 24 | frame 9 for 6, frame 10 for 18 |
@@ -84,11 +84,11 @@ The low row is the point: under the punch line only feet (the ground stomp, the 
 | State | Frames (ticks each) | Exit |
 | --- | --- | --- |
 | `Idle` | 0, 1, 2 loop (10, 8, 10) | beat trigger fires (roster `trigger_x` plus `delay_ticks`) → `Hunt` |
-| `Hunt` | 3 to 8 loop (4 each) | front gap ≤ `tell_range_px`, the target grounded, cooldown done, token free → `Tell`; target beyond `leash_px` from home → `Return` |
+| `Hunt` | 3 to 8 loop (4 each) | front gap ≤ `tell_range_px`, the target grounded, cooldown done, token free → `Tell`; target beyond `leash_px` from home **and no hero inside the `corridor` span** → `Return` (ENEMY-AD-CORRIDOR) |
 | `Tell` | 9 (6), 10 (18) | tick 24 → `Lunge` |
 | `Lunge` | 11 (2, body +4 px), 12 (4, body +6 px, bite active ticks 26 to 29 of the attack clock), 13 (6, body -4 px) | tick 36 → `Skitter`; releases the token |
 | `Skitter` | 3 to 8 played backwards, facing kept | 24 px covered or a solid met → `Hunt` (cooldown runs from tick 36) |
-| `Return` | 3 to 8 loop | at home → `Idle`; a hero back inside the leash → `Hunt` |
+| `Return` | 3 to 8 loop | at home → `Idle`; a hero back inside the leash, or any hero inside the `corridor` span → `Hunt` |
 | `Stun` (swat) | 14 (4), 15 (8), then 15 held to 30 ticks | → `Hunt`, cooldown restarted |
 | `Down` | see 3.4 | none; no hurtbox |
 
@@ -461,13 +461,15 @@ Schema `floor01-demo-hall-v1`, scenario `F01-WARREN`, act 1, setting `dry-cataco
 
 | Roster id | Kind | x | Beat | trigger_x | delay | Other |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rat_a` | `rat` | 576 | W1 | 384 | 0 | facing -1 |
-| `rat_b` | `rat` | 640 | W1 | 384 | 20 | facing -1 |
-| `rat_c` | `rat` | 704 | W1 | 384 | 40 | facing -1 |
+| `rat_a` | `rat` | 576 | W1 | 384 | 0 | facing -1, `corridor` [384, 1152] |
+| `rat_b` | `rat` | 640 | W1 | 384 | 20 | facing -1, `corridor` [384, 1152] |
+| `rat_c` | `rat` | 704 | W1 | 384 | 40 | facing -1, `corridor` [384, 1152] |
 | `clutch` | `swarm_clutch` | 1600 | W2 | 1232 | 0 | |
 | `guard` | `swarm_guard` | 1520 | W2 | 1232 | 0 | `home` 1600, facing -1 |
 | `scat_a` | `swarmer` | 1456 | W2 | 1232 | 15 | `home` 1600 |
 | `scat_b` | `swarmer` | 1504 | W2 | 1232 | 30 | `home` 1600 |
+
+**ENEMY-AD-CORRIDOR (answers ENEMY-Q27, orchestrator-adopted).** The W1 rats' leash is anchored to the corridor: each rat carries an optional `corridor` `[x0, x1]` in the sidecar (data, not a code constant; the W1 `trigger_x` to the grate x, here 384 to 1152). While any hero stands inside it, every woken rat keeps hunting and never `Return`s; `leash_px` applies only once every hero has left the span (for example back behind the trigger, or past the grate). Only a rat takes the field (the validator refuses it elsewhere and refuses an empty span). The negative controls are untouched: WE-4 and WE-9 pass as written (`ENEMY_EVAL 11/11`).
 
 ### 9.4 Beats
 
@@ -694,11 +696,12 @@ The executor implemented the warren half as written. Where the text could not be
 
 | Id | Finding | Reading used / proposed answer |
 | --- | --- | --- |
-| ENEMY-Q26 | **A pin-less room cannot carry a ledger.** Section 9 gives the warren no pin row and says `rest_refuge`'s grant "passes through the ledger unchanged" (ENEMY-Q10). A story setup that holds and arms nothing is inert: `StoryRuntime::new` returns `None` and a runtime-less room accepts only an empty carried ledger, so the run's `--f01-carry` (the refuge's `jump_reach_boost` receipt) would be refused. | The room keeps `pins: []`, a neutral sidecar label (`f01_pin_warren_entry`) and no grant, and under the Donut program flag its setup holds the one thing the refuge granted (`jump_reach_boost`), so it has a ledger to carry through. The Hoarder's entry is unchanged (a test). Alternative: list `f01_pin_pre_pile_boss` as the warren's pin (it holds exactly that state). |
-| ENEMY-Q27 | **WE-4 and WE-9 contradict the rat leash plus the grate.** A hero that walks right and does nothing else stops at the grate (x 1152), 192 px beyond the farthest rat's leash (960): the rats `Return` home, nothing reaches the hero and nothing happens for 600 ticks. `no_interaction` and `hold_attack_trivial` therefore take no hit (WE-9) and stall with a live roster (WE-4), which both rows forbid. Measured: `ENEMY_EVAL 9/11`, every other row passes. | Not tuned around. Proposed answer: anchor the rats' leash to the corridor (a hero anywhere between `trigger_x` and the grate keeps the pack hunting), or raise `leash_px` to 640; or redefine the negative controls to stop inside the leash. Reported in `docs/evidence/f01-warren/enemy_eval_report.txt`. |
-| ENEMY-Q28 | Section 11.1 puts the break frame's shards at "rows 8 to 14", which is 18 to 24 px over the floor, and also requires frame 6 to be at most 20 px tall. | The height rule wins: the three shards sit at rows 12 to 14 (frame 6 is exactly 20 px). |
-| ENEMY-Q29 | Section 6.2 and 10.1 say "living slot enemies" without saying whether a dormant roster entry counts: at tick 0 seven are alive, which would break the cap of 4 and WE-5 before anyone acts. | A **woken** living enemy counts (the trigger fired; `Waking` counts, a dormant one does not); the clutch counts once it is live. The cap is checked at every tick of every run (`max_living <= 4`). |
-| ENEMY-Q30 | **The brief asks for `SCOPED_PIN_KEYS` byte-identical, but a new room's pins need scoping.** A pin that is not listed in `SCOPED_PIN_KEYS` is stamped on every recording, which would break every existing room's golden. The warren's three keys (room, encounter, swarm tuning) must be listed and applied to the warren only. | The array is **appended** (37 to 40 keys; the 37 existing entries and their scoping rules are unchanged, as the earlier room steps did); every existing recording stays byte-identical (the verifier tests pass unchanged). A reviewer who wants the array itself frozen can instead stamp the warren's pins through a warren-only path. |
+| ENEMY-Q26 | **A pin-less room cannot carry a ledger.** Section 9 gives the warren no pin row and says `rest_refuge`'s grant "passes through the ledger unchanged" (ENEMY-Q10). A story setup that holds and arms nothing is inert: `StoryRuntime::new` returns `None` and a runtime-less room accepts only an empty carried ledger, so the run's `--f01-carry` (the refuge's `jump_reach_boost` receipt) would be refused. | The room keeps `pins: []`, a neutral sidecar label (`f01_pin_warren_entry`) and no grant, and under the Donut program flag its setup holds the one thing the refuge granted (`jump_reach_boost`), so it has a ledger to carry through. The Hoarder's entry is unchanged (a test). Alternative: list `f01_pin_pre_pile_boss` as the warren's pin (it holds exactly that state). **Adopted default (orchestrator).** |
+| ENEMY-Q27 | **WE-4 and WE-9 contradicted the rat leash plus the grate.** A hero that walks right and does nothing else stops at the grate (x 1152), 192 px beyond the farthest rat's leash (960): the rats `Return` home, nothing reaches the hero and nothing happens for 600 ticks, so the negative controls took no hit (WE-9) and stalled with a live roster (WE-4). Measured first: `ENEMY_EVAL 9/11`. | **Answered: ENEMY-AD-CORRIDOR (orchestrator-adopted, section 9.3).** The rats' leash is anchored to the corridor span (sidecar data). Measured after: `ENEMY_EVAL 11/11`, the negative controls take hits and do not clear, nothing stalls. |
+| ENEMY-Q28 | Section 11.1 puts the break frame's shards at "rows 8 to 14", which is 18 to 24 px over the floor, and also requires frame 6 to be at most 20 px tall. | The height rule wins: the three shards sit at rows 12 to 14 (frame 6 is exactly 20 px). **Adopted default (orchestrator).** |
+| ENEMY-Q29 | Section 6.2 and 10.1 say "living slot enemies" without saying whether a dormant roster entry counts: at tick 0 seven are alive, which would break the cap of 4 and WE-5 before anyone acts. | A **woken** living enemy counts (the trigger fired; `Waking` counts, a dormant one does not); the clutch counts once it is live. The cap is checked at every tick of every run (`max_living <= 4`). **Adopted default (orchestrator).** |
+| ENEMY-Q30 | **The brief asks for `SCOPED_PIN_KEYS` byte-identical, but a new room's pins need scoping.** A pin that is not listed in `SCOPED_PIN_KEYS` is stamped on every recording, which would break every existing room's golden. The warren's three keys (room, encounter, swarm tuning) must be listed and applied to the warren only. | The array is **appended** (37 to 40 keys; the 37 existing entries and their scoping rules are unchanged, as the earlier room steps did); every existing recording stays byte-identical (the verifier tests pass unchanged). A reviewer who wants the array itself frozen can instead stamp the warren's pins through a warren-only path. **Adopted (orchestrator): the append (37 to 40) stands as a deviation from the brief.** |
+| ENEMY-Q31 | **`carl_direct` could not answer a Scatterer bite.** Diagnosis: the bot returned the stomp press (`physical` + `down`) on every tick of the hurt stun, a press that is held through the stun has no fresh edge when the stun ends, so the stomp never started and Carl stood bitten until defeated. | One-line fix in the bot (`swarm_fixtures::carl_direct` returns no input while Carl is hurt); no game or sim code changes, and every pilot that is never hurt (the eval's positive policies) is byte-identical. The Scatterer bite clip (`scatterer-bite.gif`) is captured with the evidence pilot `--warren-pilot bite`: Carl stands idle (no bot) until one bite lands. |
 
 Smaller readings, each data or code detail rather than a decision: the `knockback_down` recipe is the only one the death validator allows for blunt causes, so crush and shear degrade onto it (the same `*_down` finish for all three, section 3.4); the stomp, dive stomp and air kick reach a rat through its hurtbox geometry (no per-verb gate); the guard's `dash_dx_px` moves its hurtbox, not its pivot (the rat's and the swarmer's `dx` move the pivot, as written); `knock` on the guard's shove is away from the clutch column; the Donut missile stun-locks the guard (6 bolts at the 17-tick cast spacing never let it strike in `donut_mobile`; a game-feel question for the owner, not a number changed).
 

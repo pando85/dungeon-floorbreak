@@ -462,7 +462,7 @@ struct Args {
     /// TROG-A evidence: `--trog-pilot carl|donut|bait` plays the troglodyte run's scripted run
     /// (`trog_fixtures::pilot`) instead of the walk-right script. Scripted runs only.
     trog_pilot: Option<dungeon_floorbreak::trog_fixtures::Pilot>,
-    /// ENEMY-1 evidence: `--warren-pilot carl|donut|bait` plays the warren's scripted run (`swarm_fixtures::pilot`)
+    /// ENEMY-1 evidence: `--warren-pilot carl|donut|bait|bite` plays the warren's scripted run (`swarm_fixtures::pilot`)
     /// instead of the walk-right script. Scripted runs only.
     warren_pilot: Option<dungeon_floorbreak::swarm_fixtures::Pilot>,
     /// ACT1-A evidence: `--act1-pilot walk|donut|strike` plays an Act I room's scripted run
@@ -1910,7 +1910,7 @@ fn parse_args_full(
             "--warren-pilot" => {
                 let value = iter
                     .next()
-                    .ok_or("--warren-pilot needs carl, donut or bait")?;
+                    .ok_or("--warren-pilot needs carl, donut, bait or bite")?;
                 parsed.warren_pilot =
                     Some(dungeon_floorbreak::swarm_fixtures::Pilot::parse(value)?);
             }

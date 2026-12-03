@@ -63,6 +63,7 @@ pub fn build(b: &SlotBuild<'_>) -> Result<Box<dyn SlotEnemy>, SlotError> {
             trigger_x: entry.trigger_x.map(|x| x as f32),
             delay_ticks: b.entry.delay_ticks,
             facing: entry.facing,
+            corridor: entry.corridor.map(|(a, b)| (a as f32, b as f32)),
         },
     );
     Ok(Box::new(RatEnemy {

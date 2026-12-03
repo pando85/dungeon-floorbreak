@@ -81,6 +81,7 @@ try refuse $S --f01-run --f01-room trog_run --trog-pilot carl
 try ok $S --f01-room warren --warren-pilot carl
 try ok $S --f01-room warren --warren-pilot donut
 try ok $S --f01-room warren --warren-pilot bait
+try ok $S --f01-room warren --warren-pilot bite
 try refuse $S --f01-room hoarder --warren-pilot carl
 try refuse $S --f01-run --f01-room warren --warren-pilot carl
 try ok $S --f01-room ring_court --ring-pilot

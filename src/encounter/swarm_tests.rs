@@ -136,3 +136,34 @@ fn the_body_check_uses_the_kinds_idle_hurtbox_mirrored_by_its_facing() {
         "{err}"
     );
 }
+
+/// ENEMY-AD-CORRIDOR: the rats' corridor is sidecar data (the W1 trigger to the grate x); only a rat takes one
+/// and it must be a real span.
+#[test]
+fn the_rats_corridor_is_data_and_only_a_rat_with_a_real_span_takes_one() {
+    let enc = parse_sidecar(&base().to_string(), &ctx()).unwrap_or_else(|e| panic!("{}", text(&e)));
+    let rats: Vec<_> = enc
+        .roster
+        .iter()
+        .filter(|r| r.kind.swarm() == Some(crate::swarmer::SwarmKind::Rat))
+        .collect();
+    assert_eq!(rats.len(), 3);
+    let grate = enc.locks[0].solid.x;
+    for r in rats {
+        assert_eq!(
+            r.corridor,
+            Some((r.trigger_x.unwrap(), grate)),
+            "the corridor runs from the W1 trigger to the grate"
+        );
+    }
+    assert!(
+        enc.roster
+            .iter()
+            .filter(|r| r.kind.swarm() != Some(crate::swarmer::SwarmKind::Rat))
+            .all(|r| r.corridor.is_none())
+    );
+    let e = rejected(|v| v["roster"][0]["corridor"] = json!([500, 500]));
+    assert!(e.contains("corridor"), "{e}");
+    let e = rejected(|v| v["roster"][4]["corridor"] = json!([384, 1152]));
+    assert!(e.contains("only a rat has a corridor"), "{e}");
+}

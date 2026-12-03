@@ -103,6 +103,7 @@ fn encounter_of(run: &HazardsRun, l: &Layout) -> Encounter {
             kind: RosterKind::Slime,
             facing: s.facing,
             home: s.home,
+            corridor: None,
             linked_pool: None,
             gate: None,
             fallback: None,

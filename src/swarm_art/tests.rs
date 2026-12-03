@@ -108,6 +108,7 @@ fn rat() -> Rat {
             trigger_x: Some(0.0),
             delay_ticks: 0,
             facing: -1,
+            corridor: None,
         },
     )
 }

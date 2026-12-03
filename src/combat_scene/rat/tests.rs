@@ -17,6 +17,7 @@ fn rat() -> RatEnemy {
             trigger_x: Some(384.0),
             delay_ticks: 0,
             facing: -1,
+            corridor: None,
         },
     );
     RatEnemy {

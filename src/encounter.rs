@@ -734,6 +734,9 @@ pub struct RosterEntry {
     pub home: i32,
     /// Slime only: the acid patch it guards (an `acid_patches` id).
     pub linked_pool: Option<String>,
+    /// ENEMY-AD-CORRIDOR, rat only: the corridor `[x0, x1]` inside which a woken rat never gives up its hunt
+    /// (the W1 `trigger_x` to the grate x); `None` for every other entry.
+    pub corridor: Option<(i32, i32)>,
     pub gate: Option<String>,
     pub fallback: Option<EnemyKind>,
     pub x: i32,
@@ -1654,6 +1657,7 @@ struct RawRoster {
     optional: bool,
     facing: Option<i8>,
     home: Option<i32>,
+    corridor: Option<[i32; 2]>,
     linked_pool: Option<String>,
     /// DR-C (DZ-Q20): the rider's carrier and seat, and its landing values.
     mount: Option<RawMount>,
@@ -2820,6 +2824,21 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
                 "only a slime, a rat, a swarmer or a swarm_guard has a home; only a slime has a linked_pool",
             ));
         }
+        // ENEMY-AD-CORRIDOR: only a rat takes a corridor, and it is a non-empty span.
+        let corridor = match (kind, r.corridor) {
+            (_, None) => None,
+            (RosterKind::Swarm(crate::swarmer::SwarmKind::Rat), Some([x0, x1])) if x0 < x1 => {
+                Some((x0, x1))
+            }
+            (RosterKind::Swarm(crate::swarmer::SwarmKind::Rat), Some(_)) => {
+                errs.push(haz_roster("a corridor is [x0, x1] with x0 < x1"));
+                None
+            }
+            (_, Some(_)) => {
+                errs.push(haz_roster("only a rat has a corridor"));
+                None
+            }
+        };
         if kind.is_slime() && (r.gate.is_some() || r.fallback_kind.is_some() || r.perch.is_some()) {
             errs.push(haz_roster(
                 "a slime has no gate, fallback_kind or perch (it lives on the floor lane)",
@@ -2974,6 +2993,7 @@ fn validate(raw: &RawEncounter, ctx: &Context) -> Result<Encounter, Vec<Encounte
             kind,
             facing,
             home: r.home.unwrap_or(r.x),
+            corridor,
             linked_pool: r.linked_pool.clone(),
             gate: r.gate.clone(),
             fallback,

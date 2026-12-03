@@ -61,6 +61,9 @@ pub struct RatSpawn {
     pub trigger_x: Option<f32>,
     pub delay_ticks: u32,
     pub facing: i8,
+    /// ENEMY-AD-CORRIDOR: the corridor `[x0, x1]` in which a woken rat keeps hunting whatever the leash says
+    /// (room data: the W1 `trigger_x` to the grate x). `None`: the leash always applies.
+    pub corridor: Option<(f32, f32)>,
 }
 
 /// One rat.
@@ -73,6 +76,7 @@ pub struct Rat {
     pub state: RatState,
     pub hp: u16,
     home: f32,
+    corridor: Option<(f32, f32)>,
     trigger_x: Option<f32>,
     wait_left: u32,
     woke: bool,
@@ -99,6 +103,7 @@ impl Rat {
             state: RatState::Idle,
             hp: t.rat.hp,
             home: s.home,
+            corridor: s.corridor,
             trigger_x: s.trigger_x,
             wait_left: s.delay_ticks,
             woke: false,
@@ -235,14 +240,20 @@ impl Rat {
         }
     }
 
-    fn within_leash(&self, t: &SwarmTuning, hero_x: f32) -> bool {
-        (hero_x - self.home).abs() <= f32::from(t.rat.leash_px)
+    /// Whether the hunt holds (ENEMY-AD-CORRIDOR): any present hero inside the corridor keeps it, and
+    /// otherwise the leash column decides from the nearest hero `hero_x`.
+    fn hunt_holds(&self, t: &SwarmTuning, ctx: &SwarmCtx<'_>, hero_x: f32) -> bool {
+        self.corridor.is_some_and(|(x0, x1)| {
+            ctx.heroes
+                .iter()
+                .any(|h| h.present && h.x >= x0 && h.x <= x1)
+        }) || (hero_x - self.home).abs() <= f32::from(t.rat.leash_px)
     }
 
     fn step_idle(&mut self, t: &SwarmTuning, ctx: &SwarmCtx<'_>, out: &mut SwarmStep) {
         if self.woke {
             // Home again: a hero back inside the leash wakes the hunt.
-            if nearest_hero(ctx.heroes, self.x).is_some_and(|h| self.within_leash(t, h.x)) {
+            if nearest_hero(ctx.heroes, self.x).is_some_and(|h| self.hunt_holds(t, ctx, h.x)) {
                 self.state = RatState::Hunt;
             }
             return;
@@ -283,7 +294,7 @@ impl Rat {
             self.target = None;
             return;
         };
-        if !self.within_leash(t, hero.x) {
+        if !self.hunt_holds(t, ctx, hero.x) {
             self.state = RatState::Return;
             return;
         }
@@ -387,7 +398,7 @@ impl Rat {
 
     fn step_return(&mut self, t: &SwarmTuning, ctx: &SwarmCtx<'_>) {
         let r = &t.rat;
-        if nearest_hero(ctx.heroes, self.x).is_some_and(|h| self.within_leash(t, h.x)) {
+        if nearest_hero(ctx.heroes, self.x).is_some_and(|h| self.hunt_holds(t, ctx, h.x)) {
             self.state = RatState::Hunt;
             return;
         }
@@ -435,6 +446,9 @@ impl Rat {
         mix(u64::from(self.x.to_bits()));
         mix(u64::from(self.foot_y.to_bits()));
         mix(u64::from(self.home.to_bits()));
+        mix(self.corridor.map_or(0, |(a, b)| {
+            u64::from(a.to_bits()) ^ u64::from(b.to_bits()).rotate_left(32) ^ 1
+        }));
         mix(self.trigger_x.map_or(0, |v| u64::from(v.to_bits()) + 1));
         mix(u64::from(self.wait_left));
         mix(u64::from(self.woke));

@@ -1,5 +1,5 @@
-//! ENEMY-1: the warren's gate table. The rows hold, the report is deterministic, and the two rows that measure
-//! the negative controls' stall (WE-4, WE-9) are the documented open finding ENEMY-Q27, not a regression.
+//! ENEMY-1: the warren's gate table. Every row holds (11/11, ENEMY-AD-CORRIDOR answered the negative controls'
+//! stall) and the report is deterministic.
 
 use super::*;
 use std::path::Path;
@@ -9,15 +9,14 @@ fn root() -> &'static Path {
 }
 
 #[test]
-fn the_warren_rows_hold_except_the_two_negative_control_rows_of_enemy_q27() {
+fn the_warren_rows_all_hold() {
     let e = evaluate(root()).unwrap();
     println!("{}", e.text());
     assert_eq!(e.rows.len(), 11);
     for row in &e.rows {
-        let open = matches!(row.id, "WE-4" | "WE-9");
         assert_eq!(
             row.passes,
-            Some(!open),
+            Some(true),
             "{}: {} ({})",
             row.id,
             row.name,
@@ -32,12 +31,12 @@ fn the_warren_rows_hold_except_the_two_negative_control_rows_of_enemy_q27() {
     assert!(carl.cleared.is_some() && carl.defeated.is_none());
     assert!(donut.cleared.is_some() && donut.defeated.is_none());
     assert!(duo.cleared.is_some() && duo.defeated.is_none());
-    // ENEMY-Q27, the open finding: a passive hero stops at the grate beyond every rat's leash, nothing reaches
-    // it and nothing happens for 600 ticks.
+    // ENEMY-AD-CORRIDOR (ENEMY-Q27): a passive hero stops at the grate, inside the rats' corridor, so the
+    // rats keep hunting: he is hit, nothing stalls and the room is not cleared.
     for p in [Policy::NoInteraction, Policy::HoldAttackTrivial] {
         let r = e.run(p);
         assert!(
-            r.cleared.is_none() && r.stalled && r.hero_hits == 0,
+            r.cleared.is_none() && !r.stalled && r.hero_hits >= 1,
             "{p:?}"
         );
     }

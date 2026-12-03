@@ -8,7 +8,7 @@ RUN_SMOKE 4/19 room=corral next=rest_refuge status=ok exit=0 marker=F01_CORRAL_S
   F01_LATE_ENTRY room=corral title="The Infernal Corral" scene=f01_corral milestone=greybox loadout=story
 RUN_SMOKE 5/19 room=rest_refuge next=warren status=ok exit=0 marker=F01_REST_REFUGE_SMOKE_OK hash=0c3f798dc16f07f0
   F01_LATE_ENTRY room=rest_refuge title="The Wrong Restaurant" scene=f01_rest_refuge milestone=greybox loadout=story
-RUN_SMOKE 6/19 room=warren next=hoarder status=ok exit=0 marker=F01_WARREN_SMOKE_OK hash=3b48d10d3a540f56
+RUN_SMOKE 6/19 room=warren next=hoarder status=ok exit=0 marker=F01_WARREN_SMOKE_OK hash=57b712117bbb9f10
   F01_LATE_ENTRY room=warren title="The Warren" scene=f01_warren milestone=greybox loadout=story
 RUN_SMOKE 7/19 room=hoarder next=boiler status=ok exit=0 marker=F01_HOARDER_SMOKE_OK hash=8409e630dc03e211
   F01_LATE_ENTRY room=hoarder title="The Hoarder" scene=f01_hoarder milestone=boss loadout=story

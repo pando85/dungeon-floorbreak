@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# ENEMY-1: the real Bevy evidence of the warren (`--scene f01_late --f01-room warren --warren-pilot bait`).
+# ENEMY-1: the real Bevy evidence of the warren (`--scene f01_late --f01-room warren --warren-pilot bait|bite`).
 #
 # Each clip is a window capture (`--capture-sequence TICK:STEP:COUNT`) rendered under xvfb at 640x360 (`--scale 1`, so every
 # GIF is 1x) and assembled by scripts/room_gif.py at game speed. Every clip and the room still are captured TWICE (two full
 # passes) and the two outputs must be byte-identical; each capture also checks that the window's final COMBAT_STATE hash
 # equals the headless run's of the same tick (the art is presentation only).
 #
-# Output (OUT, default docs/evidence/f01-warren): rat-bite.gif, scatterer-scatter.gif, guard-armor.gif,
+# Output (OUT, default docs/evidence/f01-warren): rat-bite.gif, scatterer-bite.gif, scatterer-scatter.gif, guard-armor.gif,
 # scene_warren_640x360.png and capture_lines.txt (one WARREN_CLIP / WARREN_STILL line per file).
 #
 # Needs the debug binary (cargo build --locked --bin floor01_scene), the exported atlases (bash scripts/export_assets.sh),
@@ -31,31 +31,33 @@ fi
 rm -rf "$caps"
 mkdir -p "$caps" "$out"
 res=640x360
-# name:first:step:count
-#   rat-bite           the first rat: wake, tell (head down), the lunge that bites Carl (the bait pilot holds still), the stomp
-#   scatterer-scatter  a Scatterer's tell and its defeat, the second one scattering and then regrouping
-#   guard-armor        the Brood Guardian: tell, the armored strike window, Carl backing off and jabbing, the defeat
+# name:pilot:first:step:count
+#   rat-bite           (bait) the first rat: wake, tell (head down), the lunge that bites Carl (the pilot holds still), the stomp
+#   scatterer-bite     (bite) a Scatterer's tell, its bite on an idle Carl (no bot) and the stomp that defeats it
+#   scatterer-scatter  (bait) a Scatterer's tell and its defeat, the second one scattering and then regrouping
+#   guard-armor        (bait) the Brood Guardian: tell, the armored window, Carl backing off and jabbing, the defeat
 clips=(
-  rat-bite:150:3:34
-  scatterer-scatter:640:3:42
-  guard-armor:740:6:46
+  rat-bite:bait:150:3:34
+  scatterer-bite:bite:630:3:34
+  scatterer-scatter:bait:630:3:42
+  guard-armor:bait:725:6:46
 )
 still_tick=140
 state() { grep "^COMBAT_STATE " "$1" | tail -n 1 | sed -E 's/.* hash=([0-9a-f]+).*/\1/'; }
-common=(--companion off --scene f01_late --f01-room warren --warren-pilot bait)
-# capture FIRST STEP COUNT DIR: window frames, then the headless hash of the last tick
+common=(--companion off --scene f01_late --f01-room warren)
+# capture PILOT FIRST STEP COUNT DIR: window frames, then the headless hash of the last tick
 capture() {
-  local first="$1" step="$2" count="$3" dir="$4"
+  local pilot="$1" first="$2" step="$3" count="$4" dir="$5"
   local last=$((first + step * (count - 1)))
   for attempt in 1 2 3; do
     rm -rf "$dir"; mkdir -p "$dir"
-    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale 1 "${common[@]}" \
+    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale 1 "${common[@]}" --warren-pilot "$pilot" \
       --capture-sequence "$first:$step:$count" --capture-dir "$dir" > "$dir/run.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir/run.log" && break
     [[ "$attempt" -lt 3 ]] || { echo "capture $dir failed 3 times: see $dir/run.log" >&2; exit 1; }
   done
   grep -q '^F01_WARREN_ART drawn' "$dir/run.log" || { echo "the warren presenter did not draw: see $dir/run.log" >&2; exit 1; }
-  "$bin" --headless-floor01-smoke "${common[@]}" --capture-tick "$last" > "$dir/headless.log" 2>&1
+  "$bin" --headless-floor01-smoke "${common[@]}" --warren-pilot "$pilot" --capture-tick "$last" > "$dir/headless.log" 2>&1
   local frames; frames="$(find "$dir" -name 'frame_*.png' | wc -l)"
   [[ "$frames" == "$count" ]] || { echo "$dir: $frames frames, expected $count" >&2; exit 1; }
   local frame; frame="$(find "$dir" -name 'frame_*.png' | sort | head -n 1)"
@@ -63,17 +65,17 @@ capture() {
 }
 for pass in 1 2; do
   for clip in "${clips[@]}"; do
-    IFS=: read -r name first step count <<<"$clip"
-    capture "$first" "$step" "$count" "$caps/pass$pass-$name"
+    IFS=: read -r name pilot first step count <<<"$clip"
+    capture "$pilot" "$first" "$step" "$count" "$caps/pass$pass-$name"
     python3 scripts/room_gif.py "$caps/pass$pass-$name" "$caps/pass$pass-$name.gif" --step-ticks "$step"
   done
-  capture "$still_tick" 1 1 "$caps/pass$pass-still"
+  capture bait "$still_tick" 1 1 "$caps/pass$pass-still"
   cp "$(find "$caps/pass$pass-still" -name 'frame_*.png' | sort | tail -n 1)" "$caps/pass$pass-still.png"
 done
 rm -f "$out"/*.gif "$out"/scene_*.png "$out"/capture_lines.txt
 fail=0
 for clip in "${clips[@]}"; do
-  IFS=: read -r name first step count <<<"$clip"
+  IFS=: read -r name pilot first step count <<<"$clip"
   a="$caps/pass1-$name.gif" b="$caps/pass2-$name.gif"
   same=no; cmp -s "$a" "$b" && same=yes
   window="$(state "$caps/pass1-$name/run.log")"
@@ -81,7 +83,7 @@ for clip in "${clips[@]}"; do
   match=no; [[ -n "$window" && "$window" == "$headless" ]] && match=yes
   [[ "$same" == yes && "$match" == yes ]] || fail=1
   cp "$a" "$out/$name.gif"
-  echo "WARREN_CLIP name=$name first_tick=$first step=$step frames=$count size=$res window_hash=$window headless_hash=$headless hash_match=$match passes_byte_identical=$same sha256=$(sha256sum "$a" | cut -d' ' -f1)" >> "$out/capture_lines.txt"
+  echo "WARREN_CLIP name=$name pilot=$pilot first_tick=$first step=$step frames=$count size=$res window_hash=$window headless_hash=$headless hash_match=$match passes_byte_identical=$same sha256=$(sha256sum "$a" | cut -d' ' -f1)" >> "$out/capture_lines.txt"
 done
 a="$caps/pass1-still.png" b="$caps/pass2-still.png"
 same=no; cmp -s "$a" "$b" && same=yes

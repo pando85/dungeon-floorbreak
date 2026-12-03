@@ -544,8 +544,46 @@ fn the_bait_pilot_takes_one_rat_bite_and_clears_the_room_deterministically() {
     assert_eq!(a.2, BAIT_FULL_HEALTH - 1, "one bite, no more");
 }
 
+/// The bite pilot stands idle (no bot) until a Scatterer bites once, and `carl_direct` then answers (ENEMY-Q31: a
+/// press held through the hurt stun has no fresh edge when it ends, so the bot releases it while hurt).
+#[test]
+fn the_bite_pilot_takes_a_scatterer_bite_and_carl_direct_then_clears_the_room() {
+    let run = || {
+        let mut sim = solo();
+        let mut bitten = false;
+        let mut cleared = None;
+        for _ in 0..3600 {
+            let input = pilot(Pilot::Bite, &sim.view());
+            sim.step1(input);
+            if sim.combat.hurt_ticks_of(HeroId::Carl) > 0
+                && sim.swarmers().iter().any(|(_, s)| {
+                    matches!(
+                        s.state,
+                        crate::swarmer::SwarmerState::Strike | crate::swarmer::SwarmerState::Hunt
+                    ) && (s.x - sim.x_of(HeroId::Carl)).abs() < 60.0
+                })
+            {
+                bitten = true;
+            }
+            if sim.combat.roster_cleared() {
+                cleared = Some(sim.tick());
+                break;
+            }
+        }
+        (cleared, sim.hash(), sim.health(HeroId::Carl), bitten)
+    };
+    let (a, b) = (run(), run());
+    assert_eq!(a, b);
+    assert!(a.0.is_some(), "the room clears after the bite");
+    assert!(
+        a.2 >= 1 && a.2 < BAIT_FULL_HEALTH - 1,
+        "the rat and the Scatterer bit him"
+    );
+}
+
 #[test]
 fn the_pilots_parse_and_refuse_other_names() {
+    assert_eq!(Pilot::parse("bite"), Ok(Pilot::Bite));
     assert_eq!(Pilot::parse("bait"), Ok(Pilot::Bait));
     assert_eq!(Pilot::parse("carl"), Ok(Pilot::Carl));
     assert_eq!(Pilot::parse("donut"), Ok(Pilot::Donut));
