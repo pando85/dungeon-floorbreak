@@ -23,6 +23,7 @@ use crate::combat::{CombatEvent, ForceTier, MoveId, PropPhase};
 use crate::dozer::DozerEvent;
 use crate::llama_rush::RushEnd;
 use crate::pile_boss::{PILE_BOSS_SOURCE_ID, PileEvent};
+use crate::swarmer::SwarmAct;
 use crate::trog::TrogAct;
 use crate::tuskling::TuskAct;
 
@@ -296,6 +297,18 @@ pub fn cues_from_combat_event(event: &CombatEvent) -> Vec<CueId> {
             TrogAct::BenchSmash { .. } => vec![CueId::HeavyPropCrash],
             _ => Vec::new(),
         },
+        // ENEMY-1 (cue reuse, no new sound; placeholders until AUDIO-03, ENEMY-Q21): a tell is the siren (the
+        // guard's armored shove included), a bite or a shove on a hero the body collision, a non lethal hit on
+        // the guard or the clutch the hit reaction, the guard's wall impact the wall slam. The clutch's break
+        // and the guard's defeat play through the `EnemyDefeated` path (`WallBreak` for the clutch is the
+        // placeholder of ENEMY-Q21, kept by the room table row).
+        CombatEvent::Swarm { act, .. } => match act {
+            SwarmAct::Tell { .. } => vec![CueId::Warning],
+            SwarmAct::Strike => vec![CueId::EnemyBodyCollision],
+            SwarmAct::Hit { .. } => vec![CueId::EnemyHitReaction],
+            SwarmAct::GuardWallImpact { .. } => vec![CueId::EnemyWallSlam],
+            _ => Vec::new(),
+        },
         CombatEvent::Tuskling { act, .. } => match act {
             TuskAct::TellStart => vec![CueId::Warning],
             TuskAct::KickContact { .. } => vec![CueId::EnemyBodyCollision],
@@ -372,6 +385,18 @@ pub fn cues_from_combat_event_cf02(event: &CombatEvent, tuning: &Cf02Tuning) -> 
             RushEnd::Contact(_) => vec![CueId::EnemyBodyCollision],
             RushEnd::Miss => Vec::new(),
         },
+        // ENEMY-1 (ENEMY-Q21): the Brood Guardian's defeat is the heavy defeat whatever the force, and the egg
+        // clutch's break is the wall break (placeholders until AUDIO-03).
+        CombatEvent::EnemyDefeated { target, .. }
+            if (crate::swarmer::GUARD_ID_BASE..crate::swarmer::CLUTCH_ID_BASE).contains(target) =>
+        {
+            vec![CueId::EnemyDefeatHeavy]
+        }
+        CombatEvent::EnemyDefeated { target, .. }
+            if (crate::swarmer::CLUTCH_ID_BASE..crate::swarmer::ID_BLOCK_END).contains(target) =>
+        {
+            vec![CueId::WallBreak]
+        }
         CombatEvent::EnemyDefeated { force, .. } if *force >= ForceTier::Heavy => {
             vec![CueId::EnemyDefeatHeavy]
         }

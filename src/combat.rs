@@ -1894,6 +1894,14 @@ pub enum CombatEvent {
         tick: u64,
         fact: &'static str,
     },
+    /// ENEMY-1, appended: a sub-event of a warren enemy (a rat, a swarmer, the guard or the clutch;
+    /// `enemy` is its slot target id). Its defeat is the existing `EnemyDefeated` and its blows on
+    /// heroes the existing `HeroHurt`. Only the `warren` room emits it.
+    Swarm {
+        tick: u64,
+        enemy: u32,
+        act: crate::swarmer::SwarmAct,
+    },
 }
 
 /// BOIL-B wire: the phases of an environmental prop that are logged
@@ -2587,6 +2595,13 @@ impl CombatEvent {
                     mix(u64::from(byte));
                 }
             }
+            // ENEMY-1: "SWAR"; only the warren emits it.
+            Self::Swarm { tick, enemy, act } => {
+                mix(0x5357_4152);
+                mix(tick);
+                mix(u64::from(enemy));
+                act.mix_into(mix);
+            }
         }
     }
 }
@@ -3183,6 +3198,18 @@ impl fmt::Display for CombatEvent {
             }
             Self::LedgerFact { tick, fact } => {
                 write!(f, "COMBAT_EVENT tick={tick} kind=ledger_fact fact={fact}")
+            }
+            Self::Swarm { tick, enemy, act } => {
+                write!(
+                    f,
+                    "COMBAT_EVENT tick={tick} kind=swarm enemy={enemy} act={}",
+                    act.name()
+                )?;
+                let fields = act.fields();
+                if !fields.is_empty() {
+                    write!(f, " {fields}")?;
+                }
+                Ok(())
             }
         }
     }

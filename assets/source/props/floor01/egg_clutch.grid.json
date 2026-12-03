@@ -1,0 +1,424 @@
+{
+ "format": "pixel-grid-v1",
+ "canvas": [
+  48,
+  32
+ ],
+ "pivot": [
+  24,
+  31
+ ],
+ "palette": [
+  {
+   "key": "K",
+   "name": "outline_char",
+   "rgba": "#1c0e12ff"
+  },
+  {
+   "key": "a",
+   "name": "chitin_0_deep",
+   "rgba": "#3d1519ff"
+  },
+  {
+   "key": "b",
+   "name": "chitin_1_shade",
+   "rgba": "#5f1d1dff"
+  },
+  {
+   "key": "h",
+   "name": "sheen_torch",
+   "rgba": "#ea9c5cff"
+  },
+  {
+   "key": "g",
+   "name": "leg_dark",
+   "rgba": "#4a2a28ff"
+  },
+  {
+   "key": "j",
+   "name": "leg_mid",
+   "rgba": "#8a5240ff"
+  },
+  {
+   "key": "s",
+   "name": "leg_spine",
+   "rgba": "#b98660ff"
+  },
+  {
+   "key": "u",
+   "name": "belly_cold",
+   "rgba": "#3e2f3aff"
+  },
+  {
+   "key": "v",
+   "name": "rim_cold",
+   "rgba": "#66545eff"
+  },
+  {
+   "key": "y",
+   "name": "crust_pale",
+   "rgba": "#c4a888ff"
+  }
+ ],
+ "layers": [
+  "main"
+ ],
+ "frames": [
+  {
+   "duration_ms": 1000,
+   "cels": {
+    "main": [
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     ".........................K......................",
+     ".......................KKjKK....................",
+     "..............K........KggggK...................",
+     ".............KyKK.....KhjjjgK......K............",
+     "............KggggK...KhhjjjggK...KKjKK..........",
+     "...........KhhjjjgK..KhhgggggK..KjgggK..........",
+     "...........KhhjjjgK..KhhjjjggK.KhhjjjgK.........",
+     "...........KhhgggggK.KssjjjggK.KhhjjjgK.........",
+     "...........KhhjjjKKKKKjjgggggKKhhgggggK.........",
+     "...........KssjjKjgggKssjjjKKjKKhjjjggK.........",
+     "......KKKKKKjjgKhhjjjgKsjjKjggggKjjjggK.........",
+     "......KggggKssjKhhjjjggKggKhjjjgKgggggK.........",
+     ".....KhhjjggKsjKhhgggggKjKhhjjjggKjjgKKKK.......",
+     ".....KhhjjjgKjgKhhjjjggKjKhhgggggKjjKggggK......",
+     ".....KhhggggKssKssjjjggKgKhhjjjggKgKhjjjgK......",
+     "......KhjjjggKsKjjgggggKjKssjjjggKKhhjjjgK......",
+     "......KsjjjggKjKssjjjggKjKjggggggKKhhggggK......",
+     "......KjjggggKsKssjjjggKKKKjjjjgKKKhhjjggK......",
+     "......KssjjjgKKyKKgggKKKyyvKKKKKKyKKjjjgK.......",
+     ".......KsjKKKKyyjyKKKyyyvyyyyyyyvyvvKKggK.......",
+     ".......KKKyyyvyjvyyyyyyyvvvyjjyyyvvvvvKKK.......",
+     "......KKyyvyyyvvvvyyyvvvvvjjvvvvvvvvjjvvKK......",
+     ".....KyyyyvvvvjuvvvvvvvvuuuvvvvvvujjvvvvvvK.....",
+     "....KvvvvvvvvvuuuuvvjuuuuuuuuuuuuuuuvvvvvvvK....",
+     "...KyyvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuvvjjvvK...",
+     "...KyvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuujjvvK...",
+     "...KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..."
+    ]
+   }
+  },
+  {
+   "duration_ms": 67,
+   "cels": {
+    "main": [
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     ".........................K......................",
+     ".......................KKjKK....................",
+     "..............K........KggggK...................",
+     ".............KyKK.....KjjjjgK......K............",
+     "............KggggK...KjjjjjggK...KKjKK..........",
+     "...........KjjjjjgK..KjjgggggK..KjgggK..........",
+     "...........KjjjjjgK..KjjjjjggK.KjjjjjgK.........",
+     "...........KjjgggggK.KyyjjjggK.KjjjjjgK.........",
+     "...........KjjjjjKKKKKjjgggggKKjjgggggK.........",
+     "...........KyyjjKjgggKyyjjjKKjKKjjjjggK.........",
+     "......KKKKKKjjgKjjjjjgKyjjKjggggKjjjggK.........",
+     "......KggggKyyjKjjjjjggKggKjjjjgKgggggK.........",
+     ".....KjjjjggKyjKjjgggggKjKjjjjjggKjjgKKKK.......",
+     ".....KjjjjjgKjgKjjjjjggKjKjjgggggKjjKggggK......",
+     ".....KjjggggKyyKyyjjjggKgKjjjjjggKgKjjjjgK......",
+     "......KjjjjggKyKjjgggggKjKssjjjggKKjjjjjgK......",
+     "......KyjjjggKjKyyjjjggKjKjggggggKKjjggggK......",
+     "......KjjggggKyKyyjjjggKKKKjjjjgKKKjjjjggK......",
+     ".......KsjKKKKyyjyKKKyyyvyyyyyyyvyvvKKggK.......",
+     ".......KKKyyyvyjvyyyyyyyvvvyjjyyyvvvvvKKK.......",
+     "......KKyyvyyyvvvvyyyvvvvvjjvvvvvvvvjjvvKK......",
+     ".....KyyyyvvvvjuvvvvvvvvuuuvvvvvvujjvvvvvvK.....",
+     "....KvvvvvvvvvuuuuvvjuuuuuuuuuuuuuuuvvvvvvvK....",
+     "...KyyvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuvvjjvvK...",
+     "...KyvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuujjvvK...",
+     "...KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..."
+    ]
+   }
+  },
+  {
+   "duration_ms": 100,
+   "cels": {
+    "main": [
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     ".........................K......................",
+     ".......................KKjKK....................",
+     "..............K........KggggK...................",
+     ".............KyKK.....KhjjjgK......K............",
+     "............KggggK...KhhjjjggK...KKjKK..........",
+     "...........KhhjjjgK..KhhgggggK..KjgggK..........",
+     "...........KhhjjjgK..KhhjjjggK.KhhjjjgK.........",
+     "...........KhhgyyKKKKKysjjjggK.KhhjjjgK.........",
+     "...........KhhjyKygggKsjgggggKKhhgggggK.........",
+     "...........KssjKhhyyygKsjjjKKjKKhjjjggK.........",
+     "......KKKKKKjjgKhhyyyggsjjKjggggKjjjggK.........",
+     "......KggggKssjKhhgggggKggKhjjjgKgggggK.........",
+     ".....KhhjjggKsjKhhyyyggKjKhhjjjggKjjgKKKK.......",
+     ".....KhhjjjgKjgKssyyyggKjKhhgggggKjjKggggK......",
+     ".....KhhggggKssKyygggggKgKhhjjjggKgKhjjjgK......",
+     "......KhjjjggKsKssyyyggKjKssjjjggKKhhjjjgK......",
+     "......KsjjjggKjKssyyyggKjKjggggggKKhhggggK......",
+     "......KjjggggKsyKKgggKKKKKKjjjjgKKKhhjjggK......",
+     "......KssjjjgKKyjyKKKyyKyyvKKKKKKyKKjjjgK.......",
+     ".......KsjKKKKyyjyKKKyyyvyyyyyyyvyvvKKggK.......",
+     ".......KKKyyyvyjvyyyyyyyvvvyjjyyyvvvvvKKK.......",
+     "......KKyyvyyyvvvvyyyvvvvvjjvvvvvvvvjjvvKK......",
+     ".....KyyyyvvvvjuvvvvvvvvuuuvvvvvvujjvvvvvvK.....",
+     "....KvvvvvvvvvuuuuvvjuuuuuuuuuuuuuuuvvvvvvvK....",
+     "...KyyvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuvvjjvvK...",
+     "...KyvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuujjvvK...",
+     "...KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..."
+    ]
+   }
+  },
+  {
+   "duration_ms": 100,
+   "cels": {
+    "main": [
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     ".........................K......................",
+     ".......................KKjKK....................",
+     "..............K........KggggK...................",
+     ".............KyKK.....KhjjjgK......K............",
+     "............KggggK...KhhjjjggK...KKjKK..........",
+     "...........KhhjjjgK..KhhgggggK..KjgggK..........",
+     "...........KhhjjjgK..KhhjjjggK.KhhjjjgK.........",
+     "...........KhhgyyKKKKKysjjjggK.KhhjjjgK.........",
+     "...........KhhjyKyabgKsjgggggKKhhgggggK.........",
+     "...........KssjKhhabygKsjjjKKjKKhjjjggK.........",
+     "......KKKKKKjjgKhhyyyggsjjKjggggKjjjggK.........",
+     "......KggggKssjKhhgggggKggKhjjjgKgggggK.........",
+     ".....KhhjjggKsjKhhyyyggKjKhhjjjggKjjgKKKK.......",
+     ".....KhhjjjgKjgKssyyyggKjKhhgggggKjjKggggK......",
+     ".....KhhggggKssKyygggggKgKhhjjjggKgKhjjjgK......",
+     "......KhjjjggKsKssyyyggKjKssjjjggKKhhjjjgK......",
+     "......KsjjjggKjKssyyyggKjKjggggggKKhhggggK......",
+     "......KjjggggKsyKKgggKKKKKKjjjjgKKKhhjjggK......",
+     "......KssjjjgKKyjyKKKyyKyyvKKKKKKyKKjjjgK.......",
+     ".......KsjKKKKyyjyKKKyyyvyyyyyyyvyvvKKggK.......",
+     ".......KKKyyyvyjvyyyyyyyvvvyjjyyyvvvvvKKK.......",
+     "......KKyyvyyyvvvvyyyvvvvvjjvvvvvvvvjjvvKK......",
+     ".....KyyyyvvvvjuvvvvvvvvuuuvvvvvvujjvvvvvvK.....",
+     "....KvvvvvvvvvuuuuvvjuuuuuuuuuuuuuuuvvvvvvvK....",
+     "...KyyvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuvvjjvvK...",
+     "...KyvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuujjvvK...",
+     "...KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..."
+    ]
+   }
+  },
+  {
+   "duration_ms": 1000,
+   "cels": {
+    "main": [
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     ".........................K......................",
+     ".......................KKK......................",
+     "..............K........KgK......................",
+     ".............KyKK.....KsjK.........K............",
+     "............KggggK...KssjjKKKK...KKjKK..........",
+     "...........KhhjjjgK..KjjgabaaK..KjgggK..........",
+     "...........KhhjjjgK..KssabaaaK.KhhjjjgK.........",
+     "...........KhhgggggK.KssjaaabK.KhhjjjgK.........",
+     "...........KhhjjjKKKKKjjgaabaKKhhgggggK.........",
+     "...........KssjjKjgggKssaabKKjKKhjjjggK.........",
+     "......KK...KjjgKhhjjjgKsjbKjggggKjjjggK.........",
+     "......KgK..KssjKhhjjjggKgbKhjjjgKgggggK.........",
+     ".....KhhjKKKKsjKhhgggggKjKhhjjjggKjjgKKKK.......",
+     ".....KhhjjjgKjgKhhjjjggKjKhhgggggKjjKggggK......",
+     ".....KhhggggKssKssjjjggKgKhhKjjggKgKhjjjgK......",
+     "......KhjjjggKsKjjgggggKjKssKjjggKKhhjjjgK......",
+     "......KsjjjggKjKssjjjggKjKjggKgggKKhhggggK......",
+     "......KjjggggKsKssjjjggKKKKjjKjgKKKhhjjggK......",
+     "......KssjjjgKKyKKgggKKKyyvKKKKKKyKKjjjgK.......",
+     ".......KsjKKKKyyjyKKKyyyvyyyyyyyvyvvKKggK.......",
+     ".......KKKyyyvyjvyyyyyyyvvvyjjyyyvvvvvKKK.......",
+     "......KKyyvyyyvvvvyyyvvvvvjjvvvvvvvvjjvvKK......",
+     ".....KyyyyvvvvjuvvvvvvvvuuuvvvvvvujjvvvvvvK.....",
+     "....KvvvvvvvvvuuuuvvjuuuuuuuuuuuuuuuvvvvvvvK....",
+     "...KyyvjvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuvvjjvvK...",
+     "...KyvgvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuujjgvK...",
+     "...KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..."
+    ]
+   }
+  },
+  {
+   "duration_ms": 67,
+   "cels": {
+    "main": [
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     ".........................K......................",
+     ".......................KKK......................",
+     "..............K........KgK......................",
+     ".............KyKK.....KyjK.........K............",
+     "............KggggK...KyyjjKKKK...KKjKK..........",
+     "...........KjjjjjgK..KjjgabaaK..KjgggK..........",
+     "...........KjjjjjgK..KyyabaaaK.KjjjjjgK.........",
+     "...........KjjgggggK.KyyjaaabK.KjjjjjgK.........",
+     "...........KjjjjjKKKKKjjgaabaKKjjgggggK.........",
+     "...........KyyjjKjgggKyyaabKKjKKjjjjggK.........",
+     "......KK...KjjgKjjjjjgKyjbKjggggKjjjggK.........",
+     "......KgK..KyyjKjjjjjggKgbKjjjjgKgggggK.........",
+     ".....KjjjKKKKyjKjjgggggKjKjjjjjggKjjgKKKK.......",
+     ".....KjjjjjgKjgKjjjjjggKjKjjgggggKjjKggggK......",
+     ".....KjjggggKyyKyyjjjggKgKjjKjjggKgKjjjjgK......",
+     "......KjjjjggKyKjjgggggKjKssKjjggKKjjjjjgK......",
+     "......KyjjjggKjKyyjjjggKjKjggKgggKKjjggggK......",
+     "......KjjggggKyKyyjjjggKKKKjjKjgKKKjjjjggK......",
+     ".......KsjKKKKyyjyKKKyyyvyyyyyyyvyvvKKggK.......",
+     ".......KKKyyyvyjvyyyyyyyvvvyjjyyyvvvvvKKK.......",
+     "......KKyyvyyyvvvvyyyvvvvvjjvvvvvvvvjjvvKK......",
+     ".....KyyyyvvvvjuvvvvvvvvuuuvvvvvvujjvvvvvvK.....",
+     "....KvvvvvvvvvuuuuvvjuuuuuuuuuuuuuuuvvvvvvvK....",
+     "...KyyvjvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuvvjjvvK...",
+     "...KyvgvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuujjgvK...",
+     "...KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..."
+    ]
+   }
+  },
+  {
+   "duration_ms": 100,
+   "cels": {
+    "main": [
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     ".............ss.......yy........................",
+     "..............s...............KK................",
+     "..............................K.................",
+     "................................................",
+     "................................................",
+     ".....KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.......",
+     ".....KjjjjjgKjgKjjjjjggKjKjjgggggKjjKggggK......",
+     ".....KjjggggKssKssjjjggKgKjjKjjggKgKjjjjgK......",
+     "......KjjjjggKsKjjgggggKjKssKjjggKKjjjjjgK......",
+     "......KsjjjggKjKssjjjggKjKjggKgggKKjjggggK......",
+     "......KjjggggKsKssjjjggKKKKjjKjgKKKjjjjggK......",
+     "......KssjjjgKKyKKgggKKKyyvKKKKKKyKKjjjgK.......",
+     ".......KsjKKKKyyjyKKKyyyvyyyyyyyvyvvKKggK.......",
+     ".......KKKyyyvyjvyyyyyyyvvvyjjyyyvvvvvKKK.......",
+     "......KKyyvyyyvvvvyyyvvvvvjjvvvvvvvvjjvvKK......",
+     ".....KyyyyvvvvjuvvvvvvvvuuuvvvvvvujjvvvvvvK.....",
+     "....KvvvvvvvvvuuuuvvjuuuuuuuuuuuuuuuvvvvvvvK....",
+     "...KyyvjvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuvvjjvvK...",
+     "...KyvgvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuujjgvK...",
+     "...KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..."
+    ]
+   }
+  },
+  {
+   "duration_ms": 1000,
+   "cels": {
+    "main": [
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "................................................",
+     "............KKKKKKKKK...........................",
+     "............KaaaaaaaKKKKKKKKKK..................",
+     "............KssjjjggKKaaKKKKKKKKKKKKKK..........",
+     "......KKKKKKKKsKKKKKKKKKKKKaaaaaKKKKKKKKK.......",
+     ".......KaaaaaKKyKKaaaKKKvyyKKKKKKyKKaaaaK.......",
+     ".......KjgKKKKyyvyKKKyyyvvyyjjyyyyvvKKjgK.......",
+     ".......KKKvyyyyvyyyyyyyyvvjyyyyyyvvvjjKK........",
+     "......KKyyyyyKKKKKKyyvvvjjvvvvvvvvjjvvvvKK......",
+     ".....KvvyyvvKjjjjjjKjjvvuuuvKKKKKKjjvvvvvvK.....",
+     "....KyvyvvvvKKKKKKKKvuuuuuuKggggggKuvvvjjjvK....",
+     "...KgjvvvvuuuuuuuuuuuuuuuuuKKKKKKKKuuugjjjvjg...",
+     "...KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..."
+    ]
+   }
+  }
+ ],
+ "tags": [
+  {
+   "name": "intact",
+   "from": 0,
+   "to": 0,
+   "direction": "forward"
+  },
+  {
+   "name": "intact_hit",
+   "from": 1,
+   "to": 1,
+   "direction": "forward"
+  },
+  {
+   "name": "spawn",
+   "from": 2,
+   "to": 3,
+   "direction": "forward"
+  },
+  {
+   "name": "damaged",
+   "from": 4,
+   "to": 4,
+   "direction": "forward"
+  },
+  {
+   "name": "damaged_hit",
+   "from": 5,
+   "to": 5,
+   "direction": "forward"
+  },
+  {
+   "name": "break",
+   "from": 6,
+   "to": 6,
+   "direction": "forward"
+  },
+  {
+   "name": "broken",
+   "from": 7,
+   "to": 7,
+   "direction": "forward"
+  }
+ ]
+}

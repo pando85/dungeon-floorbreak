@@ -301,6 +301,12 @@ pub enum EnvSolidKind {
     /// indexes the runtime's contact locks; `EnvSolid::prop` is the lock's index in the
     /// sidecar.
     ContactLock { lock: u16 },
+    /// ENEMY-1 (ENEMY-Q15): a `beat_cleared` lock's solid (the warren's grate). It stands while any slot
+    /// enemy of the named beat is alive (or not in the slot): the combat state reads the enemies each
+    /// fixed tick ([`CombatState::env_sync_solids`]), so there is **no stored flag and no hash term**; a
+    /// respawn keeps it open for the defeated and a restart closes it. `lock` indexes the runtime's beat
+    /// locks; `EnvSolid::prop` is the lock's index in the sidecar.
+    BeatLock { lock: u16 },
 }
 
 impl EnvSolidKind {
@@ -311,7 +317,7 @@ impl EnvSolidKind {
     /// (never a latch of the env's), so a respawn after the defeat keeps them open.
     pub const fn opens_on_defeat(self) -> bool {
         match self {
-            Self::Lock { .. } | Self::ExitGate => true,
+            Self::Lock { .. } | Self::ExitGate | Self::BeatLock { .. } => true,
             Self::Remnant
             | Self::Drum
             | Self::Bank
@@ -538,6 +544,9 @@ pub struct EnvRuntime {
     /// reset by a respawn or a restart: it follows the mana every tick, so it never
     /// re-logs an unlock a retry kept.
     mana_locks: Vec<(u16, Option<bool>)>,
+    /// ENEMY-1: the slot target ids each `beat_cleared` lock waits on, in sidecar order (empty in every
+    /// other room). Constant for the run: not hashed.
+    beat_locks: Vec<Vec<u32>>,
 }
 
 /// REST-WIRE: the runtime of one `hero_on_surface` lock.
@@ -588,6 +597,7 @@ impl EnvRuntime {
         let mut surface_locks: Vec<SurfaceLockRt> = Vec::new();
         let mut mana_locks: Vec<(u16, Option<bool>)> = Vec::new();
         let mut contact_locks = 0usize;
+        let mut beat_locks: Vec<Vec<u32>> = Vec::new();
         for (i, p) in enc.props.iter().enumerate() {
             let index = u16::try_from(i).map_err(|_| "too many props".to_owned())?;
             let incoming = links.incoming(index);
@@ -810,6 +820,31 @@ impl EnvRuntime {
                     contact_locks += 1;
                     continue;
                 }
+                LockEvent::BeatCleared { beat } => {
+                    // ENEMY-1: the combat state reads the beat's enemies each tick (no flag).
+                    let lock_index = u16::try_from(i).map_err(|_| "too many locks".to_owned())?;
+                    let members: Vec<u32> = enc
+                        .beat_roster(beat)
+                        .into_iter()
+                        .filter_map(|r| crate::swarmer::roster_target(&enc.roster[r], r))
+                        .collect();
+                    if members.is_empty() {
+                        return Err(format!(
+                            "lock {}: its beat has no slot enemy to wait on",
+                            lock.id
+                        ));
+                    }
+                    solids.push(EnvSolid {
+                        rect: lock.solid,
+                        prop: Some(lock_index),
+                        kind: EnvSolidKind::BeatLock {
+                            lock: u16::try_from(beat_locks.len())
+                                .map_err(|_| "too many locks".to_owned())?,
+                        },
+                    });
+                    beat_locks.push(members);
+                    continue;
+                }
                 LockEvent::DonutUnlocked => {
                     // ACT1-A: the combat state reads Donut's mana each tick (no flag).
                     let lock_index = u16::try_from(i).map_err(|_| "too many locks".to_owned())?;
@@ -941,6 +976,7 @@ impl EnvRuntime {
             fu: HazFu::from_tuning(slime::active()),
             surface_locks,
             mana_locks,
+            beat_locks,
         })
     }
 
@@ -1511,7 +1547,9 @@ impl EnvRuntime {
             EnvSolidKind::Soffit | EnvSolidKind::ExitGate => return true,
             // ACT1-A: stands until Donut's mana is unlocked, which the combat state
             // reads (`env_sync_solids`); the runtime alone defaults to closed.
-            EnvSolidKind::ManaLock { .. } | EnvSolidKind::ContactLock { .. } => return true,
+            EnvSolidKind::ManaLock { .. }
+            | EnvSolidKind::ContactLock { .. }
+            | EnvSolidKind::BeatLock { .. } => return true,
         };
         match (s.kind, prop.map(|p| &p.machine)) {
             (EnvSolidKind::Remnant, Some(Machine::Mass(m))) => m.state() == MassState::Landed,
@@ -2556,6 +2594,11 @@ impl CombatState {
                 EnvSolidKind::ManaLock { .. } => !mana_unlocked,
                 // ACT1-B: the barricade stands until the machine's front reaches it.
                 EnvSolidKind::ContactLock { .. } => !barrier_hit,
+                // ENEMY-1: the warren's grate stands while any enemy of its beat is alive.
+                EnvSolidKind::BeatLock { lock } => env
+                    .beat_locks
+                    .get(usize::from(lock))
+                    .is_none_or(|members| members.iter().any(|&m| dynamic.lock_closed(m))),
                 // REST-WIRE: the latched surface lock (`solid_intact` reads the flag).
                 _ => env.solid_intact(i),
             };
@@ -3719,6 +3762,7 @@ impl CombatState {
                 | EnvSolidKind::SurfaceLock { .. }
                 | EnvSolidKind::ManaLock { .. }
                 | EnvSolidKind::ContactLock { .. }
+                | EnvSolidKind::BeatLock { .. }
                 | EnvSolidKind::Soffit
                 | EnvSolidKind::ExitGate => {}
                 // CORRAL-D: a launched body is no physical hero hit on the partition

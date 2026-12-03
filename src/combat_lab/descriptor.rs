@@ -286,7 +286,13 @@ impl RoomSpec {
 pub fn enemy_status(kind: &str) -> Result<(), &'static str> {
     match kind {
         "goblin" | "llama" => Ok(()),
-        "rat" | "bomb_bard" | "troglodyte" | "scatterer" | "rot_sticker" | "slime" => {
+        // ENEMY-1: the rat and the scatterer (engine ids `rat` and `swarmer`, with the Brood Guardian and
+        // the egg clutch) have gameplay on main in the warren (`--scene f01_late --f01-room warren`), as slot
+        // enemies the lab does not spawn yet: a LAB-04 ENEMY-GAMEPLAY item (LAB-Q14).
+        "rat" | "scatterer" => Err(
+            "gameplay on main in the warren room (ENEMY-1, slot enemy); the lab has no slot-enemy spawn yet, a LAB-04 ENEMY-GAMEPLAY item (LAB-Q14)",
+        ),
+        "bomb_bard" | "troglodyte" | "rot_sticker" | "slime" => {
             Err("approved art only, no gameplay on main; a LAB-04 ENEMY-GAMEPLAY item (LAB-Q14)")
         }
         "juicer" => Err("the boss is the linked room R06, never a roster entry"),

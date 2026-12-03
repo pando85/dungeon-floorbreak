@@ -1,0 +1,61 @@
+{
+ "format": "blast-cuts-v1",
+ "species": "rat",
+ "stem": "rat",
+ "label": "Dungeon Rat",
+ "wired": "generic",
+ "work_order": "ENEMY-1",
+ "spec": "docs/01-design/floor-01-remaining-enemies.md",
+ "variant_tag": "BLAST",
+ "script": "scripts/author_blast_parts.py",
+ "family": "Floor 1",
+ "source_label": "RAT-01 idle",
+ "palette_id": "rat-death-floor01-v0",
+ "material": "rat_flesh",
+ "reference_ids": [
+  "assets/concept/floor-01/enemies/floor01-dungeon-rat-concept-approved.png"
+ ],
+ "out_dir": "assets/source/characters/swarm/death",
+ "source": {
+  "grid": "assets/source/characters/rat/rat_h18.grid.json",
+  "frame": 0,
+  "layers": [
+   "body"
+  ]
+ },
+ "rules": [
+  {
+   "part": "head",
+   "x": [
+    41,
+    null
+   ]
+  },
+  {
+   "part": "leg_far",
+   "x": [
+    null,
+    14
+   ]
+  },
+  {
+   "part": "leg_near",
+   "x": [
+    34,
+    40
+   ],
+   "y": [
+    23,
+    null
+   ]
+  },
+  {
+   "part": "torso_lower",
+   "x": [
+    15,
+    27
+   ]
+  }
+ ],
+ "recolour": "auto"
+}

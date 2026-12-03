@@ -1,0 +1,48 @@
+{
+ "format": "blast-cuts-v1",
+ "species": "swarmer",
+ "stem": "swarmer",
+ "label": "Scatterer",
+ "wired": "generic",
+ "work_order": "ENEMY-1",
+ "spec": "docs/01-design/floor-01-remaining-enemies.md",
+ "variant_tag": "BLAST",
+ "script": "scripts/author_blast_parts.py",
+ "family": "Floor 1",
+ "source_label": "SCAT-01 idle",
+ "palette_id": "swarmer-death-floor01-v0",
+ "material": "swarmer_flesh",
+ "reference_ids": [],
+ "out_dir": "assets/source/characters/swarm/death",
+ "source": {
+  "grid": "assets/source/characters/scatterer/scat-01.grid.json",
+  "frame": 0,
+  "layers": [
+   "body"
+  ]
+ },
+ "rules": [
+  {
+   "part": "leg_near",
+   "y": [
+    29,
+    null
+   ]
+  },
+  {
+   "part": "head",
+   "x": [
+    31,
+    null
+   ]
+  },
+  {
+   "part": "torso_lower",
+   "x": [
+    null,
+    19
+   ]
+  }
+ ],
+ "recolour": "auto"
+}

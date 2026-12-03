@@ -675,12 +675,17 @@ mod tests {
             next_room(&manifest, "corral").unwrap(),
             NextStep::Room(manifest.room("rest_refuge").unwrap().clone())
         );
+        // ENEMY-1: the refuge leads into the warren and the warren into the Hoarder (slot S1).
         assert_eq!(
             next_room(&manifest, "rest_refuge").unwrap(),
+            NextStep::Room(manifest.room("warren").unwrap().clone())
+        );
+        assert_eq!(
+            next_room(&manifest, "warren").unwrap(),
             NextStep::Room(manifest.room("hoarder").unwrap().clone())
         );
         // The listed rooms in story order, ACT1-A, ACT1-B, REST-WIRE (REST-A, REST-B, REST-C),
-        // TROG-A, TROG-B and BOS-A: eighteen rooms, the chase, the shore and the guild first, the
+        // TROG-A, TROG-B, BOS-A and ENEMY-1: nineteen rooms, the chase, the shore and the guild first, the
         // camp after the Ring, the troglodyte run and the Test of Strength after the camp, the
         // aftermath after the Juicer, mastery, then the Ball of Swine ends the run.
         assert_eq!(
@@ -691,6 +696,7 @@ mod tests {
                 "act1_guild",
                 "corral",
                 "rest_refuge",
+                "warren",
                 "hoarder",
                 "boiler",
                 "dozer",
@@ -750,7 +756,7 @@ mod tests {
             "id": "cellar", "title": "A Made-Up Room", "scene": "f01_boiler",
             "rules": "cf02_rules", "milestone": "greybox"
         });
-        rooms.insert(8, made_up);
+        rooms.insert(9, made_up);
         let order = value["story_order"].as_array_mut().unwrap();
         let at = order.iter().position(|o| o["id"] == "dozer").unwrap();
         let mut row = order[at].clone();
@@ -770,6 +776,7 @@ mod tests {
                 "act1_guild",
                 "corral",
                 "rest_refuge",
+                "warren",
                 "hoarder",
                 "boiler",
                 "dozer",
@@ -786,8 +793,8 @@ mod tests {
                 "bos"
             ]
         );
-        assert_eq!(room_index(&manifest, "dozer"), Some((8, 19)));
-        assert_eq!(room_index(&manifest, "cellar"), Some((9, 19)));
+        assert_eq!(room_index(&manifest, "dozer"), Some((9, 20)));
+        assert_eq!(room_index(&manifest, "cellar"), Some((10, 20)));
     }
 
     #[test]
@@ -1318,11 +1325,11 @@ mod tests {
         };
         let (facts, panel, decision) = on_exit(&input).unwrap();
         assert!(facts.grants.is_empty(), "the chase grants nothing");
-        assert_eq!(room_index(&manifest, "act1_chase"), Some((1, 18)));
+        assert_eq!(room_index(&manifest, "act1_chase"), Some((1, 19)));
         assert!(
             panel
                 .heading
-                .starts_with("ROOM 1/18 CLEARED: THE FIRST CHASE"),
+                .starts_with("ROOM 1/19 CLEARED: THE FIRST CHASE"),
             "{}",
             panel.heading
         );
@@ -1387,11 +1394,11 @@ mod tests {
         let (facts, panel, decision) = on_exit(&shore_input).unwrap();
         assert!(facts.grants.is_empty(), "the shore grants nothing");
         let (at, count) = room_index(&manifest, "act1_shore").unwrap();
-        assert_eq!((at, count), (2, 18));
+        assert_eq!((at, count), (2, 19));
         assert!(
             panel
                 .heading
-                .starts_with("ROOM 2/18 CLEARED: THE ROTTEN SHORE"),
+                .starts_with("ROOM 2/19 CLEARED: THE ROTTEN SHORE"),
             "{}",
             panel.heading
         );
@@ -1428,7 +1435,7 @@ mod tests {
         assert!(
             panel
                 .heading
-                .starts_with("ROOM 3/18 CLEARED: THE GUILD DOOR"),
+                .starts_with("ROOM 3/19 CLEARED: THE GUILD DOOR"),
             "{}",
             panel.heading
         );
@@ -1515,9 +1522,20 @@ mod tests {
         let Decision::Relaunch { room, argv: next } = decision else {
             panic!("the refuge leads on");
         };
-        assert_eq!(room, "hoarder");
+        // ENEMY-1: the refuge leads into the warren (slot S1), whose exit hands the ledger on unchanged.
+        assert_eq!(room, "warren");
         let carry = next.iter().position(|a| a == FLAG_CARRY).unwrap();
         assert_eq!(decode_carry(&next[carry + 1]).unwrap(), snapshot);
+        // The warren accepts the refuge's ledger and passes it through: one boost, one receipt, the
+        // same snapshot (ENEMY-Q10), so the Hoarder's entry is what it was.
+        let (_, _, mut warren) =
+            crate::f01_late::warren_start(&root(), 360, carl, donut, None).unwrap();
+        warren.carry_story(&snapshot).unwrap();
+        assert_eq!(
+            carry_for(Loadout::Story, RoomScene::Warren, &warren),
+            Some(snapshot.clone()),
+            "the warren hands the refuge's ledger on unchanged"
+        );
         // The Hoarder accepts the carried ledger: one boost, one receipt, nothing doubled.
         let (_, _, mut hoarder) =
             crate::f01_late::hoarder_start(&root(), 360, carl, donut).unwrap();
@@ -1629,8 +1647,14 @@ mod tests {
             | RoomScene::RingCourt
             | RoomScene::RingSplit
             | RoomScene::TrogRun
-            | RoomScene::TrogStrength => {
+            | RoomScene::TrogStrength
+            | RoomScene::Warren => {
                 let (_, mut combat) = match row.scene {
+                    // ENEMY-1: the warren, after the refuge (its ledger passes through unchanged).
+                    RoomScene::Warren => {
+                        crate::f01_late::warren_start(&root(), 360, carl, donut, None)
+                            .map(|(_, s, c)| (s, c))
+                    }
                     // TROG-A / TROG-B: the troglodyte run and the Test of Strength, after the camp.
                     RoomScene::TrogRun | RoomScene::TrogStrength => crate::f01_late::trog_start(
                         &root(),
@@ -1881,7 +1905,7 @@ mod tests {
             combat: &ball.combat,
             carried: Some(&mastery_carry),
             tally: RunTally {
-                rooms: 17,
+                rooms: 18,
                 ..RunTally::default()
             },
             argv: &argv,
@@ -1902,7 +1926,7 @@ mod tests {
             panel
                 .lines
                 .iter()
-                .any(|l| l.contains("18 of 18 listed rooms")),
+                .any(|l| l.contains("19 of 19 listed rooms")),
             "{:?}",
             panel.lines
         );
@@ -2036,6 +2060,7 @@ mod tests {
                 "hoarder",
                 "corral",
                 "rest_refuge",
+                "warren",
             ]
             .contains(&row.id.as_str())
             {

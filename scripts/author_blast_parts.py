@@ -41,6 +41,9 @@ EXCLUSIONS = CUTS_DIR / "exclusions.json"
 REGISTRY = ROOT / "assets/data/death/blast_species.json"
 OVERLAY = ROOT / "assets/data/death/species_death_profiles_blast.json"
 GLOBAL_PROFILES = ROOT / "assets/data/death/species_death_profiles.json"
+# ENEMY-1: the warren's own profile overlay. The blast overlay is layered over it, so its species are "known": the
+# exploded recipe goes in front of theirs (`recipes_first`) instead of adding a second row.
+SWARM_PROFILES = ROOT / "assets/data/death/species_death_profiles_swarm.json"
 MANIFESTS = ROOT / "assets/manifests"
 GOB_PARTS = ROOT / "assets/source/characters/goblin/death/goblin_a_death_parts.grid.json"
 GOB_MANIFEST = MANIFESTS / "goblin_a_death_parts.json"
@@ -671,6 +674,8 @@ def overlay(cuts: dict[str, Cut]) -> dict:
     in front of its own; any other species is added, and every other defeat takes its (artless) fallback."""
     base_profiles = {s["id"]: s for s in load(GLOBAL_PROFILES)["species"]}
     known = set(base_profiles)
+    if SWARM_PROFILES.is_file():
+        known |= {s["id"] for s in load(SWARM_PROFILES).get("add_species", [])}
     recipe = lambda sp: {"kind": "exploded", "finish": exploded_finish(sp), "causes": ["blast"],  # noqa: E731
                          "min_force": "catastrophic"}
     first, added = [], []

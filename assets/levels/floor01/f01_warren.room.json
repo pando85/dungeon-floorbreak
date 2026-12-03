@@ -1,0 +1,27 @@
+{
+  "schema": "floor01-demo-hall-v1",
+  "status": "ENEMY-1 greybox room (docs/01-design/floor-01-remaining-enemies.md sections 9 and 14): geometry only, composed at load time from approved Floor 01 kit pieces by camera_lab::layout (no new art, not an authored level), launched as the room warren of --scene f01_late (src/f01_warren.rs). The three rats, the two swarmers, the Brood Guardian, the egg clutch, the two 48 px banks and the grate live in f01_warren.encounter.json, validated by src/encounter.rs.",
+  "scenarios": [
+    {
+      "id": "F01-WARREN",
+      "name": "The Warren",
+      "subtitle": "Floor 01 vermin: a rat corridor, then a nest guarded by a heavy",
+      "act": 1,
+      "setting": "dry-catacomb",
+      "width": 2048,
+      "height": 660,
+      "floor": 580,
+      "spawn": { "carl": 112, "donut": 80 },
+      "camera_intro": 112,
+      "ceiling_px": 228,
+      "platforms": [],
+      "props": [],
+      "enemies": [],
+      "hazards": [],
+      "goal_x": 2016,
+      "purpose": "A 2048 px scrolling hall of three pockets on one continuous floor lane: W0 the approach (nothing sees the spawn), W1 a flat 768 px rat corridor behind a grate that closes until all three rats are down, and W2 a 512 px pit between two 48 px banks with a Brood Guardian, two Scatterers and the egg clutch that spawns one more every 240 ticks while the room has room. The banks, the grate and the roster live in the encounter sidecar.",
+      "expected": "Spawns, the checkpoint, the exit, the grate, the banks and the roster come from f01_warren.encounter.json; this file holds geometry only. The exit opens when every roster enemy and every clutch spawn is defeated and the clutch is broken.",
+      "coop": "Solo with the companion, or two players: every critical route is open to both heroes; the 48 px banks are hopped by both."
+    }
+  ]
+}

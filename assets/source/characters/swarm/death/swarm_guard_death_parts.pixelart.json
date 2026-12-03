@@ -1,0 +1,124 @@
+{
+ "format": "pixelart-asset-v1",
+ "asset_id": "swarm-guard-death-parts",
+ "title": "ENEMY-1 Brood Guardian death parts sheet (docs/01-design/floor-01-remaining-enemies.md); 9 frames",
+ "grid": "assets/source/characters/swarm/death/swarm_guard_death_parts.grid.json",
+ "manifest": "assets/manifests/swarm_guard_death_parts.json",
+ "frame_size": [
+  40,
+  40
+ ],
+ "pivot": [
+  20,
+  20
+ ],
+ "contact_row": null,
+ "tick_hz": 60,
+ "hold_ms": 100,
+ "facing": "right",
+ "rules": {
+  "max_colors": 20,
+  "max_isolated_per_frame": 0,
+  "max_orphans_per_frame": 14,
+  "canvas_margin": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "unique_frames": true,
+  "holes": false
+ },
+ "tags": {
+  "head": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     0,
+     null
+    ]
+   ]
+  },
+  "torso_upper": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     1,
+     null
+    ]
+   ]
+  },
+  "torso_lower": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     2,
+     null
+    ]
+   ]
+  },
+  "leg_near": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     3,
+     null
+    ]
+   ]
+  },
+  "gib_flesh_a": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     4,
+     null
+    ]
+   ]
+  },
+  "gib_flesh_b": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     5,
+     null
+    ]
+   ]
+  },
+  "gib_bone": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     6,
+     null
+    ]
+   ]
+  },
+  "gib_rag": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     7,
+     null
+    ]
+   ]
+  },
+  "drop_blood": {
+   "playback": "hold",
+   "contact": "free",
+   "frames": [
+    [
+     8,
+     null
+    ]
+   ]
+  }
+ }
+}

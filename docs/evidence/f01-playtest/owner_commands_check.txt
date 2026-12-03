@@ -13,6 +13,7 @@
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room act1_guild
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room corral
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room rest_refuge
+[ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room warren
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room hoarder
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room boiler
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room dozer
@@ -46,6 +47,11 @@
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room trog_run --trog-pilot donut
 [refuse] refused (exit 2): floor01_scene: --trog-pilot needs a troglodyte room (--scene f01_late --f01-room trog_run) :: floor01_scene --scene f01_late --scale 2 --f01-room hoarder --trog-pilot carl
 [refuse] refused (exit 2): floor01_scene: --trog-pilot is a one-room evidence pilot: drop --f01-run (a floor run relaunches into the next room) :: floor01_scene --scene f01_late --scale 2 --f01-run --f01-room trog_run --trog-pilot carl
+[ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room warren --warren-pilot carl
+[ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room warren --warren-pilot donut
+[ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room warren --warren-pilot bait
+[refuse] refused (exit 2): floor01_scene: --warren-pilot needs the warren (--scene f01_late --f01-room warren) :: floor01_scene --scene f01_late --scale 2 --f01-room hoarder --warren-pilot carl
+[refuse] refused (exit 2): floor01_scene: --warren-pilot is a one-room evidence pilot: drop --f01-run (a floor run relaunches into the next room) :: floor01_scene --scene f01_late --scale 2 --f01-run --f01-room warren --warren-pilot carl
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room ring_court --ring-pilot
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room ring_court --ring-static-gate
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-run --ring-static-gate
@@ -63,7 +69,7 @@
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-room act1_shore --act1-pilot walk
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-run --f01-room rest_camp
 [ok] ok :: floor01_scene --scene f01_late --scale 2 --f01-run --f01-room trog_strength
-[refuse] refused (exit 2): floor01_scene: --f01-room: unknown room "cellar" (listed rooms: act1_chase, act1_shore, act1_guild, corral, rest_refuge, hoarder, boiler, dozer, hazards, ring_c :: floor01_scene --scene f01_late --scale 2 --f01-room cellar
+[refuse] refused (exit 2): floor01_scene: --f01-room: unknown room "cellar" (listed rooms: act1_chase, act1_shore, act1_guild, corral, rest_refuge, warren, hoarder, boiler, dozer, hazards :: floor01_scene --scene f01_late --scale 2 --f01-room cellar
 [refuse] refused (exit 2): floor01_scene: unknown scene "f01_ring_court" (expected boss_f01, combat_lab, f01_boiler, f01_hoarder, f01_dozer, f01_hazards, f01_late, refuge_guild) :: floor01_scene --scene f01_ring_court --scale 2
 [ok] ok :: floor01_scene --scene f01_hoarder --scale 2
 [ok] ok :: floor01_scene --scene f01_dozer --scale 2

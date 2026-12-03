@@ -346,6 +346,17 @@ pub fn data_pins() -> Vec<(&'static str, u64)> {
             crate::f01_trog::STRENGTH_ENCOUNTER_PIN_KEY,
             crate::f01_trog::STRENGTH_ENCOUNTER_HASH,
         ),
+        // ENEMY-1: the swarm tuning and the warren's room and sidecar pins, each scoped to `warren` by
+        // `f01_late::pin_applies`.
+        (crate::swarmer::PIN_KEY, crate::swarmer::TUNING_HASH),
+        (
+            crate::f01_warren::ROOM_PIN_KEY,
+            crate::f01_warren::ROOM_HASH,
+        ),
+        (
+            crate::f01_warren::ENCOUNTER_PIN_KEY,
+            crate::f01_warren::ENCOUNTER_HASH,
+        ),
         // CF02-FU-C2F U3: the microarena's room file.
         (
             crate::cf02::arena::ROOM_PIN_KEY,

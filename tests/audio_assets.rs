@@ -268,10 +268,10 @@ fn the_sha256_helper_matches_known_vectors() {
     );
 }
 
-/// AUDIO-02 (AUD2-AD5): the per-room table covers every room of the 18-room
-/// run, nothing else, and every state it names has a file.
+/// AUDIO-02 (AUD2-AD5): the per-room table covers every room of the 19-room
+/// run (ENEMY-1 added the warren), nothing else, and every state it names has a file.
 #[test]
-fn the_room_audio_table_covers_all_eighteen_run_rooms() {
+fn the_room_audio_table_covers_all_nineteen_run_rooms() {
     use dungeon_floorbreak::audio::RoomAudioTable;
     let manifest: Value = serde_json::from_str(
         &std::fs::read_to_string(
@@ -286,7 +286,7 @@ fn the_room_audio_table_covers_all_eighteen_run_rooms() {
         .iter()
         .map(|r| r["id"].as_str().expect("room id"))
         .collect();
-    assert_eq!(run.len(), 18, "the run is eighteen rooms");
+    assert_eq!(run.len(), 19, "the run is nineteen rooms");
     let table = RoomAudioTable::load(&pack()).expect("room table");
     let bank = bank();
     for id in &run {

@@ -39,7 +39,7 @@ A table with no `rules` slices the opaque bounding box of the frame into three h
 
 ## Exclusions (SLICE-AD4)
 
-`assets/data/death/blast_cuts/exclusions.json` lists the species the script refuses (exit code 2, nothing written): `pile_boss` (the Hoarder: a ruined person, not a target for spectacle), `rolling_brute` (the Ball of Swine keeps `ball_down`) and `slime` (`slime_down`). Their finishes stay their own.
+`assets/data/death/blast_cuts/exclusions.json` lists the species the script refuses (exit code 2, nothing written): `pile_boss` (the Hoarder: a ruined person, not a target for spectacle), `rolling_brute` (the Ball of Swine keeps `ball_down`), `slime` (`slime_down`) and `swarm_clutch` (ENEMY-1: an egg prop, its broken frame is its finish). Their finishes stay their own.
 
 ## Floor 1 inventory (SLICE-AD5)
 
@@ -49,6 +49,8 @@ A table with no `rules` slices the opaque bounding box of the frame into three h
 | `trog_pygmy`, `trog_basher`, `trog_virtuoso` | **Hand cut tables** (`wired: legacy`), the migration proof: sheets byte-identical to the committed TROG-FX-01 ones; the Rust wiring stays hand-written. `scripts/author_trogfx01.py` is now a thin wrapper. |
 | `brute_boss` (the Juicer) | Hand-tuned `brute_blown` (BBLOWN); not migrated. |
 | `tuskling`, `tuskling_gown` | The one gap. **Hand cut tables** (`wired: generic`; `body` plus `costume` layers; the same part rules on both grids: head, torso_upper, torso_lower, arm_near, leg_near, cut along the silhouette: the waist and the hip are diagonals, the neck a staircase). The tux (even spawn index) and the red sequin gown with its flower (odd spawn index) are different sprites, so each has its own table and gib colours (SLICE-AD7); the slot hook reports `tuskling` or `tuskling_gown` by the same parity `tusk_art` uses for the atlas. Profile rows `tuskling_exploded` and `tuskling_gown_exploded` (blast, catastrophic), generic Rust wiring. |
+| `rat`, `swarmer`, `swarm_guard` | ENEMY-1 (the warren): **hand cut tables** (`wired: generic`, frame 0 of RAT-01, SCAT-01 and BROOD-01, layer `body`, automatic gib recolour) with the spec's part rules (`floor-01-remaining-enemies.md` sections 3.4, 4.4, 5.4). Their profile rows are the warren overlay `species_death_profiles_swarm.json` (blunt knockback to `<species>_down`); the generated blast overlay puts `<species>_exploded` in front of them (`recipes_first`, because the generator treats the swarm overlay's species as known, and `DeathProfiles::with_blast` merges the swarm rows first). |
+| `swarm_clutch` | **Excluded**: an egg prop; its broken key is its finish (ENEMY-Q19). |
 | `pile_boss`, `rolling_brute`, `slime` | **Excluded** (above). |
 | `dozer` | A machine with no death species or profile; its own wreck art (DOZ). Not a flesh body. |
 | `skeleton_mock`, `slime_mock` | No-art mock fixtures, not Floor 1 species. |

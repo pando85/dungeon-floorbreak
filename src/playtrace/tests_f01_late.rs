@@ -166,6 +166,18 @@ impl RoomRig {
                 combat,
                 room_party(),
             )
+        } else if room == crate::f01_warren::ROOM_ID {
+            // ENEMY-1: the warren, the same way.
+            let (run, scene, combat) = f01_late::warren_start(&root(), view_h, carl, donut, seed)
+                .expect("the warren launches");
+            (
+                f01_late::SESSION_SOURCE,
+                run.fixture.name,
+                true,
+                scene,
+                combat,
+                room_party(),
+            )
         } else if let Some(trog) = crate::f01_trog::TrogRoom::from_id(room) {
             // TROG-A: a troglodyte room, the same way.
             let (run, scene, combat) =
@@ -994,6 +1006,62 @@ fn trog_room_recording_verifies(room: crate::f01_trog::TrogRoom, label: &str) {
                     .contains_key(crate::trog::PIN_KEY),
                 "the tuning pin is stamped"
             );
+            if let Some(seed) = seed {
+                tamper_manifest(&session, |m| m.reset.cf02_seed = Some(seed + 1));
+                assert!(verify(&session).is_err(), "another seed is another run");
+                tamper_manifest(&session, |m| m.reset.cf02_seed = Some(seed));
+                verify(&session).expect("restored");
+            }
+            tamper_manifest(&session, |m| m.reset.f01_room = Some("corral".into()));
+            assert!(verify(&session).is_err(), "relabelled");
+        }
+    }
+}
+
+/// ENEMY-1: a recording of the warren verifies strictly at both view heights under both loadouts and a seed (Carl
+/// walks right pressing the jab: the rats wake, tell and bite, and the grate holds him in the corridor), stamps its
+/// own room pins, the swarm tuning pin and the manifest's and no other room's, and a relabelled room or seed is
+/// another run. This is the warren's PLAYTRACE golden: the recording's state hashes are what the verifier replays.
+#[test]
+fn f01_warren_recording_verifies() {
+    for view_h in [360, 400] {
+        for (loadout, seed) in [(Loadout::Story, Some(5)), (Loadout::All, None)] {
+            let dir = TempDir::new("f01-warren");
+            let mut rig = RoomRig::build_view(&dir.0, "warren", Some(loadout), seed, None, view_h);
+            for tick in 0..900u64 {
+                let x = rig.scene.world.body(crate::party::HeroId::Carl).x;
+                rig.step(RawInput {
+                    move_x: if x < 560.0 { 1.0 } else { 0.0 },
+                    attack: tick % 20 == 5,
+                    ..RawInput::NONE
+                });
+            }
+            let manifest = rig.rec.finish("test").expect("finished");
+            let session = dir.0.join(manifest.session_id);
+            let report = verify(&session).unwrap_or_else(|e| panic!("{loadout:?} {view_h}: {e}"));
+            assert_eq!(report.scope, VerifyScope::Full);
+            println!(
+                "WARREN_VERIFY loadout={} view={view_h} ticks={} state_hashes={} scope={:?} build={}",
+                loadout.name(),
+                report.ticks,
+                report.state_hashes,
+                report.scope,
+                report.build
+            );
+            let loaded = read_session(&session, false).unwrap();
+            assert_eq!(loaded.manifest.reset.name, crate::f01_warren::SCENE_NAME);
+            assert_eq!(loaded.manifest.reset.f01_room.as_deref(), Some("warren"));
+            assert_scoped_stamps(&loaded, "warren");
+            for key in [
+                crate::swarmer::PIN_KEY,
+                crate::f01_warren::ROOM_PIN_KEY,
+                crate::f01_warren::ENCOUNTER_PIN_KEY,
+            ] {
+                assert!(
+                    loaded.manifest.content_hashes.contains_key(key),
+                    "{key} is stamped"
+                );
+            }
             if let Some(seed) = seed {
                 tamper_manifest(&session, |m| m.reset.cf02_seed = Some(seed + 1));
                 assert!(verify(&session).is_err(), "another seed is another run");

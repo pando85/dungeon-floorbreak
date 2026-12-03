@@ -1,0 +1,48 @@
+{
+ "format": "blast-cuts-v1",
+ "species": "swarm_guard",
+ "stem": "swarm_guard",
+ "label": "Brood Guardian",
+ "wired": "generic",
+ "work_order": "ENEMY-1",
+ "spec": "docs/01-design/floor-01-remaining-enemies.md",
+ "variant_tag": "BLAST",
+ "script": "scripts/author_blast_parts.py",
+ "family": "Floor 1",
+ "source_label": "BROOD-01 idle",
+ "palette_id": "swarm-guard-death-floor01-v0",
+ "material": "swarm_guard_flesh",
+ "reference_ids": [],
+ "out_dir": "assets/source/characters/swarm/death",
+ "source": {
+  "grid": "assets/source/characters/scatterer/brood/brood-01.grid.json",
+  "frame": 0,
+  "layers": [
+   "body"
+  ]
+ },
+ "rules": [
+  {
+   "part": "head",
+   "x": [
+    58,
+    null
+   ]
+  },
+  {
+   "part": "leg_near",
+   "y": [
+    35,
+    null
+   ]
+  },
+  {
+   "part": "torso_lower",
+   "x": [
+    null,
+    33
+   ]
+  }
+ ],
+ "recolour": "auto"
+}

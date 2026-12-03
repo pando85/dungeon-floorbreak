@@ -13,6 +13,10 @@
   {
    "id": "slime",
    "reason": "a gelatinous body has no cuts; it plays its own down frames (slime_down, AUDFIN-AD5)"
+  },
+  {
+   "id": "swarm_clutch",
+   "reason": "an egg prop; its broken key is its finish (ENEMY-Q19)"
   }
  ]
 }
