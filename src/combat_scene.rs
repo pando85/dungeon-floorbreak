@@ -61,7 +61,7 @@ pub(crate) use companion::fix_all_off;
 pub(crate) use companion::path_crosses;
 #[cfg(test)]
 pub(crate) use companion::with_profile_override;
-pub use companion::{GlanceReason, GlanceRecord};
+pub use companion::{GlanceReason, GlanceRecord, set_companion_timing, take_companion_timings};
 pub mod bomb_lobber;
 mod contacts_cf02;
 pub mod corral;

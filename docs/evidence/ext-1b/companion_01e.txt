@@ -1,0 +1,146 @@
+COMPANION-AI-01 01E report: the never against factual comparison (EXT-1B part 1)
+Not in this report: no ordered comparison and no order metrics (deferred with 01D, EXT-Q03); no AI Carl push kick and no predicted-indirect-kill penalty (EXT-Q09); no reward or REW-09B rows (EXT-1B part 2).
+Advice for the owner's D-KILL, not a default change: cf02_free keeps factual and companion_v0 keeps never until the owner answers.
+Grid: 6 arms x 2 seats x 6 layouts x 3 policies x 16 seeds (0..15) = 3456 episodes, cf02_rules on, max_ticks 1800, assist window 90 ticks.
+The simulation has no RNG: the seed only feeds random_legal, so the other two policies repeat one trajectory per layout (see distinct below). Scripted baselines, not human skill.
+
+1. Arm table, per arm and seat (pooled over layouts and policies)
+arm                                    n success  defeat clr_tick seat_ks  c_dir  c_ind  s_ast  c_ast stl/100  glance  s_hurt pr/min regroup boss/cine
+follow_and_jump_bot carl cf02=on     288   86.5%    2.1%      456   100.0      0      0      0      0     0.0       0    1.05    0.0    0.00    0/0  
+follow_and_jump_bot donut cf02=on    288   52.4%   39.2%      571   100.0      0      0      0      0     0.0       0    2.10    0.0    0.00    0/0  
+cf02_assist carl cf02=on             288   91.3%    0.0%      211    58.9    187      0     33    235     7.3       0    0.01   24.2    0.00    0/0  
+cf02_assist donut cf02=on            288   52.8%   39.2%      577   100.0      0      0      0      0     0.0       0    2.10    0.0    0.00    0/0  
+companion_v0_never carl cf02=on      288   86.8%    2.1%      426   100.0      0      0      0    162     0.0       0    0.55    6.3    0.00    0/0  
+companion_v0_never donut cf02=on     288   65.6%   16.7%      357   100.0      0      0      0    254     0.0    1434    0.90   25.1    0.00    0/0  
+companion_v0_factual carl cf02=on    288   87.5%    1.4%      424    95.0     22      0     10    160     2.3       0    0.50    7.7    0.00    0/0  
+companion_v0_factual donut cf02=on   288   96.2%    0.0%      196    26.7    344      0     39     99     8.3       0    0.12   23.7    0.00    0/0  
+cf02_free carl cf02=on               288   92.4%    0.0%      200    71.4    131      0      0    234     0.0      51    0.16   22.9    0.00    0/0  
+cf02_free donut cf02=on              288   52.8%   39.2%      577   100.0      0      0      0      0     0.0       0    2.10    0.0    0.00    0/0  
+cf02_free_never carl cf02=on         288   91.3%    0.0%      268   100.0      0      0      0    306     0.0     164    0.26   19.2    0.00    0/0  
+cf02_free_never donut cf02=on        288   52.8%   39.2%      577   100.0      0      0      0      0     0.0       0    2.10    0.0    0.00    0/0  
+
+   by policy
+arm                                    n success  defeat clr_tick seat_ks  c_dir  c_ind  s_ast  c_ast stl/100  glance  s_hurt pr/min regroup boss/cine
+follow_and_jump_bot carl cf02=on / random_legal    96   59.4%    6.2%      775   100.0      0      0      0      0     0.0       0    1.16    0.0    0.00    0/0  
+follow_and_jump_bot carl cf02=on / approach_and_attack    96  100.0%    0.0%      134   100.0      0      0      0      0     0.0       0    0.67    0.0    0.00    0/0  
+follow_and_jump_bot carl cf02=on / reactive_survivor    96  100.0%    0.0%      590   100.0      0      0      0      0     0.0       0    1.33    0.0    0.00    0/0  
+follow_and_jump_bot donut cf02=on / random_legal    96   74.0%    1.0%      766   100.0      0      0      0      0     0.0       0    0.46    0.0    0.00    0/0  
+follow_and_jump_bot donut cf02=on / approach_and_attack    96   50.0%   50.0%      183   100.0      0      0      0      0     0.0       0    2.50    0.0    0.00    0/0  
+follow_and_jump_bot donut cf02=on / reactive_survivor    96   33.3%   66.7%      719   100.0      0      0      0      0     0.0       0    3.33    0.0    0.00    0/0  
+cf02_assist carl cf02=on / random_legal    96   74.0%    0.0%      431     8.9    123      0      1     11     0.7       0    0.04   13.1    0.00    0/0  
+cf02_assist carl cf02=on / approach_and_attack    96  100.0%    0.0%      126    70.0     48      0     16     80    10.0       0    0.00   57.1    0.00    0/0  
+cf02_assist carl cf02=on / reactive_survivor    96  100.0%    0.0%      134    90.0     16      0     16    144    10.0       0    0.00   58.1    0.00    0/0  
+cf02_assist donut cf02=on / random_legal    96   75.0%    1.0%      776   100.0      0      0      0      0     0.0       0    0.48    0.0    0.00    0/0  
+cf02_assist donut cf02=on / approach_and_attack    96   50.0%   50.0%      183   100.0      0      0      0      0     0.0       0    2.50    0.0    0.00    0/0  
+cf02_assist donut cf02=on / reactive_survivor    96   33.3%   66.7%      719   100.0      0      0      0      0     0.0       0    3.33    0.0    0.00    0/0  
+companion_v0_never carl cf02=on / random_legal    96   60.4%    6.2%      695   100.0      0      0      0     34     0.0       0    0.97    5.3    0.00    0/0  
+companion_v0_never carl cf02=on / approach_and_attack    96  100.0%    0.0%      127   100.0      0      0      0     48     0.0       0    0.17   18.9    0.00    0/0  
+companion_v0_never carl cf02=on / reactive_survivor    96  100.0%    0.0%      562   100.0      0      0      0     80     0.0       0    0.50    5.3    0.00    0/0  
+companion_v0_never donut cf02=on / random_legal    96   80.2%    0.0%      606   100.0      0      0      0     78     0.0     170    0.19   12.3    0.00    0/0  
+companion_v0_never donut cf02=on / approach_and_attack    96   83.3%   16.7%      205   100.0      0      0      0    112     0.0     224    1.17   35.7    0.00    0/0  
+companion_v0_never donut cf02=on / reactive_survivor    96   33.3%   33.3%      137   100.0      0      0      0     64     0.0    1040    1.33   32.5    0.00    0/0  
+companion_v0_factual carl cf02=on / random_legal    96   62.5%    4.2%      680    81.4     22      0     10     32     8.5       0    0.82    5.8    0.00    0/0  
+companion_v0_factual carl cf02=on / approach_and_attack    96  100.0%    0.0%      127   100.0      0      0      0     48     0.0       0    0.17   33.2    0.00    0/0  
+companion_v0_factual carl cf02=on / reactive_survivor    96  100.0%    0.0%      562   100.0      0      0      0     80     0.0       0    0.50    5.3    0.00    0/0  
+companion_v0_factual donut cf02=on / random_legal    96   88.5%    0.0%      353    19.5    120      0     23     19    15.4       0    0.02   13.3    0.00    0/0  
+companion_v0_factual donut cf02=on / approach_and_attack    96  100.0%    0.0%      121    50.0     80      0      0     64     0.0       0    0.33   39.7    0.00    0/0  
+companion_v0_factual donut cf02=on / reactive_survivor    96  100.0%    0.0%      132    10.0    144      0     16     16    10.0       0    0.00   49.9    0.00    0/0  
+cf02_free carl cf02=on / random_legal    96   77.1%    0.0%      372    28.3     99      0      0     26     0.0       3    0.14   16.2    0.00    0/0  
+cf02_free carl cf02=on / approach_and_attack    96  100.0%    0.0%      132    90.0     16      0      0     64     0.0      32    0.33   31.7    0.00    0/0  
+cf02_free carl cf02=on / reactive_survivor    96  100.0%    0.0%      136    90.0     16      0      0    144     0.0      16    0.00   48.7    0.00    0/0  
+cf02_free donut cf02=on / random_legal    96   75.0%    1.0%      776   100.0      0      0      0      0     0.0       0    0.48    0.0    0.00    0/0  
+cf02_free donut cf02=on / approach_and_attack    96   50.0%   50.0%      183   100.0      0      0      0      0     0.0       0    2.50    0.0    0.00    0/0  
+cf02_free donut cf02=on / reactive_survivor    96   33.3%   66.7%      719   100.0      0      0      0      0     0.0       0    3.33    0.0    0.00    0/0  
+cf02_free_never carl cf02=on / random_legal    96   74.0%    0.0%      618   100.0      0      0      0     66     0.0      84    0.44   12.6    0.00    0/0  
+cf02_free_never carl cf02=on / approach_and_attack    96  100.0%    0.0%      140   100.0      0      0      0     80     0.0      48    0.33   34.3    0.00    0/0  
+cf02_free_never carl cf02=on / reactive_survivor    96  100.0%    0.0%      138   100.0      0      0      0    160     0.0      32    0.00   47.8    0.00    0/0  
+cf02_free_never donut cf02=on / random_legal    96   75.0%    1.0%      776   100.0      0      0      0      0     0.0       0    0.48    0.0    0.00    0/0  
+cf02_free_never donut cf02=on / approach_and_attack    96   50.0%   50.0%      183   100.0      0      0      0      0     0.0       0    2.50    0.0    0.00    0/0  
+cf02_free_never donut cf02=on / reactive_survivor    96   33.3%   66.7%      719   100.0      0      0      0      0     0.0       0    3.33    0.0    0.00    0/0  
+legend: seat_ks = seat kill share %, c_dir / c_ind = companion direct / indirect kills (ai_indirect_kills), s_ast / c_ast = assists each way, stl/100 = steals per 100 defeats, glance = kill-policy glances, s_hurt = seat HeroHurt per episode, pr/min = companion presses per minute, regroup = regroups per episode, boss/cine = boss_ai_kills / cine_companion_moments.
+
+   distinct trajectories (of the episodes of the arm and seat)
+   follow_and_jump_bot      carl  kill_policy n/a       108 of 288
+   follow_and_jump_bot      donut kill_policy n/a       108 of 288
+   cf02_assist              carl  kill_policy factual   108 of 288
+   cf02_assist              donut kill_policy factual   108 of 288
+   companion_v0_never       carl  kill_policy never     108 of 288
+   companion_v0_never       donut kill_policy never     108 of 288
+   companion_v0_factual     carl  kill_policy factual   108 of 288
+   companion_v0_factual     donut kill_policy factual   108 of 288
+   cf02_free                carl  kill_policy factual   108 of 288
+   cf02_free                donut kill_policy factual   108 of 288
+   cf02_free_never          carl  kill_policy never     108 of 288
+   cf02_free_never          donut kill_policy never     108 of 288
+
+2. D-KILL recommendation rule (EXT-Q08)
+
+   decision: Carl seat, approach_and_attack + reactive_survivor [decides]
+   pair cf02_free (factual) against cf02_free_never (never), 192 + 192 episodes
+     a (factual success rate >= never success rate - 2 percentage points): factual 100.0%, never 100.0%, bound 98.0% -> PASS
+     b (steals <= 5 per 100 defeats (factual arm)): factual 0.0, never 0.0, bound 5.0 -> PASS
+     c (seat kill share >= 50% (factual arm)): factual 90.0%, never 100.0%, bound 50.0% -> PASS
+     d (factual mean clear ticks <= never mean clear ticks x 1.05): factual 134.0, never 139.0, bound 146.0 -> PASS
+     what factual changes: 32 of 192 paired episodes end in a different state (160 identical), 0 changed outcome, mean ticks -30.0 on the differing ones; distinct trajectories factual 12 against never 12
+     pair verdict: all criteria pass
+   pair companion_v0_factual (factual) against companion_v0_never (never), 192 + 192 episodes
+     a (factual success rate >= never success rate - 2 percentage points): factual 100.0%, never 100.0%, bound 98.0% -> PASS
+     b (steals <= 5 per 100 defeats (factual arm)): factual 0.0, never 0.0, bound 5.0 -> PASS
+     c (seat kill share >= 50% (factual arm)): factual 100.0%, never 100.0%, bound 50.0% -> PASS
+     d (factual mean clear ticks <= never mean clear ticks x 1.05): factual 344.3, never 344.3, bound 361.6 -> PASS
+     what factual changes: 48 of 192 paired episodes end in a different state (144 identical), 0 changed outcome, mean ticks +0.0 on the differing ones; distinct trajectories factual 12 against never 12
+     pair verdict: all criteria pass
+   reading recommendation: factual
+
+   informational: both seats pooled (the spec's literal wording), the same two policies [informational]
+   pair cf02_free (factual) against cf02_free_never (never), 384 + 384 episodes
+     a (factual success rate >= never success rate - 2 percentage points): factual 70.8%, never 70.8%, bound 68.8% -> PASS
+     b (steals <= 5 per 100 defeats (factual arm)): factual 0.0, never 0.0, bound 5.0 -> PASS
+     c (seat kill share >= 50% (factual arm)): factual 93.5%, never 100.0%, bound 50.0% -> PASS
+     d (factual mean clear ticks <= never mean clear ticks x 1.05): factual 211.5, never 215.0, bound 225.8 -> PASS
+     what factual changes: 32 of 384 paired episodes end in a different state (352 identical), 0 changed outcome, mean ticks -30.0 on the differing ones; distinct trajectories factual 24 against never 24
+     pair verdict: all criteria pass
+   pair companion_v0_factual (factual) against companion_v0_never (never), 384 + 384 episodes
+     a (factual success rate >= never success rate - 2 percentage points): factual 100.0%, never 79.2%, bound 77.2% -> PASS
+     b (steals <= 5 per 100 defeats (factual arm)): factual 2.5, never 0.0, bound 5.0 -> PASS
+     c (seat kill share >= 50% (factual arm)): factual 65.0%, never 100.0%, bound 50.0% -> PASS
+     d (factual mean clear ticks <= never mean clear ticks x 1.05): factual 235.5, never 285.8, bound 300.1 -> PASS
+     what factual changes: 240 of 384 paired episodes end in a different state (144 identical), 80 changed outcome, mean ticks -433.9 on the differing ones; distinct trajectories factual 24 against never 24
+     pair verdict: all criteria pass
+   reading recommendation: factual
+
+   informational: Carl seat, all three policies (random_legal included) [informational]
+   pair cf02_free (factual) against cf02_free_never (never), 288 + 288 episodes
+     a (factual success rate >= never success rate - 2 percentage points): factual 92.4%, never 91.3%, bound 89.3% -> PASS
+     b (steals <= 5 per 100 defeats (factual arm)): factual 0.0, never 0.0, bound 5.0 -> PASS
+     c (seat kill share >= 50% (factual arm)): factual 71.4%, never 100.0%, bound 50.0% -> PASS
+     d (factual mean clear ticks <= never mean clear ticks x 1.05): factual 200.1, never 268.4, bound 281.8 -> PASS
+     what factual changes: 100 of 288 paired episodes end in a different state (188 identical), 7 changed outcome, mean ticks -227.6 on the differing ones; distinct trajectories factual 108 against never 108
+     pair verdict: all criteria pass
+   pair companion_v0_factual (factual) against companion_v0_never (never), 288 + 288 episodes
+     a (factual success rate >= never success rate - 2 percentage points): factual 87.5%, never 86.8%, bound 84.8% -> PASS
+     b (steals <= 5 per 100 defeats (factual arm)): factual 2.3, never 0.0, bound 5.0 -> PASS
+     c (seat kill share >= 50% (factual arm)): factual 95.0%, never 100.0%, bound 50.0% -> PASS
+     d (factual mean clear ticks <= never mean clear ticks x 1.05): factual 424.3, never 425.8, bound 447.1 -> PASS
+     what factual changes: 72 of 288 paired episodes end in a different state (216 identical), 5 changed outcome, mean ticks -13.7 on the differing ones; distinct trajectories factual 108 against never 108
+     pair verdict: all criteria pass
+   reading recommendation: factual
+
+   D-KILL recommendation (decision reading): factual
+
+3. empty_press after the biscuit (EXT-Q10)
+   Mana(CastRejected) of the companion hero, over 3456 episodes: 0 on the biscuit layouts (ap2a_two_goblins_biscuit, ap2a_two_goblins_wide_biscuit), 0 on all layouts -> PASS (0)
+
+4. Attribution invariants (EXT-1A), per arm and seat
+   follow_and_jump_bot      carl  PASS (3 checks)
+   follow_and_jump_bot      donut PASS (3 checks)
+   cf02_assist              carl  PASS (3 checks)
+   cf02_assist              donut PASS (3 checks)
+   companion_v0_never       carl  PASS (4 checks)
+   companion_v0_never       donut PASS (4 checks)
+   companion_v0_factual     carl  PASS (3 checks)
+   companion_v0_factual     donut PASS (3 checks)
+   cf02_free                carl  PASS (3 checks)
+   cf02_free                donut PASS (3 checks)
+   cf02_free_never          carl  PASS (4 checks)
+   cf02_free_never          donut PASS (4 checks)

@@ -104,6 +104,28 @@ pub(crate) fn fix_all_off(f: &mut ProfileFile) {
     f.cf02_free.fix_all = crate::companion::profile::FixAll::default();
 }
 
+thread_local! {
+    /// EXT-1B part 1 (01E CPU profiling): while on, `companion_inputs` times each
+    /// tick a companion set is active. Diagnostic only: nothing reads the clock
+    /// back into the sim and nothing is hashed; off (the default) it costs one
+    /// thread-local flag read per tick.
+    static TIMING_ON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static TIMINGS: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Start (or stop, with `false`) timing the companion layer on this thread and
+/// clear the samples. The companion layer is the director step plus the nav
+/// follow, regroup and autonomy layer that feed it, one sample per active tick.
+pub fn set_companion_timing(on: bool) {
+    TIMING_ON.with(|t| t.set(on));
+    TIMINGS.with(|t| t.borrow_mut().clear());
+}
+
+/// Take this thread's samples (nanoseconds per tick) and keep timing.
+pub fn take_companion_timings() -> Vec<u32> {
+    TIMINGS.with(|t| std::mem::take(&mut *t.borrow_mut()))
+}
+
 /// Which counter a move instance number belongs to: Carl's melee runner, Donut's
 /// swat/pounce state machine and Donut's casts each number their own instances.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -770,6 +792,23 @@ impl CombatState {
     /// swap, ability and Down bits stay false). `inputs` is `[Carl, Donut]` as
     /// in `step_party`. The identity while no hero is companion-driven.
     pub(crate) fn companion_inputs(
+        &mut self,
+        scene: &mut SceneSim,
+        inputs: [RawInput; 2],
+    ) -> [RawInput; 2] {
+        if !TIMING_ON.with(std::cell::Cell::get) {
+            return self.companion_inputs_untimed(scene, inputs);
+        }
+        let start = std::time::Instant::now();
+        let out = self.companion_inputs_untimed(scene, inputs);
+        if self.companion.set.is_some() {
+            let nanos = u32::try_from(start.elapsed().as_nanos()).unwrap_or(u32::MAX);
+            TIMINGS.with(|t| t.borrow_mut().push(nanos));
+        }
+        out
+    }
+
+    fn companion_inputs_untimed(
         &mut self,
         scene: &mut SceneSim,
         inputs: [RawInput; 2],
