@@ -1,0 +1,14 @@
+egg_clutch_intact 48x32 pivot=(24, 31) opaque=802 bbox=(3,5)-(44,31) height_over_floor=27 width=42 keys=Kghjsuvy
+egg_clutch_damaged 48x32 pivot=(24, 31) opaque=789 bbox=(3,5)-(44,31) height_over_floor=27 width=42 keys=Kabghjsuvy
+egg_clutch_broken 48x32 pivot=(24, 31) opaque=387 bbox=(3,20)-(44,31) height_over_floor=12 width=42 keys=Kagjsuvy
+chop_crash_burst_peak 80x64 pivot=(64, 63) opaque=1619 bbox=(2,1)-(67,63) height_over_floor=63 width=66 keys=CDKYcefiktuwz
+egg_clutch_intact top 27 px over the floor; jab band 29..35 passes over: ok; kick band 18..28 reaches the hurtbox y 0..24: ok
+egg_clutch_broken height 12 px (target <= 12); no sheen (h/H) ok
+egg_clutch_intact contact row 31: 42 px
+egg_clutch_damaged contact row 31: 42 px
+egg_clutch_broken contact row 31: 42 px
+chop_crash_burst_peak right of the wall face (x >= 64): 7 px (sparks only)
+KEY egg_clutch_intact sha256=fa51fb9b43ffae46c9a67d101197f132cd7e92d0e7bd18244517b4e0f234337f
+KEY egg_clutch_damaged sha256=5a1054615e0e60be795bddd8ebc9c91f48eee568954a52014d1f27b42db63558
+KEY egg_clutch_broken sha256=9125ea3c998d9d9b61082408ab55b226e6e001392721135f200678457e4f4483
+KEY chop_crash_burst_peak sha256=31dbc18a9c162718b98ed8215e08c5dc6b100bae9824cf7fca01020cb98af6b8
