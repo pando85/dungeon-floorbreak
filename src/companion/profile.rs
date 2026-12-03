@@ -46,6 +46,12 @@ pub enum ProfileSetId {
     CompanionV0,
     /// COMPANION-AI-02 (CA2-Q01): `cf02_assist` plus the autonomy layer.
     Cf02Free,
+    /// EXT-1A (EXT-Q04): `companion_v0` with only `ca19_kill_policy` overridden
+    /// to `factual`. A derived set: the profile JSON has no such block.
+    CompanionV0Factual,
+    /// EXT-1A (EXT-Q04): `cf02_free` with only `ca19_kill_policy` overridden to
+    /// `never`, the alternative the D-KILL comparison measures. A derived set.
+    Cf02FreeNever,
 }
 
 impl ProfileSetId {
@@ -54,7 +60,42 @@ impl ProfileSetId {
             Self::Cf02Assist => "cf02_assist",
             Self::CompanionV0 => "companion_v0",
             Self::Cf02Free => "cf02_free",
+            Self::CompanionV0Factual => "companion_v0_factual",
+            Self::Cf02FreeNever => "cf02_free_never",
         }
+    }
+
+    /// The set a derived selector variant is built from (EXT-Q04); every other
+    /// id is its own base.
+    pub const fn base(self) -> Self {
+        match self {
+            Self::Cf02FreeNever => Self::Cf02Free,
+            Self::CompanionV0Factual => Self::CompanionV0,
+            other => other,
+        }
+    }
+
+    /// `cf02_free` or its `never` selector variant: the whole autonomy layer.
+    pub const fn is_cf02_free(self) -> bool {
+        matches!(self.base(), Self::Cf02Free)
+    }
+
+    /// `companion_v0` or its `factual` selector variant.
+    pub const fn is_companion_v0(self) -> bool {
+        matches!(self.base(), Self::CompanionV0)
+    }
+
+    /// Resolve a `--companion` or registry name (the set names only).
+    pub fn from_name(name: &str) -> Option<Self> {
+        [
+            Self::Cf02Assist,
+            Self::CompanionV0,
+            Self::Cf02Free,
+            Self::CompanionV0Factual,
+            Self::Cf02FreeNever,
+        ]
+        .into_iter()
+        .find(|id| id.name() == name)
     }
 }
 
@@ -499,6 +540,33 @@ pub struct ProfileFile {
     pub cf02_assist: ProfileSet,
     pub companion_v0: ProfileSet,
     pub cf02_free: ProfileSet,
+    /// EXT-Q04: the two selector sets, built by `from_json` after `validate`
+    /// passes. Never serialized, so the profile JSON and `PROFILE_HASH` stay.
+    #[serde(skip)]
+    derived: Option<DerivedSets>,
+}
+
+/// The kill-policy selector sets of EXT-Q04: clones of `companion_v0` and
+/// `cf02_free` with only `ca19_kill_policy` overridden. They are not run
+/// through the "an enabled autonomy layer needs the factual kill policy" rule:
+/// `cf02_free_never` exists to measure exactly that rule's alternative.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct DerivedSets {
+    companion_v0_factual: ProfileSet,
+    cf02_free_never: ProfileSet,
+}
+
+impl DerivedSets {
+    fn of(file: &ProfileFile) -> Self {
+        let mut companion_v0_factual = file.companion_v0.clone();
+        companion_v0_factual.ca19_kill_policy = KillPolicy::Factual;
+        let mut cf02_free_never = file.cf02_free.clone();
+        cf02_free_never.ca19_kill_policy = KillPolicy::Never;
+        Self {
+            companion_v0_factual,
+            cf02_free_never,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -539,9 +607,10 @@ fn bad(field: &str, reason: &str) -> Result<(), ProfileError> {
 impl ProfileFile {
     /// Parse and validate.
     pub fn from_json(text: &str) -> Result<Self, ProfileError> {
-        let file: Self =
+        let mut file: Self =
             serde_json::from_str(text).map_err(|err| ProfileError::Parse(err.to_string()))?;
         file.validate()?;
+        file.derived = Some(DerivedSets::of(&file));
         Ok(file)
     }
 
@@ -565,7 +634,15 @@ impl ProfileFile {
             ProfileSetId::Cf02Assist => &self.cf02_assist,
             ProfileSetId::CompanionV0 => &self.companion_v0,
             ProfileSetId::Cf02Free => &self.cf02_free,
+            ProfileSetId::CompanionV0Factual => &self.derived().companion_v0_factual,
+            ProfileSetId::Cf02FreeNever => &self.derived().cf02_free_never,
         }
+    }
+
+    fn derived(&self) -> &DerivedSets {
+        self.derived
+            .as_ref()
+            .expect("a ProfileFile is only built by from_json, which fills the derived sets")
     }
 
     pub fn validate(&self) -> Result<(), ProfileError> {
@@ -1581,5 +1658,81 @@ mod tests {
             )),
             "cf02_assist.autonomy.roles.skirmisher.blink_enabled"
         );
+    }
+    // ------------------------------------------------- EXT-1A (EXT-Q04) ----
+
+    #[test]
+    fn the_kill_policy_selector_sets_override_only_ca19_kill_policy() {
+        let f = file();
+        // `companion_v0` is `never` in the data, `cf02_free` is `factual`.
+        assert_eq!(f.companion_v0.ca19_kill_policy, KillPolicy::Never);
+        assert_eq!(f.cf02_free.ca19_kill_policy, KillPolicy::Factual);
+        let v0f = f.set(ProfileSetId::CompanionV0Factual);
+        let mut expected = f.companion_v0.clone();
+        expected.ca19_kill_policy = KillPolicy::Factual;
+        assert_eq!(v0f, &expected, "everything else is companion_v0");
+        let never = f.set(ProfileSetId::Cf02FreeNever);
+        let mut expected = f.cf02_free.clone();
+        expected.ca19_kill_policy = KillPolicy::Never;
+        assert_eq!(never, &expected, "everything else is cf02_free");
+        assert!(never.autonomy.enabled, "the whole autonomy layer stays on");
+        // The data sets are untouched and the file's own validation still demands
+        // `factual` of an enabled autonomy layer (the derived set is not validated).
+        assert_eq!(f.set(ProfileSetId::Cf02Free), &f.cf02_free);
+        assert_eq!(f.set(ProfileSetId::CompanionV0), &f.companion_v0);
+        let mut bad = f.clone();
+        bad.cf02_free.ca19_kill_policy = KillPolicy::Never;
+        assert!(matches!(
+            bad.validate(),
+            Err(ProfileError::Field { ref field, .. }) if field == "cf02_free.ca19_kill_policy"
+        ));
+    }
+
+    #[test]
+    fn the_profile_json_and_its_pin_are_unchanged_by_the_selector() {
+        // No new block in the data: the file hash and the serialized form carry
+        // only the three data sets.
+        assert_eq!(content_hash(PROFILE_JSON), PROFILE_HASH);
+        let f = file();
+        let value: serde_json::Value = serde_json::to_value(&f).unwrap();
+        let keys: Vec<&str> = value
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        for key in &keys {
+            assert!(
+                ["schema_version", "cf02_assist", "companion_v0", "cf02_free"].contains(key),
+                "{key}"
+            );
+        }
+        assert_eq!(keys.len(), 4);
+        // The derived sets exist after any successful parse, pinned or not.
+        let g = ProfileFile::from_json(PROFILE_JSON).unwrap();
+        assert_eq!(
+            g.set(ProfileSetId::Cf02FreeNever).ca19_kill_policy,
+            KillPolicy::Never
+        );
+    }
+
+    #[test]
+    fn the_selector_ids_have_names_a_base_and_identity_helpers() {
+        use ProfileSetId::*;
+        for (id, name, base) in [
+            (Cf02Assist, "cf02_assist", Cf02Assist),
+            (CompanionV0, "companion_v0", CompanionV0),
+            (Cf02Free, "cf02_free", Cf02Free),
+            (CompanionV0Factual, "companion_v0_factual", CompanionV0),
+            (Cf02FreeNever, "cf02_free_never", Cf02Free),
+        ] {
+            assert_eq!(id.name(), name);
+            assert_eq!(id.base(), base);
+            assert_eq!(ProfileSetId::from_name(name), Some(id));
+            assert_eq!(id.is_cf02_free(), base == Cf02Free);
+            assert_eq!(id.is_companion_v0(), base == CompanionV0);
+        }
+        assert_eq!(ProfileSetId::from_name("v0"), None);
+        assert_eq!(ProfileSetId::from_name(""), None);
     }
 }

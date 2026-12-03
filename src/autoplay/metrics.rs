@@ -18,10 +18,11 @@ use serde::Serialize;
 use crate::combat::{CombatEvent, HERO_HEALTH, MoveId, carl_move, donut_move};
 use crate::party::HeroId;
 
-use super::action::ActionV1;
+use super::action::{ActionV1, UnavailableCounters};
 use super::diagnostics::move_attribution;
 use super::env::{AutoplayEnv, Outcome, StepOutcome};
 use super::observation::{ObservationV1, SELF_VX};
+use super::party::metrics::PartyMetrics;
 use super::reward::Attribution;
 
 /// Version of the per-episode and aggregate metric schema.
@@ -183,6 +184,36 @@ pub struct EpisodeMetrics {
     /// with equal values are the same trajectory.
     pub trajectory_hash: String,
     pub replay: Option<String>,
+    /// The party object (AP-Q30): present only in `party_solo`, absent from the
+    /// serialized form of every `solo` episode. In `party_solo` the Carl-named
+    /// fields above (`reward.carl_hurt`, `standing_still_ticks`,
+    /// `terminal_position`) describe the **seat** hero (AP-Q22).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub party: Option<PartyMetrics>,
+}
+
+/// What one executed step contributes to the collector: the part of a v1
+/// `StepOutcome` and of a `PartyStepOutcome` the collector reads. In
+/// `party_solo`, `reward.carl_hurt` carries the **seat** hurt term.
+#[derive(Debug, Clone, Copy)]
+pub struct StepParts {
+    pub ticks_executed: u32,
+    pub tick: u64,
+    pub simultaneous_clear: bool,
+    pub reward: RewardTotals,
+}
+
+/// The env facts the collector closes an episode against.
+#[derive(Debug, Clone, Copy)]
+pub struct EpisodeEnd {
+    pub outcome: Outcome,
+    pub ticks: u64,
+    pub unavailable: UnavailableCounters,
+    pub state_hash: u64,
+    pub episode_return: f64,
+    pub terminal_x: f32,
+    pub terminal_y: f32,
+    pub obs_clipped: u32,
 }
 
 /// FNV-1a over a stream of `u64`, the repository's own event-hash recipe.
@@ -296,6 +327,28 @@ impl EpisodeCollector {
         obs_before: &ObservationV1,
         action: ActionV1,
         step: &StepOutcome,
+        new_events: &[CombatEvent],
+    ) {
+        let parts = StepParts {
+            ticks_executed: step.ticks_executed,
+            tick: step.tick,
+            simultaneous_clear: step.simultaneous_clear,
+            reward: RewardTotals {
+                terminal: step.reward.terminal,
+                enemy_defeated: step.reward.enemy_defeated,
+                carl_hurt: step.reward.carl_hurt,
+                tick: step.reward.tick,
+            },
+        };
+        self.on_step_parts(obs_before, action, parts, new_events);
+    }
+
+    /// [`Self::on_step`] on the parts both envs can supply (the party env).
+    pub fn on_step_parts(
+        &mut self,
+        obs_before: &ObservationV1,
+        action: ActionV1,
+        step: StepParts,
         new_events: &[CombatEvent],
     ) {
         let ticks = u64::from(step.ticks_executed);
@@ -428,14 +481,29 @@ impl EpisodeCollector {
     }
 
     /// Close the episode against the env's final state.
-    pub fn finish(mut self, env: &AutoplayEnv, ctx: EpisodeContext) -> EpisodeMetrics {
+    pub fn finish(self, env: &AutoplayEnv, ctx: EpisodeContext) -> EpisodeMetrics {
         let diag = env.diagnostics();
-        let outcome = env.outcome().unwrap_or(Outcome::Timeout);
-        let ticks = env.tick_count();
+        let end = EpisodeEnd {
+            outcome: env.outcome().unwrap_or(Outcome::Timeout),
+            ticks: env.tick_count(),
+            unavailable: env.unavailable_counters(),
+            state_hash: env.state_hash(),
+            episode_return: env.episode_return(),
+            terminal_x: diag.carl.x,
+            terminal_y: diag.carl.y,
+            obs_clipped: diag.obs.clipped,
+        };
+        self.finish_with(end, ctx)
+    }
+
+    /// Close the episode against `end` (the env facts), for either env.
+    pub fn finish_with(mut self, end: EpisodeEnd, ctx: EpisodeContext) -> EpisodeMetrics {
+        let outcome = end.outcome;
+        let ticks = end.ticks;
         self.longest_gap = self
             .longest_gap
             .max(ticks.saturating_sub(self.last_progress_tick));
-        let unavailable = env.unavailable_counters();
+        let unavailable = end.unavailable;
         self.usage.special_unavailable_ticks = unavailable.special_held_ticks;
         self.usage.special_unavailable_presses = unavailable.special_presses;
         self.usage.swap_unavailable_ticks = unavailable.swap_held_ticks;
@@ -486,7 +554,7 @@ impl EpisodeCollector {
         let no_progress = outcome == Outcome::Timeout
             && ticks.saturating_sub(self.last_progress_tick) >= NO_PROGRESS_WINDOW_TICKS;
         let fingerprint = fingerprint(&self.usage, &heroes, self.defeated.len());
-        let state_hash = env.state_hash();
+        let state_hash = end.state_hash;
         let event_hash = self.events.value();
         let trajectory_hash = fnv_mix(fnv_mix(ctx.action_hash, state_hash), event_hash);
         let mut defeats_by_attribution = self.defeats_by_attribution;
@@ -503,7 +571,7 @@ impl EpisodeCollector {
             outcome: outcome.name(),
             simultaneous_clear: self.simultaneous_clear,
             ticks,
-            return_total: env.episode_return(),
+            return_total: end.episode_return,
             reward: self.reward,
             required_enemies: ctx.required_enemies,
             enemies_defeated: self.defeated.len() as u32,
@@ -519,15 +587,16 @@ impl EpisodeCollector {
             longest_no_progress_ticks: self.longest_gap,
             no_progress,
             terminal_position: TerminalPosition {
-                x: diag.carl.x,
-                y: diag.carl.y,
+                x: end.terminal_x,
+                y: end.terminal_y,
             },
-            obs_clipped: diag.obs.clipped,
+            obs_clipped: end.obs_clipped,
             strategy_fingerprint: fingerprint,
             final_state_hash: hex(state_hash),
             event_hash: hex(event_hash),
             trajectory_hash: hex(trajectory_hash),
             replay: ctx.replay,
+            party: None,
         }
     }
 }

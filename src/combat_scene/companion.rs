@@ -172,6 +172,10 @@ pub(crate) struct CompanionRuntime {
     /// Unhashed counters and event log (CA-25, CA-31).
     stats: CompanionStats,
     events: Vec<CompanionEvent>,
+    /// EXT-1A: the kill-policy glances of the run (diagnostic, never hashed),
+    /// pushed at each strike site where the rule landed 0 for a spec with
+    /// damage > 0 and drained by the evaluation harness.
+    glance_log: Vec<GlanceRecord>,
     /// The last traced decision per hero, to log only changes.
     last_trace: [Option<Trace>; 2],
     /// 01B-wire: the nav graph of the level and the executor state of both
@@ -244,6 +248,7 @@ impl Default for CompanionRuntime {
             engaged_at_press: [Vec::new(), Vec::new()],
             stats: CompanionStats::default(),
             events: Vec::new(),
+            glance_log: Vec::new(),
             last_trace: [None; 2],
             nav: None,
             nav_failed: false,
@@ -264,10 +269,12 @@ impl CompanionRuntime {
     pub(crate) fn reset(&mut self) {
         let stats = self.stats;
         let events = std::mem::take(&mut self.events);
+        let glance_log = std::mem::take(&mut self.glance_log);
         let autonomy_stats = [self.autonomy[0].stats(), self.autonomy[1].stats()];
         *self = Self::default();
         self.stats = stats;
         self.events = events;
+        self.glance_log = glance_log;
         for (state, kept) in self.autonomy.iter_mut().zip(autonomy_stats) {
             state.carry_stats(kept);
         }
@@ -282,7 +289,10 @@ impl CompanionRuntime {
             return;
         };
         mix(HASH_MARK);
-        mix(set as u64);
+        // EXT-Q04: a kill-policy selector variant hashes as its base set, so a
+        // `cf02_free_never` run that never meets a lethal AI hit keeps the
+        // `cf02_free` hash; for the three data sets `base()` is the set itself.
+        mix(set.base() as u64);
         mix(u64::from(self.driven[0]) | (u64::from(self.driven[1]) << 1));
         for director in &self.directors {
             director.hash_into(mix);
@@ -459,12 +469,61 @@ impl CompanionRuntime {
         }
     }
 
+    /// EXT-1A: log a glance when the site landed 0 for a spec with damage > 0.
+    /// Diagnostic only: nothing reads the log back into the simulation.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn note_glance(
+        &mut self,
+        tick: u64,
+        hero: HeroId,
+        target: u32,
+        glance: &Glance,
+        spec_damage: u16,
+        landed_damage: u16,
+        target_hp: u16,
+        boss: bool,
+    ) {
+        if landed_damage != 0 {
+            return;
+        }
+        if let Some(reason) = glance.reason(spec_damage, target_hp, boss) {
+            self.glance_log.push(GlanceRecord {
+                tick,
+                hero,
+                target,
+                reason,
+            });
+        }
+    }
+
     fn push_event(&mut self, event: CompanionEvent) {
         self.events.push(event);
         if self.events.len() > EVENT_CAP {
             self.events.remove(0);
         }
     }
+}
+
+/// Why a strike site landed 0 for a spec with damage > 0 (EXT-1A).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GlanceReason {
+    /// The kill policy (`never`): a lethal AI-started hit glances (CA-19, CA-20).
+    Policy,
+    /// FA-Q26: the target is the leader's, so a lethal AI-started hit glances.
+    Claim,
+    /// FA-Q06: a lethal AI-started hit on the boss is Carl's kill, whatever the policy.
+    Boss,
+}
+
+/// One glance, for the evaluation harness: diagnostic only, never hashed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GlanceRecord {
+    pub tick: u64,
+    /// The hero whose move was glanced.
+    pub hero: HeroId,
+    /// The combat target id that took 0.
+    pub target: u32,
+    pub reason: GlanceReason,
 }
 
 /// The kill-policy rule at a strike site (CA-19, CA-20), as a plain value the
@@ -509,6 +568,27 @@ impl Glance {
     pub(crate) fn with_claim(mut self, claimed: bool) -> Self {
         self.target_claimed = claimed;
         self
+    }
+
+    /// Why this glance landed 0 for a spec with `damage` > 0 on a target with
+    /// `target_hp` (the HP on the hit tick), or `None` when it did not. Pure:
+    /// it replays the order of [`Self::apply`], [`Self::apply_boss`] and
+    /// [`Self::boss_lands`] (`boss` is whether the target is a boss) without
+    /// changing any of them.
+    pub(crate) fn reason(&self, damage: u16, target_hp: u16, boss: bool) -> Option<GlanceReason> {
+        if damage == 0 || !self.ai_started {
+            return None;
+        }
+        let lethal = damage >= target_hp;
+        if boss && self.boss_glances(damage, target_hp) {
+            return Some(GlanceReason::Boss);
+        }
+        if !boss && self.target_claimed && lethal {
+            return Some(GlanceReason::Claim);
+        }
+        let clamp = |v: u16| u8::try_from(v).unwrap_or(u8::MAX);
+        rules::is_glance(clamp(damage), clamp(target_hp), true, self.policy)
+            .then_some(GlanceReason::Policy)
     }
 
     /// The damage a boss hit lands: 0 when the rule glances it, else `damage`.
@@ -673,6 +753,11 @@ impl CombatState {
     /// The run's companion counters (never hashed).
     pub fn companion_stats(&self) -> CompanionStats {
         self.companion.stats
+    }
+
+    /// EXT-1A: the glances since the last call (a diagnostic log, never hashed).
+    pub fn take_glances(&mut self) -> Vec<GlanceRecord> {
+        std::mem::take(&mut self.companion.glance_log)
     }
 
     /// The companion events since the last call (a separate log, CA-25).
@@ -2760,5 +2845,96 @@ mod tests {
         assert_eq!(cap(440.0, -1, (424.0, 503.0)), Some(16));
         assert_eq!(cap(440.0, -1, (424.5, 503.0)), None, "15.5 px: none");
         assert_eq!(cap(440.0, 1, (400.0, 440.0)), None, "no reach at all");
+    }
+    /// EXT-1A: `Glance::reason` names exactly the hits the strike-site rules land
+    /// as 0 for a spec with damage > 0, in the order the sites apply them.
+    #[test]
+    fn the_glance_reason_matches_what_the_rule_lands_for_every_input() {
+        let mut checked = 0;
+        for ai_started in [false, true] {
+            for policy in [KillPolicy::Never, KillPolicy::Factual] {
+                for boss_kill_is_carls in [false, true] {
+                    for target_claimed in [false, true] {
+                        let g = Glance {
+                            ai_started,
+                            policy,
+                            boss_kill_is_carls,
+                            target_claimed,
+                        };
+                        for damage in 0u8..4 {
+                            for hp in 1u8..5 {
+                                let spec = MoveSpec { damage, ..CARL_JAB };
+                                // A slot or goblin target: `apply` and `lands`.
+                                let landed = g.apply(&spec, hp).damage;
+                                assert_eq!(
+                                    g.reason(u16::from(damage), u16::from(hp), false).is_some(),
+                                    damage > 0 && landed == 0,
+                                    "apply {g:?} d{damage} hp{hp}"
+                                );
+                                let lands = g.lands(u16::from(damage), u16::from(hp));
+                                if !target_claimed {
+                                    assert_eq!(
+                                        g.reason(u16::from(damage), u16::from(hp), false).is_some(),
+                                        damage > 0 && lands == 0,
+                                        "lands {g:?} d{damage} hp{hp}"
+                                    );
+                                }
+                                // The boss: `apply_boss` and `boss_lands`.
+                                let boss_apply = g.apply_boss(&spec, hp).damage;
+                                let boss_lands = g.boss_lands(u16::from(damage), u16::from(hp));
+                                let reason = g.reason(u16::from(damage), u16::from(hp), true);
+                                assert_eq!(
+                                    reason.is_some(),
+                                    damage > 0 && boss_lands == 0,
+                                    "boss_lands {g:?} d{damage} hp{hp}"
+                                );
+                                if !target_claimed {
+                                    assert_eq!(
+                                        reason.is_some(),
+                                        damage > 0 && boss_apply == 0,
+                                        "apply_boss {g:?} d{damage} hp{hp}"
+                                    );
+                                }
+                                checked += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 2 * 2 * 2 * 2 * 4 * 4);
+        // The reasons themselves: the boss rule first, then the claim, then policy.
+        let g = |policy, boss, claim| Glance {
+            ai_started: true,
+            policy,
+            boss_kill_is_carls: boss,
+            target_claimed: claim,
+        };
+        assert_eq!(
+            g(KillPolicy::Factual, true, false).reason(2, 2, true),
+            Some(GlanceReason::Boss)
+        );
+        assert_eq!(
+            g(KillPolicy::Never, false, false).reason(2, 2, true),
+            Some(GlanceReason::Policy)
+        );
+        assert_eq!(
+            g(KillPolicy::Factual, false, true).reason(2, 2, false),
+            Some(GlanceReason::Claim)
+        );
+        assert_eq!(
+            g(KillPolicy::Never, false, true).reason(2, 2, false),
+            Some(GlanceReason::Claim),
+            "the claim is checked before the policy"
+        );
+        assert_eq!(
+            g(KillPolicy::Factual, true, true).reason(2, 2, false),
+            Some(GlanceReason::Claim)
+        );
+        assert_eq!(
+            g(KillPolicy::Never, false, false).reason(1, 2, false),
+            None,
+            "non-lethal"
+        );
     }
 }

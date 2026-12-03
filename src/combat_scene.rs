@@ -61,6 +61,7 @@ pub(crate) use companion::fix_all_off;
 pub(crate) use companion::path_crosses;
 #[cfg(test)]
 pub(crate) use companion::with_profile_override;
+pub use companion::{GlanceReason, GlanceRecord};
 pub mod bomb_lobber;
 mod contacts_cf02;
 pub mod corral;
@@ -83,7 +84,7 @@ mod thrown;
 pub mod trog;
 pub mod tuskling;
 use self::carl_cf02::{CarlCf02, CarlCf02Plan};
-use self::companion::CompanionRuntime;
+use self::companion::{CompanionRuntime, MarkKind};
 pub use self::env::{ENV_SOURCE_ID, EnvRuntime, EnvSolidKind};
 use self::morale_cf02::MoraleRuntime;
 use self::slot::SlotRuntime;
@@ -1940,10 +1941,23 @@ impl CombatState {
                     move_id,
                     instance,
                     target,
+                    damage,
                     health_left,
                     ..
                 } = event
                 {
+                    // EXT-1A: a glance landed 0 for a move with damage (a 0 hit keeps
+                    // its HP, so `health_left` is the HP the rule read).
+                    self.companion.note_glance(
+                        tick,
+                        HeroId::Carl,
+                        target,
+                        &glance,
+                        u16::from(move_tick.spec.damage),
+                        u16::from(damage),
+                        u16::from(health_left),
+                        false,
+                    );
                     if let Some(slot) = self.carl_hit_tick.get_mut(target as usize) {
                         *slot = Some(tick);
                     }
@@ -2249,6 +2263,20 @@ impl CombatState {
                     tick,
                 )
             {
+                // EXT-1A: the boss' glance (FA-Q06 or the policy), read on the hit tick.
+                let carl_glance = self
+                    .companion
+                    .glance_for(MarkKind::CarlMove, move_tick.instance);
+                self.companion.note_glance(
+                    tick,
+                    HeroId::Carl,
+                    BOSS_ENEMY_ID,
+                    &carl_glance,
+                    u16::from(move_tick.spec.damage),
+                    u16::from(landed.damage),
+                    boss.hp,
+                    true,
+                );
                 runner.begin_hit_stop(landed.reaction.hit_stop);
                 let bonus = if result.defeated {
                     LETHAL_CAMERA_KICK_BONUS

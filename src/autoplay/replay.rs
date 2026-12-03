@@ -29,6 +29,8 @@ use super::reward::RewardProfile;
 use super::scenario;
 
 pub const REPLAY_SCHEMA: &str = "autoplay-episode/1";
+/// The `party_solo` artifact (AP-Q33). `solo` keeps writing `/1` byte-identically.
+pub const REPLAY_SCHEMA_V2: &str = "autoplay-episode/2";
 /// A checkpoint line every this many executed ticks, and at the end.
 pub const CHECKPOINT_EVERY: u64 = 60;
 
@@ -186,45 +188,7 @@ impl Replay {
         }
         let header: Header =
             serde_json::from_value(value).map_err(|e| ReplayError::Parse(1, e.to_string()))?;
-        let mut actions = Vec::new();
-        let mut checkpoints = Vec::new();
-        let mut end = None;
-        for (index, line) in lines {
-            let number = index + 1;
-            let bad = |msg: String| ReplayError::Parse(number, msg);
-            if end.is_some() {
-                return Err(bad("content after the end line".into()));
-            }
-            let value: serde_json::Value =
-                serde_json::from_str(line).map_err(|e| bad(e.to_string()))?;
-            match value.get("type").and_then(|v| v.as_str()) {
-                Some("tick") => {
-                    let tick: TickLine =
-                        serde_json::from_value(value).map_err(|e| bad(e.to_string()))?;
-                    if tick.t != actions.len() as u64 + 1 {
-                        return Err(bad(format!(
-                            "tick {} is out of order (expected {})",
-                            tick.t,
-                            actions.len() + 1
-                        )));
-                    }
-                    let action = parse_compact(&tick.a)
-                        .ok_or_else(|| bad(format!("invalid action {:?}", tick.a)))?;
-                    actions.push(action);
-                }
-                Some("checkpoint") => {
-                    checkpoints
-                        .push(serde_json::from_value(value).map_err(|e| bad(e.to_string()))?);
-                }
-                Some("end") => {
-                    end = Some(serde_json::from_value(value).map_err(|e| bad(e.to_string()))?);
-                }
-                other => return Err(bad(format!("unknown line type {other:?}"))),
-            }
-        }
-        let end = end.ok_or_else(|| {
-            ReplayError::Parse(text.lines().count(), "the artifact has no end line".into())
-        })?;
+        let (actions, checkpoints, end) = parse_body(lines, 1, text)?;
         Ok(Self {
             header,
             actions,
@@ -232,6 +196,82 @@ impl Replay {
             end,
         })
     }
+}
+
+/// The tick, checkpoint and end lines after a header, shared by the `/1` and
+/// `/2` readers. `first_tick` is the tick of the first action line: 1 for `/1`
+/// and 2 for `/2` (the injected entry tick is tick 1, AP-Q33).
+fn parse_body<'a>(
+    lines: impl Iterator<Item = (usize, &'a str)>,
+    first_tick: u64,
+    text: &str,
+) -> Result<(Vec<ActionV1>, Vec<Checkpoint>, End), ReplayError> {
+    let mut actions: Vec<ActionV1> = Vec::new();
+    let mut checkpoints: Vec<Checkpoint> = Vec::new();
+    let mut end: Option<End> = None;
+    for (index, line) in lines {
+        let number = index + 1;
+        let bad = |msg: String| ReplayError::Parse(number, msg);
+        if end.is_some() {
+            return Err(bad("content after the end line".into()));
+        }
+        let value: serde_json::Value =
+            serde_json::from_str(line).map_err(|e| bad(e.to_string()))?;
+        match value.get("type").and_then(|v| v.as_str()) {
+            Some("tick") => {
+                let tick: TickLine =
+                    serde_json::from_value(value).map_err(|e| bad(e.to_string()))?;
+                let expected = actions.len() as u64 + first_tick;
+                if tick.t != expected {
+                    return Err(bad(format!(
+                        "tick {} is out of order (expected {expected})",
+                        tick.t
+                    )));
+                }
+                let action = parse_compact(&tick.a)
+                    .ok_or_else(|| bad(format!("invalid action {:?}", tick.a)))?;
+                actions.push(action);
+            }
+            Some("checkpoint") => {
+                checkpoints.push(serde_json::from_value(value).map_err(|e| bad(e.to_string()))?);
+            }
+            Some("end") => {
+                end = Some(serde_json::from_value(value).map_err(|e| bad(e.to_string()))?);
+            }
+            other => return Err(bad(format!("unknown line type {other:?}"))),
+        }
+    }
+    let end = end.ok_or_else(|| {
+        ReplayError::Parse(text.lines().count(), "the artifact has no end line".into())
+    })?;
+    Ok((actions, checkpoints, end))
+}
+
+/// The body of an artifact as JSONL lines (tick, checkpoint and end lines).
+fn write_body(
+    out: &mut String,
+    first_tick: u64,
+    actions: &[ActionV1],
+    checkpoints: &[Checkpoint],
+    end: &End,
+) {
+    let mut line = |value: &dyn ErasedSerialize| {
+        out.push_str(&value.json());
+        out.push('\n');
+    };
+    let mut next = checkpoints.iter().peekable();
+    for (index, action) in actions.iter().enumerate() {
+        let t = index as u64 + first_tick;
+        line(&TickLine {
+            kind: "tick".into(),
+            t,
+            a: compact(*action),
+        });
+        while let Some(checkpoint) = next.next_if(|c| c.t == t) {
+            line(checkpoint);
+        }
+    }
+    line(end);
 }
 
 /// Object-safe serialisation helper for [`Replay::to_jsonl`].
@@ -541,9 +581,9 @@ pub fn expected_checkpoint_ticks(ticks: u64) -> Vec<u64> {
 /// Require exactly the fixed schedule: every missing, extra, duplicate or
 /// out-of-order checkpoint is reported with its tick. Without this a replay
 /// stripped of its checkpoints would verify on the end line alone.
-fn check_schedule(replay: &Replay) -> Result<(), ReplayError> {
-    let expected = expected_checkpoint_ticks(replay.end.ticks);
-    let recorded: Vec<u64> = replay.checkpoints.iter().map(|c| c.t).collect();
+fn check_schedule(checkpoints: &[Checkpoint], ticks: u64) -> Result<(), ReplayError> {
+    let expected = expected_checkpoint_ticks(ticks);
+    let recorded: Vec<u64> = checkpoints.iter().map(|c| c.t).collect();
     if recorded == expected {
         return Ok(());
     }
@@ -613,7 +653,7 @@ pub fn verify(
 ) -> Result<VerifyReport, ReplayError> {
     let replay = Replay::from_jsonl(text)?;
     let h = &replay.header;
-    check_schedule(&replay)?;
+    check_schedule(&replay.checkpoints, replay.end.ticks)?;
     check("action_version", h.action_version, ACTION_VERSION_V1)?;
     check("obs_version", h.obs_version, OBSERVATION_VERSION)?;
     check("cf02_rules", h.cf02_rules, false)?;
@@ -766,4 +806,566 @@ pub fn verify(
         recorded_commit: h.commit.clone(),
         current_commit: current_commit.into(),
     })
+}
+
+// ---------------------------------------------------- autoplay-episode/2 --
+
+/// Line 1 of an `autoplay-episode/2` artifact (AP-Q33): the `/1` header fields
+/// plus the party identity. `obs_version` is 2 and `initial_hash` is the fresh,
+/// **pre-entry** `PartyFixtureSim::state_hash` (AP-Q23).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HeaderV2 {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub schema: String,
+    pub run_id: String,
+    pub commit: String,
+    pub mode: String,
+    pub scenario: String,
+    pub scenario_fingerprint: String,
+    pub kit_hash: String,
+    pub action_version: u32,
+    pub obs_version: u32,
+    pub reward_id: String,
+    pub cf02_rules: bool,
+    pub sim_seed: String,
+    pub requested_seed: u64,
+    pub policy: String,
+    /// The projection of ObservationV2 the policy saw (`v1` for the stage-B bots).
+    pub obs_projection: String,
+    pub bot_settings_version: u32,
+    pub action_repeat: u32,
+    pub max_ticks: u64,
+    pub initial_hash: String,
+    /// `carl` or `donut`.
+    pub seat: String,
+    /// `swap_entry_tick` (donut) or `idle_entry_tick` (carl): the injected tick 1.
+    pub seat_entry: String,
+    pub companion_profile: String,
+    /// The `UncontrolledHero` debug name of the roster instantiation.
+    pub uncontrolled_hero: String,
+    /// `never`, `factual` or `n/a`.
+    pub kill_policy: String,
+    /// `none` for the follow-and-jump bot, else the profile data hash.
+    pub companion_data_hash: String,
+    pub party_tuning_hash: String,
+    pub donut_setup: String,
+    pub assist_window_ticks: u64,
+}
+
+/// A parsed or freshly recorded `autoplay-episode/2` artifact. The first action
+/// line is tick 2: the injected entry tick (tick 1) is re-derived from
+/// `seat_entry` on verify and is not an action line.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReplayV2 {
+    pub header: HeaderV2,
+    pub actions: Vec<ActionV1>,
+    pub checkpoints: Vec<Checkpoint>,
+    pub end: End,
+}
+
+/// The tick of the first action line of a `/2` artifact.
+pub const V2_FIRST_ACTION_TICK: u64 = 2;
+
+impl ReplayV2 {
+    /// Serialise to JSONL (one trailing newline).
+    pub fn to_jsonl(&self) -> String {
+        let mut out = self.header.json();
+        out.push('\n');
+        write_body(
+            &mut out,
+            V2_FIRST_ACTION_TICK,
+            &self.actions,
+            &self.checkpoints,
+            &self.end,
+        );
+        out
+    }
+
+    /// Parse a JSONL artifact. A `/1` file (or any other schema) is rejected
+    /// before the rest of the header is read, naming the schema.
+    pub fn from_jsonl(text: &str) -> Result<Self, ReplayError> {
+        let mut lines = text
+            .lines()
+            .enumerate()
+            .filter(|(_, l)| !l.trim().is_empty());
+        let (_, first) = lines
+            .next()
+            .ok_or_else(|| ReplayError::Parse(1, "the artifact is empty".into()))?;
+        let value: serde_json::Value =
+            serde_json::from_str(first).map_err(|e| ReplayError::Parse(1, e.to_string()))?;
+        let schema = value
+            .get("schema")
+            .and_then(|v| v.as_str())
+            .unwrap_or("<missing>");
+        if schema != REPLAY_SCHEMA_V2 {
+            return Err(ReplayError::UnsupportedSchema(schema.to_string()));
+        }
+        if value.get("type").and_then(|v| v.as_str()) != Some("header") {
+            return Err(ReplayError::Parse(
+                1,
+                "the first line must have type \"header\"".into(),
+            ));
+        }
+        let header: HeaderV2 =
+            serde_json::from_value(value).map_err(|e| ReplayError::Parse(1, e.to_string()))?;
+        let (actions, checkpoints, end) = parse_body(lines, V2_FIRST_ACTION_TICK, text)?;
+        Ok(Self {
+            header,
+            actions,
+            checkpoints,
+            end,
+        })
+    }
+}
+
+/// Builds a [`ReplayV2`] while a `party_solo` episode runs (action repeat 1).
+#[derive(Debug, Clone)]
+pub struct ReplayRecorderV2 {
+    header: HeaderV2,
+    actions: Vec<ActionV1>,
+    checkpoints: Vec<Checkpoint>,
+}
+
+impl ReplayRecorderV2 {
+    pub fn new(header: HeaderV2) -> Self {
+        Self {
+            header,
+            actions: Vec::new(),
+            checkpoints: Vec::new(),
+        }
+    }
+
+    /// Record the action executed as tick `tick` (2-based: tick 1 is the entry).
+    pub fn push_action(&mut self, action: ActionV1) {
+        self.actions.push(action);
+    }
+
+    pub fn push_checkpoint(&mut self, tick: u64, event_hash: u64, state_hash: u64) {
+        self.checkpoints.push(Checkpoint {
+            kind: "checkpoint".into(),
+            t: tick,
+            event_hash: hex(event_hash),
+            state_hash: hex(state_hash),
+        });
+    }
+
+    /// Close the episode: the final checkpoint (unless the last tick has one)
+    /// and the end line.
+    pub fn finish(
+        mut self,
+        outcome: &str,
+        ticks: u64,
+        episode_return: f64,
+        event_hash: u64,
+        state_hash: u64,
+    ) -> ReplayV2 {
+        if self.checkpoints.last().map(|c| c.t) != Some(ticks) {
+            self.push_checkpoint(ticks, event_hash, state_hash);
+        }
+        ReplayV2 {
+            header: self.header,
+            actions: self.actions,
+            checkpoints: self.checkpoints,
+            end: End {
+                kind: "end".into(),
+                outcome: outcome.into(),
+                ticks,
+                return_bits: hex(episode_return.to_bits()),
+            },
+        }
+    }
+}
+
+/// The `seat_entry` header value of a seat (AP-Q23).
+pub fn seat_entry_label(seat: crate::party::HeroId) -> &'static str {
+    match seat {
+        crate::party::HeroId::Donut => "swap_entry_tick",
+        crate::party::HeroId::Carl => "idle_entry_tick",
+    }
+}
+
+/// `none` for the follow-and-jump bot, else the profile data hash (AP-Q24).
+fn companion_data_hash_label(companion: &str) -> String {
+    if companion == super::party::scenario::FOLLOW_AND_JUMP_BOT {
+        "none".into()
+    } else {
+        hex(crate::companion::profile::PROFILE_HASH)
+    }
+}
+
+/// Build the `/2` header for a fresh `party_solo` episode.
+pub fn make_header_v2(
+    config: &AutoplayConfig,
+    reset: &ResetInfo,
+    commit: &str,
+    kit_hash: u64,
+    policy: &str,
+    episode_label: &str,
+) -> Result<HeaderV2, AutoplayError> {
+    use super::party::{self, scenario as pscenario};
+    let super::party::AutoplayMode::PartySolo {
+        seat,
+        companion_profile,
+    } = &config.mode
+    else {
+        return Err(AutoplayError::InvalidConfig(
+            "a /2 header needs mode party_solo".into(),
+        ));
+    };
+    let entry = pscenario::lookup(&config.scenario_id, companion_profile)?;
+    let requested_seed = reset.requested_seed;
+    Ok(HeaderV2 {
+        kind: "header".into(),
+        schema: REPLAY_SCHEMA_V2.into(),
+        run_id: format!(
+            "{}:{}:{}:{}:{}:{}",
+            config.scenario_id,
+            party::seat_name(*seat),
+            companion_profile,
+            policy,
+            requested_seed,
+            episode_label
+        ),
+        commit: commit.into(),
+        mode: config.mode.name().into(),
+        scenario: config.scenario_id.clone(),
+        scenario_fingerprint: pscenario::layout_fingerprint(entry.fixture),
+        kit_hash: hex(kit_hash),
+        action_version: config.action_version,
+        obs_version: config.obs_version,
+        reward_id: config.reward_id.clone(),
+        cf02_rules: config.cf02_rules,
+        sim_seed: hex(reset.sim_seed),
+        requested_seed,
+        policy: policy.into(),
+        obs_projection: "v1".into(),
+        bot_settings_version: super::bots::BOT_SETTINGS_VERSION,
+        action_repeat: config.action_repeat,
+        max_ticks: config.max_ticks,
+        initial_hash: hex(reset.initial_hash),
+        seat: party::seat_name(*seat).into(),
+        seat_entry: seat_entry_label(*seat).into(),
+        companion_profile: companion_profile.clone(),
+        uncontrolled_hero: entry.uncontrolled_hero.into(),
+        kill_policy: pscenario::kill_policy_label(companion_profile)
+            .unwrap_or("n/a")
+            .into(),
+        companion_data_hash: companion_data_hash_label(companion_profile),
+        party_tuning_hash: hex(party::party_tuning_hash(&entry.fixture.tuning)),
+        donut_setup: pscenario::donut_setup_label(&entry.fixture.donut),
+        assist_window_ticks: party::metrics::ASSIST_WINDOW_TICKS,
+    })
+}
+
+/// Re-run a stored `/2` episode from reset and compare it with the artifact.
+/// The `/2` verifier rejects a `/1` file, and a mismatch of mode, seat,
+/// companion id, kill policy, companion data hash, tuning hash or Donut setup
+/// between header and build is an error naming the field (AP-Q33).
+pub fn verify_v2(
+    text: &str,
+    assets_root: &Path,
+    current_commit: &str,
+) -> Result<VerifyReport, ReplayError> {
+    use super::party::{self, PartyAutoplayEnv, scenario as pscenario};
+    let replay = ReplayV2::from_jsonl(text)?;
+    let h = &replay.header;
+    check_schedule(&replay.checkpoints, replay.end.ticks)?;
+    check("mode", h.mode.clone(), "party_solo".to_string())?;
+    check("action_version", h.action_version, ACTION_VERSION_V1)?;
+    check("obs_version", h.obs_version, 2)?;
+    check("action_repeat", h.action_repeat, 1)?;
+    check("obs_projection", h.obs_projection.clone(), "v1".to_string())?;
+    check(
+        "assist_window_ticks",
+        h.assist_window_ticks,
+        party::metrics::ASSIST_WINDOW_TICKS,
+    )?;
+    party::reward::PartyRewardProfile::by_id(&h.reward_id).map_err(|_| {
+        ReplayError::VersionMismatch {
+            field: "reward_id",
+            recorded: h.reward_id.clone(),
+            current: "a party reward id this build knows".into(),
+        }
+    })?;
+    let seat = party::parse_seat(&h.seat).ok_or_else(|| ReplayError::VersionMismatch {
+        field: "seat",
+        recorded: h.seat.clone(),
+        current: "carl or donut".into(),
+    })?;
+    check(
+        "seat_entry",
+        h.seat_entry.clone(),
+        seat_entry_label(seat).to_string(),
+    )?;
+    let entry = pscenario::lookup(&h.scenario, &h.companion_profile)?;
+    check(
+        "scenario_fingerprint",
+        h.scenario_fingerprint.clone(),
+        pscenario::layout_fingerprint(entry.fixture),
+    )?;
+    check(
+        "kit_hash",
+        h.kit_hash.clone(),
+        hex(kit_content_hash(assets_root)?),
+    )?;
+    check(
+        "uncontrolled_hero",
+        h.uncontrolled_hero.clone(),
+        entry.uncontrolled_hero.to_string(),
+    )?;
+    check(
+        "kill_policy",
+        h.kill_policy.clone(),
+        pscenario::kill_policy_label(&h.companion_profile)
+            .unwrap_or("n/a")
+            .to_string(),
+    )?;
+    check(
+        "companion_data_hash",
+        h.companion_data_hash.clone(),
+        companion_data_hash_label(&h.companion_profile),
+    )?;
+    check(
+        "party_tuning_hash",
+        h.party_tuning_hash.clone(),
+        hex(party::party_tuning_hash(&entry.fixture.tuning)),
+    )?;
+    check(
+        "donut_setup",
+        h.donut_setup.clone(),
+        pscenario::donut_setup_label(&entry.fixture.donut),
+    )?;
+
+    let mut config =
+        AutoplayConfig::party_solo(h.scenario.clone(), seat, h.companion_profile.clone());
+    config.max_ticks = h.max_ticks;
+    config.reward_id = h.reward_id.clone();
+    config.cf02_rules = h.cf02_rules;
+    let mut env = PartyAutoplayEnv::new(config, assets_root)?;
+    let reset = env.reset(h.requested_seed)?;
+    check("sim_seed", h.sim_seed.clone(), hex(reset.sim_seed))?;
+    let mut diffs = Vec::new();
+    if hex(reset.initial_hash) != h.initial_hash {
+        diffs.push(Diff {
+            tick: 0,
+            what: "initial state_hash (pre-entry)".into(),
+            expected: h.initial_hash.clone(),
+            actual: hex(reset.initial_hash),
+        });
+    }
+    let mut hasher = EventHasher::new();
+    let mut cursor = env.episode_events().len();
+    let mut checkpoints = replay.checkpoints.iter().peekable();
+    let mut ended_at = None;
+    let last_tick = replay.actions.len() as u64 + V2_FIRST_ACTION_TICK - 1;
+    for (index, action) in replay.actions.iter().enumerate() {
+        if !diffs.is_empty() {
+            break;
+        }
+        let tick = index as u64 + V2_FIRST_ACTION_TICK;
+        let step = match env.step(*action) {
+            Ok(step) => step,
+            Err(e) => {
+                diffs.push(Diff {
+                    tick,
+                    what: "step".into(),
+                    expected: "a running episode".into(),
+                    actual: e.to_string(),
+                });
+                break;
+            }
+        };
+        hasher.fold(&env.episode_events()[cursor..]);
+        cursor = env.episode_events().len();
+        while let Some(checkpoint) = checkpoints.next_if(|c| c.t == tick) {
+            let state = hex(env.state_hash());
+            let events = hex(hasher.value());
+            if checkpoint.state_hash != state {
+                diffs.push(Diff {
+                    tick,
+                    what: "state_hash (checkpoint)".into(),
+                    expected: checkpoint.state_hash.clone(),
+                    actual: state,
+                });
+            }
+            if checkpoint.event_hash != events {
+                diffs.push(Diff {
+                    tick,
+                    what: "event_hash (checkpoint)".into(),
+                    expected: checkpoint.event_hash.clone(),
+                    actual: events,
+                });
+            }
+        }
+        if let Some(outcome) = step.outcome {
+            ended_at = Some((tick, outcome));
+            if tick < last_tick && diffs.is_empty() {
+                diffs.push(Diff {
+                    tick,
+                    what: "episode end".into(),
+                    expected: format!("a running episode until tick {last_tick}"),
+                    actual: format!("ended as {} at tick {tick}", outcome.name()),
+                });
+            }
+            break;
+        }
+    }
+    if diffs.is_empty() {
+        match ended_at {
+            Some((tick, outcome)) => {
+                if outcome.name() != replay.end.outcome {
+                    diffs.push(Diff {
+                        tick,
+                        what: "outcome".into(),
+                        expected: replay.end.outcome.clone(),
+                        actual: outcome.name().into(),
+                    });
+                }
+                if tick != replay.end.ticks {
+                    diffs.push(Diff {
+                        tick,
+                        what: "tick count".into(),
+                        expected: replay.end.ticks.to_string(),
+                        actual: tick.to_string(),
+                    });
+                }
+                let bits = hex(env.episode_return().to_bits());
+                if bits != replay.end.return_bits {
+                    diffs.push(Diff {
+                        tick,
+                        what: "episode return (f64 bits)".into(),
+                        expected: replay.end.return_bits.clone(),
+                        actual: bits,
+                    });
+                }
+            }
+            None => diffs.push(Diff {
+                tick: last_tick,
+                what: "episode end".into(),
+                expected: format!("{} at tick {}", replay.end.outcome, replay.end.ticks),
+                actual: "still running after the last recorded action".into(),
+            }),
+        }
+        if diffs.is_empty() && checkpoints.peek().is_some() {
+            diffs.push(Diff {
+                tick: checkpoints.peek().map_or(0, |c| c.t),
+                what: "checkpoint".into(),
+                expected: "a checkpoint within the recorded ticks".into(),
+                actual: "none (the checkpoint lies beyond the last tick)".into(),
+            });
+        }
+    }
+    if !diffs.is_empty() {
+        return Err(ReplayError::Mismatch(diffs));
+    }
+    Ok(VerifyReport {
+        scenario: h.scenario.clone(),
+        policy: h.policy.clone(),
+        ticks: replay.end.ticks,
+        checkpoints: replay.checkpoints.len(),
+        outcome: replay.end.outcome.clone(),
+        final_state_hash: hex(env.state_hash()),
+        event_hash: hex(hasher.value()),
+        recorded_commit: h.commit.clone(),
+        current_commit: current_commit.into(),
+    })
+}
+
+// ------------------------------------------------------- the replay viewer --
+
+/// A party fixture that plays a `/2` artifact in the game's own party path, for
+/// the evidence GIFs (EXT-Q42; `floor01_scene --autoplay-replay FILE`). It is
+/// presentation plumbing only: the recorded slot-0 actions become fixture holds
+/// (tick 1 is the injected entry, a swap press for the Donut seat) and the
+/// roster's companion tuning and Donut setup are kept, so the scene's own
+/// construction (`PartyFixtureSim::new`) reproduces the `cf02_rules = false`
+/// episode hash for hash. An artifact recorded under `cf02_rules = true` is
+/// refused: the window's combat builder has no `with_cf02()` path for a party
+/// fixture, and a name prefix would give only part of that state. Nothing here is
+/// read by the simulation of an evaluation.
+///
+/// The fixture is leaked (a viewer process builds exactly one).
+pub fn viewer_fixture(
+    replay: &ReplayV2,
+) -> Result<&'static crate::party_scene::PartyFixture, ReplayError> {
+    use super::party::scenario as pscenario;
+    use crate::boss_scene::Pilot;
+    use crate::input::RawInput;
+    use crate::party_scene::{PartyFixture, SlotHold, base};
+    let h = &replay.header;
+    if h.cf02_rules {
+        return Err(ReplayError::VersionMismatch {
+            field: "cf02_rules",
+            recorded: "true".into(),
+            current: "false (the viewer renders the pinned cf02_rules = false construction only)"
+                .into(),
+        });
+    }
+    let entry = pscenario::lookup(&h.scenario, &h.companion_profile)?;
+    let seat = super::party::parse_seat(&h.seat).ok_or_else(|| ReplayError::VersionMismatch {
+        field: "seat",
+        recorded: h.seat.clone(),
+        current: "carl or donut".into(),
+    })?;
+    let mut holds: Vec<SlotHold> = Vec::new();
+    if seat == crate::party::HeroId::Donut {
+        holds.push(SlotHold {
+            from: 1,
+            to: 2,
+            slot: 0,
+            input: RawInput {
+                swap: true,
+                ..RawInput::NONE
+            },
+        });
+    }
+    // The env strips the reserved swap index, so a policy action never swaps.
+    let raw = |a: &ActionV1| RawInput {
+        swap: false,
+        ..a.to_raw_input()
+    };
+    let mut run_start = 0;
+    for index in 1..=replay.actions.len() {
+        let same = replay
+            .actions
+            .get(index)
+            .is_some_and(|a| a == &replay.actions[run_start]);
+        if same {
+            continue;
+        }
+        let input = raw(&replay.actions[run_start]);
+        if input != RawInput::NONE {
+            holds.push(SlotHold {
+                from: run_start as u64 + V2_FIRST_ACTION_TICK,
+                to: index as u64 + V2_FIRST_ACTION_TICK,
+                slot: 0,
+                input,
+            });
+        }
+        run_start = index;
+    }
+    let holds: &'static [SlotHold] = Box::leak(holds.into_boxed_slice());
+    let name: &'static str = Box::leak(
+        format!(
+            "autoplay_replay_{}_{}_{}",
+            h.scenario, h.seat, h.companion_profile
+        )
+        .into_boxed_str(),
+    );
+    let fixture = base(
+        name,
+        "autoplay replay viewer",
+        entry.fixture.base.seed,
+        entry.fixture.base.enemies,
+        replay.end.ticks,
+    );
+    Ok(Box::leak(Box::new(PartyFixture {
+        base: Box::leak(Box::new(fixture)),
+        two_player: false,
+        tuning: entry.fixture.tuning,
+        script: holds,
+        pilot: Pilot::None,
+        donut: entry.fixture.donut,
+    })))
 }

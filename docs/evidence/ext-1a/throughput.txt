@@ -1,0 +1,36 @@
+$ autoplay benchmark --mode party_solo --seat carl --cf02-rules on --episodes 100 --repeat 5
+AUTOPLAY-02a party throughput: ap2a_two_goblins_wide (party) against ap_two_goblins_wide (solo), seat carl, cf02_rules true, 100 episodes x 5 repeats
+  build: release (debug_assertions off)
+  cpu: AMD Ryzen 9 5950X 16-Core Processor (linux x86_64)
+  solo env_step          median      2297485 ticks/s (min 2116284, max 2367919, work 168400 per repeat)
+  follow_and_jump_bot    median       811079 ticks/s (min 785720, max 833299, work 180000 per repeat)  ratio to solo 0.353, raw party sim 1056929 ticks/s, ratio to raw party sim 0.767
+  cf02_assist            median       294138 ticks/s (min 263408, max 297042, work 148900 per repeat)  ratio to solo 0.128, raw party sim 310705 ticks/s, ratio to raw party sim 0.947
+  companion_v0_never     median       642350 ticks/s (min 640624, max 659078, work 180000 per repeat)  ratio to solo 0.280, raw party sim 739299 ticks/s, ratio to raw party sim 0.869
+  companion_v0_factual   median       642516 ticks/s (min 631414, max 658900, work 180000 per repeat)  ratio to solo 0.280, raw party sim 750869 ticks/s, ratio to raw party sim 0.856
+  cf02_free              median       458066 ticks/s (min 444006, max 481366, work 159200 per repeat)  ratio to solo 0.199, raw party sim 529912 ticks/s, ratio to raw party sim 0.864
+  cf02_free_never        median       434621 ticks/s (min 426066, max 441412, work 142200 per repeat)  ratio to solo 0.189, raw party sim 483732 ticks/s, ratio to raw party sim 0.898
+
+$ autoplay benchmark --mode party_solo --seat carl --cf02-rules off --episodes 100 --repeat 5
+AUTOPLAY-02a party throughput: ap2a_two_goblins_wide (party) against ap_two_goblins_wide (solo), seat carl, cf02_rules false, 100 episodes x 5 repeats
+  build: release (debug_assertions off)
+  cpu: AMD Ryzen 9 5950X 16-Core Processor (linux x86_64)
+  solo env_step          median      2200733 ticks/s (min 2170908, max 2569544, work 168400 per repeat)
+  follow_and_jump_bot    median      1227896 ticks/s (min 1139302, max 1252125, work 149600 per repeat)  ratio to solo 0.558, raw party sim 1785550 ticks/s, ratio to raw party sim 0.688
+  cf02_assist            median       272810 ticks/s (min 261434, max 290852, work 180000 per repeat)  ratio to solo 0.124, raw party sim 286997 ticks/s, ratio to raw party sim 0.951
+  companion_v0_never     median       657069 ticks/s (min 632032, max 695249, work 156700 per repeat)  ratio to solo 0.299, raw party sim 854543 ticks/s, ratio to raw party sim 0.769
+  companion_v0_factual   median       674441 ticks/s (min 633461, max 709647, work 156700 per repeat)  ratio to solo 0.306, raw party sim 877468 ticks/s, ratio to raw party sim 0.769
+  cf02_free              median       529677 ticks/s (min 493162, max 534450, work 180000 per repeat)  ratio to solo 0.241, raw party sim 609849 ticks/s, ratio to raw party sim 0.869
+  cf02_free_never        median       499550 ticks/s (min 470409, max 515453, work 167300 per repeat)  ratio to solo 0.227, raw party sim 609207 ticks/s, ratio to raw party sim 0.820
+
+$ autoplay benchmark --mode party_solo --seat donut --cf02-rules on --episodes 100 --repeat 5
+AUTOPLAY-02a party throughput: ap2a_two_goblins_wide (party) against ap_two_goblins_wide (solo), seat donut, cf02_rules true, 100 episodes x 5 repeats
+  build: release (debug_assertions off)
+  cpu: AMD Ryzen 9 5950X 16-Core Processor (linux x86_64)
+  solo env_step          median      2315064 ticks/s (min 2217646, max 2553886, work 168400 per repeat)
+  follow_and_jump_bot    median      1005454 ticks/s (min 797361, max 1041527, work 180000 per repeat)  ratio to solo 0.434, raw party sim 1045064 ticks/s, ratio to raw party sim 0.962
+  cf02_assist            median       526991 ticks/s (min 507014, max 587008, work 180000 per repeat)  ratio to solo 0.228, raw party sim 557525 ticks/s, ratio to raw party sim 0.945
+  companion_v0_never     median       539925 ticks/s (min 458984, max 602121, work 113100 per repeat)  ratio to solo 0.233, raw party sim 566802 ticks/s, ratio to raw party sim 0.953
+  companion_v0_factual   median       440919 ticks/s (min 409769, max 524609, work 65600 per repeat)  ratio to solo 0.190, raw party sim 558695 ticks/s, ratio to raw party sim 0.789
+  cf02_free              median       500436 ticks/s (min 476034, max 513711, work 180000 per repeat)  ratio to solo 0.216, raw party sim 614627 ticks/s, ratio to raw party sim 0.814
+  cf02_free_never        median       558285 ticks/s (min 540264, max 612321, work 180000 per repeat)  ratio to solo 0.241, raw party sim 760869 ticks/s, ratio to raw party sim 0.734
+

@@ -326,6 +326,20 @@ impl CombatState {
                 continue;
             }
             let landed = glance(move_tick.spec, u8::try_from(enemy.hp()).unwrap_or(u8::MAX));
+            // EXT-1A: the glance, if the rule landed 0 for a move with damage.
+            let carl_glance = self
+                .companion
+                .glance_for(MarkKind::CarlMove, move_tick.instance);
+            self.companion.note_glance(
+                tick,
+                HeroId::Carl,
+                enemy.target_id(),
+                &carl_glance,
+                u16::from(move_tick.spec.damage),
+                u16::from(landed.damage),
+                enemy.hp(),
+                false,
+            );
             let hit = SlotHit {
                 source: HitSource::CarlMelee(move_tick.spec.id),
                 instance: move_tick.instance,
@@ -512,10 +526,21 @@ impl CombatState {
         }
         let (source, instance, facing) = hit;
         let (damage, poise, hit_stop) = amounts;
+        let lands = glance.lands(damage, enemy.hp());
+        self.companion.note_glance(
+            tick,
+            HeroId::Donut,
+            target,
+            &glance,
+            damage,
+            lands,
+            enemy.hp(),
+            false,
+        );
         let landed = SlotHit {
             source,
             instance,
-            damage: glance.lands(damage, enemy.hp()),
+            damage: lands,
             poise,
             player: DONUT_HERO,
             hit_stop,

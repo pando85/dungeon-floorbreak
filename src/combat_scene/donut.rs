@@ -942,6 +942,16 @@ impl CombatState {
             return;
         };
         let landed = glance.apply(&DONUT_POUNCE, goblin.health);
+        self.companion.note_glance(
+            tick,
+            HeroId::Donut,
+            target,
+            &glance,
+            u16::from(DONUT_POUNCE.damage),
+            u16::from(landed.damage),
+            u16::from(goblin.health),
+            false,
+        );
         let was_attacking = goblin.token_held();
         let hold_used_before = goblin.hold_used;
         let (outcome, split) = goblin.take_hit_split(&landed, facing, HitStopSplit::legacy);
@@ -1012,6 +1022,16 @@ impl CombatState {
         let id = (self.enemies.len() + index) as u32;
         let llama = &mut self.llamas[index];
         let landed = glance.apply(&spec, llama.health);
+        self.companion.note_glance(
+            tick,
+            HeroId::Donut,
+            id,
+            &glance,
+            u16::from(spec.damage),
+            u16::from(landed.damage),
+            u16::from(llama.health),
+            false,
+        );
         let was_telling = llama.telling();
         let (outcome, split) = llama.take_hit_split(&landed, facing, |_| effect.hit_stop);
         let health_left = llama.health;
@@ -1061,6 +1081,16 @@ impl CombatState {
         let id = (self.enemies.len() + index) as u32;
         let llama = &mut self.llamas[index];
         let landed = glance.apply(&spec, llama.health);
+        self.companion.note_glance(
+            tick,
+            HeroId::Donut,
+            id,
+            &glance,
+            u16::from(spec.damage),
+            u16::from(landed.damage),
+            u16::from(llama.health),
+            false,
+        );
         let was_telling = llama.telling();
         let (outcome, split) = llama.take_hit_split(&landed, facing, HitStopSplit::legacy);
         let health_left = llama.health;
@@ -1107,6 +1137,16 @@ impl CombatState {
         let id = (self.enemies.len() + index) as u32;
         let llama = &mut self.llamas[index];
         let landed = glance.apply(&spec, llama.health);
+        self.companion.note_glance(
+            tick,
+            HeroId::Donut,
+            id,
+            &glance,
+            u16::from(spec.damage),
+            u16::from(landed.damage),
+            u16::from(llama.health),
+            false,
+        );
         let was_telling = llama.telling();
         let (outcome, split) = llama.take_hit_split(&landed, bolt.dir, |stop| HitStopSplit {
             attacker: 0,
@@ -1153,7 +1193,18 @@ impl CombatState {
         };
         // CA-20: the kill policy reads the boss' HP on the hit tick (clamped,
         // so a boss with more than 255 HP never glances).
+        let spec_damage = damage;
         let damage = glance.boss_lands(damage, boss.hp);
+        self.companion.note_glance(
+            tick,
+            HeroId::Donut,
+            BOSS_ENEMY_ID,
+            &glance,
+            spec_damage,
+            damage,
+            boss.hp,
+            true,
+        );
         let mut events = Vec::new();
         if let Some(result) = boss.apply_hit(
             BossHit {
@@ -1457,6 +1508,16 @@ impl CombatState {
             ));
         let goblin: &mut Goblin = &mut self.enemies[target];
         let landed = glance.apply(&MAGIC_MISSILE, goblin.health);
+        self.companion.note_glance(
+            tick,
+            HeroId::Donut,
+            target as u32,
+            &glance,
+            u16::from(MAGIC_MISSILE.damage),
+            u16::from(landed.damage),
+            u16::from(goblin.health),
+            false,
+        );
         let was_attacking = goblin.token_held();
         // The bolt is at range: only the target freezes (it is stepped after
         // this strike on the same tick, hence `stop + 1`).

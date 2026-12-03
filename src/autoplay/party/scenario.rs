@@ -24,15 +24,58 @@ use super::super::error::AutoplayError;
 use super::super::scenario::{self as v1, Split};
 use crate::boss_scene::Pilot;
 
-/// The companion id available on this build (AP-Q24).
+/// The follow-and-jump bot companion id (AP-Q24).
 pub const FOLLOW_AND_JUMP_BOT: &str = "follow_and_jump_bot";
+/// COMPANION-AI-01: the CF02 assistant set (EXT-Q06).
+pub const CF02_ASSIST: &str = "cf02_assist";
+/// `companion_v0` as the data has it (`ca19_kill_policy = never`).
+pub const COMPANION_V0_NEVER: &str = "companion_v0_never";
+/// `companion_v0` with the `factual` kill policy (the EXT-Q04 selector).
+pub const COMPANION_V0_FACTUAL: &str = "companion_v0_factual";
+/// COMPANION-AI-02: the autonomous partner (`factual` in the data).
+pub const CF02_FREE: &str = "cf02_free";
+/// `cf02_free` with the `never` kill policy (the EXT-Q04 selector).
+pub const CF02_FREE_NEVER: &str = "cf02_free_never";
 
-/// Companion ids COMPANION-AI-01 adds with 01A-wire (and the kill-policy
-/// selector for the last one). Known, but not backed by a variant yet.
-const PLANNED_COMPANIONS: [&str; 3] = ["cf02_assist", "companion_v0_never", "companion_v0_factual"];
+/// Registry ids selectable on this build, in the order of EXT-Q06.
+pub const COMPANION_IDS: [&str; 6] = [
+    FOLLOW_AND_JUMP_BOT,
+    CF02_ASSIST,
+    COMPANION_V0_NEVER,
+    COMPANION_V0_FACTUAL,
+    CF02_FREE,
+    CF02_FREE_NEVER,
+];
 
-/// Registry ids selectable on this build.
-pub const COMPANION_IDS: [&str; 1] = [FOLLOW_AND_JUMP_BOT];
+/// The `UncontrolledHero` a registry id instantiates (AP-Q24, EXT-Q06).
+pub fn uncontrolled_hero_of(companion: &str) -> Option<UncontrolledHero> {
+    use crate::companion::profile::ProfileSetId;
+    Some(match companion {
+        FOLLOW_AND_JUMP_BOT => UncontrolledHero::FollowAndJumpBot,
+        CF02_ASSIST => UncontrolledHero::Companion(ProfileSetId::Cf02Assist),
+        COMPANION_V0_NEVER => UncontrolledHero::Companion(ProfileSetId::CompanionV0),
+        COMPANION_V0_FACTUAL => UncontrolledHero::Companion(ProfileSetId::CompanionV0Factual),
+        CF02_FREE => UncontrolledHero::Companion(ProfileSetId::Cf02Free),
+        CF02_FREE_NEVER => UncontrolledHero::Companion(ProfileSetId::Cf02FreeNever),
+        _ => return None,
+    })
+}
+
+/// The kill policy a registry id runs under, as the replay header records it
+/// (`n/a` for the follow-and-jump bot, which has no profile set).
+pub fn kill_policy_label(companion: &str) -> Option<&'static str> {
+    use crate::companion::profile::{KillPolicy, ProfileFile};
+    match uncontrolled_hero_of(companion)? {
+        UncontrolledHero::Companion(set) => {
+            let file = ProfileFile::pinned().expect("the embedded companion profile is pinned");
+            Some(match file.set(set).ca19_kill_policy {
+                KillPolicy::Never => "never",
+                KillPolicy::Factual => "factual",
+            })
+        }
+        _ => Some("n/a"),
+    }
+}
 
 /// Number of roster layouts per companion.
 pub const ROSTER_LEN: usize = 6;
@@ -185,17 +228,91 @@ roster_for!(
     ]
 );
 
+roster_for!(
+    cf02_assist,
+    CF02_ASSIST,
+    UncontrolledHero::Companion(crate::companion::profile::ProfileSetId::Cf02Assist),
+    "Companion(Cf02Assist)",
+    [
+        0xbde5_4184_e0c6_befb,
+        0x89de_e33c_081a_bf93,
+        0x5e88_a024_1da9_32d7,
+        0xc9c6_b42f_bbb1_d698,
+        0xbbf1_59d5_a5e5_267d,
+        0xfc59_516e_a203_d277
+    ]
+);
+
+roster_for!(
+    companion_v0_never,
+    COMPANION_V0_NEVER,
+    UncontrolledHero::Companion(crate::companion::profile::ProfileSetId::CompanionV0),
+    "Companion(CompanionV0)",
+    [
+        0xbde5_4184_e0c6_befb,
+        0x89de_e33c_081a_bf93,
+        0x5e88_a024_1da9_32d7,
+        0xc9c6_b42f_bbb1_d698,
+        0xbbf1_59d5_a5e5_267d,
+        0xfc59_516e_a203_d277
+    ]
+);
+
+roster_for!(
+    companion_v0_factual,
+    COMPANION_V0_FACTUAL,
+    UncontrolledHero::Companion(crate::companion::profile::ProfileSetId::CompanionV0Factual),
+    "Companion(CompanionV0Factual)",
+    [
+        0xbde5_4184_e0c6_befb,
+        0x89de_e33c_081a_bf93,
+        0x5e88_a024_1da9_32d7,
+        0xc9c6_b42f_bbb1_d698,
+        0xbbf1_59d5_a5e5_267d,
+        0xfc59_516e_a203_d277
+    ]
+);
+
+roster_for!(
+    cf02_free,
+    CF02_FREE,
+    UncontrolledHero::Companion(crate::companion::profile::ProfileSetId::Cf02Free),
+    "Companion(Cf02Free)",
+    [
+        0xbde5_4184_e0c6_befb,
+        0x89de_e33c_081a_bf93,
+        0x5e88_a024_1da9_32d7,
+        0xc9c6_b42f_bbb1_d698,
+        0xbbf1_59d5_a5e5_267d,
+        0xfc59_516e_a203_d277
+    ]
+);
+
+roster_for!(
+    cf02_free_never,
+    CF02_FREE_NEVER,
+    UncontrolledHero::Companion(crate::companion::profile::ProfileSetId::Cf02FreeNever),
+    "Companion(Cf02FreeNever)",
+    [
+        0xbde5_4184_e0c6_befb,
+        0x89de_e33c_081a_bf93,
+        0x5e88_a024_1da9_32d7,
+        0xc9c6_b42f_bbb1_d698,
+        0xbbf1_59d5_a5e5_267d,
+        0xfc59_516e_a203_d277
+    ]
+);
+
 /// Resolve a companion id to the roster instantiated for it (AP-Q24). An id
-/// whose backing variant does not exist on this build is `UnsupportedCompanion`.
+/// that is not in the registry is `UnsupportedCompanion`.
 pub fn roster(companion: &str) -> Result<[PartyRosterEntry; ROSTER_LEN], AutoplayError> {
     match companion {
         FOLLOW_AND_JUMP_BOT => Ok(follow_and_jump::entries()),
-        id if PLANNED_COMPANIONS.contains(&id) => {
-            Err(AutoplayError::UnsupportedCompanion(format!(
-                "{id} (needs COMPANION-AI-01 01A-wire; available: {})",
-                COMPANION_IDS.join(", ")
-            )))
-        }
+        CF02_ASSIST => Ok(cf02_assist::entries()),
+        COMPANION_V0_NEVER => Ok(companion_v0_never::entries()),
+        COMPANION_V0_FACTUAL => Ok(companion_v0_factual::entries()),
+        CF02_FREE => Ok(cf02_free::entries()),
+        CF02_FREE_NEVER => Ok(cf02_free_never::entries()),
         id => Err(AutoplayError::UnsupportedCompanion(format!(
             "{id} (not in the registry; available: {})",
             COMPANION_IDS.join(", ")
@@ -230,6 +347,11 @@ fn uncontrolled_tag(value: UncontrolledHero) -> u8 {
         UncontrolledHero::Companion(crate::companion::profile::ProfileSetId::CompanionV0) => 3,
         // COMPANION-AI-02: the autonomy set (CA2-Q01), a new tag.
         UncontrolledHero::Companion(crate::companion::profile::ProfileSetId::Cf02Free) => 4,
+        // EXT-1A (EXT-Q06): the two kill-policy selector sets, tags appended.
+        UncontrolledHero::Companion(
+            crate::companion::profile::ProfileSetId::CompanionV0Factual,
+        ) => 5,
+        UncontrolledHero::Companion(crate::companion::profile::ProfileSetId::Cf02FreeNever) => 6,
     }
 }
 

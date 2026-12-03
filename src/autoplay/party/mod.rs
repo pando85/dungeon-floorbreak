@@ -15,16 +15,26 @@
 //! - [`env`]: [`PartyAutoplayEnv`] with seat entry, swap stripping and the
 //!   party terminal rules (AP-Q23, AP-Q29).
 //!
-//! Not in these stages: party metrics, the `combat-party-v1` reward, the
-//! `autoplay-episode/2` replay and the eval CLI (02a-C); the `cf02_assist` and
-//! `companion_v0_*` companions (02a-D, after COMPANION 01A-wire).
+//! - [`reward`]: the party reward profiles (AP-Q32, 02a-C).
+//! - [`metrics`]: the party episode metrics, assists, kill attribution and the
+//!   `CompanionEvent` counts (AP-Q30, AP-Q31, 02a-C and 02a-D).
+//!
+//! 02a-C and 02a-D (EXT-1A) add the metrics, the `combat-party-v1` reward, the
+//! `autoplay-episode/2` replay, the eval CLI and the six companion ids
+//! (`follow_and_jump_bot`, `cf02_assist`, `companion_v0_never`,
+//! `companion_v0_factual`, `cf02_free`, `cf02_free_never`), all under either
+//! `cf02_rules` value.
 
 pub mod env;
+pub mod metrics;
 pub mod observation;
+pub mod reward;
 pub mod scenario;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_ext;
 #[cfg(test)]
 mod tests_obs;
 
@@ -35,11 +45,6 @@ pub use observation::{
 pub use scenario::{PartyRosterEntry, party_tuning_hash};
 
 use crate::party::HeroId;
-
-/// Placeholder `reward_id` of a `party_solo` config until the
-/// `combat-party-v1` profile lands with 02a-C (AP-Q32). A v1 reward id is
-/// rejected in `party_solo` and this marker is rejected by the `solo` env.
-pub const PARTY_REWARD_PENDING: &str = "pending-02a-c";
 
 /// Which env a config selects (AP-Q22).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

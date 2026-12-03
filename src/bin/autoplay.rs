@@ -18,17 +18,27 @@
 //! autoplay benchmark [--scenario ID] [--episodes N] [--repeat N] [--out FILE.json]
 //! ```
 //!
-//! AUTOPLAY-02a (stages A and B) adds the solo-party env to two commands:
+//! AUTOPLAY-02a adds the solo-party env (`--mode party_solo`):
 //!
 //! ```text
 //! autoplay list-scenarios --mode party_solo [--companion-profile ID]
 //! autoplay run --mode party_solo --seat carl|donut --scenario ap2a_ID --policy ID
-//!              [--companion-profile ID] [--seed N] [--max-ticks N]
+//!              [--companion-profile ID] [--cf02-rules on|off] [--seed N]
+//!              [--max-ticks N] [--out FILE.jsonl]
+//! autoplay eval --mode party_solo --seat carl|donut --companion ID
+//!               [--cf02-rules on|off] [--policy all|ID[,ID]] [--seeds a..b]
+//!               [--scenario all|dev|holdout|ID[,ID]] [--replays none|first|all]
+//!               [--max-ticks N] --out DIR
+//! autoplay compare --runs DIR[,DIR...]
+//! autoplay benchmark --mode party_solo [--seat carl|donut] [--cf02-rules on|off]
+//!                    [--episodes N] [--repeat N] [--out FILE.json]
 //! ```
 //!
-//! `--mode` defaults to `solo` (the v1 env, unchanged). `evaluate`, `replay`
-//! and `benchmark` have no party mode yet: the party metrics, reward and
-//! `autoplay-episode/2` replay arrive with 02a-C.
+//! `--mode` defaults to `solo` (the v1 env, unchanged). Companion ids:
+//! `follow_and_jump_bot`, `cf02_assist`, `companion_v0_never`,
+//! `companion_v0_factual`, `cf02_free`, `cf02_free_never`. `--seeds a..b` is
+//! inclusive. A party `--out FILE` is an `autoplay-episode/2` artifact, which
+//! `replay --episode FILE --verify` re-runs by its schema.
 //!
 //! Every command takes `--assets-root DIR` (default: the working directory
 //! when it holds `assets/levels/floor01`, else the source checkout). No
@@ -38,31 +48,39 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use dungeon_floorbreak::autoplay::bench::{self, BenchOptions};
+use dungeon_floorbreak::autoplay::bench::{self, BenchOptions, PartyBenchOptions};
 use dungeon_floorbreak::autoplay::bots::{BOT_IDS, BOT_SETTINGS_VERSION, make_bot};
 use dungeon_floorbreak::autoplay::config::AutoplayConfig;
 use dungeon_floorbreak::autoplay::env::{AutoplayEnv, CORRIDOR_LAYOUT};
 use dungeon_floorbreak::autoplay::eval::{
-    EvalOptions, ReplayMode, RunIdentity, evaluate, resolve_policies, resolve_scenarios,
-    run_episode, split_name,
+    EvalOptions, PartyEvalOptions, ReplayMode, RunIdentity, compare_party, evaluate,
+    evaluate_party, parse_seed_range, resolve_party_scenarios, resolve_policies, resolve_scenarios,
+    run_episode, run_party_episode, split_name,
 };
 use dungeon_floorbreak::autoplay::metrics::EpisodeContext;
 use dungeon_floorbreak::autoplay::party::{self, PartyAutoplayEnv};
-use dungeon_floorbreak::autoplay::replay::{self, Replay};
+use dungeon_floorbreak::autoplay::replay::{self, Replay, ReplayV2};
 use dungeon_floorbreak::autoplay::scenario;
 
 const USAGE: &str = "usage: autoplay <command> [options]
 commands:
   list-scenarios [--mode solo|party_solo] [--companion-profile ID]
   run        --scenario ID --policy ID [--seed N] [--max-ticks N] [--out FILE.jsonl]
-             [--mode party_solo --seat carl|donut [--companion-profile ID]]
-             (party_solo prints a summary; replays /2 arrive with 02a-C)
+             [--mode party_solo --seat carl|donut [--companion-profile ID]
+              [--cf02-rules on|off]]   (party_solo writes autoplay-episode/2)
+  eval       --mode party_solo --seat carl|donut --companion ID [--cf02-rules on|off]
+             [--policy all|ID[,ID]] [--seeds a..b] [--scenario all|dev|holdout|ID[,ID]]
+             [--replays none|first|all] [--max-ticks N] --out DIR
+             (cf02-rules defaults to on, EXT-Q05; seeds default to 0..3 and are inclusive;
+              writes party_eval.txt, party_episodes.csv, party_aggregate.csv and /2 replays)
+  compare    --runs DIR[,DIR...]   (arm table of runs written by eval)
   evaluate   [--scenario all|dev|holdout|ID[,ID]] [--policy all|ID[,ID]] [--episodes N]
              [--seed N] [--max-ticks N] [--replays none|first|all] --out DIR
              (--replays defaults to first; use an empty or new DIR: files from an
               earlier run are kept and are not listed in the manifest)
   replay     --episode FILE.jsonl [--verify]
   benchmark  [--scenario ID] [--episodes N] [--repeat N] [--out FILE.json]
+             [--mode party_solo [--seat carl|donut] [--cf02-rules on|off]]
 all commands: [--assets-root DIR]";
 
 /// Parsed `--key value` options and bare `--flag`s.
@@ -172,13 +190,25 @@ fn party_mode(args: &Args) -> Result<bool, String> {
     }
 }
 
+/// `--cf02-rules on|off`, `default` when absent.
+fn cf02_rules_flag(args: &Args, default: bool) -> Result<bool, String> {
+    match args.get("cf02-rules") {
+        None => Ok(default),
+        Some("on") => Ok(true),
+        Some("off") => Ok(false),
+        Some(other) => Err(format!("--cf02-rules must be on or off, got {other}")),
+    }
+}
+
 fn list_party_scenarios(args: &Args) -> Result<(), String> {
     let companion = args
         .get("companion-profile")
         .unwrap_or(party::scenario::FOLLOW_AND_JUMP_BOT);
     let root = args.assets_root();
     let roster = party::scenario::roster(companion).map_err(|e| e.to_string())?;
-    println!("scenarios (02a party_solo roster, companion {companion}, cf02_rules false):");
+    println!(
+        "scenarios (02a party_solo roster, companion {companion}; initial hashes are the cf02_rules false pins):"
+    );
     for entry in roster {
         println!(
             "  {:<32} {:<12} enemies {} donut {} initial_hash {:016x}",
@@ -205,10 +235,7 @@ fn list_party_scenarios(args: &Args) -> Result<(), String> {
             );
         }
     }
-    println!(
-        "companions: {} (cf02_assist and companion_v0_* need COMPANION 01A-wire)",
-        party::scenario::COMPANION_IDS.join(", ")
-    );
+    println!("companions: {}", party::scenario::COMPANION_IDS.join(", "));
     println!("policies (settings version {BOT_SETTINGS_VERSION}, they see the v1 projection):");
     for id in BOT_IDS {
         println!("  {id}");
@@ -221,18 +248,13 @@ fn run_party_one(args: &Args) -> Result<(), String> {
         "mode",
         "seat",
         "companion-profile",
+        "cf02-rules",
         "scenario",
         "policy",
         "seed",
         "max-ticks",
         "out",
     ])?;
-    if args.get("out").is_some() {
-        return Err(
-            "--out is not supported with --mode party_solo yet: autoplay-episode/2 arrives with 02a-C"
-                .into(),
-        );
-    }
     let scenario_id = args.require("scenario")?;
     let policy = args.require("policy")?;
     let seat_text = args.require("seat")?;
@@ -242,44 +264,95 @@ fn run_party_one(args: &Args) -> Result<(), String> {
         .get("companion-profile")
         .unwrap_or(party::scenario::FOLLOW_AND_JUMP_BOT);
     let seed: u64 = args.number("seed", 0)?;
+    let root = args.assets_root();
+    let entry = party::scenario::lookup(scenario_id, companion).map_err(|e| e.to_string())?;
     let mut config = AutoplayConfig::party_solo(scenario_id, seat, companion);
     config.max_ticks = args.number("max-ticks", config.max_ticks)?;
-    let mut env = PartyAutoplayEnv::new(config, &args.assets_root()).map_err(|e| e.to_string())?;
+    config.cf02_rules = cf02_rules_flag(args, false)?;
+    let mut env = PartyAutoplayEnv::new(config, &root).map_err(|e| e.to_string())?;
     let mut bot = make_bot(policy).map_err(|e| e.to_string())?;
-    let info = env.reset(seed).map_err(|e| e.to_string())?;
-    bot.reset(seed);
-    let last = loop {
-        let action = bot.act(&env.observe().as_v1());
-        let step = env.step(action).map_err(|e| e.to_string())?;
-        if step.outcome.is_some() {
-            break step;
-        }
+    let identity = RunIdentity {
+        commit: current_commit(),
+        kit_hash: replay::kit_content_hash(&root).map_err(|e| e.to_string())?,
     };
-    let unavailable = env.unavailable_counters();
-    let summary = serde_json::json!({
-        "mode": "party_solo",
-        "scenario": scenario_id,
-        "seat": party::seat_name(seat),
-        "companion_profile": companion,
-        "policy": policy,
-        "obs_projection": "v1",
-        "requested_seed": seed,
-        "outcome": last.outcome.map(|o| o.name()),
-        "ticks": last.tick,
-        "defeated_hero": last.defeated_hero.map(party::seat_name),
-        "simultaneous_clear": last.simultaneous_clear,
-        "initial_hash": format!("{:016x}", info.initial_hash),
-        "final_state_hash": format!("{:016x}", env.state_hash()),
-        "unavailable": {
-            "special_presses": unavailable.special_presses,
-            "swap_presses": unavailable.swap_presses,
-        },
-        "obs_clipped": env.obs_stats().clipped,
-    });
+    let out = args.get("out");
+    let ctx = EpisodeContext {
+        episode: 1,
+        scenario: entry.id.into(),
+        split: split_name(entry.split).into(),
+        policy: policy.into(),
+        requested_seed: seed,
+        replay: out.map(|_| "episode".to_string()),
+        action_hash: 0,
+        required_enemies: 0,
+    };
+    let (metrics, recorded) =
+        run_party_episode(&mut env, bot.as_mut(), seed, ctx, &identity, companion)
+            .map_err(|e| e.to_string())?;
+    if let (Some(path), Some(recorded)) = (out, recorded) {
+        std::fs::write(path, recorded.to_jsonl())
+            .map_err(|e| format!("cannot write {path}: {e}"))?;
+    }
     println!(
         "{}",
-        serde_json::to_string_pretty(&summary).map_err(|e| e.to_string())?
+        serde_json::to_string_pretty(&metrics).map_err(|e| e.to_string())?
     );
+    Ok(())
+}
+
+fn run_party_eval(args: &Args) -> Result<(), String> {
+    args.check_known(&[
+        "mode",
+        "seat",
+        "companion",
+        "cf02-rules",
+        "policy",
+        "seeds",
+        "scenario",
+        "replays",
+        "max-ticks",
+        "out",
+    ])?;
+    if !party_mode(args)? {
+        return Err("eval needs --mode party_solo (use evaluate for solo)".into());
+    }
+    let seat_text = args.require("seat")?;
+    let seat = party::parse_seat(seat_text)
+        .ok_or_else(|| format!("unknown --seat {seat_text} (carl, donut)"))?;
+    let companion = args.require("companion")?.to_string();
+    let (first_seed, seeds) = parse_seed_range(args.get("seeds").unwrap_or("0..3"))?;
+    let options = PartyEvalOptions {
+        seat,
+        cf02_rules: cf02_rules_flag(args, true)?,
+        scenarios: resolve_party_scenarios(args.get("scenario").unwrap_or("all"), &companion)?,
+        companion,
+        policies: resolve_policies(args.get("policy").unwrap_or("all"))?,
+        first_seed,
+        seeds,
+        max_ticks: args.number("max-ticks", AutoplayConfig::new("x").max_ticks)?,
+        replays: ReplayMode::parse(args.get("replays").unwrap_or("first"))?,
+        out: PathBuf::from(args.require("out")?),
+        assets_root: args.assets_root(),
+        commit: current_commit(),
+    };
+    let summary = evaluate_party(&options)?;
+    print!("{}", summary.text);
+    println!(
+        "wrote manifest.json, episodes.json, aggregate.json, party_arm.json, party_episodes.csv, party_aggregate.csv, party_eval.txt and replays/"
+    );
+    Ok(())
+}
+
+fn run_compare(args: &Args) -> Result<(), String> {
+    args.check_known(&["runs"])?;
+    let dirs: Vec<PathBuf> = args
+        .require("runs")?
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .collect();
+    print!("{}", compare_party(&dirs)?);
     Ok(())
 }
 
@@ -379,6 +452,16 @@ fn run_replay(args: &Args) -> Result<bool, String> {
     args.check_known(&["episode", "verify"])?;
     let path = args.require("episode")?;
     let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    let is_v2 = text
+        .lines()
+        .next()
+        .and_then(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .and_then(|v| v.get("schema").and_then(|s| s.as_str()).map(str::to_string))
+        .as_deref()
+        == Some(replay::REPLAY_SCHEMA_V2);
+    if is_v2 {
+        return run_replay_v2(args, &text);
+    }
     if !args.flag("verify") {
         let replay = Replay::from_jsonl(&text).map_err(|e| e.to_string())?;
         let h = &replay.header;
@@ -422,8 +505,78 @@ fn run_replay(args: &Args) -> Result<bool, String> {
     }
 }
 
+fn run_replay_v2(args: &Args, text: &str) -> Result<bool, String> {
+    if !args.flag("verify") {
+        let replay = ReplayV2::from_jsonl(text).map_err(|e| e.to_string())?;
+        let h = &replay.header;
+        println!(
+            "{}: scenario {} seat {} companion {} policy {} seed {} commit {}\n  {} ticks, outcome {}, {} checkpoints (pass --verify to re-run)",
+            h.schema,
+            h.scenario,
+            h.seat,
+            h.companion_profile,
+            h.policy,
+            h.requested_seed,
+            h.commit,
+            replay.end.ticks,
+            replay.end.outcome,
+            replay.checkpoints.len()
+        );
+        return Ok(true);
+    }
+    match replay::verify_v2(text, &args.assets_root(), &current_commit()) {
+        Ok(report) => {
+            println!(
+                "replay verified: {} / {}: {} ticks, outcome {}, {} checkpoints identical\n  final state_hash {} event_hash {}",
+                report.scenario,
+                report.policy,
+                report.ticks,
+                report.outcome,
+                report.checkpoints,
+                report.final_state_hash,
+                report.event_hash
+            );
+            if report.recorded_commit != report.current_commit {
+                println!(
+                    "  note: recorded on commit {}, verified on {}",
+                    report.recorded_commit, report.current_commit
+                );
+            }
+            Ok(true)
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            Ok(false)
+        }
+    }
+}
+
+fn run_party_benchmark(args: &Args) -> Result<(), String> {
+    args.check_known(&["mode", "seat", "cf02-rules", "episodes", "repeat", "out"])?;
+    let seat_text = args.get("seat").unwrap_or("carl");
+    let options = PartyBenchOptions {
+        episodes: args.number("episodes", 100)?,
+        repeat: args.number("repeat", 5)?,
+        seat: party::parse_seat(seat_text)
+            .ok_or_else(|| format!("unknown --seat {seat_text} (carl, donut)"))?,
+        cf02_rules: cf02_rules_flag(args, true)?,
+        assets_root: args.assets_root(),
+    };
+    let report = bench::run_party(&options)?;
+    print!("{}", report.to_text());
+    if let Some(path) = args.get("out") {
+        let mut text = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
+        text.push('\n');
+        std::fs::write(path, text).map_err(|e| format!("cannot write {path}: {e}"))?;
+    }
+    Ok(())
+}
+
 fn run_benchmark(args: &Args) -> Result<(), String> {
-    args.check_known(&["scenario", "episodes", "repeat", "out"])?;
+    if party_mode(args)? {
+        return run_party_benchmark(args);
+    }
+    args.check_known(&["mode", "scenario", "episodes", "repeat", "out"])?;
     let options = BenchOptions {
         scenario: args.get("scenario").unwrap_or("cp01_single_goblin").into(),
         episodes: args.number("episodes", 200)?,
@@ -473,6 +626,8 @@ fn main() -> ExitCode {
             .map(|()| true),
         "run" => run_one(&args).map(|()| true),
         "evaluate" => run_evaluate(&args).map(|()| true),
+        "eval" => run_party_eval(&args).map(|()| true),
+        "compare" => run_compare(&args).map(|()| true),
         "replay" => run_replay(&args),
         "benchmark" => run_benchmark(&args).map(|()| true),
         "help" | "--help" | "-h" => {

@@ -299,9 +299,263 @@ impl BenchReport {
     }
 }
 
+// ---------------------------------------------------------------- party --
+
+/// Settings of the `party_solo` throughput check (EXT-1A acceptance).
+#[derive(Debug, Clone)]
+pub struct PartyBenchOptions {
+    pub episodes: u32,
+    pub repeat: u32,
+    pub seat: crate::party::HeroId,
+    pub cf02_rules: bool,
+    pub assets_root: PathBuf,
+}
+
+/// One arm of the party throughput report.
+#[derive(Debug, Clone, Serialize)]
+pub struct PartyArmBench {
+    pub companion: &'static str,
+    pub env_step: ModeResult,
+    /// The wrapped `PartyFixtureSim::step_slots` alone, for the same ticks of the
+    /// same episodes with the same actions (no env, observation, reward or metrics).
+    pub raw_party_sim: ModeResult,
+    /// Party `env_step` ticks per second divided by the `solo` one.
+    pub ratio_to_solo: f64,
+    /// Party `env_step` divided by the raw party sim it wraps: the harness cost
+    /// alone (observation bookkeeping, reward, metrics, CINE feed and logs).
+    pub ratio_to_raw_party: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PartyBenchReport {
+    pub schema: &'static str,
+    pub build_profile: &'static str,
+    pub cpu_model: String,
+    pub os: &'static str,
+    pub arch: &'static str,
+    pub solo_scenario: &'static str,
+    pub party_scenario: &'static str,
+    pub seat: &'static str,
+    pub cf02_rules: bool,
+    pub episodes: u32,
+    pub repeat: u32,
+    pub solo_env_step: ModeResult,
+    pub arms: Vec<PartyArmBench>,
+    pub notes: Vec<&'static str>,
+}
+
+/// Measure `party_solo` env steps per second against the `solo` env on the
+/// layout-matched scenario (`ap2a_two_goblins_wide` against `ap_two_goblins_wide`),
+/// for every companion id, with the same fixed legal action stream. Each env
+/// counts its own executed ticks, so a party episode that ends earlier is not
+/// credited ticks it never ran. Construction (`reset`) is inside the timed region.
+pub fn run_party(options: &PartyBenchOptions) -> Result<PartyBenchReport, String> {
+    use super::party::{PartyAutoplayEnv, scenario as pscenario, seat_name};
+    if options.episodes == 0 || options.repeat == 0 {
+        return Err("--episodes and --repeat must be at least 1".into());
+    }
+    const SOLO: &str = "ap_two_goblins_wide";
+    const PARTY: &str = "ap2a_two_goblins_wide";
+    let err = |e: super::error::AutoplayError| e.to_string();
+    let config = AutoplayConfig::new(SOLO);
+    let actions = driver_actions(config.max_ticks as usize);
+    let mut solo = AutoplayEnv::new(config, &options.assets_root).map_err(err)?;
+
+    let mut rates = Vec::new();
+    let mut solo_ticks = 0;
+    for _ in 0..options.repeat {
+        let start = Instant::now();
+        let mut ticks = 0;
+        for e in 0..options.episodes {
+            solo.reset(u64::from(e)).map_err(err)?;
+            for action in &actions {
+                if solo.step(*action).map_err(err)?.outcome.is_some() {
+                    break;
+                }
+            }
+            ticks += solo.tick_count();
+        }
+        black_box(solo.state_hash());
+        solo_ticks = ticks;
+        rates.push(ticks as f64 / start.elapsed().as_secs_f64());
+    }
+    let solo_result = summarise("solo_env_step", solo_ticks, &mut rates, true);
+
+    let mut arms = Vec::new();
+    let kit = EnvKit::load(&options.assets_root, CORRIDOR_LAYOUT).map_err(|e| e.to_string())?;
+    for companion in pscenario::COMPANION_IDS {
+        let mut config = AutoplayConfig::party_solo(PARTY, options.seat, companion);
+        config.cf02_rules = options.cf02_rules;
+        let mut env = PartyAutoplayEnv::new(config, &options.assets_root).map_err(err)?;
+        let mut rates = Vec::new();
+        let mut work = 0;
+        let mut episode_ticks: Vec<u64> = Vec::new();
+        for _ in 0..options.repeat {
+            let start = Instant::now();
+            let mut ticks = 0;
+            episode_ticks.clear();
+            for e in 0..options.episodes {
+                env.reset(u64::from(e)).map_err(err)?;
+                for action in &actions {
+                    if env.step(*action).map_err(err)?.outcome.is_some() {
+                        break;
+                    }
+                }
+                ticks += env.tick_count();
+                episode_ticks.push(env.tick_count());
+            }
+            black_box(env.state_hash());
+            work = ticks;
+            rates.push(ticks as f64 / start.elapsed().as_secs_f64());
+        }
+        let result = summarise("party_env_step", work, &mut rates, true);
+        // The same ticks of the same episodes on the bare party sim: the seat
+        // entry tick (a swap press for Donut), then the policy actions with the
+        // reserved swap stripped, slot 1 idle, exactly as the env forwards them.
+        let entry = pscenario::lookup(PARTY, companion).map_err(err)?;
+        let mut raw_rates = Vec::new();
+        for _ in 0..options.repeat {
+            let start = Instant::now();
+            let mut hash = 0;
+            for ticks in &episode_ticks {
+                let mut sim = super::party::env::build_sim(&kit, entry.fixture, options.cf02_rules)
+                    .map_err(err)?;
+                sim.step_slots([
+                    pscenario::entry_slot(options.seat),
+                    crate::input::RawInput::NONE,
+                ]);
+                for action in actions.iter().take(ticks.saturating_sub(1) as usize) {
+                    let raw = crate::input::RawInput {
+                        swap: false,
+                        ..action.to_raw_input()
+                    };
+                    sim.step_slots([raw, crate::input::RawInput::NONE]);
+                }
+                hash ^= sim.state_hash();
+            }
+            black_box(hash);
+            raw_rates.push(work as f64 / start.elapsed().as_secs_f64());
+        }
+        let raw = summarise("raw_party_sim", work, &mut raw_rates, true);
+        arms.push(PartyArmBench {
+            companion,
+            ratio_to_solo: result.per_second_median / solo_result.per_second_median,
+            ratio_to_raw_party: result.per_second_median / raw.per_second_median,
+            raw_party_sim: raw,
+            env_step: result,
+        });
+    }
+    Ok(PartyBenchReport {
+        schema: "autoplay-party-bench/1",
+        build_profile: if cfg!(debug_assertions) {
+            "debug (debug_assertions on: not a throughput number)"
+        } else {
+            "release (debug_assertions off)"
+        },
+        cpu_model: cpu_model(),
+        os: std::env::consts::OS,
+        arch: std::env::consts::ARCH,
+        solo_scenario: SOLO,
+        party_scenario: PARTY,
+        seat: seat_name(options.seat),
+        cf02_rules: options.cf02_rules,
+        episodes: options.episodes,
+        repeat: options.repeat,
+        solo_env_step: solo_result,
+        arms,
+        notes: vec![
+            "Simulated ticks per second of the native loop on one thread; frame rendering is not measured.",
+            "Every env plays the same fixed legal action stream and counts its own executed ticks; reset is inside the timed region.",
+            "The party env also feeds the party metrics accumulator, the CINE adapter and the glance and companion logs every tick.",
+            "ratio_to_solo compares two different sims (the party step runs two heroes, the follower or the companion AI and the nav); ratio_to_raw_party is the harness cost alone.",
+            "Single process, single thread; wall-clock numbers vary with machine load.",
+        ],
+    })
+}
+
+impl PartyBenchReport {
+    pub fn to_text(&self) -> String {
+        let mut text = format!(
+            "AUTOPLAY-02a party throughput: {} (party) against {} (solo), seat {}, cf02_rules {}, {} episodes x {} repeats\n  build: {}\n  cpu: {} ({} {})\n",
+            self.party_scenario,
+            self.solo_scenario,
+            self.seat,
+            self.cf02_rules,
+            self.episodes,
+            self.repeat,
+            self.build_profile,
+            self.cpu_model,
+            self.os,
+            self.arch
+        );
+        text.push_str(&format!(
+            "  {:<22} median {:>12.0} ticks/s (min {:.0}, max {:.0}, work {} per repeat)\n",
+            "solo env_step",
+            self.solo_env_step.per_second_median,
+            self.solo_env_step.per_second_min,
+            self.solo_env_step.per_second_max,
+            self.solo_env_step.work_per_repeat
+        ));
+        for arm in &self.arms {
+            text.push_str(&format!(
+                "  {:<22} median {:>12.0} ticks/s (min {:.0}, max {:.0}, work {} per repeat)  ratio to solo {:.3}, raw party sim {:.0} ticks/s, ratio to raw party sim {:.3}\n",
+                arm.companion,
+                arm.env_step.per_second_median,
+                arm.env_step.per_second_min,
+                arm.env_step.per_second_max,
+                arm.env_step.work_per_repeat,
+                arm.ratio_to_solo,
+                arm.raw_party_sim.per_second_median,
+                arm.ratio_to_raw_party
+            ));
+        }
+        text
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::summarise;
+    use super::{PartyBenchOptions, run_party, summarise};
+
+    /// The party throughput report covers every companion id with finite, positive
+    /// rates and both ratios (a debug build: the numbers are not a throughput claim).
+    #[test]
+    fn the_party_benchmark_reports_every_companion_with_finite_ratios() {
+        let report = run_party(&PartyBenchOptions {
+            episodes: 1,
+            repeat: 1,
+            seat: crate::party::HeroId::Donut,
+            cf02_rules: true,
+            assets_root: std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")),
+        })
+        .unwrap();
+        assert_eq!(report.arms.len(), 6);
+        assert!(report.solo_env_step.per_second_median > 0.0);
+        for arm in &report.arms {
+            assert!(arm.env_step.per_second_median > 0.0, "{}", arm.companion);
+            assert!(
+                arm.raw_party_sim.per_second_median > 0.0,
+                "{}",
+                arm.companion
+            );
+            assert!(arm.ratio_to_solo.is_finite() && arm.ratio_to_raw_party.is_finite());
+            assert_eq!(
+                arm.env_step.work_per_repeat,
+                arm.raw_party_sim.work_per_repeat
+            );
+        }
+        assert!(report.to_text().contains("ratio to raw party sim"));
+        assert!(
+            run_party(&PartyBenchOptions {
+                episodes: 0,
+                repeat: 1,
+                seat: crate::party::HeroId::Carl,
+                cf02_rules: false,
+                assets_root: std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")),
+            })
+            .is_err()
+        );
+    }
 
     #[test]
     fn the_median_of_an_even_repeat_averages_the_middle_values() {

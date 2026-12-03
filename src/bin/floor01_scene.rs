@@ -580,6 +580,10 @@ enum CompanionChoice {
     /// COMPANION-AI-02 (CA2-Q01): the autonomous partner: `cf02_assist` plus the
     /// goal layer (her own spacing, targets and retreats inside the camera).
     Cf02Free,
+    /// EXT-1A (EXT-Q04): `companion_v0` with the `factual` kill policy.
+    V0Factual,
+    /// EXT-1A (EXT-Q04): `cf02_free` with the `never` kill policy (owner A/B play).
+    Cf02FreeNever,
 }
 
 impl CompanionChoice {
@@ -589,8 +593,11 @@ impl CompanionChoice {
             "cf02_assist" => Ok(Self::Cf02Assist),
             "v0" => Ok(Self::V0),
             "cf02_free" => Ok(Self::Cf02Free),
+            "companion_v0_factual" => Ok(Self::V0Factual),
+            "cf02_free_never" => Ok(Self::Cf02FreeNever),
             other => Err(format!(
-                "unknown --companion {other:?} (expected off, cf02_assist, cf02_free or v0)"
+                "unknown --companion {other:?} (expected off, cf02_assist, cf02_free, \
+                 cf02_free_never, v0 or companion_v0_factual)"
             )),
         }
     }
@@ -709,6 +716,12 @@ impl Args {
             CompanionChoice::Cf02Assist => UncontrolledHero::Companion(ProfileSetId::Cf02Assist),
             CompanionChoice::V0 => UncontrolledHero::Companion(ProfileSetId::CompanionV0),
             CompanionChoice::Cf02Free => UncontrolledHero::Companion(ProfileSetId::Cf02Free),
+            CompanionChoice::V0Factual => {
+                UncontrolledHero::Companion(ProfileSetId::CompanionV0Factual)
+            }
+            CompanionChoice::Cf02FreeNever => {
+                UncontrolledHero::Companion(ProfileSetId::Cf02FreeNever)
+            }
         }
     }
 
@@ -1827,7 +1840,7 @@ fn parse_args_full(
             "--companion" => {
                 let value = iter
                     .next()
-                    .ok_or("--companion needs off, cf02_assist or v0")?;
+                    .ok_or("--companion needs off, cf02_assist, cf02_free, cf02_free_never, v0 or companion_v0_factual")?;
                 parsed.companion = Some(CompanionChoice::parse(value)?);
             }
             "--list-fixtures" => {
@@ -1918,6 +1931,29 @@ fn parse_args_full(
                         PartyFixture::names()
                     )
                 })?;
+                parsed.party_fixture = Some(party);
+                parsed.fixture = Some(party.base);
+            }
+            // EXT-1A (EXT-Q42): evidence only. Plays an `autoplay-episode/2`
+            // artifact through the party-fixture path (a headless replay, a
+            // `--capture-tick` or a `--capture-sequence`), so a `party_solo`
+            // episode can be rendered under xvfb.
+            "--autoplay-replay" => {
+                let path = iter
+                    .next()
+                    .ok_or("--autoplay-replay needs an autoplay-episode/2 file")?;
+                if parsed.fixture.is_some() {
+                    return Err(
+                        "--autoplay-replay is mutually exclusive with --fixture and --party-fixture"
+                            .into(),
+                    );
+                }
+                let text = std::fs::read_to_string(path)
+                    .map_err(|e| format!("cannot read --autoplay-replay {path}: {e}"))?;
+                let replay = dungeon_floorbreak::autoplay::replay::ReplayV2::from_jsonl(&text)
+                    .map_err(|e| e.to_string())?;
+                let party = dungeon_floorbreak::autoplay::replay::viewer_fixture(&replay)
+                    .map_err(|e| e.to_string())?;
                 parsed.party_fixture = Some(party);
                 parsed.fixture = Some(party.base);
             }
@@ -13801,6 +13837,15 @@ mod tests {
         let free = UncontrolledHero::Companion(ProfileSetId::Cf02Free);
         assert_eq!(hero(&["--companion", "cf02_free"]), free);
         assert_eq!(hero(&["--cf02", "--companion", "cf02_free"]), free);
+        // EXT-1A (EXT-Q04): the two kill-policy selector names, for owner A/B play.
+        assert_eq!(
+            hero(&["--companion", "cf02_free_never"]),
+            UncontrolledHero::Companion(ProfileSetId::Cf02FreeNever)
+        );
+        assert_eq!(
+            hero(&["--companion", "companion_v0_factual"]),
+            UncontrolledHero::Companion(ProfileSetId::CompanionV0Factual)
+        );
         assert_eq!(hero(&["--cf02"]), assist);
         assert_eq!(hero(&["--cf02", "--companion", "off"]), bot);
         assert_eq!(hero(&["--cf02", "--companion", "v0"]), v0);

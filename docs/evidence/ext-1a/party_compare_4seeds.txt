@@ -1,0 +1,53 @@
+party arm comparison (pooled over scenarios)
+arm                                    n success  defeat clr_tick seat_ks  c_dir  c_ind  s_ast  c_ast stl/100  glance  s_hurt pr/min regroup boss/cine
+follow_and_jump_bot carl cf02=on      72   86.1%    1.4%      445   100.0      0      0      0      0     0.0       0    1.04    0.0    0.00    0/0  
+follow_and_jump_bot donut cf02=on     72   50.0%   38.9%      572   100.0      0      0      0      0     0.0       0    2.18    0.0    0.00    0/0  
+cf02_assist carl cf02=on              72   93.1%    0.0%      244    59.1     47      0      8     60     7.0       0    0.01   24.6    0.00    0/0  
+cf02_assist donut cf02=on             72   50.0%   38.9%      569   100.0      0      0      0      0     0.0       0    2.18    0.0    0.00    0/0  
+companion_v0_never carl cf02=on       72   84.7%    2.8%      425   100.0      0      0      0     36     0.0       0    0.51    7.0    0.00    0/0  
+companion_v0_never donut cf02=on      72   63.9%   16.7%      317   100.0      0      0      0     62     0.0     359    0.92   25.5    0.00    0/0  
+companion_v0_factual carl cf02=on     72   84.7%    2.8%      412    95.2      5      0      2     36     1.9       0    0.50    8.6    0.00    0/0  
+companion_v0_factual donut cf02=on    72   94.4%    0.0%      211    28.4     83      0      6     25     5.2       0    0.11   20.7    0.00    0/0  
+cf02_free carl cf02=on                72   94.4%    0.0%      238    72.4     32      0      0     59     0.0      13    0.14   22.2    0.00    0/0  
+cf02_free donut cf02=on               72   50.0%   38.9%      569   100.0      0      0      0      0     0.0       0    2.18    0.0    0.00    0/0  
+cf02_free_never carl cf02=on          72   87.5%    0.0%      207   100.0      0      0      0     72     0.0      37    0.15   16.9    0.00    0/0  
+cf02_free_never donut cf02=on         72   50.0%   38.9%      569   100.0      0      0      0      0     0.0       0    2.18    0.0    0.00    0/0  
+
+by policy
+arm                                    n success  defeat clr_tick seat_ks  c_dir  c_ind  s_ast  c_ast stl/100  glance  s_hurt pr/min regroup boss/cine
+follow_and_jump_bot carl cf02=on / random_legal    24   58.3%    4.2%      730   100.0      0      0      0      0     0.0       0    1.12    0.0    0.00    0/0  
+follow_and_jump_bot carl cf02=on / approach_and_attack    24  100.0%    0.0%      134   100.0      0      0      0      0     0.0       0    0.67    0.0    0.00    0/0  
+follow_and_jump_bot carl cf02=on / reactive_survivor    24  100.0%    0.0%      590   100.0      0      0      0      0     0.0       0    1.33    0.0    0.00    0/0  
+follow_and_jump_bot donut cf02=on / random_legal    24   66.7%    0.0%      791   100.0      0      0      0      0     0.0       0    0.71    0.0    0.00    0/0  
+follow_and_jump_bot donut cf02=on / approach_and_attack    24   50.0%   50.0%      183   100.0      0      0      0      0     0.0       0    2.50    0.0    0.00    0/0  
+follow_and_jump_bot donut cf02=on / reactive_survivor    24   33.3%   66.7%      719   100.0      0      0      0      0     0.0       0    3.33    0.0    0.00    0/0  
+cf02_assist carl cf02=on / random_legal    24   79.2%    0.0%      530    11.4     31      0      0      4     0.0       0    0.04   13.8    0.00    0/0  
+cf02_assist carl cf02=on / approach_and_attack    24  100.0%    0.0%      126    70.0     12      0      4     20    10.0       0    0.00   57.1    0.00    0/0  
+cf02_assist carl cf02=on / reactive_survivor    24  100.0%    0.0%      134    90.0      4      0      4     36    10.0       0    0.00   58.1    0.00    0/0  
+cf02_assist donut cf02=on / random_legal    24   66.7%    0.0%      784   100.0      0      0      0      0     0.0       0    0.71    0.0    0.00    0/0  
+cf02_assist donut cf02=on / approach_and_attack    24   50.0%   50.0%      183   100.0      0      0      0      0     0.0       0    2.50    0.0    0.00    0/0  
+cf02_assist donut cf02=on / reactive_survivor    24   33.3%   66.7%      719   100.0      0      0      0      0     0.0       0    3.33    0.0    0.00    0/0  
+companion_v0_never carl cf02=on / random_legal    24   54.2%    8.3%      722   100.0      0      0      0      4     0.0       0    0.88    6.5    0.00    0/0  
+companion_v0_never carl cf02=on / approach_and_attack    24  100.0%    0.0%      127   100.0      0      0      0     12     0.0       0    0.17   18.9    0.00    0/0  
+companion_v0_never carl cf02=on / reactive_survivor    24  100.0%    0.0%      562   100.0      0      0      0     20     0.0       0    0.50    5.3    0.00    0/0  
+companion_v0_never donut cf02=on / random_legal    24   75.0%    0.0%      521   100.0      0      0      0     18     0.0      43    0.25   13.4    0.00    0/0  
+companion_v0_never donut cf02=on / approach_and_attack    24   83.3%   16.7%      205   100.0      0      0      0     28     0.0      56    1.17   35.7    0.00    0/0  
+companion_v0_never donut cf02=on / reactive_survivor    24   33.3%   33.3%      137   100.0      0      0      0     16     0.0     260    1.33   32.5    0.00    0/0  
+companion_v0_factual carl cf02=on / random_legal    24   54.2%    8.3%      662    79.2      5      0      2      4     8.3       0    0.83    7.4    0.00    0/0  
+companion_v0_factual carl cf02=on / approach_and_attack    24  100.0%    0.0%      127   100.0      0      0      0     12     0.0       0    0.17   33.2    0.00    0/0  
+companion_v0_factual carl cf02=on / reactive_survivor    24  100.0%    0.0%      562   100.0      0      0      0     20     0.0       0    0.50    5.3    0.00    0/0  
+companion_v0_factual donut cf02=on / random_legal    24   83.3%    0.0%      414    25.0     27      0      2      5     5.6       0    0.00   11.2    0.00    0/0  
+companion_v0_factual donut cf02=on / approach_and_attack    24  100.0%    0.0%      121    50.0     20      0      0     16     0.0       0    0.33   39.7    0.00    0/0  
+companion_v0_factual donut cf02=on / reactive_survivor    24  100.0%    0.0%      132    10.0     36      0      4      4    10.0       0    0.00   49.9    0.00    0/0  
+cf02_free carl cf02=on / random_legal    24   83.3%    0.0%      488    33.3     24      0      0      7     0.0       1    0.08   15.3    0.00    0/0  
+cf02_free carl cf02=on / approach_and_attack    24  100.0%    0.0%      132    90.0      4      0      0     16     0.0       8    0.33   31.7    0.00    0/0  
+cf02_free carl cf02=on / reactive_survivor    24  100.0%    0.0%      136    90.0      4      0      0     36     0.0       4    0.00   48.7    0.00    0/0  
+cf02_free donut cf02=on / random_legal    24   66.7%    0.0%      784   100.0      0      0      0      0     0.0       0    0.71    0.0    0.00    0/0  
+cf02_free donut cf02=on / approach_and_attack    24   50.0%   50.0%      183   100.0      0      0      0      0     0.0       0    2.50    0.0    0.00    0/0  
+cf02_free donut cf02=on / reactive_survivor    24   33.3%   66.7%      719   100.0      0      0      0      0     0.0       0    3.33    0.0    0.00    0/0  
+cf02_free_never carl cf02=on / random_legal    24   62.5%    0.0%      427   100.0      0      0      0     12     0.0      17    0.12    9.7    0.00    0/0  
+cf02_free_never carl cf02=on / approach_and_attack    24  100.0%    0.0%      140   100.0      0      0      0     20     0.0      12    0.33   34.3    0.00    0/0  
+cf02_free_never carl cf02=on / reactive_survivor    24  100.0%    0.0%      138   100.0      0      0      0     40     0.0       8    0.00   47.8    0.00    0/0  
+cf02_free_never donut cf02=on / random_legal    24   66.7%    0.0%      784   100.0      0      0      0      0     0.0       0    0.71    0.0    0.00    0/0  
+cf02_free_never donut cf02=on / approach_and_attack    24   50.0%   50.0%      183   100.0      0      0      0      0     0.0       0    2.50    0.0    0.00    0/0  
+cf02_free_never donut cf02=on / reactive_survivor    24   33.3%   66.7%      719   100.0      0      0      0      0     0.0       0    3.33    0.0    0.00    0/0  

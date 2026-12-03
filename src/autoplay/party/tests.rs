@@ -163,7 +163,7 @@ fn reset_runs_one_entry_tick_for_both_seats_and_the_seat_is_controlled() {
             assert_eq!(info.observation_version, 2);
             assert_eq!(info.requested_seed, 7);
             assert!(!info.seed_affects_sim);
-            assert_eq!(info.reward_id, PARTY_REWARD_PENDING);
+            assert_eq!(info.reward_id, "combat-party-v1");
             assert_eq!(env.outcome(), None, "the roster cannot end on tick 1");
             // The injected entry swap is not a policy action.
             let counters = env.unavailable_counters();
@@ -709,13 +709,8 @@ fn unsupported_scenarios_companions_and_configs_are_rejected_clearly() {
             "{id}: {err:?}"
         );
     }
-    // Companions that need 01A-wire, and unknown ones.
-    for id in [
-        "cf02_assist",
-        "companion_v0_never",
-        "companion_v0_factual",
-        "x",
-    ] {
+    // A companion outside the registry (the six EXT-Q06 ids are all supported).
+    for id in ["x", "companion_v0", "cf02_free_factual", ""] {
         let err = PartyAutoplayEnv::new(
             AutoplayConfig::party_solo("ap2a_single_goblin", HeroId::Carl, id),
             &root(),
@@ -726,17 +721,30 @@ fn unsupported_scenarios_companions_and_configs_are_rejected_clearly() {
             "{id}: {err:?}"
         );
     }
-    assert_eq!(COMPANION_IDS, [FJB]);
+    assert_eq!(
+        COMPANION_IDS,
+        [
+            FJB,
+            "cf02_assist",
+            "companion_v0_never",
+            "companion_v0_factual",
+            "cf02_free",
+            "cf02_free_never"
+        ]
+    );
 
     let party = |edit: &dyn Fn(&mut AutoplayConfig)| {
         let mut config = AutoplayConfig::party_solo("ap2a_single_goblin", HeroId::Carl, FJB);
         edit(&mut config);
         PartyAutoplayEnv::new(config, &root()).unwrap_err()
     };
-    assert_eq!(
-        party(&|c| c.cf02_rules = true),
-        AutoplayError::Cf02Unsupported
-    );
+    // EXT-Q05 (inverted on purpose): `cf02_rules = true` is accepted in `party_solo`.
+    {
+        let mut config = AutoplayConfig::party_solo("ap2a_single_goblin", HeroId::Carl, FJB);
+        config.cf02_rules = true;
+        let mut env = PartyAutoplayEnv::new(config, &root()).expect("cf02_rules on is allowed");
+        env.reset(0).expect("and it resets");
+    }
     assert_eq!(
         party(&|c| c.sim_seed = SimSeed::Fixed(3)),
         AutoplayError::SimSeedUnsupported
@@ -782,7 +790,7 @@ fn the_two_envs_reject_each_others_modes() {
         Err(AutoplayError::InvalidConfig(_))
     ));
     let mut solo = AutoplayConfig::new("cp01_single_goblin");
-    solo.reward_id = PARTY_REWARD_PENDING.into();
+    solo.reward_id = "combat-party-v1".into();
     assert!(matches!(
         solo.validate(),
         Err(AutoplayError::InvalidConfig(_))
