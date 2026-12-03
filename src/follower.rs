@@ -205,6 +205,14 @@ pub fn follower_input_boss(
                 }
             }
         }
+        // FIX-354: the wide arena's Ball is about: keep out of its pound range, in the alcove on
+        // the bot's own side of it (it never runs through the body).
+        BossThreat::Crowd { x, reach, refuge } => {
+            if (me.x - x).abs() <= reach {
+                raw.move_x = flee_step(me.x, x, refuge);
+                raw.jump = false;
+            }
+        }
     }
     raw
 }
@@ -525,5 +533,47 @@ mod tests {
             act(380.0, None).jump,
             "no alcoves (the Juicer): the jump dodge, as before"
         );
+    }
+
+    /// FIX-354: in the wide arena a Ball that is up and about crowds a bot within its reach: the bot
+    /// retreats to the alcove on its own side of the Ball, and follows its leader again out of reach.
+    #[test]
+    fn a_bot_near_the_wide_arenas_ball_retreats_to_its_own_sides_alcove() {
+        use crate::boss::{BossThreat, Refuge};
+        let solids = [floor()];
+        let leader = hero(900.0);
+        let crowd = BossThreat::Crowd {
+            x: 600.0,
+            reach: 140.0,
+            refuge: Refuge {
+                left_in: 110.0,
+                right_in: 850.0,
+                goal_inset_px: 10.0,
+            },
+        };
+        let act = |x: f32| {
+            let me = hero(x);
+            follower_input_boss(
+                (HeroId::Carl, &me),
+                &InputFrame::default(),
+                &leader,
+                &solids,
+                &[],
+                Some(&crowd),
+                (&PROVISIONAL_TUNING, None),
+            )
+        };
+        assert_eq!(
+            act(500.0).move_x,
+            -1.0,
+            "left of the Ball: to the left alcove"
+        );
+        assert_eq!(act(700.0).move_x, 1.0, "right of it: to the right alcove");
+        assert_eq!(
+            act(400.0).move_x,
+            1.0,
+            "out of reach: it follows its leader"
+        );
+        assert!(!act(500.0).jump);
     }
 }

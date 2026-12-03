@@ -1208,7 +1208,7 @@ impl Boss {
                     goal_inset_px: f.goal_inset_px,
                 }),
             }),
-            _ => None,
+            _ => self.crowd_threat(),
         }
     }
 
@@ -2488,6 +2488,11 @@ pub enum BossThreat {
         /// the jump dodge only.
         refuge: Option<Refuge>,
     },
+    /// BOSC-1 (FIX-354): the Ball of the wide arena is up and about (no tell, no roll): a bot within
+    /// `reach` px of its pivot retreats to the alcove on its own side of it (`refuge`, the same
+    /// goal as the roll flee) instead of parking beside it to be shoved again and again. Supplied
+    /// only by a boss with a `wide_arena`; every other room never sees it.
+    Crowd { x: f32, reach: f32, refuge: Refuge },
 }
 
 /// The hero's body for a collision probe: half a pixel inside top and bottom,
