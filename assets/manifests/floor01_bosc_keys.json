@@ -1,0 +1,34 @@
+{
+ "schema_version": 1,
+ "id": "floor01_bosc_keys_v1",
+ "type": "decor_atlas",
+ "source_path": "assets/source/props/floor01/bosc_keys.ase",
+ "grid_source": "assets/source/props/floor01/bosc_keys.grid.json",
+ "output_atlas": "generated/art/floor01_bosc_keys.png",
+ "output_metadata": "generated/art/floor01_bosc_keys.json",
+ "palette_id": "floor01-catacomb-v2",
+ "frame_size": [
+  32,
+  216
+ ],
+ "pivot": [
+  0,
+  0
+ ],
+ "animation_tags": [],
+ "required_alpha": true,
+ "owner": "AI-authored environment pixel art (BOSC-D route-C keys: drop-gate panel and outer support, designed and drawn by Claude Opus; execution of the other frames follows in BOSC-ART)",
+ "tool_version": "LibreSprite=1.3 / Aseprite-compatible",
+ "license": "Original repo-specific environment art; no standalone asset reuse license; no game/asset-pack distribution rights",
+ "review_status": "prototype_fixture_unapproved",
+ "provenance": {
+  "origin": "The central drop gate's panel and the outer support (timber shore post) of the Ball of Swine's 960 px arena (BOSC-D keys): cool iron, timber, brass rivets, stone footing; nothing cropped, traced or resampled from concept art; no text, logos, brands, faces or likenesses",
+  "generator": "Deterministic authoring script scripts/author_bosc_keys.py written by an AI agent (route C keys designed and drawn by Claude Opus); no image-model raster output",
+  "generated_art": true,
+  "publication_scope": "ART-PUBLICATION-ALL-V1 (owner-reported; docs/04-production/rights-and-release.md)",
+  "input_reference_ids": [
+   "floor01-catacomb-kit/env-kit-v2 (owner-approved ENV-01 kit, 2026-11-16)",
+   "floor-01-ball-of-swine-arena-concept (mood reference only; no pixel cropped, traced or resampled)"
+  ]
+ }
+}
