@@ -21,11 +21,12 @@
 //!   the charges and the window, and a scope grants at most
 //!   `grants_per_scope_per_hero` times per hero (the evaluator already allows
 //!   one eligibility per hero per scope; this cap is the second lock).
-//! - A buff ends by use, by the tick window, or by a `Restart`, a `Respawn`
-//!   or a room relaunch (a retry never carries a buff, so a retry cannot pay
-//!   twice). A `BossEngaged` boundary starts a new scope (a fresh grant cap)
-//!   but keeps a live buff; the buff still spends only on a living goblin the
-//!   adapter reports, never on a boss, and its impulse stays under the cap.
+//! - A buff ends by use, by the tick window, or at **any scope boundary**: a
+//!   `Restart`, a `Respawn`, a room relaunch or `BossEngaged` (REW-AD-BOSS: the
+//!   design doc says it ends on an encounter boundary, and it outranks the work
+//!   order; a retry never carries a buff, so a retry cannot pay twice). The
+//!   buff spends only on a living goblin the adapter reports, never on a boss,
+//!   and its impulse stays under the cap.
 //! - A kick that does not launch a living goblin (a defeating kick, a hit on a
 //!   goblin in a committed swing, a boss, a llama) is not a landed eligible
 //!   kick and costs no charge: the adapter calls [`MomentumState::spend_kick`]
@@ -276,12 +277,12 @@ impl MomentumState {
         }
     }
 
-    fn on_scope(&mut self, cause: ScopeCause) {
+    /// Every scope boundary ends the buffs and resets the grant caps (REW-AD-BOSS:
+    /// `BossEngaged` included, per the design doc's "ends on ... encounter boundary").
+    fn on_scope(&mut self, _cause: ScopeCause) {
         self.scope_grants = [0; 2];
-        if !matches!(cause, ScopeCause::BossEngaged) {
-            for hero in HeroId::ALL {
-                self.clear(hero);
-            }
+        for hero in HeroId::ALL {
+            self.clear(hero);
         }
     }
 
@@ -577,12 +578,15 @@ mod tests {
         assert_eq!(m.charges(HeroId::Carl, 13), 1);
         assert_eq!(m.stats().refused_cap, 1);
         assert_eq!(m.stats().grants, 1);
-        // A new scope (a checkpoint segment or the boss gate) allows a new
-        // grant, which refreshes the live buff instead of adding to it.
-        m.on_records(30, &[scope(ScopeCause::BossEngaged)]);
+        // A new scope allows a new grant; the old buff ended at the boundary, so
+        // nothing stacks.
+        m.on_records(30, &[scope(ScopeCause::Respawn)]);
+        assert_eq!(m.charges(HeroId::Carl, 30), 0);
         m.grant(HeroId::Carl, 30);
-        assert_eq!(m.charges(HeroId::Carl, 31), 2, "refreshed to the cap");
-        assert_eq!(m.stats().refreshed, 1);
+        assert_eq!(m.charges(HeroId::Carl, 31), 2);
+        assert_eq!(m.stats().refreshed, 0);
+        // A grant while a buff is live in the same scope is refused, never stacked.
+        assert_eq!(m.stats().grants, 2);
     }
 
     #[test]
@@ -591,6 +595,7 @@ mod tests {
             ScopeCause::Restart,
             ScopeCause::Respawn,
             ScopeCause::RoomRelaunch,
+            ScopeCause::BossEngaged,
         ] {
             let mut m = state();
             m.grant(HeroId::Carl, 10);
@@ -607,21 +612,23 @@ mod tests {
     }
 
     #[test]
-    fn the_boss_gate_keeps_a_live_buff_but_not_beyond_the_caps() {
+    fn the_boss_gate_ends_the_buff_and_the_impulse_stays_capped() {
+        // REW-AD-BOSS: BossEngaged is an encounter boundary, so a live buff ends.
         let mut m = state();
         m.grant(HeroId::Carl, 100);
+        m.grant(HeroId::Donut, 100);
         m.on_records(200, &[scope(ScopeCause::BossEngaged)]);
-        // Kept: the same two charges and the original window.
-        assert_eq!(m.charges(HeroId::Carl, 201), 2);
-        assert_eq!(m.ticks_left(HeroId::Carl, 201), 100 + 480 - 201);
+        assert_eq!(m.charges(HeroId::Carl, 201), 0);
+        assert_eq!(m.charges(HeroId::Donut, 201), 0);
+        assert!(m.kick_boost(MoveId::PushKick, true, 201).is_none());
+        assert_eq!(m.stats().expired_unused, 2);
         // The impulse never exceeds the cap, even for a huge base or bonus.
         let cap = 200.0;
         assert_eq!(boosted_launch_vx(190.0, 12, cap), cap);
         assert_eq!(boosted_launch_vx(170.0, 12, cap), 170.0 * 112.0 / 100.0);
         // A base already above the cap is left alone (a cap never lowers).
         assert_eq!(boosted_launch_vx(240.0, 12, cap), 240.0);
-        // The boss itself is no goblin: the adapter never calls spend_kick for
-        // it, so no charge is lost (the state has no boss input at all).
+        // The boss itself is no goblin: no charge was ever spent on it.
         assert_eq!(m.stats().kicks_spent, 0);
     }
 

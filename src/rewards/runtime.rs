@@ -519,11 +519,12 @@ mod tests {
         let mut rt = RewardsRuntime::new();
         carl_chain(&mut rt, 100);
         let scopes = rt.style_stats().scopes;
+        assert!(rt.momentum().live(HeroId::Carl, 160));
         rt.observe(&CombatEvent::BossEngaged { tick: 200 }, BOTH);
         assert_eq!(rt.style_stats().scopes, scopes + 1);
         assert!(
-            rt.momentum().live(HeroId::Carl, 201),
-            "the boss gate keeps a live buff"
+            !rt.momentum().live(HeroId::Carl, 201),
+            "REW-AD-BOSS: the boss gate ends the buff"
         );
     }
 

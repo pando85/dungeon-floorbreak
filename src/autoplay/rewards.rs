@@ -4,13 +4,16 @@
 //! reads the player's view and never the diagnostics):
 //!
 //! - [`RewardObservationV1`] is the **non-privileged** reward observation: what a
-//!   player knows from the screen and the rules, that is, whether each hero's
-//!   momentum buff is live, how many uses it has left and how much of its 8 s
-//!   window remains (the buff is a visible cue). It carries **no** points, no
+//!   player knows from the screen and the rules. The screen shows the small HUD
+//!   momentum chip (REW-AD-CUE: `KICK BOOST X2`, `POUNCE BOOST`, with a brief
+//!   flash when it starts) under the buffed hero's plate, so whether each hero's
+//!   buff is live and how many uses it has left are visible. The share of the 8 s
+//!   window left is **not** drawn: it is known from the rules (the window is 8 s)
+//!   and from memory of when the chip appeared. It carries **no** points, no
 //!   category, no cooldown, no scope or receipt: those are hidden bookkeeping.
 //!   It is appended next to `ObservationV1`/`V2` and changes neither schema, so
 //!   every pinned observation hash is untouched. With the rewards off it is all
-//!   zeros (the player has no cue).
+//!   zeros (no chip is drawn).
 //! - [`RewardDiagnostics`] is the **privileged** side (scores, scopes, counters,
 //!   digests) for the report and the replay header. A policy never receives it.
 //!
@@ -31,7 +34,8 @@ pub const REWARD_OBS_FIELDS: [&str; 3] = ["live", "charges", "time_left"];
 /// The most uses a buff can carry (the observation's `charges` divisor).
 const MAX_CHARGES: f32 = 2.0;
 
-/// What a player can see of the momentum buffs. Every value is in `0..=1`.
+/// What a player knows of the momentum buffs (the HUD chip and the 8 s rule).
+/// Every value is in `0..=1`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct RewardObservationV1 {
     /// `[live, charges / 2, time_left / window]` of the seat hero.

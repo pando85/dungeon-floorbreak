@@ -525,6 +525,71 @@ fn plate(o: &mut Out, s: &HudSnapshot, slot: usize, rect: IRect) {
         mana_row(o, s, mana, x, y);
     }
     abilities_row(o, s, view, x, y);
+    if let Some(chip) = view.momentum {
+        momentum_chip(o, s, view, chip, x, y);
+    }
+}
+
+/// REW-AD-CUE: the momentum notice, a small plain-text chip under the buffed
+/// hero's plate, aligned with the name: `KICK BOOST X2` for Carl (the kicks left),
+/// `POUNCE BOOST` for Donut. It reuses the plate's ink, brass and amber and the
+/// 5 px Silkscreen caps (no new art). The start flash brightens the outline for
+/// [`crate::hud::MOMENTUM_FLASH_TICKS`] and is skipped under reduced motion;
+/// high contrast uses white ink. It never covers the plate, the notice or a boss
+/// strip (it sits below the plate, in the free corner of the view).
+pub const MOMENTUM_CHIP_X: i32 = 40;
+pub const MOMENTUM_CHIP_Y: i32 = crate::hud::PLATE_H + 1;
+pub const MOMENTUM_CHIP_H: i32 = 11;
+
+/// The chip's text for `chip` on this plate.
+pub fn momentum_chip_text(carl: bool, chip: crate::hud::MomentumChip) -> String {
+    if carl {
+        format!("KICK BOOST X{}", chip.charges)
+    } else {
+        "POUNCE BOOST".to_owned()
+    }
+}
+
+fn momentum_chip(
+    o: &mut Out,
+    s: &HudSnapshot,
+    view: &PlateView,
+    chip: crate::hud::MomentumChip,
+    x: i32,
+    y: i32,
+) {
+    let text = momentum_chip_text(view.portrait == PORTRAIT_CARL, chip);
+    let tw = text_width_px(HudFont::SilkRegular, &text);
+    let (cx, cy, w) = (x + MOMENTUM_CHIP_X, y + MOMENTUM_CHIP_Y, tw + 8);
+    let flashing = !s.reduced_motion && chip.flash_age.is_some();
+    let outline = if s.high_contrast {
+        p::TEXT_WHITE
+    } else if flashing && chip.flash_age.is_some_and(|a| (a / 4).is_multiple_of(2)) {
+        p::BRASS_HI
+    } else {
+        p::AMBER_DIM
+    };
+    o.rect(Z_BAR, cx, cy, w, MOMENTUM_CHIP_H, outline);
+    o.rect(
+        Z_BAR,
+        cx + 1,
+        cy + 1,
+        w - 2,
+        MOMENTUM_CHIP_H - 2,
+        p::HUD_INK,
+    );
+    o.text(
+        Z_TEXT,
+        HudFont::SilkRegular,
+        &text,
+        cx + 4,
+        cy + 3,
+        if s.high_contrast {
+            p::TEXT_WHITE
+        } else {
+            p::AMBER
+        },
+    );
 }
 
 /// AUDIENCE-01 part C: the per-plate viewer readout inside the name row, at
@@ -1816,6 +1881,74 @@ mod tests {
         assert!(outline(flash(SocketFlashKind::Refused, 6), false).is_empty());
         assert!(outline(flash(SocketFlashKind::Ready, 0), true).is_empty());
         assert!(outline(None, false).is_empty());
+    }
+
+    /// REW-AD-CUE: the momentum chip is absent without a buff (the draw list is
+    /// exactly the old one), shows the kicks left for Carl and the pounce boost
+    /// for Donut in plain text under the plate, flashes once (skipped under
+    /// reduced motion) and turns white in high contrast.
+    #[test]
+    fn the_momentum_chip_shows_plain_text_and_flashes_once() {
+        use crate::hud::MomentumChip;
+        let draw = |momentum: [Option<MomentumChip>; 2], reduced: bool, contrast: bool| {
+            let mut real = crate::hud::test_inputs(4, 4);
+            real.momentum = momentum;
+            real.reduced_motion = reduced;
+            real.high_contrast = contrast;
+            let layout = HudLayout::new(360, 288);
+            let mut list = Vec::new();
+            build_draw_list(&build_snapshot(&real, None, 0), &layout, &mut list);
+            (list, layout)
+        };
+        let chip = |charges, flash_age| Some(MomentumChip { charges, flash_age });
+        // No buff: nothing is drawn that was not drawn before.
+        let (none, _) = draw([None, None], false, false);
+        assert!(!texts(&none).iter().any(|t| t.contains("BOOST")));
+        let (both, layout) = draw([chip(2, None), chip(1, None)], false, false);
+        let t = texts(&both);
+        assert!(
+            t.contains(&"KICK BOOST X2") && t.contains(&"POUNCE BOOST"),
+            "{t:?}"
+        );
+        assert_eq!(
+            both.len() - none.len(),
+            2 * 3,
+            "two chips: a frame, a fill and a text"
+        );
+        // The chip sits below its plate and never over it.
+        let text_item = both
+            .iter()
+            .find(|i| matches!(&i.kind, DrawKind::Text { text, .. } if text == "KICK BOOST X2"))
+            .unwrap();
+        assert!(text_item.y >= layout.carl_plate.y + crate::hud::PLATE_H);
+        assert_eq!(text_item.x, layout.carl_plate.x + MOMENTUM_CHIP_X + 4);
+        // One kick left reads X1.
+        let (one, _) = draw([chip(1, None), None], false, false);
+        assert!(texts(&one).contains(&"KICK BOOST X1"));
+        // The start flash alternates the outline for the first 24 ticks only.
+        let outline = |list: &[DrawItem], layout: &HudLayout| {
+            list.iter().find_map(|i| match i.kind {
+                DrawKind::Rect { color, h, .. }
+                    if h == MOMENTUM_CHIP_H
+                        && i.x == layout.carl_plate.x + MOMENTUM_CHIP_X
+                        && i.y == layout.carl_plate.y + MOMENTUM_CHIP_Y =>
+                {
+                    Some(color)
+                }
+                _ => None,
+            })
+        };
+        let (flash_on, l) = draw([chip(2, Some(0)), None], false, false);
+        let (flash_off, _) = draw([chip(2, Some(4)), None], false, false);
+        let (steady, _) = draw([chip(2, None), None], false, false);
+        assert_eq!(outline(&flash_on, &l), Some(p::BRASS_HI));
+        assert_eq!(outline(&flash_off, &l), Some(p::AMBER_DIM));
+        assert_eq!(outline(&steady, &l), Some(p::AMBER_DIM));
+        // Reduced motion never flashes; high contrast uses white ink.
+        let (reduced, _) = draw([chip(2, Some(0)), None], true, false);
+        assert_eq!(outline(&reduced, &l), Some(p::AMBER_DIM));
+        let (high, _) = draw([chip(2, None), None], false, true);
+        assert_eq!(outline(&high, &l), Some(p::TEXT_WHITE));
     }
 
     /// CP-Q32: muted dims the glyph and the label and adds the zig-zag underline

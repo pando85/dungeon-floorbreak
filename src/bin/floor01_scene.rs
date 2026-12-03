@@ -661,8 +661,8 @@ impl Args {
             && (self.f01_room_scene() || self.juicer_room())
     }
 
-    /// Whether this run records a PLAYTRACE-01 session by default (tests).
-    #[cfg(test)]
+    /// Whether this run records a PLAYTRACE-01 session (explicitly, or by default
+    /// for a live-input run).
     fn recording_enabled(&self) -> bool {
         match self.record {
             RecordMode::On => true,
@@ -2608,8 +2608,10 @@ fn parse_args_full(
                 "--rewards-probe is a QA probe of a --fixture or --party-fixture run".into(),
             );
         }
-        if parsed.record == RecordMode::On {
-            return Err("--rewards-probe runs are never recorded: drop --record".into());
+        if parsed.recording_enabled() {
+            return Err(
+                "--rewards-probe runs are never recorded: drop --record (and --manual)".into(),
+            );
         }
         parsed.rewards = true;
     }
@@ -2909,6 +2911,8 @@ fn step_hud(
     );
     // HUD-DEBT-02: Donut's real mana (None while the biscuit is locked).
     hud.set_donut_mana(combat.and_then(CombatState::donut_mana_view));
+    // REW-AD-CUE: the momentum chip (read only; nothing of it reaches the sim).
+    hud.set_momentum(combat.map_or([0; 2], |c| c.momentum_charges(sim.world.tick + 1)));
     if let Some(combat) = combat {
         hud.set_empty_press(combat.donut_mana_tuning().empty_press);
         // F01-HUD-ROOM: the attempt counter (inert outside a room). HUD-TRY-01
@@ -11180,6 +11184,15 @@ mod tests {
                 "--no-rewards",
             ][..],
             &["--scene", "f01_late", "--f01-run", "--rewards-probe"][..],
+            // A live manual fixture run records by default, and a probe is never recorded.
+            &["--fixture", "cp01_kick", "--manual", "--rewards-probe"][..],
+            &[
+                "--party-fixture",
+                "cf02_jab_over_lying",
+                "--headless-floor01-smoke",
+                "--record",
+                "--rewards-probe",
+            ][..],
         ] {
             assert!(args(bad).is_err(), "{bad:?}");
         }

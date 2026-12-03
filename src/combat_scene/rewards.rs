@@ -32,6 +32,18 @@ impl CombatState {
         self.rewards.as_deref()
     }
 
+    /// REW-AD-CUE: the momentum uses each hero has left at `tick` (`[Carl, Donut]`,
+    /// 0 = no live buff or rewards off). A read-only view for the HUD chip.
+    pub fn momentum_charges(&self, tick: u64) -> [u8; 2] {
+        self.rewards.as_deref().map_or([0; 2], |r| {
+            let m = r.momentum();
+            [
+                m.charges(HeroId::Carl, tick),
+                m.charges(HeroId::Donut, tick),
+            ]
+        })
+    }
+
     /// Whether the rewards are on.
     pub fn rewards_on(&self) -> bool {
         self.rewards.is_some()
@@ -437,8 +449,17 @@ mod tests {
         let kit = crate::boss_scene::load_arena(&root).unwrap();
         let mut sim = PartyFixtureSim::new(&kit, 360, &FIX).unwrap();
         sim.combat.enable_rewards();
+        // REW-AD-BOSS: the boss gate ends a buff, so the buff is granted after it.
+        sim.run_scripted(19);
+        assert!(
+            sim.combat
+                .events
+                .iter()
+                .any(|e| matches!(e, CombatEvent::BossEngaged { .. })),
+            "the gate closed before the kick"
+        );
         grant(&mut sim, HeroId::Carl);
-        sim.run_scripted(60);
+        sim.run_scripted(41);
         assert!(
             sim.combat
                 .events
@@ -451,6 +472,43 @@ mod tests {
             sim.combat.rewards().unwrap().momentum_stats().kicks_spent,
             0
         );
+    }
+
+    #[test]
+    fn the_boss_gate_ends_a_live_buff() {
+        // REW-AD-BOSS: a buff granted before the gate does not survive BossEngaged.
+        use crate::boss_scene::{FULL, Pilot, boss_base};
+        use crate::donut_fixtures::physical;
+        static BASE: crate::combat_scene::Fixture = boss_base(
+            "cf02_rew_boss_gate",
+            "REW-02 test: the boss gate ends a buff",
+            0xCF02_5E02,
+            380,
+            FULL,
+            60,
+        );
+        static FIX: crate::party_scene::PartyFixture = crate::party_scene::PartyFixture {
+            base: &BASE,
+            two_player: false,
+            tuning: crate::party::PROVISIONAL_TUNING,
+            script: &[crate::party_scene::run(1, 20, 0, 1.0), physical(20, 21, 0)],
+            pilot: Pilot::None,
+            donut: crate::donut_mana::DonutSetup::NONE,
+        };
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let kit = crate::boss_scene::load_arena(&root).unwrap();
+        let mut sim = PartyFixtureSim::new(&kit, 360, &FIX).unwrap();
+        sim.combat.enable_rewards();
+        grant(&mut sim, HeroId::Carl);
+        assert_eq!(charges(&sim, HeroId::Carl), 2);
+        sim.run_scripted(40);
+        assert!(
+            sim.combat
+                .events
+                .iter()
+                .any(|e| matches!(e, CombatEvent::BossEngaged { .. }))
+        );
+        assert_eq!(charges(&sim, HeroId::Carl), 0, "the gate ended the buff");
     }
 
     #[test]

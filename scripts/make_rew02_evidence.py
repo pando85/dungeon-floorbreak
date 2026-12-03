@@ -62,6 +62,24 @@ def save_gif(images: list[Image.Image], path: Path, ms: int) -> None:
     quant[0].save(path, save_all=True, append_images=quant[1:], duration=ms, loop=0, optimize=True, disposal=1)
 
 
+def chip_still(off: list[Image.Image], on: list[Image.Image], path: Path) -> None:
+    """REW-AD-CUE: the momentum chip under each plate, rewards off versus on (start flash, then one kick left)."""
+    cols = [(0, 0, 232, 76), (408, 0, 640, 76)]  # Carl's plate corner, Donut's plate corner
+    rows = [("REWARDS OFF (tick 12)", off[2]), ("REWARDS ON, buff live (tick 12): the chip under the plate", on[2]),
+            ("REWARDS ON, one kick left after the kick (last frame)", on[-1])]
+    zoom = 2
+    cw, ch = (cols[0][2] - cols[0][0]) * zoom, (cols[0][3] - cols[0][1]) * zoom
+    sheet = Image.new("RGB", (cw * 2 + 6, (ch + LABEL_H) * len(rows)), (60, 60, 64))
+    d = ImageDraw.Draw(sheet)
+    for r, (label, im) in enumerate(rows):
+        y0 = r * (ch + LABEL_H)
+        d.text((4, y0 + 3), label, fill=(235, 235, 235))
+        for c, box in enumerate(cols):
+            crop = im.crop(box).resize((cw, ch), Image.NEAREST)
+            sheet.paste(crop, (c * (cw + 6), y0 + LABEL_H))
+    sheet.save(path, optimize=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("off", type=Path)
@@ -92,6 +110,7 @@ def main() -> None:
         gif.unlink()
         raise SystemExit("the GIF is over the 3.5 MiB budget")
     stacked[len(stacked) - 9].save(args.out / f"{args.name}_last.png", optimize=True)
+    chip_still(off, on, args.out / "rew02_momentum_chip.png")
     print(f"REW02_GIF {gif.name} frames={len(stacked)} bytes={gif.stat().st_size} marker_x={marker:.1f}")
 
 

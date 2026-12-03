@@ -7,6 +7,7 @@
 # `--f01-run` (a floor run relaunches the binary per room, and a piloted run cannot cross a boundary: ROOM-PILOT-RUN).
 # The carried hand-off between rooms is covered by the `f01_run` tests (`cargo test f01_run`) and the ignored helper
 # `print_the_carried_run_chain`.
+# REW-02: it also fails when a room's launch does not print `REWARD_STATE v1 ... rewards=on` (the smoke runs with the rewards on).
 # The script fails (exit 1) when the manifest cannot be read, yields no rooms or a count other than the expected one,
 # when a launch fails, when the entry line does not name the requested room, or when the room's own marker
 # (`F01_<ROOM>_SMOKE_OK`, ROOM upper case) is missing. The boss rooms (the Juicer, `boss_f01`, and the Ball of Swine, `bos`, BOS-A) are the
@@ -41,10 +42,14 @@ for i in "${!rooms[@]}"; do
   want="F01_${room^^}_SMOKE_OK"
   marker="$(grep -m1 "^$want" "$log" | awk '{print $1}')"
   hash="$(grep '^COMBAT_STATE' "$log" | tail -n 1 | grep -o 'hash=[0-9a-f]*' | head -n 1)"
+  # REW-02 (ADR-0012): the smoke runs with the rewards on (the default of a smoke), so every room must print its
+  # versioned reward line; a room that prints none ran without rewards.
+  reward="$(grep -m1 '^REWARD_STATE v1 .* rewards=on ' "$log" | grep -o 'digest=[0-9a-f]*')"
   status=ok
+  if [[ -z "$reward" ]]; then status=FAILED; fail=1; fi
   if [[ "$code" != 0 || "$ok" == 0 || -z "$entry" ]]; then status=FAILED; fail=1; fi
   if [[ -z "$marker" && "$room" != juicer && "$room" != bos ]]; then status=FAILED; fail=1; fi
-  echo "RUN_SMOKE $((i + 1))/$n room=$room next=$next status=$status exit=$code marker=${marker:--} ${hash:-hash=-}"
+  echo "RUN_SMOKE $((i + 1))/$n room=$room next=$next status=$status exit=$code marker=${marker:--} ${hash:-hash=-} rewards=on ${reward:-digest=-}"
   echo "  $entry"
   rm -f "$log"
 done

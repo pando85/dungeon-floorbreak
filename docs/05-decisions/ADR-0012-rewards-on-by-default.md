@@ -25,10 +25,10 @@ ADR-0010 item 8 said reward-enabled changes live behind opt-in flags with their 
 - The `--rewards` spelling of REW-Q3 stays accepted; the default it implied (off until ESC-1) is superseded.
 - A reward that turns out not to be fun is retuned through the data (`rewards_v0.json`) or turned off in a follow-up PR; the flag stays the emergency switch.
 
-## Implementation notes (REW-02, adopted defaults)
+## Adopted defaults (REW-02 review)
 
-- The binary resolves the default per run: **on** for every run a player plays or smokes (`--scene f01_late --f01-run`, a room, the smoke, the demo hall, the CF02 arena, the boss rooms) and **off** for a scripted golden (a named `--fixture` or `--party-fixture`, `--autopilot`, a room or evidence pilot, the combat lab). That is how "fixtures and goldens pin `rewards=off`" is honoured in the invocation without editing every golden command; an explicit `--rewards` (or `--rewards=on`) turns it on for them. `--no-rewards` always wins over the default and the last explicit spelling on the command line wins.
-- The PLAYTRACE descriptor carries `rewards` only when true (absent is off), so every earlier recording serializes and verifies byte for byte as before; a rewards-on recording adds the `rewards` feature flag and the `rewards_tuning` content pin.
+- **REW-AD-SCRIPTED (adopted default, reviewable by the owner; not an owner decision):** the default of `--rewards` depends on the run mode. **Scripted modes default to `rewards=off`**: a named `--fixture` or `--party-fixture`, `--autopilot`, a room or evidence pilot, the combat lab. **The floor run, the playtest packet commands, room runs, the smoke and every manual run default to `rewards=on`** (the demo hall, the CF02 arena and the boss rooms included). This is how point 3 ("fixtures and goldens pin `rewards=off`") is honoured in the invocation without editing every golden command; an explicit `--rewards` (or `--rewards=on`) turns it on for a scripted run, `--no-rewards` always wins and the last explicit spelling wins. If the owner prefers the default on for scripted runs too, those invocations pass `--no-rewards` (a script-only change; no golden moves).
+- **REW-AD-DESCRIPTOR:** the PLAYTRACE descriptor carries `rewards` only when true (absent is off), so every earlier recording serializes and verifies byte for byte as before; a rewards-on recording adds the `rewards` feature flag and the `rewards_tuning` content pin.
 
 ## Alternatives considered
 
