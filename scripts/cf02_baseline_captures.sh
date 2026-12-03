@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # CF02-00 gap report captures: real 640x360 frames (`--scale 1`, lighting on, gore
 # preset 4) of every audited DEMO-01 spectacle, taken in the real Bevy render loop
 # while the deterministic autopilot plays the beat from its checkpoint.
@@ -42,7 +44,7 @@ for spec in "${shots[@]}"; do
   # Retry up to three times and fail (never keep a dark frame) if none is lit.
   for attempt in 1 2 3; do
     dir="$(mktemp -d)"
-    "$bin" --scale 1 "${driver[@]}" \
+    "$bin" --no-save --scale 1 "${driver[@]}" \
       --capture-sequence "$((tick - 1)):1:2" --capture-dir "$dir" > "$dir/log.txt" 2>&1
     grep -q 'FLOOR1_CAPTURE_SEQUENCE_DONE count=2' "$dir/log.txt"
     # The first frame of a run is often unlit (warm-up): capture two and keep

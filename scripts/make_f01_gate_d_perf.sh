@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PT-GATE-D (plan section 10, item 7): the Boiler's full chain at 640x400 (`--deck`), three runs, gore
 # preset 4, appended to docs/evidence/f01-playtest/perf.txt after the three 640x360 runs of PT-GATE-A
 # (scripts/make_f01_gate_a_perf.sh; any earlier 640x400 block is replaced). Run it on a quiet machine:

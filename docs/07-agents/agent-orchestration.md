@@ -33,6 +33,7 @@ Every brief states these items, and no more than needed:
 Boilerplate that applies to every brief (an orchestrator may keep it in one reusable file and point briefs at it instead of retyping it):
 
 - Follow [AGENTS.md](../../AGENTS.md): English only, no attribution lines in commits or PRs, no local machine paths, tokens or private information in commits, PR bodies or evidence.
+- Start every shell with `export FLOORBREAK_AUDIO=off FLOORBREAK_SAVE=off; unset DISPLAY WAYLAND_DISPLAY` and run windows only under `xvfb-run` (see [Headless and silent agent runs](#headless-and-silent-agent-runs)).
 - Work in your own worktree or branch. Push with `git push origin HEAD:refs/heads/<branch>`. Never merge. Never mark a PR ready for review unless the brief says so.
 - Before pushing, run the checks the change needs: `cargo fmt --all -- --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked --all-targets`, and `python3 scripts/validate_assets.py` when art changes. Docs-only changes run `python3 scripts/check_docs.py`.
 - Wait for CI as described in [CI waiting](#ci-waiting).
@@ -109,7 +110,8 @@ Owner request, 2026-11-21, after the disk filled up: parallel agents must not mu
 
 Owner request, 2026-12-03, after agent runs opened game windows and played sound on the owner's desktop. Agents work on the owner's machine while the owner uses it, so no agent run may show a window or make a sound there. The rule binds every agent, including reviewers and orchestrators, and every harness.
 
-- **Fail closed in every shell.** Each agent shell starts with `export FLOORBREAK_AUDIO=off; unset DISPLAY WAYLAND_DISPLAY`. A window run that forgets the virtual display then errors instead of appearing on the desktop.
+- **Fail closed in every shell.** Each agent shell starts with `export FLOORBREAK_AUDIO=off FLOORBREAK_SAVE=off; unset DISPLAY WAYLAND_DISPLAY`. A window run that forgets the virtual display then errors instead of appearing on the desktop.
+- **No campaign save (CAMPAIGN-SAVE-01, ADR-0013, EXT-Q14).** `FLOORBREAK_SAVE=off` (and `--no-save` on the game binary) stops a live floor run from writing the campaign save slot. Only a live-input, non-scripted `--f01-run` session can write one, so a scripted run never does, but the switch is mandatory anyway: every script under `scripts/` that launches the game exports it at its top and passes `--no-save` to each `floor01_scene` call, an agent brief carries it in the shell line above, and `tests/test_scripts_no_save.py` enforces the scripts. Tests and evidence use a temporary `--save-dir` (or the pure `campaign_save` module with a temporary directory), never the owner's data directory (`$XDG_DATA_HOME` or `$HOME/.local/share`).
 - **Every window or render run goes through a private virtual display:** `xvfb-run -a -s '-screen 0 1920x1080x24' <command>`, or the agent's own `Xvfb :N` with `DISPLAY=:N` set for that command only. This covers:
   - `scripts/ci_floor01_combat.sh render` and the other render, cine and replay lanes;
   - `scripts/check_f01_owner_commands.sh`;

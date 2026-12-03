@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PT-GATE-B evidence (plan section 10, items 3, 4, 7 and 8), into docs/evidence/f01-playtest/:
 #   1. the mastery room pilot's committed final state (pilot_hashes_mastery.txt, replayed twice);
 #   2. the mastery wave GIF (W2, real Bevy, 1x, 10 fps = game speed, 640x360 and 640x400) with the window-vs-headless hash
@@ -48,8 +50,8 @@ fixture_gif() { # pass name fixture first:step:count step_ticks
   IFS=: read -r first _ count <<<"$seq"
   last=$((first + step * (count - 1)))
   mkdir -p "$dir"
-  xvfb "$BIN" --scale 1 --party-fixture "$fx" --capture-sequence "$seq" --capture-dir "$dir" > "$dir/run.log" 2>&1
-  "$BIN" --headless-floor01-smoke --party-fixture "$fx" --capture-tick "$last" > "$dir/headless.log" 2>&1
+  xvfb "$BIN" --no-save --scale 1 --party-fixture "$fx" --capture-sequence "$seq" --capture-dir "$dir" > "$dir/run.log" 2>&1
+  "$BIN" --no-save --headless-floor01-smoke --party-fixture "$fx" --capture-tick "$last" > "$dir/headless.log" 2>&1
   local w h match=no
   w="$(last_state "$dir/run.log")"; h="$(last_state "$dir/headless.log")"
   [[ -n "$w" && "$w" == "$h" ]] && match=yes
@@ -83,7 +85,7 @@ echo "GATE_B_BYTE_STABLE gifs=7 passes=2 result=identical" >> "$out/capture_line
 
 # 4. One recorded session of room 6, scripted pilot, real window, verified with the same source.
 dir="$sessions/mastery"; log="$sessions/mastery.log"; mkdir -p "$dir"
-xvfb "$BIN" --scale 1 --no-audio --scene f01_late --f01-room mastery --room-pilot mastery \
+xvfb "$BIN" --no-save --scale 1 --no-audio --scene f01_late --f01-room mastery --room-pilot mastery \
   --record --record-dir "$dir" --exit-after-ticks 760 > "$log" 2>&1
 id="$(ls "$dir")"
 {
@@ -99,7 +101,7 @@ grep -q 'result=PASS scope=full' "$out/playtrace_session_mastery.txt"
 cargo test --locked --lib f01_gate_scorecard -- --ignored --nocapture --test-threads=1 2>/dev/null \
   | sed -n '/^SCORECARD_BEGIN$/,/^SCORECARD_END$/p' | sed '1d;$d' > "$out/scorecard.md"
 [[ -s "$out/scorecard.md" ]]
-hz="$("$BIN" --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot direct --capture-tick 1500 2>&1)"
+hz="$("$BIN" --no-save --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot direct --capture-tick 1500 2>&1)"
 count() { grep -c "kind=$1" <<<"$hz" || true; }
 # The Hurts column: a plain count, or "N (Carl a, Donut b)" when Donut was hurt too (her hurt events carry
 # `hero=donut`, Carl's carry no hero field), so a regeneration keeps the per-hero split of the committed rows.
@@ -128,7 +130,7 @@ hurts() { # events
   state="$(grep '^COMBAT_STATE ' <<<"$hz" | tail -n 1 | sed -E 's/.* hero_hp=([0-9]+) deaths=([0-9]+) enemies=.* hash=([0-9a-f]+) .*/hp \1, deaths \2, hash \3/')"
   left="$(grep '^F01_HAZARDS_SMOKE_OK ' <<<"$hz" | sed -E 's/.* enemies=([0-9]+) .*/\1/')"
   echo "| direct (solo Carl, plus the follower bot) | $(count hero_defeated) | $(count respawn) | $(hurts "$hz") | $(count blast) | $(count rot_provoked) | ${left:-NOT RUN} | $state |"
-  sp="$("$BIN" --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot haz_spectacular --capture-tick 1500 2>&1)"
+  sp="$("$BIN" --no-save --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot haz_spectacular --capture-tick 1500 2>&1)"
   scount() { grep -c "kind=$1" <<<"$sp" || true; }
   sstate="$(grep '^COMBAT_STATE ' <<<"$sp" | tail -n 1 | sed -E 's/.* hero_hp=([0-9]+) deaths=([0-9]+) enemies=.* hash=([0-9a-f]+) .*/hp \1, deaths \2, hash \3/')"
   sleft="$(grep '^F01_HAZARDS_SMOKE_OK ' <<<"$sp" | sed -E 's/.* enemies=([0-9]+) .*/\1/')"
@@ -137,7 +139,7 @@ hurts() { # events
   for row in "haz_tactical|haz_tactical (HAZ-07 pattern 2: R2 baited over the slime S2; solo Carl, plus the follower bot)" \
              "hazards:carl_solo:0|hazards:carl_solo:0 (the aligned HAZ-06 direct route, library fixture seed 0; the cf02_assist partner)"; do
     plan="${row%%|*}"
-    run="$("$BIN" --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot "$plan" --capture-tick 1500 2>&1)"
+    run="$("$BIN" --no-save --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot "$plan" --capture-tick 1500 2>&1)"
     rcount() { grep -c "kind=$1" <<<"$run" || true; }
     rstate="$(grep '^COMBAT_STATE ' <<<"$run" | tail -n 1 | sed -E 's/.* hero_hp=([0-9]+) deaths=([0-9]+) enemies=.* hash=([0-9a-f]+) .*/hp \1, deaths \2, hash \3/')"
     rleft="$(grep '^F01_HAZARDS_SMOKE_OK ' <<<"$run" | sed -E 's/.* enemies=([0-9]+) .*/\1/')"

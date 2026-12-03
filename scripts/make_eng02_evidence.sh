@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # ENG-02 evidence: real Bevy captures of the Goblin Engineer's get-up, ram run and finishes.
 #
 #   cargo build --locked --bin floor01_scene && bash scripts/export_assets.sh
@@ -82,11 +84,11 @@ fixture=eng_jump_over_ram
 for run in 1 2; do
   dir="$caps/$name-$run"
   mkdir -p "$dir"
-  xvfb-run -a -s '-screen 0 1280x720x24' "$BIN" --scale 1 --party-fixture "$fixture" \
+  xvfb-run -a -s '-screen 0 1280x720x24' "$BIN" --no-save --scale 1 --party-fixture "$fixture" \
     --capture-sequence 34:2:12 --capture-dir "$dir" > "$dir/run.log" 2>&1 || true
   grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir/run.log" || { echo "$name window run $run failed" >&2; exit 1; }
 done
-"$BIN" --headless-floor01-smoke --party-fixture "$fixture" --capture-tick 56 > "$caps/$name-headless.log" 2>&1
+"$BIN" --no-save --headless-floor01-smoke --party-fixture "$fixture" --capture-tick 56 > "$caps/$name-headless.log" 2>&1
 state() { grep '^COMBAT_STATE ' "$1" | tail -n 1 | sed -E 's/.* hash=([0-9a-f]+).*/\1/'; }
 w1="$(state "$caps/$name-1/run.log")" w2="$(state "$caps/$name-2/run.log")" hh="$(state "$caps/$name-headless.log")"
 same=yes

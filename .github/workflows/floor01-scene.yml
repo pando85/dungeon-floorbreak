@@ -72,6 +72,8 @@ jobs:
         run: cargo test --locked --lib the_exported_boss_atlases_bind_every_state_when_present
       - name: Negative tests for the scene contract checker
         run: python3 -m unittest discover -s tests -p 'test_floor01_scene_*.py' -v
+      - name: No script that launches the game can write a campaign save (ADR-0013)
+        run: python3 -m unittest discover -s tests -p 'test_scripts_no_save.py' -v
       - name: Headless corridor smoke (no GPU)
         run: ./target/debug/floor01_scene --headless-floor01-smoke --scenario walk_right --capture-tick 250
       - name: Real Bevy render, primary 1920x1080 (3x), lighting on

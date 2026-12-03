@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # COMBAT-LAB-01 LAB-01/LAB-00-wire evidence: scripted captures of R00 to R02 in
 # solo Carl, solo Donut (spawn only) and co-op at 640x360. Run inside xvfb
 # from the repository root after `cargo build --bin floor01_scene`:
@@ -29,7 +31,7 @@ for entry in "${runs[@]}"; do
   IFS='|' read -r name args seq <<<"$entry"
   echo "capture $name"
   # shellcheck disable=SC2086
-  "$bin" --scene combat_lab $args --scale 2 --no-audio \
+  "$bin" --no-save --scene combat_lab $args --scale 2 --no-audio \
     --capture-sequence "$seq" --capture-dir "$raw/$name" >"$raw/$name.log" 2>&1
   i=0
   for f in "$raw/$name"/frame_*.png; do

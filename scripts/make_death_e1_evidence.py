@@ -25,6 +25,8 @@ unless it equals the headless replay of the same tick.
 """
 
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import hashlib
 import shutil
@@ -73,7 +75,7 @@ def frame_of(res: str, tick: int) -> Path:
 def capture() -> None:
     last = FIRST + COUNT - 1
     headless = subprocess.run(
-        [str(BIN), "--headless-floor01-smoke", "--fixture", FIXTURE, "--capture-tick", str(last)],
+        [str(BIN), "--no-save", "--headless-floor01-smoke", "--fixture", FIXTURE, "--capture-tick", str(last)],
         check=True, capture_output=True, text=True, cwd=ROOT,
     ).stdout
     expected = combat_state(headless)
@@ -81,7 +83,7 @@ def capture() -> None:
         target = frames_dir(res)
         shutil.rmtree(target, ignore_errors=True)
         log = subprocess.run(
-            XVFB + [str(BIN), "--scale", str(scale), "--fixture", FIXTURE, "--gore-preset", "4",
+            XVFB + [str(BIN), "--no-save", "--scale", str(scale), "--fixture", FIXTURE, "--gore-preset", "4",
                     "--capture-sequence", f"{FIRST}:1:{COUNT}", "--capture-dir", str(target)],
             check=True, capture_output=True, text=True, cwd=ROOT,
         ).stdout

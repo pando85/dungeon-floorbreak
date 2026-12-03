@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # RING-C wire: the real Bevy evidence of the moving shutter of room 4a ring_court.
 #
 # `--scene f01_late --f01-run --f01-room ring_court --ring-pilot` plays the court's library pilot (the step, the
@@ -43,7 +45,7 @@ for pass in 1 2; do
     dir="$caps/pass$pass-$name"
     for attempt in 1 2 3; do
       rm -rf "$dir"; mkdir -p "$dir"
-      xvfb "$bin" --no-audio --no-record --scale 1 --scene f01_late --f01-run --f01-room ring_court --ring-pilot \
+      xvfb "$bin" --no-save --no-audio --no-record --scale 1 --scene f01_late --f01-run --f01-room ring_court --ring-pilot \
         ${extra:+$extra} --capture-sequence "$tick:1:1" --capture-dir "$dir" > "$dir.log" 2>&1
       grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir.log" && break
       [[ "$attempt" -lt 3 ]] || { echo "capture $name failed 3 times: see $dir.log" >&2; exit 1; }
@@ -62,7 +64,7 @@ for still in "${stills[@]}"; do
   cmp -s "$a" "$b" && same=yes
   [[ "$same" == yes ]] || fail=1
   window="$(state "$caps/pass1-$name.log")"
-  "$bin" --headless-floor01-smoke --scene f01_late --f01-run --f01-room ring_court --ring-pilot ${extra:+$extra} \
+  "$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-run --f01-room ring_court --ring-pilot ${extra:+$extra} \
     --capture-tick "$tick" > "$caps/headless-$name.log" 2>&1
   headless="$(state "$caps/headless-$name.log")"
   env_token="$(grep '^COMBAT_STATE ' "$caps/headless-$name.log" | tail -n 1 | sed -E 's/.* (env=[^ ]*).*/\1/')"

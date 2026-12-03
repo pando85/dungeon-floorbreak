@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PT-GATE-E evidence (plan section 10, item 7b), into docs/evidence/f01-playtest/: room 4's tactical and
 # direct routes, each at 640x360 and 640x400 (`--deck`), generated twice and compared byte for byte.
 #   tactical: `--room-pilot haz_tactical` (HAZ-07 pattern 2: R1 spent by bait and retreat, then R2 baited

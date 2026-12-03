@@ -45,3 +45,14 @@ Human playtest requested? yes/no
 ## Minimum checks before any code merges
 
 `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, asset validation, map/scenario validation, generated artifact preview. Until game crates exist, repository CI intentionally runs **documentation-only validation**.
+
+## Campaign save tests (CAMPAIGN-SAVE-01, ADR-0013)
+
+A campaign save is a transport for the relaunch carries, never a simulation input, so its tests are about transport and isolation:
+
+- `cargo test --lib campaign_save` covers the schema, the committed v1 examples (`assets/data/gameplay/campaign_save_fixtures/`), refusal of newer versions, damaged files, atomic writes and the one backup, the floor transition property test (`rwd_stage_to_floor_reset`) and a save file free of paths, user names and host names. Every test uses a private temporary directory.
+- `cargo test --test campaign_save_cli` runs the real binary: `continue_parity` (every listed room reaches the same state hash and report by relaunch and by `--continue` through a slot file), that scripted runs leave the default directory empty, and the refusal paths of `--continue`. The data home is redirected to a scratch directory and `FLOORBREAK_SAVE` is removed from the child's environment, so only the program's own rules protect it.
+- `cargo test --bin floor01_scene save_never_written_by_scripted_runs` asserts that only a plain live `--f01-run` can write.
+- `python3 -m unittest tests/test_scripts_no_save.py` asserts that every script that launches the game exports `FLOORBREAK_SAVE=off` and passes `--no-save`.
+
+Never point a test or an evidence run at `$XDG_DATA_HOME` or `$HOME/.local/share`; use a temporary `--save-dir`.

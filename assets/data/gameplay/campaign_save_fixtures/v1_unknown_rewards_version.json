@@ -1,0 +1,58 @@
+{
+  "schema": "floorbreak-campaign-save",
+  "version": 1,
+  "content": {
+    "story_table_hash": "0xf41af63ce01ba84f",
+    "rewards_tuning_hash": "0x0a50f98522949411",
+    "manifest_hash": "0xee1ab3d5b32a19c6"
+  },
+  "position": {
+    "floor": "f01",
+    "kind": "room_entry",
+    "room": "rest_camp"
+  },
+  "campaign": {
+    "ledger": {
+      "version": 1,
+      "held": [
+        {
+          "hero": 0,
+          "capability": "special_thrown_charge"
+        },
+        {
+          "hero": 1,
+          "capability": "jump_reach_boost"
+        }
+      ],
+      "receipts": [
+        {
+          "hero": 0,
+          "capability": "special_thrown_charge",
+          "tick": 4,
+          "source": "pile_boss_f01_defeated"
+        }
+      ]
+    },
+    "floors_completed": []
+  },
+  "floor": {
+    "rewards": {
+      "a_field_of_a_later_build": [
+        1,
+        2,
+        3
+      ],
+      "floor": "f01",
+      "rules": 7,
+      "version": 99
+    },
+    "tally": "13:46817:1:2",
+    "audience": "4200:5100:3900:4400"
+  },
+  "gameplay_flags": {
+    "companion": null,
+    "loadout": "story",
+    "rewards": true,
+    "campaign_rewards": false
+  }
+}

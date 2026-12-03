@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # DEMO-01 PR B evidence: real 1920x1080 Bevy captures of the Bad Llama (spit
 # tell and glob, the slam, the plain down and the crush under the stone) into
 # docs/evidence/llama-bevy. Needs the debug binary (cargo build --locked --bin
@@ -20,14 +22,14 @@ mkdir -p "$tmp" "$dest"
 # cap NAME FIXTURE PRESET FIRST COUNT: one real 1920x1080 frame per tick.
 cap() {
   local name="$1" fixture="$2" preset="$3" first="$4" count="$5"
-  xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --scale 3 --fixture "$fixture" \
+  xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --scale 3 --fixture "$fixture" \
     --gore-preset "$preset" --capture-sequence "${first}:1:${count}" \
     --capture-dir "$tmp/$name" > "$tmp/$name.log" 2>&1
   grep -q "FLOOR1_CAPTURE_SEQUENCE_DONE count=${count}" "$tmp/$name.log"
   # The state the capture ends on must be the headless replay's (same hash).
   local last=$((first + count - 1))
   diff <(grep '^COMBAT_STATE' "$tmp/$name.log" | tail -n 1) \
-    <("$bin" --headless-floor01-smoke --fixture "$fixture" --capture-tick "$last" | grep '^COMBAT_STATE' | tail -n 1)
+    <("$bin" --no-save --headless-floor01-smoke --fixture "$fixture" --capture-tick "$last" | grep '^COMBAT_STATE' | tail -n 1)
 }
 
 frame() { ls "$tmp/$1"/frame_*_tick_$(printf '%05d' "$2").png; }
@@ -57,7 +59,7 @@ still crush_p4 150 still_crush_p4_remains_tick150_1920x1080.png
 # Native 640x360 captures (--scale 1, the virtual resolution itself).
 cap1x() {
   local name="$1" fixture="$2" preset="$3" tick="$4" out="$5"
-  xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --scale 1 --fixture "$fixture" \
+  xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --scale 1 --fixture "$fixture" \
     --gore-preset "$preset" --capture-sequence "${tick}:1:1" \
     --capture-dir "$tmp/$name" > "$tmp/$name.log" 2>&1
   grep -q "FLOOR1_CAPTURE_SEQUENCE_DONE count=1" "$tmp/$name.log"

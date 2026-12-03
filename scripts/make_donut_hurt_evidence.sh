@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # Evidence for Donut's wired damage-reaction frames (ANIM-DONUT-02 melee frames 8 to 12) and the
 # shared i-frame flicker (FA-Q38) in the Floor 1 scene: the real Bevy window under xvfb, at 1080p (--scale 3), on the two committed party
 # fixtures that hurt and defeat her (and one Carl fixture for the i-frame cue). Ten ticks, each captured TWICE: the PNGs of the two passes must
@@ -48,14 +50,14 @@ for pass in 1 2; do
     mkdir -p "$dir"
     # A window can lose its GPU device when other jobs share the GPU: retry up to three times.
     for attempt in 1 2 3; do
-      xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --scale 3 "--$kind" "$fixture" \
+      xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --scale 3 "--$kind" "$fixture" \
         --capture-sequence "$tick:1:1" --capture-dir "$dir" > "$dir/run.log" 2>&1 || true
       grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir/run.log" && break
       [[ "$attempt" -lt 3 ]] || { echo "capture $name failed 3 times: see $dir/run.log" >&2; exit 1; }
     done
     frame="$(find "$dir" -name 'frame_*.png')"
     [[ "$(identify -format '%wx%h' "$frame")" == 1920x1080 ]] || { echo "bad size: $frame" >&2; exit 1; }
-    "$bin" --headless-floor01-smoke "--$kind" "$fixture" --capture-tick "$tick" > "$dir/headless.log" 2>&1
+    "$bin" --no-save --headless-floor01-smoke "--$kind" "$fixture" --capture-tick "$tick" > "$dir/headless.log" 2>&1
     magick "$frame" -crop "$crop" +repage -strip -define png:exclude-chunks=date,time "$caps/pass$pass-$name.png"
   done
 done

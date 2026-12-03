@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # CAMP-IDLE-01: the window stills of the breathing camp figures (rest_camp). Each still is the REST-WIRE capture command
 # (`--scene f01_late --f01-room rest_camp --rest-pilot walk --companion off --capture-sequence TICK:1:1`) rendered in a
 # real window under xvfb at 640x360 (`--scale 1`), captured TWICE (byte-identical) and checked against the headless
@@ -24,13 +26,13 @@ capture() { # TICK DIR
   local tick="$1" dir="$2"
   for attempt in 1 2 3; do
     rm -rf "$dir"; mkdir -p "$dir"
-    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale 1 \
+    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --no-audio --no-record --scale 1 \
       --scene f01_late --f01-room rest_camp --rest-pilot walk --companion off \
       --capture-sequence "$tick:1:1" --capture-dir "$dir" > "$dir.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir.log" && break
     [[ "$attempt" -lt 3 ]] || { echo "capture $tick failed 3 times: see $dir.log" >&2; exit 1; }
   done
-  "$bin" --headless-floor01-smoke --scene f01_late --f01-room rest_camp --rest-pilot walk --companion off \
+  "$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room rest_camp --rest-pilot walk --companion off \
     --capture-tick "$tick" > "$dir.headless.log" 2>&1
   find "$dir" -name 'frame_*.png' | sort | tail -n 1
 }

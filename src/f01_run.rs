@@ -60,6 +60,13 @@ pub const FLAG_TALLY: &str = "--f01-run-tally";
 /// AUDIENCE-RUN: the viewer counts of the previous room
 /// (`current_carl:peak_carl:current_donut:peak_donut`, written by a relaunch).
 pub const FLAG_AUDIENCE: &str = "--f01-audience";
+/// CAMPAIGN-SAVE-01 (EXT-Q15): resume the run from the saved slot. A relaunch
+/// drops it ([`relaunch_argv`]), so only the first launch reads the slot.
+pub const FLAG_CONTINUE: &str = "--continue";
+/// CAMPAIGN-SAVE-01 (EXT-Q12): the directory of the save slot (a relaunch keeps it).
+pub const FLAG_SAVE_DIR: &str = "--save-dir";
+/// CAMPAIGN-SAVE-01 (EXT-Q14): never write a save (a relaunch keeps it).
+pub const FLAG_NO_SAVE: &str = "--no-save";
 /// AUDIENCE-RUN (AR-AD1): the broadcast goes live in every run room listed
 /// **after** this one (the Infernal Corral).
 pub const AUDIENCE_UNLOCK_AFTER: &str = "corral";
@@ -239,8 +246,9 @@ pub fn room_index(manifest: &Manifest, room: &str) -> Option<(usize, usize)> {
 /// The argument list of the next launch: `argv` (program name first) with the
 /// run's own per-room flags (`--f01-room`, `--f01-carry`, `--f01-run-tally`,
 /// `--f01-audience`, `--f01-rewards`) replaced (`--f01-rewards` is dropped here and
-/// appended by [`on_exit`] with the new reward carry). Everything else (`--f01-run`, the loadout, the scale, the deck,
-/// `--companion`, the recording flags) is kept.
+/// appended by [`on_exit`] with the new reward carry) and `--continue` dropped (only the
+/// first launch of a run reads the save). Everything else (`--f01-run`, the loadout, the
+/// scale, the deck, `--companion`, `--save-dir`, `--no-save`, the recording flags) is kept.
 pub fn relaunch_argv(
     argv: &[String],
     next: &str,
@@ -258,6 +266,7 @@ pub fn relaunch_argv(
             "--f01-room" | FLAG_CARRY | FLAG_TALLY | FLAG_AUDIENCE | FLAG_REWARDS => {
                 iter.next();
             }
+            FLAG_CONTINUE => {}
             _ => out.push(arg.clone()),
         }
     }
@@ -304,6 +313,33 @@ pub fn carry_for(
 /// from a pin or from a carried ledger is in the descriptor (`f01_carry`).
 pub fn test_loadout_tag(loadout: Option<Loadout>) -> bool {
     loadout == Some(Loadout::All)
+}
+
+/// CAMPAIGN-SAVE-01 (EXT-Q13): which save point a run boundary is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BoundaryKind {
+    /// A cleared room hands on to the next listed room (`room` is that next room).
+    RoomEntry,
+    /// The floor is complete (`room` is the last listed room, the one just cleared).
+    FloorComplete,
+}
+
+/// CAMPAIGN-SAVE-01: the run state a room exit hands on, as plain values: what
+/// [`relaunch_argv`] puts on the next launch's argument list (the ledger, the tally,
+/// the audience and the reward state), before the floor-card choice, which the
+/// chooser applies by replacing `rewards` ([`OfferPrompt::resolve`]). The save
+/// writer turns it into a `campaign_save::CampaignSave`; nothing here reads a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunBoundary {
+    pub kind: BoundaryKind,
+    pub room: String,
+    /// The ledger the relaunch carries (`None` under the TEST LOADOUT).
+    pub ledger: Option<LedgerSnapshot>,
+    /// The run's tally including the room just cleared.
+    pub tally: RunTally,
+    pub audience: Option<AudienceCarry>,
+    /// The reward state after the stage clear (`None` with the rewards off).
+    pub rewards: Option<RewardSnapshot>,
 }
 
 /// What the run does once the room-clear or floor-end panel is confirmed.
@@ -458,6 +494,14 @@ pub fn on_exit(input: &ExitInput<'_>) -> Result<(RoomFacts, PanelText, Decision)
             if let Some(after) = &after_stage {
                 argv.extend([FLAG_REWARDS.to_owned(), after.encode_carry()]);
             }
+            facts.boundary = Some(RunBoundary {
+                kind: BoundaryKind::RoomEntry,
+                room: next.id.clone(),
+                ledger: carry.clone(),
+                tally,
+                audience: input.audience,
+                rewards: after_stage.clone(),
+            });
             let panel = room_clear_panel(
                 input.manifest,
                 &facts,
@@ -477,6 +521,16 @@ pub fn on_exit(input: &ExitInput<'_>) -> Result<(RoomFacts, PanelText, Decision)
             ))
         }
         NextStep::FloorEnd => {
+            // CAMPAIGN-SAVE-01: the floor-complete save point holds the floor state as the
+            // last stage left it; the floor transition (`campaign_save::cross_floor`) drops it.
+            facts.boundary = Some(RunBoundary {
+                kind: BoundaryKind::FloorComplete,
+                room: row.id.clone(),
+                ledger: carry_for(input.loadout, row.scene, input.combat),
+                tally,
+                audience: input.audience,
+                rewards: after_stage.clone(),
+            });
             // The floor exit removes everything: nothing is carried past it.
             if let Some(after) = &after_stage {
                 let (exited, _) = after.at_floor_exit();
@@ -571,6 +625,9 @@ pub struct RoomFacts {
     /// REW-05: the floor-card offer the exit made (rewards on, a first clear of a
     /// combat room that is not the floor end). The panel's chooser resolves it.
     pub offer: Option<OfferPrompt>,
+    /// CAMPAIGN-SAVE-01: the save point the exit reaches. `None` from [`Self::of`];
+    /// [`on_exit`] fills it.
+    pub boundary: Option<RunBoundary>,
 }
 
 /// The ledger receipts of `now` that `before` did not hold, in ledger order.
@@ -625,6 +682,7 @@ impl RoomFacts {
             grants: room_grants(combat, carried),
             run_events: Vec::new(),
             offer: None,
+            boundary: None,
         }
     }
 }
@@ -1171,6 +1229,7 @@ mod tests {
             grants: vec![],
             run_events: vec![],
             offer: None,
+            boundary: None,
         };
         let tally = RunTally::default().with(&facts);
         let with = floor_end_panel(&manifest, &facts, tally, &[], "REC", Some(carry));
@@ -1211,6 +1270,7 @@ mod tests {
                 grants: vec![],
                 run_events: vec![],
                 offer: None,
+                boundary: None,
             };
             let panel = room_clear_panel(
                 &manifest,
@@ -1246,6 +1306,7 @@ mod tests {
                 grants: vec![],
                 run_events: vec![],
                 offer: None,
+                boundary: None,
             };
             let off = room_clear_panel(&manifest, &facts, tally, next, true, "REC", false);
             let on = room_clear_panel(&manifest, &facts, tally, next, true, "REC", true);

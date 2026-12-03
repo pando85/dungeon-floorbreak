@@ -1,0 +1,235 @@
+{
+  "schema": "floorbreak-campaign-save",
+  "version": 1,
+  "content": {
+    "story_table_hash": "0xf41af63ce01ba84f",
+    "rewards_tuning_hash": "0x0a50f98522949411",
+    "manifest_hash": "0xee1ab3d5b32a19c6"
+  },
+  "position": {
+    "floor": "f01",
+    "kind": "room_entry",
+    "room": "rest_camp"
+  },
+  "campaign": {
+    "ledger": {
+      "version": 1,
+      "held": [
+        {
+          "hero": 0,
+          "capability": "special_thrown_charge"
+        },
+        {
+          "hero": 1,
+          "capability": "jump_reach_boost"
+        }
+      ],
+      "receipts": [
+        {
+          "hero": 0,
+          "capability": "special_thrown_charge",
+          "tick": 4,
+          "source": "pile_boss_f01_defeated"
+        }
+      ]
+    },
+    "floors_completed": []
+  },
+  "floor": {
+    "rewards": {
+      "floor": "f01",
+      "modifiers": [
+        {
+          "charges": 1,
+          "id": "RF-05"
+        },
+        {
+          "charges": 1,
+          "id": "RF-01"
+        }
+      ],
+      "momentum": [
+        {
+          "charges": 0,
+          "grants": 0,
+          "ticks_left": 0
+        },
+        {
+          "charges": 0,
+          "grants": 0,
+          "ticks_left": 0
+        }
+      ],
+      "offers": [
+        {
+          "cards": [
+            "RF-01",
+            "RF-03",
+            "RF-05"
+          ],
+          "chooser": "p1",
+          "receipt": "b2b4f11741b008eb",
+          "replaced": null,
+          "stage": "act1_shore",
+          "taken": "RF-01"
+        },
+        {
+          "cards": [
+            "RF-03",
+            "RF-05"
+          ],
+          "chooser": "p1",
+          "receipt": "ca1e656e46f5238c",
+          "replaced": null,
+          "stage": "corral",
+          "taken": "RF-03"
+        },
+        {
+          "cards": [
+            "RF-05"
+          ],
+          "chooser": "p1",
+          "receipt": "d58521a4c02215db",
+          "replaced": "RF-01",
+          "stage": "warren",
+          "taken": "RF-05"
+        },
+        {
+          "cards": [
+            "RF-01"
+          ],
+          "chooser": "p1",
+          "receipt": "3447bb350d6bb7c5",
+          "replaced": "RF-03",
+          "stage": "hoarder",
+          "taken": "RF-01"
+        },
+        {
+          "cards": [
+            "RF-03"
+          ],
+          "chooser": "p1",
+          "receipt": "0f45e625bb2b6efa",
+          "replaced": "RF-05",
+          "stage": "boiler",
+          "taken": "RF-03"
+        },
+        {
+          "cards": [
+            "RF-05"
+          ],
+          "chooser": "p1",
+          "receipt": "8025b89a9a67bffc",
+          "replaced": "RF-01",
+          "stage": "dozer",
+          "taken": "RF-05"
+        },
+        {
+          "cards": [
+            "RF-01"
+          ],
+          "chooser": "p1",
+          "receipt": "0fcbbe9c9ba4b57e",
+          "replaced": "RF-03",
+          "stage": "yard",
+          "taken": "RF-01"
+        },
+        {
+          "cards": [
+            "RF-03"
+          ],
+          "chooser": "p1",
+          "receipt": "d967f5c689034bbc",
+          "replaced": "RF-05",
+          "stage": "hazards",
+          "taken": "RF-03"
+        },
+        {
+          "cards": [
+            "RF-05"
+          ],
+          "chooser": "p1",
+          "receipt": "1e0b5c23e02793b7",
+          "replaced": "RF-01",
+          "stage": "ring_court",
+          "taken": "RF-05"
+        },
+        {
+          "cards": [
+            "RF-01"
+          ],
+          "chooser": "p1",
+          "receipt": "a480d547a7d41fa4",
+          "replaced": "RF-03",
+          "stage": "ring_split",
+          "taken": "RF-01"
+        }
+      ],
+      "rng": "a043cda1a24947ec",
+      "rules": 2,
+      "stages": [
+        {
+          "receipt": "8af612c8019030e0",
+          "stage": "act1_chase"
+        },
+        {
+          "receipt": "77062e8701adaba0",
+          "stage": "act1_shore"
+        },
+        {
+          "receipt": "5d4c90fd5f73e3eb",
+          "stage": "act1_guild"
+        },
+        {
+          "receipt": "62f6b3b7b7905ff5",
+          "stage": "corral"
+        },
+        {
+          "receipt": "f4e083fa1b8b1b45",
+          "stage": "rest_refuge"
+        },
+        {
+          "receipt": "52bf47d5a4b2fe0e",
+          "stage": "warren"
+        },
+        {
+          "receipt": "2e4d1d4d2f06aeed",
+          "stage": "hoarder"
+        },
+        {
+          "receipt": "adf40bdfde50113e",
+          "stage": "boiler"
+        },
+        {
+          "receipt": "3c196c8503d55559",
+          "stage": "dozer"
+        },
+        {
+          "receipt": "6f941d101ea45470",
+          "stage": "yard"
+        },
+        {
+          "receipt": "15d33a98b6d8feba",
+          "stage": "hazards"
+        },
+        {
+          "receipt": "6e51b6e53dba04fa",
+          "stage": "ring_court"
+        },
+        {
+          "receipt": "0f6c9d1463c02449",
+          "stage": "ring_split"
+        }
+      ],
+      "version": 2
+    },
+    "tally": "13:46817:1:2",
+    "audience": "4200:5100:3900:4400"
+  },
+  "gameplay_flags": {
+    "companion": null,
+    "loadout": "story",
+    "rewards": true,
+    "campaign_rewards": false
+  }
+}

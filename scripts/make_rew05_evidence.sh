@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # REW-05: the real Bevy evidence of the floor cards on the room-clear panel.
 #
 # Panel screenshots (the Hoarder's room-clear panel, `--room-pilot hoarder`, rewards on) at 640x360 and 640x400, in
@@ -24,14 +26,14 @@ if [[ "$lock" != off ]]; then exec 9>"$lock"; flock -x 9; fi
 rm -rf "$caps"; mkdir -p "$caps" "$out"
 xv() { xvfb-run -a -s '-screen 0 1920x1080x24' "$@"; }
 state() { grep "^COMBAT_STATE " "$1" | tail -n 1 | sed -E 's/.* hash=([0-9a-f]+).*/\1/'; }
-smoke() { xv "$bin" --no-audio --headless-floor01-smoke --scene f01_late --f01-run "$@" 2>&1; }
+smoke() { xv "$bin" --no-save --no-audio --headless-floor01-smoke --scene f01_late --f01-run "$@" 2>&1; }
 
 # capture NAME FIRST:STEP:COUNT ARGS...  (3 attempts, like the other evidence scripts)
 capture() {
   local name="$1" seq="$2"; shift 2
   for attempt in 1 2 3; do
     rm -rf "$caps/$name"; mkdir -p "$caps/$name"
-    xv "$bin" --no-audio --no-record --scale 1 "$@" --capture-sequence "$seq" --capture-dir "$caps/$name" > "$caps/$name.log" 2>&1 || true
+    xv "$bin" --no-save --no-audio --no-record --scale 1 "$@" --capture-sequence "$seq" --capture-dir "$caps/$name" > "$caps/$name.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$caps/$name.log" && return 0
     [[ "$attempt" -lt 3 ]] || { echo "capture $name failed 3 times: see $caps/$name.log" >&2; exit 1; }
   done
@@ -76,7 +78,7 @@ fixture=cf02_pounce_hold; first=50; step=3; count=40; last=$((first + (count - 1
 fail=0
 for name in off on; do
   flag=(); [[ "$name" == on ]] && flag=(--rewards-probe-cards RF-03)
-  "$bin" --no-audio --headless-floor01-smoke --party-fixture "$fixture" --rewards "${flag[@]}" --capture-tick "$last" > "$caps/$name.headless.log" 2>&1
+  "$bin" --no-save --no-audio --headless-floor01-smoke --party-fixture "$fixture" --rewards "${flag[@]}" --capture-tick "$last" > "$caps/$name.headless.log" 2>&1
   capture "$name" "$first:$step:$count" --party-fixture "$fixture" --rewards "${flag[@]}"
   headless="$(state "$caps/$name.headless.log")"; window="$(state "$caps/$name.log")"
   match=no; [[ -n "$window" && "$window" == "$headless" ]] && match=yes

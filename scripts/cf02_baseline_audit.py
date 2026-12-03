@@ -15,6 +15,8 @@ repository root after `cargo build --locked --bin floor01_scene`:
 
   python3 scripts/cf02_baseline_audit.py docs/evidence/cf02/audit
 """
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 import pathlib
 import re
 import subprocess
@@ -28,7 +30,7 @@ EDGE_PX = 48  # "at the edge": within this many px of a view edge
 
 
 def run(args):
-    out = subprocess.run([BIN, "--headless-floor01-smoke", *args], capture_output=True, text=True, check=True)
+    out = subprocess.run([BIN, "--no-save", "--headless-floor01-smoke", *args], capture_output=True, text=True, check=True)
     return out.stdout.splitlines()
 
 

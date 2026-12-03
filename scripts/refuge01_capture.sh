@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # AREA-REFUGE-01: real Bevy captures of the guild room (`floor01_scene --scene refuge_guild`), lit, under Xvfb.
 # Usage: refuge01_capture.sh OUT.png SCALE [--deck]   (window = 640*SCALE x 360*SCALE, or x 400*SCALE with --deck)
 # BIN overrides the binary (default ./target/debug/floor01_scene). Run from the repository root.
@@ -24,6 +26,6 @@ xvfb-run -a -s "-screen 0 ${w}x${h}x24" bash -c '
   sleep 3
   import -window root "$3"
   kill "$pid" 2>/dev/null || true
-' "$bin" "$scale" "$log" "$out" "$@"
+' "$bin" --no-save "$scale" "$log" "$out" "$@"
 actual="$(identify -format '%wx%h' "$out")"
 echo "REFUGE_CAPTURE_OK: $out $actual"

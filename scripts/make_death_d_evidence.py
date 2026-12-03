@@ -34,6 +34,8 @@ runs all three).
 """
 
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import hashlib
 import re
@@ -115,7 +117,7 @@ def capture(only: tuple[str, ...] = ()) -> None:
         fixture, first, count = spec["fixture"], spec["first"], spec["count"]
         last = first + count - 1
         headless = subprocess.run(
-            [str(BIN), "--headless-floor01-smoke", "--fixture", fixture, "--capture-tick", str(last)],
+            [str(BIN), "--no-save", "--headless-floor01-smoke", "--fixture", fixture, "--capture-tick", str(last)],
             check=True, capture_output=True, text=True, cwd=ROOT,
         ).stdout
         expected = combat_state(headless)
@@ -124,7 +126,7 @@ def capture(only: tuple[str, ...] = ()) -> None:
                 target = frames_dir(name, preset, res)
                 shutil.rmtree(target, ignore_errors=True)
                 log = subprocess.run(
-                    XVFB + [str(BIN), "--scale", str(scale), "--fixture", fixture,
+                    XVFB + [str(BIN), "--no-save", "--scale", str(scale), "--fixture", fixture,
                             "--gore-preset", str(preset),
                             "--capture-sequence", f"{first}:1:{count}", "--capture-dir", str(target)],
                     check=True, capture_output=True, text=True, cwd=ROOT,
@@ -234,7 +236,7 @@ def perf() -> None:
     ]
     for title, scale, extra in runs:
         text = subprocess.run(
-            XVFB + [str(BIN), "--scale", scale, "--fixture", "cp03_shore_miss", "--perf-frames", "600"] + extra,
+            XVFB + [str(BIN), "--no-save", "--scale", scale, "--fixture", "cp03_shore_miss", "--perf-frames", "600"] + extra,
             check=True, capture_output=True, text=True, cwd=ROOT,
         ).stdout
         perf_line = next(l for l in text.splitlines() if l.startswith("FLOOR1_PERF "))

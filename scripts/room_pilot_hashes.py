@@ -8,6 +8,8 @@
 Used to write docs/evidence/<room>/pilot_hashes.txt and by
 `scripts/ci_floor01_combat.sh headless` to compare against it. Exits non-zero when
 a plan is not identical on two runs. BIN selects the binary."""
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 import os
 import re
 import subprocess
@@ -20,7 +22,7 @@ TICKS = 1500
 
 def run(room: str, plan: str) -> str:
     out = subprocess.run(
-        [BIN, "--headless-floor01-smoke", "--scene", "f01_late", "--f01-room", room,
+        [BIN, "--no-save", "--headless-floor01-smoke", "--scene", "f01_late", "--f01-room", room,
          "--room-pilot", plan, "--capture-tick", str(TICKS)],
         check=True, capture_output=True, text=True).stdout
     state = [l for l in out.splitlines() if l.startswith("COMBAT_STATE ")][-1]

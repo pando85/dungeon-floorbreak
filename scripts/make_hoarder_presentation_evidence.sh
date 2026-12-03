@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # FA-Q23 (HRD-P) and HOARD-02: the screenshot evidence of the Hoarder room's presentation (the HOARD-02 boss atlas and
 # the floor01_hoarder_* room kit, no stand-in label).
 #

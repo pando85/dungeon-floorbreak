@@ -29,6 +29,8 @@ lighting pass has no timer either): see docs/evidence/death-e/README.md.
 """
 
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import argparse
 import os
@@ -60,7 +62,7 @@ def kv(line: str) -> dict[str, str]:
 
 def run(binary: Path, fixture: str, scale: int, preset: int, stress: bool, frames: int) -> dict:
     cmd = XVFB + [
-        str(binary), "--scale", str(scale), "--fixture", fixture,
+        str(binary), "--no-save", "--scale", str(scale), "--fixture", fixture,
         "--gore-preset", str(preset),
         "--perf-from-tick", str(FROM_TICK), "--perf-frames", str(frames),
     ]

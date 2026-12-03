@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # DONUT-MOVES-ART-01 evidence: real Bevy captures (640x360 at 1x and 1920x1080 at 3x) of the committed render
 # fixtures, with the production cue art drawn by the presenter, joined into one real-render GIF and in-scene stills.
 #
@@ -26,7 +28,7 @@ mkdir -p "$out"
 
 capture() { # fixture first:step:count scale dir
   mkdir -p "$work/$4"
-  xvfb-run -a -s '-screen 0 1920x1200x24' "$bin" --scale "$3" --party-fixture "$1" \
+  xvfb-run -a -s '-screen 0 1920x1200x24' "$bin" --no-save --scale "$3" --party-fixture "$1" \
     --capture-sequence "$2" --capture-dir "$work/$4" >"$work/$4.log" 2>&1
   # The first capture of a run is taken before the lighting settles (black).
   rm -f "$work/$4"/frame_0000_*.png

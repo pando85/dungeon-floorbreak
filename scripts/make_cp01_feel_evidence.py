@@ -29,6 +29,8 @@ Outputs in docs/evidence/cp01-feel (Pillow and matplotlib only):
 Run from the repository root: `python3 scripts/make_cp01_feel_evidence.py`.
 """
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import hashlib
 import re
@@ -95,7 +97,7 @@ MODE_COLOURS = {
 
 
 def run(args: list[str]) -> str:
-    return subprocess.run([str(BIN), *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return subprocess.run([str(BIN), "--no-save", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 
 def headless(fixture: str, trace: bool = False) -> str:

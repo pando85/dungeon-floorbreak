@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # TROGB-AD1 (TROG-Q14): the real Bevy window evidence of the bench smash in the Test of Strength.
 #
 # The pilot is `--trog-pilot bait` (Carl defeats the Virtuoso, stands in the bait zone at x 616 and
@@ -48,13 +50,13 @@ capture() { # tick dir -> the window frame at tick
   local tick="$1" dir="$2"
   for attempt in 1 2 3; do
     rm -rf "$dir"; mkdir -p "$dir"
-    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale 1 \
+    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --no-audio --no-record --scale 1 \
       --scene f01_late --f01-room trog_strength --trog-pilot bait --companion off \
       --capture-sequence "$tick:1:1" --capture-dir "$dir" > "$dir.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir.log" && break
     [[ "$attempt" -lt 3 ]] || { echo "capture $tick failed 3 times: see $dir.log" >&2; exit 1; }
   done
-  "$bin" --headless-floor01-smoke --scene f01_late --f01-room trog_strength --trog-pilot bait --companion off \
+  "$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room trog_strength --trog-pilot bait --companion off \
     --capture-tick "$tick" > "$dir.headless.log" 2>&1
   local frame
   frame="$(find "$dir" -name 'frame_*.png' | sort | tail -n 1)"

@@ -37,6 +37,8 @@ Run from the repository root:
 """
 
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import hashlib
 import os
@@ -119,7 +121,7 @@ def capture() -> None:
         first, count = spec["first"], spec["count"]
         last = first + count - 1
         headless = subprocess.run(
-            [str(BIN), "--headless-floor01-smoke", *spec["headless"], "--capture-tick", str(last)],
+            [str(BIN), "--no-save", "--headless-floor01-smoke", *spec["headless"], "--capture-tick", str(last)],
             check=True, capture_output=True, text=True, cwd=ROOT,
         ).stdout
         expected = combat_state(headless)
@@ -129,7 +131,7 @@ def capture() -> None:
                 target = frames_dir(name, preset, res)
                 shutil.rmtree(target, ignore_errors=True)
                 log = subprocess.run(
-                    XVFB + [str(BIN), "--scale", str(scale), *spec["run"],
+                    XVFB + [str(BIN), "--no-save", "--scale", str(scale), *spec["run"],
                             "--gore-preset", str(preset),
                             "--capture-sequence", f"{first}:1:{count}", "--capture-dir", str(target)],
                     check=True, capture_output=True, text=True, cwd=ROOT,

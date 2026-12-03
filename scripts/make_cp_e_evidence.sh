@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # CARL-PROG-01 CP-E evidence: real windowed captures of the pierce, one-combo shore,
 # outer launch, point-blank and Juicer fixtures, at 640 x 360 and 640 x 400 (`--deck`),
 # 1x and 3x, plus the 64 px reach reading (`--debug-combat`: the dotted outer-radius ring and the hurtbox overlays), assembled into
@@ -35,10 +37,10 @@ for spec in "${seqs[@]}"; do
   mkdir -p "$dir"
   last=$((first + step * (count - 1)))
   # shellcheck disable=SC2086
-  xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --scale 1 --party-fixture "$fixture" \
+  xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-save --scale 1 --party-fixture "$fixture" \
     $flags --capture-sequence "$first:$step:$count" --capture-dir "$dir" > "$dir/run.log" 2>&1
   # shellcheck disable=SC2086
-  "$bin" --headless-floor01-smoke --party-fixture "$fixture" $flags \
+  "$bin" --no-save --headless-floor01-smoke --party-fixture "$fixture" $flags \
     --capture-tick "$last" > "$dir/headless.log" 2>&1
   last_state() { grep '^COMBAT_STATE ' "$1" | tail -n 1 | sed -E 's/.* hash=([0-9a-f]+).*/\1/'; }
   w="$(last_state "$dir/run.log")"

@@ -73,8 +73,9 @@ const REPLAY_FLAGS: [&str; 5] = [
 /// directory and the presentation flags (accepted at their live defaults).
 /// Anything else (every gameplay flag, `--record*`, `--capture-sequence`) is a
 /// parse error: the simulation comes from the recording alone.
-const ALLOWED_WITH_REPLAY: [&str; 6] = [
+const ALLOWED_WITH_REPLAY: [&str; 7] = [
     "--record-dir",
+    "--no-save",
     "--scale",
     "--camera",
     "--gore-preset",

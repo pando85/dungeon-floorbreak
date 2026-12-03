@@ -1,0 +1,21 @@
+CONTINUE_PARITY 1/20 room=act1_chase hash=90b9edc819638611 status=ok
+CONTINUE_PARITY 2/20 room=act1_shore hash=67585e5cca7b32f9 status=ok
+CONTINUE_PARITY 3/20 room=act1_guild hash=d4ad43ed718625e3 status=ok
+CONTINUE_PARITY 4/20 room=corral hash=a797addacdec017b status=ok
+CONTINUE_PARITY 5/20 room=rest_refuge hash=730c594296b94907 status=ok
+CONTINUE_PARITY 6/20 room=warren hash=5f68312e1f06d4a7 status=ok
+CONTINUE_PARITY 7/20 room=hoarder hash=a475f5aaad16f79b status=ok
+CONTINUE_PARITY 8/20 room=boiler hash=acef853295269f07 status=ok
+CONTINUE_PARITY 9/20 room=dozer hash=f67da69ad680e050 status=ok
+CONTINUE_PARITY 10/20 room=yard hash=4dc5b9db013c1d99 status=ok
+CONTINUE_PARITY 11/20 room=hazards hash=5e3bb558fdbd0fda status=ok
+CONTINUE_PARITY 12/20 room=ring_court hash=469da5568af8b843 status=ok
+CONTINUE_PARITY 13/20 room=ring_split hash=8b391d556ed2ac24 status=ok
+CONTINUE_PARITY 14/20 room=rest_camp hash=51737451f484fbe4 status=ok
+CONTINUE_PARITY 15/20 room=trog_run hash=0078e22b08e30cf8 status=ok
+CONTINUE_PARITY 16/20 room=trog_strength hash=bada7947b4101c70 status=ok
+CONTINUE_PARITY 17/20 room=juicer hash=74ab22bd72cee5be status=ok
+CONTINUE_PARITY 18/20 room=rest_aftermath hash=cbd5e56323d1e72f status=ok
+CONTINUE_PARITY 19/20 room=mastery hash=3d971688e4a2e343 status=ok
+CONTINUE_PARITY 20/20 room=bos hash=2167bb7b8379b333 status=ok
+CONTINUE_PARITY 20/20 agree

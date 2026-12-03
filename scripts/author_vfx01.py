@@ -18,6 +18,8 @@ randomness, no external RNG); the other seven frames are in-betweens drawn from 
 No concept pixels are traced or sampled. Presentation-only art tooling; nothing here is wired into the game.
 """
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import argparse
 import json

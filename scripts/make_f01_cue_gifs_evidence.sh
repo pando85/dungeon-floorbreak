@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # FA-Q38 (i-frame cue) regeneration of the four owner-packet GIFs in docs/evidence/f01-playtest/ in which a
 # hero is hurt, so that the committed clips show the cue:
 #   wave-mastery-w2.gif and wave-mastery-w2-640x400.gif   (the wave step of scripts/make_f01_gate_b_evidence.sh:

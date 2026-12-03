@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # BOSC-1: the real Bevy evidence of the Ball of Swine's wide arena (`--scene f01_late --f01-room bos`, room 19).
 #
 # Four GIFs, each at the two rest widths of the automatic camera, all rendered in the real window under xvfb (never on a
@@ -52,7 +54,7 @@ capture() {
   local pilot="$1" first="$2" step="$3" count="$4" scale="$5" dir="$6"
   for attempt in 1 2 3; do
     rm -rf "$dir"; mkdir -p "$dir"
-    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale "$scale" \
+    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --no-audio --no-record --scale "$scale" \
       --scene f01_late --f01-room bos --room-pilot "$pilot" --companion off \
       --capture-sequence "$first:$step:$count" --capture-dir "$dir" > "$dir.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir.log" && break
@@ -71,7 +73,7 @@ for entry in "${gifs[@]}"; do
     for pass in 1 2; do
       capture "$pilot" "$first" "$step" "$count" "$scale" "$caps/$name-$scale-pass$pass"
     done
-    "$bin" --headless-floor01-smoke --scene f01_late --f01-room bos --room-pilot "$pilot" --companion off \
+    "$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room bos --room-pilot "$pilot" --companion off \
       --capture-tick "$last" > "$caps/$name-$scale.headless.log" 2>&1
     same=yes
     for f in "$caps/$name-$scale-pass1"/frame_*.png; do

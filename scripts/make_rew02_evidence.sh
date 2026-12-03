@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # REW-02: the real Bevy A/B evidence of the momentum kick (RM-CARL-01).
 #
 # The same fixture and seed (`--party-fixture cf02_jab_over_lying`: Carl's push kick launches a goblin) in a real
@@ -26,10 +28,10 @@ fail=0
 rm -f "$out/capture_lines.txt"
 for entry in "off:--no-rewards" "on:--rewards-probe"; do
   name="${entry%%:*}"; flag="${entry#*:}"
-  "$bin" --headless-floor01-smoke --party-fixture "$fixture" --capture-tick "$last" $flag > "$caps/$name.headless.log" 2>&1
+  "$bin" --no-save --headless-floor01-smoke --party-fixture "$fixture" --capture-tick "$last" $flag > "$caps/$name.headless.log" 2>&1
   for attempt in 1 2 3; do
     rm -rf "$caps/$name"; mkdir -p "$caps/$name"
-    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale 1 --party-fixture "$fixture" $flag \
+    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --no-audio --no-record --scale 1 --party-fixture "$fixture" $flag \
       --capture-sequence "$first:1:$count" --capture-dir "$caps/$name" > "$caps/$name.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$caps/$name.log" && break
     [[ "$attempt" -lt 3 ]] || { echo "capture failed 3 times: see $caps/$name.log" >&2; exit 1; }

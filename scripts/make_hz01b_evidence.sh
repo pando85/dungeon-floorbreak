@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # AREA-HAZARDS-01B: the in-scene evidence of the acid splash, the teal pool, the corrosion, the Rot nest and the
 # spent drip in rooms 4 (hazards) and 6 (mastery), and of the ring tape backing. Spec:
 # docs/02-art/area-hazards-01b-spec.md.

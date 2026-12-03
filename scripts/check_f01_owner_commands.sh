@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PT-GATE-B: runs every owner launch command of docs/evidence/f01-playtest/README.md (plan section 9)
 # in the real window under xvfb for a short run (`--exit-after-ticks 30`, no audio, no recording) and
 # writes one line per command into docs/evidence/f01-playtest/owner_commands_check.txt. A command the
@@ -19,7 +21,7 @@ try() { # expectation(ok|refuse) args...
   local want="$1"; shift
   local log code
   log="$(mktemp -t owner_cmd.XXXXXX)"
-  timeout 120 xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-audio --no-record "$@" --exit-after-ticks 30 > "$log" 2>&1
+  timeout 120 xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-save --no-audio --no-record "$@" --exit-after-ticks 30 > "$log" 2>&1
   code=$?
   local res
   if [[ "$code" == 0 ]]; then res=ok; else res="refused (exit $code): $(grep -v '^\s*$' "$log" | tail -n 1 | cut -c1-160)"; fi
@@ -143,9 +145,9 @@ try ok --scene f01_boiler --scale 2
 # writes a carry that starts at the Hoarder, and the relaunch into the next listed room (the Boiler) accepts it (headless, one
 # relaunch; the 30-tick `try` runs above never reach an exit).
 midlog="$(mktemp -t owner_mid.XXXXXX)"
-timeout 300 xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-audio --no-record --headless-floor01-smoke $S --f01-run --f01-room hoarder > "$midlog" 2>&1
+timeout 300 xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-save --no-audio --no-record --headless-floor01-smoke $S --f01-run --f01-room hoarder > "$midlog" 2>&1
 midcarry="$(sed -n 's/^REWARD_STAGE_CARRY room=hoarder in=0 out=1 .* carry=\(.*\)$/\1/p' "$midlog" | head -n 1)"
-if [[ -n "$midcarry" ]] && timeout 300 xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-audio --no-record --headless-floor01-smoke $S --f01-run --f01-room boiler --f01-rewards "$midcarry" > "$midlog" 2>&1 && grep -q '^REWARD_STAGE_CARRY room=boiler in=1 out=2 ' "$midlog"; then
+if [[ -n "$midcarry" ]] && timeout 300 xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-save --no-audio --no-record --headless-floor01-smoke $S --f01-run --f01-room boiler --f01-rewards "$midcarry" > "$midlog" 2>&1 && grep -q '^REWARD_STAGE_CARRY room=boiler in=1 out=2 ' "$midlog"; then
   echo "[ok] ok :: --f01-run --f01-room hoarder, one relaunch into boiler with --f01-rewards (rewards on, headless)" >> "$out"
 else
   echo "[ok] FAILED :: --f01-run --f01-room hoarder, one relaunch into boiler with --f01-rewards" >> "$out"; fail=1

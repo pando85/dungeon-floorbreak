@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # CARL-GAUNTLET-01 evidence: the art sheets (python) and the in-room Bevy captures of rooms 5 and 6.
 #
 #   bash scripts/make_carl_gauntlet_evidence.sh [OUT_DIR]       (default docs/evidence/carl-gauntlet-01)

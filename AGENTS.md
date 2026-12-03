@@ -21,7 +21,7 @@ You are implementing **Dungeon Floorbreak**, a 2D controller-first Linux game co
 ## Rules
 
 - **Headless and silent runs (owner, 2026-12-03).** Never show a window or play sound on the owner's desktop.
-  - Every agent shell starts with `export FLOORBREAK_AUDIO=off; unset DISPLAY WAYLAND_DISPLAY`.
+  - Every agent shell starts with `export FLOORBREAK_AUDIO=off FLOORBREAK_SAVE=off; unset DISPLAY WAYLAND_DISPLAY`. `FLOORBREAK_SAVE=off` (CAMPAIGN-SAVE-01, ADR-0013) keeps every agent run from writing a campaign save; a script also passes `--no-save` to each game launch.
   - Every render, window or capture run goes through `xvfb-run -a` (or a private `Xvfb :N`), with `--no-audio` where the binary accepts it.
   - Results are identical: the window and audio are presentation-only.
   - Details: [headless and silent agent runs](docs/07-agents/agent-orchestration.md#headless-and-silent-agent-runs).

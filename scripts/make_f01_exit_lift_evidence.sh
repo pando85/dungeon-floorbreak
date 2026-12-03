@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # EXIT-LIFT-01: the in-scene evidence of the room exit grate's lift (spec: docs/02-art/floor01-room-exit-spec.md
 # section 8). The aligned room pilots play room 6 (`mastery:carl_solo:0`, the last roster enemy falls on tick 672, the
 # grate lifts over ticks 672..688) and room 0, the corral (`corral:carl_solo:0`, the second M2 llama falls on tick 1006,

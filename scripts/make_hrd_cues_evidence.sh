@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # HRD-CUES-01: the window evidence of the Hoarder room's two cues (docs/02-art/hrd-cues-01-spec.md section 10): the pre-wake
 # stir of the lair mound (S1 from a lead hero x of 240, S2 after the engage crossing) and the J-B post's "not yet" (`shored`
 # while she is not out) and its 8-tick `give` beat.
@@ -94,7 +96,7 @@ done
 # headless hash at each kept tick, per plan (the window's COMBAT_STATE of that tick must equal it)
 headless_at() { # plan flags tick
   # shellcheck disable=SC2086
-  "$BIN" --headless-floor01-smoke --scene f01_late --f01-room hoarder --room-pilot "$pilot" $2 --capture-tick "$3" 2>&1 \
+  "$BIN" --no-save --headless-floor01-smoke --scene f01_late --f01-room hoarder --room-pilot "$pilot" $2 --capture-tick "$3" 2>&1 \
     | grep '^COMBAT_STATE ' | tail -n 1 | sed -E 's/.* hash=([0-9a-f]+).*/\1/'
 }
 for still in "${stills[@]}"; do

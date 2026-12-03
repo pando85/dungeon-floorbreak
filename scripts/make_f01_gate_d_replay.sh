@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PT-GATE-D and PT-GATE-E (plan section 10, item 4b): the render-loop replay of every aligned room pilot.
 #
 # Every (who, seed) of the Juicer's room (`juicer:WHO:SEED`, 3 who x 9 seeds = 27), of the closing arena

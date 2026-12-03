@@ -29,6 +29,8 @@ The committed `anim_trace_<fixture>.txt` files are written by CI's headless step
 Run from the repository root: `python3 scripts/make_art_int02_evidence.py`.
 """
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import hashlib
 import re
@@ -66,7 +68,7 @@ def font(size: int) -> ImageFont.FreeTypeFont:
 
 def anim_trace(fixture: str) -> dict[int, dict[str, str]]:
     out = subprocess.run(
-        [str(BIN), "--headless-floor01-smoke", "--fixture", fixture, "--anim-trace"],
+        [str(BIN), "--no-save", "--headless-floor01-smoke", "--fixture", fixture, "--anim-trace"],
         cwd=ROOT, capture_output=True, text=True, check=True,
     ).stdout
     rows = {}

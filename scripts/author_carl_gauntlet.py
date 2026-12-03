@@ -18,6 +18,8 @@ Layout of this file: the generator (section A), the hand-fix tables (B), the wri
     python3 scripts/author_carl_gauntlet.py freeze     # write tests/fixtures/art-carl-gauntlet_keys.json (once; keys are frozen)
 """
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import json
 import sys

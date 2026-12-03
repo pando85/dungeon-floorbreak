@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # DOZ-02: the Bevy evidence of room 3's damage states (docs/02-art/doz-02-dozer-damage-spec.md): native captures of the
 # real window under xvfb at 640x360 (`--scale 1`) and 640x400 (`--deck --scale 1`) for every state the aligned room
 # pilots `dozer:brace`, `dozer:retry` and `dozer:crew` reach (src/room_pilots.rs; the cf02_free partner), and the

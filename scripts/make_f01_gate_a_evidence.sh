@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PT-GATE-A evidence (plan section 10, items 3, 4 and 7), into docs/evidence/f01-playtest/:
 #   1. (frame time: scripts/make_f01_gate_a_perf.sh, run on its own on a quiet machine);
 #   2. the two grant moments: the Juicer's defeat (the gauntlet and the blink) played by the
@@ -50,14 +52,14 @@ python3 scripts/room_gif.py "$caps/grant-juicer" "$out/grant-juicer-gauntlet-bli
   --still 24 "$out/still-juicer-notice-knockout-frame24.png" \
   --still 40 "$out/still-juicer-notice-heavy-fist-frame40.png" \
   --still 65 "$out/still-juicer-notice-puddle-jumper-frame65.png"
-"$BIN" --headless-floor01-smoke --scene f01_late --f01-room juicer --room-pilot juicer \
+"$BIN" --no-save --headless-floor01-smoke --scene f01_late --f01-room juicer --room-pilot juicer \
   --capture-tick 3255 2>&1 | grep 'kind=capability_granted' | sed 's/^/GATE_A_JUICER_EVENT /' >> "$out/grant_lines.txt"
 # The dynamite: the placeholder-zone fixture (NOT the Hoarder's room), ticks 36 to 105 (the grant is tick 69).
 fx=carl_prog_story_event_grants_dynamite
 mkdir -p "$caps/grant-dynamite"
-xvfb "$BIN" --scale 1 --party-fixture "$fx" --capture-sequence 36:3:24 --capture-dir "$caps/grant-dynamite" \
+xvfb "$BIN" --no-save --scale 1 --party-fixture "$fx" --capture-sequence 36:3:24 --capture-dir "$caps/grant-dynamite" \
   > "$caps/grant-dynamite/run.log" 2>&1
-"$BIN" --headless-floor01-smoke --party-fixture "$fx" --capture-tick 105 > "$caps/grant-dynamite/headless.log" 2>&1
+"$BIN" --no-save --headless-floor01-smoke --party-fixture "$fx" --capture-tick 105 > "$caps/grant-dynamite/headless.log" 2>&1
 wh="$(last_state "$caps/grant-dynamite/run.log")"
 hh="$(last_state "$caps/grant-dynamite/headless.log")"
 match=no; [[ -n "$wh" && "$wh" == "$hh" ]] && match=yes
@@ -72,7 +74,7 @@ python3 scripts/room_gif.py "$caps/grant-dynamite" "$out/grant-dynamite-placehol
 record() { # label room plan ticks
   local label="$1" room="$2" plan="$3" ticks="$4" dir="$sessions/$1" log="$sessions/$1.log"
   mkdir -p "$dir"
-  xvfb "$BIN" --scale 1 --no-audio --scene f01_late --f01-room "$room" --room-pilot "$plan" \
+  xvfb "$BIN" --no-save --scale 1 --no-audio --scene f01_late --f01-room "$room" --room-pilot "$plan" \
     --record --record-dir "$dir" --exit-after-ticks "$ticks" > "$log" 2>&1
   local saved id
   saved="$(grep '^PLAYTRACE_SAVED ' "$log" | sed -E 's/^(PLAYTRACE_SAVED) session=[0-9a-f]+ (.*)/\1 \2/')"

@@ -1,0 +1,13 @@
+# live-style save, then --continue (a temporary --save-dir; FLOORBREAK_SAVE=off and --no-save on the run)
+EVIDENCE_SAVE step="first write of a new run" room=ring_split files=["slot0.json"]
+EVIDENCE_SAVE step="later write of the same run" room=rest_camp files=["slot0.json"]
+EVIDENCE_SAVE step="second new run" room=warren files=["slot0.json", "slot0.prev.json"]
+# slot position after the three writes
+position {'floor': 'f01', 'kind': 'room_entry', 'room': 'warren'} tally 5:18000:0:0 flags {'companion': None, 'loadout': 'story', 'rewards': True, 'campaign_rewards': False}
+# xvfb-run -a floor01_scene --scene f01_late --f01-run --continue --save-dir <temp> --exit-after-ticks 90
+CAMPAIGN_CONTINUE kind=room_entry room=warren rooms_cleared=5
+F01_LATE_ENTRY room=warren title="The Warren" scene=f01_warren milestone=greybox loadout=story
+F01_WARREN_ENTRY room=F01-WARREN encounter=F01-WARREN-ENC pin=f01_pin_warren_entry spawn_carl=112 spawn_donut=80 checkpoints=[112] goal=DefeatRoster roster=7 rats=3 swarmers=2 guards=1 clutches=1 statics=2 locks=1 listed
+REWARD_STATE v1 rules=2 momentum_rules=1 tuning=0a50f98522949411 rewards=on facts=0 eligible=0 grants=0 kicks=0 holds=0 style=732e87ba96291abc digest=be38976055c0271c
+REWARD_STATE v1 rules=2 momentum_rules=1 tuning=0a50f98522949411 rewards=on facts=0 eligible=0 grants=0 kicks=0 holds=0 style=732e87ba96291abc digest=be38976055c0271c
+exit=0

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # BOIL-F evidence: real windowed captures of the Goblin Boiler (`--scene f01_late
 # --f01-room boiler`) played by the room pilots (src/room_pilots.rs), solo and with
 # two local players, assembled into GIFs under docs/evidence/f01-boiler/, plus the

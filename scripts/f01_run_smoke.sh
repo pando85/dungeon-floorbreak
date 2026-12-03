@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PLAYTEST-READY-01: a headless smoke of the whole floor run. One `--headless-floor01-smoke --scene f01_late
 # --f01-room ID` launch per manifest row, in manifest (run) order, each of which must print the room's entry line,
 # `FLOOR1_HEADLESS_OK` and its `*_SMOKE_OK` marker (the Juicer and the Ball of Swine print `FLOOR1_HEADLESS_OK` only). The order and the
@@ -61,7 +63,7 @@ for i in "${!rooms[@]}"; do
   extra=(--f01-run)
   if [[ "$rewards_mode" == off ]]; then extra+=(--no-rewards); fi
   if [[ -n "$carry" ]]; then extra+=(--f01-rewards "$carry"); fi
-  timeout 300 "$bin" --headless-floor01-smoke --scene f01_late --f01-room "$room" "${extra[@]}" > "$log" 2>&1
+  timeout 300 "$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room "$room" "${extra[@]}" > "$log" 2>&1
   code=$?
   entry="$(grep -m1 "^F01_LATE_ENTRY room=$room " "$log" | cut -c1-200)"
   ok="$(grep -c '^FLOOR1_HEADLESS_OK' "$log")"
@@ -113,14 +115,14 @@ if [[ "$rewards_mode" == on ]]; then
     if (( held > 2 )); then echo "RUN_SMOKE reward carry holds $held cards, the team cap is 2" >&2; fail=1; fi
     echo "RUN_SMOKE_CARDS offers=$offers cards_held=$held policy=first_card"
   fi
-  bad="$("$bin" --headless-floor01-smoke --scene f01_late --f01-room "${rooms[0]}" --f01-run --f01-rewards '{"version":2}' 2>&1)"
+  bad="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room "${rooms[0]}" --f01-run --f01-rewards '{"version":2}' 2>&1)"
   if [[ $? == 0 || "$bad" != *"bad --f01-rewards"* ]]; then
     echo "RUN_SMOKE a malformed reward carry was not rejected" >&2; fail=1
   else
     echo "RUN_SMOKE_CARRY_REJECT status=ok $(grep -m1 'bad --f01-rewards' <<< "$bad" | cut -c1-120)"
   fi
   old='{"version":1,"rules":1,"floor":"f01","stages":[],"modifiers":[],"momentum":[{"charges":0,"ticks_left":0,"grants":0},{"charges":0,"ticks_left":0,"grants":0}]}'
-  bad="$("$bin" --headless-floor01-smoke --scene f01_late --f01-room "${rooms[0]}" --f01-run --f01-rewards "$old" 2>&1)"
+  bad="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room "${rooms[0]}" --f01-run --f01-rewards "$old" 2>&1)"
   if [[ $? == 0 || "$bad" != *"bad --f01-rewards"* || "$bad" != *"version 1 is not supported"* ]]; then
     echo "RUN_SMOKE a version 1 reward carry was not rejected by name" >&2; fail=1
   else
