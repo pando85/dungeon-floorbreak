@@ -667,8 +667,8 @@ mod tests {
         assert!(gap >= data.clearance_px, "between two Tusklings {gap}");
         // At the right wall (the ball at 448) with Donut on the flank, no candidate is legal: the
         // detach is skipped and nothing is spent.
-        let mut rig = room(380.0, 530.0);
-        rig.boss_mut().x = 448.0;
+        let mut rig = room(700.0, 850.0);
+        rig.boss_mut().x = 744.0;
         offer(&mut rig, &[CRASH]);
         assert_eq!(rig.sim.combat.tusklings_spent(), 0);
         assert!(acts(&rig).iter().all(|a| *a
@@ -706,7 +706,7 @@ mod tests {
     #[test]
     fn the_first_real_crash_detaches_two_costs_the_ball_three_and_writes_one_event() {
         let mut rig = Rig::new(root(), &BALL01_FULL_CLEAR_SOLO).unwrap();
-        for _ in 0..400 {
+        for _ in 0..1200 {
             rig.step_scripted();
             if !rig.tally.crashes.is_empty() {
                 break;
@@ -743,7 +743,7 @@ mod tests {
     fn a_crash_never_takes_the_last_hit_point() {
         let mut rig = Rig::new(root(), &BALL01_FULL_CLEAR_SOLO).unwrap();
         rig.boss_mut().hp = 2;
-        for _ in 0..400 {
+        for _ in 0..1200 {
             rig.step_scripted();
             if !rig.tally.crashes.is_empty() {
                 break;
@@ -830,8 +830,8 @@ mod tests {
         rig.step([IDLE, IDLE]);
         assert_ne!(rig.boss().x, x0, "then it walks again");
         // A roll tell is delayed, not cancelled: its clock stands still for the 20 ticks.
-        let mut busy = room(320.0, 80.0);
-        for _ in 0..200 {
+        let mut busy = room(600.0, 500.0);
+        for _ in 0..900 {
             busy.step([IDLE, IDLE]);
             if busy.boss().mode == BossMode::ChargeTell {
                 let at = busy.boss().mode_tick;
@@ -924,11 +924,15 @@ mod tests {
             move_x: 1.0,
             ..RawInput::NONE
         };
+        // (The 2P separation wall is on in the scrolling wide room: both heroes walk.)
         for _ in 0..400 {
-            rig.step([go, IDLE]);
+            rig.step([go, go]);
+            if rig.sim.scene.world.complete {
+                break;
+            }
         }
         assert!(
-            rig.x_of(HeroId::Carl) >= 590.0,
+            rig.sim.scene.world.complete,
             "reached the exit: {}",
             rig.x_of(HeroId::Carl)
         );

@@ -51,12 +51,24 @@ pub fn load_ball_arena(root: &Path) -> Result<EnvKit, String> {
     arena(root, Look::Plain, ball())
 }
 
+/// [`load_ball_arena`] for a given data set: the BOS-A staging (`ball_bos_a`, no `wide_arena`) is
+/// the 640 px room it was proven on (BOSC spec 11.0); the committed data loads the wide room.
+pub fn load_ball_arena_for(root: &Path, data: &BossData) -> Result<EnvKit, String> {
+    arena(root, Look::Plain, data)
+}
+
 /// BOS-ART: the Ball's arena with the room dressing of [`crate::ball_kit`] (the arches, the
 /// alcoves, the copper run, the chain weight's girder). Presentation only: the solids, spawn,
 /// exit, views and walking line are [`load_ball_arena`]'s. The sim and the replays keep the plain
 /// kit; the windowed scene draws this one.
 pub fn load_ball_arena_dressed(root: &Path) -> Result<EnvKit, String> {
     arena(root, Look::Ball, ball())
+}
+
+/// [`load_ball_arena_dressed`] for a given data set (the BOS-A staging's 640 px room is dressed by
+/// the `bos` block, the wide room by `bos_wide`).
+pub fn load_ball_arena_dressed_for(root: &Path, data: &BossData) -> Result<EnvKit, String> {
+    arena(root, Look::Ball, data)
 }
 
 /// The arena without the gym dressing (the plain catacomb composition): the
@@ -74,10 +86,23 @@ enum Look {
 }
 
 fn arena(root: &Path, look: Look, data: &BossData) -> Result<EnvKit, String> {
-    let path = root.join(ARENA_PATH);
+    // BOSC-Q1: the Ball's wide arena names its own room file; the Juicer keeps `ARENA_PATH`.
+    let room_path = data
+        .wide_arena
+        .as_ref()
+        .map_or(ARENA_PATH, |w| w.room_path.as_str());
+    let path = root.join(room_path);
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let rooms = parse_rooms(&text)?;
     let room = rooms.first().ok_or("the arena file holds no room")?;
+    if let Some(wide) = data.wide_arena.as_ref()
+        && room.render.0 as f32 != wide.width_px
+    {
+        return Err(format!(
+            "{room_path}: the room is {} px wide, the boss data says {}",
+            room.render.0, wide.width_px
+        ));
+    }
     let mut kit = match look {
         Look::Ball => crate::ball_kit::build_arena_kit(root, room),
         _ => crate::gym_kit::build_arena_kit(root, room, look == Look::Gym),
@@ -86,8 +111,11 @@ fn arena(root: &Path, look: Look, data: &BossData) -> Result<EnvKit, String> {
     let walk = kit.base_walk_line_y;
     // The kit's 16 px end walls go: the left side is the entrance gate (open
     // until the boss engages, a collider after), the right one is the wall.
+    // BOSC-1: the right end wall stands at `room width - 16` (624 in the 640 rooms, so they stay
+    // byte-identical; 944 in the wide room, where the stairwell landing L0 is open).
+    let end_wall = kit.width - 16;
     kit.solid_rects
-        .retain(|r| !(r.w == 16 && r.y == 32 && (r.x == 0 || r.x == 624)));
+        .retain(|r| !(r.w == 16 && r.y == 32 && (r.x == 0 || r.x == end_wall)));
     // The floor reaches the left edge, so a hero in the open doorway stands on
     // the walking line.
     kit.solid_rects.push(IRect {
@@ -96,12 +124,23 @@ fn arena(root: &Path, look: Look, data: &BossData) -> Result<EnvKit, String> {
         w: 16,
         h: 12,
     });
+    // The wall spans 388 px over the walking line to 12 px under it (y 32 in the 640 rooms, whose
+    // walking line is 420; the wide room's is 516).
     kit.solid_rects.push(IRect {
         x: data.arena.hero_right_wall() as i32,
-        y: 32,
+        y: walk - 388,
         w: WALL_W as i32,
         h: WALL_H as i32,
     });
+    // BOSC-Q5: the reliefs are static solids (a hero stands on them and bumps them from below).
+    for relief in data.reliefs.iter().flatten() {
+        kit.solid_rects.push(IRect {
+            x: relief.x[0] as i32,
+            y: walk - relief.top_px as i32,
+            w: (relief.x[1] - relief.x[0]) as i32,
+            h: relief.h_px as i32,
+        });
+    }
     // The ceiling: a solid slab whose underside is `ceiling_px` above the
     // walking line, so every jump stays below the HUD band.
     kit.solid_rects.push(IRect {
@@ -192,6 +231,20 @@ pub fn sync_arena_solids(solids: &mut Vec<Block>, boss: Option<&Boss>) {
     } else if !boss.released() && !wall_present {
         solids.push(wall);
     }
+    // BOSC-1 (spec 5.1): the drop gate is a solid block from its bottom to the ceiling at every
+    // state, tagged `Steel` (no kit block is), kept in step with the bottom. A boss without a gate
+    // removes a stale one.
+    match boss.gate_block() {
+        Some(rect) => match solids.iter_mut().find(|b| b.material == Material::Steel) {
+            Some(block) => block.rect = rect,
+            None => solids.push(Block {
+                rect,
+                material: Material::Steel,
+                intact: true,
+            }),
+        },
+        None => solids.retain(|b| b.material != Material::Steel),
+    }
 }
 
 // ----------------------------------------------------------------- fixtures --
@@ -256,6 +309,23 @@ pub enum Pilot {
     /// the arch pocket and kicks the Tuskling that comes within reach
     /// ([`crate::ball_fixtures::kick_pilot`]). Only the room pilot `bos_kick` selects it.
     CarlKick,
+    /// BOSC-1 (appended): `gate_early`, Carl punches the floor lever the moment the gate is armed
+    /// ([`crate::ball_fixtures::gate_pilot`]).
+    GateEarly,
+    /// BOSC-1 (appended): `gate_timed`, Carl times the lever to the tell of a roll across the gate.
+    GateTimed,
+    /// BOSC-1 (appended): `gate_missed`, the lever lands 60 ticks after the tell starts.
+    GateMissed,
+    /// BOSC-1 (appended): `duo_coop` on the wide room: Carl kicks the support out, baits and pulls
+    /// the lever; Donut climbs to a ledge and bolts a latch.
+    DuoCoopWide,
+    /// BOSC-1 (appended): `donut_mobile`, the player is Donut ([`crate::ball_fixtures::donut_mobile_pilot`]).
+    DonutMobile,
+    /// BOSC-1 (appended): `shove_loop`, Carl stays in contact with the Ball's flank.
+    ShoveLoop,
+    /// BOSC-1 (appended): `latch_camp`, Donut stays on L2 and bolts the latch; Carl idles in the
+    /// left alcove.
+    LatchCamp,
 }
 
 pub(crate) const fn boss_base(
@@ -693,6 +763,21 @@ pub fn pilot_inputs(
         Pilot::DuoCoop => {
             slots[0] = crate::ball_fixtures::bait_ball_only(tick, combat, scene, boss);
             slots[1] = crate::ball_fixtures::donut_tusk_pilot(tick, combat, scene, boss);
+        }
+        Pilot::GateEarly | Pilot::GateTimed | Pilot::GateMissed => {
+            slots[0] = crate::ball_fixtures::gate_pilot(pilot, tick, combat, scene, boss);
+        }
+        Pilot::DuoCoopWide => {
+            slots = crate::ball_fixtures::duo_wide_pilot(tick, combat, scene, boss);
+        }
+        Pilot::DonutMobile => {
+            slots = crate::ball_fixtures::donut_mobile_pilot(tick, combat, scene, boss);
+        }
+        Pilot::ShoveLoop => {
+            slots[0] = crate::ball_fixtures::shove_pilot(tick, combat, scene, boss);
+        }
+        Pilot::LatchCamp => {
+            slots = crate::ball_fixtures::latch_camp_pilot(tick, combat, scene, boss);
         }
         Pilot::CarlRack => slots[0] = carl_pilot(tick, combat, scene, boss, true),
         Pilot::Duo => {

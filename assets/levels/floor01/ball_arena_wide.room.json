@@ -1,0 +1,27 @@
+{
+  "schema": "floor01-demo-hall-v1",
+  "status": "BOSC-1: the Ball of Swine's wide arena, geometry only, composed at load time from approved Floor 01 kit pieces by camera_lab::layout and dressed by src/ball_kit.rs (docs/01-design/floor-01-bos-c-arena.md section 2.1). The ceiling, the walls, the entrance gate, the reliefs, the drop gate and the stairwell are simulation data in assets/data/bosses/ball_boss_f01.json and src/boss_scene.rs.",
+  "scenarios": [
+    {
+      "id": "BOSS-ARENA-WIDE-F01",
+      "name": "Boss arena, wide",
+      "subtitle": "Floor 01 finale arena: a 960 px hall with a long dry lane, a drop gate over the centre and two pairs of reliefs",
+      "act": 1,
+      "setting": "dry-catacomb",
+      "width": 960,
+      "height": 600,
+      "floor": 516,
+      "spawn": { "carl": 56, "donut": 24 },
+      "camera_intro": 0,
+      "platforms": [],
+      "solid_backwall": [],
+      "props": [],
+      "enemies": [],
+      "hazards": [],
+      "goal_x": 944,
+      "purpose": "The Ball of Swine's arena: no pits and no room platforms (the reliefs L1..L4 are solids built from the boss data, because the room parser snaps platforms to 16 px tiles); the ceiling collider 224 px above the walking line keeps every jump below the HUD band.",
+      "expected": "Gate, support, reliefs, boss and ceiling are simulation data in src/boss.rs and assets/data/bosses/ball_boss_f01.json.",
+      "coop": "One scrolling camera for solo and 2P (the room is wider than the 640 px view)."
+    }
+  ]
+}

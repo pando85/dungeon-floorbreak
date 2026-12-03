@@ -148,6 +148,19 @@ struct World {
     motion: HeroMotion,
 }
 
+/// BOSC-1 (F20): can a `hero` standing on the surface `from` reach the surface `to` (a run and a
+/// jump, searched in the fixed order of the encounter check) over the kit's own solids? The kit's
+/// solids are the whole world here; `reach_px` narrows the takeoff columns.
+pub fn reach_witness(
+    kit: &EnvKit,
+    hero: ReachHero,
+    from: &RouteNode,
+    to: &RouteNode,
+    reach_px: f32,
+) -> Option<Witness> {
+    World::new(kit, hero, &[]).witness(from, to, reach_px)
+}
+
 fn block_of(layout_height: i32, r: IRect) -> Block {
     Block {
         rect: Rect {

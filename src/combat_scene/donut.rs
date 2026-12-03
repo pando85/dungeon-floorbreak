@@ -1413,6 +1413,24 @@ impl CombatState {
             self.donut_kit.bolts.remove(index);
             return true;
         }
+        // BOSC-1: the drop gate's latch arms answer to a bolt (Donut's, player 1); the bolt ends on
+        // the arm that starts a cycle (a spent or disarmed arm lets it fly on).
+        let mut latch_events = Vec::new();
+        let latch_hit = self.boss.as_mut().is_some_and(|boss| {
+            boss.strike_latch_bolt(
+                rect,
+                crate::donut_moves::DONUT_HERO,
+                &mut latch_events,
+                tick,
+            )
+        });
+        for event in latch_events {
+            self.log(event);
+        }
+        if latch_hit {
+            self.donut_kit.bolts.remove(index);
+            return true;
+        }
         // ENEMY-SLOT: a slot enemy's hurtbox ends the bolt after the boss.
         if self.slot_missile_hit(&bolt, rect, tick) {
             self.donut_kit.bolts.remove(index);

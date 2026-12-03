@@ -28,6 +28,7 @@ pub mod blink_cues;
 pub mod boiler_fixtures;
 pub mod bomb_lobber;
 pub mod bos_eval;
+pub mod bosc_art;
 pub mod boss;
 pub mod boss_art;
 pub mod boss_scene;

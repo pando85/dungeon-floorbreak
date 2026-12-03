@@ -96,12 +96,12 @@
   "arena": {
     "ceiling_px": 224,
     "left_wall_x": 128.0,
-    "right_wall_x": 512.0,
-    "centre_x": 320.0,
-    "boss_spawn_x": 448.0,
+    "right_wall_x": 832.0,
+    "centre_x": 480.0,
+    "boss_spawn_x": 704.0,
     "boss_spawn_facing": -1,
     "walk_margin_px": 64.0,
-    "hero_right_wall_x": 608.0
+    "hero_right_wall_x": 928.0
   },
   "gate": {
     "engage_x": 140.0,
@@ -158,8 +158,56 @@
   },
   "bot_flee": {
     "left_in": 110.0,
-    "right_in": 530.0,
+    "right_in": 850.0,
     "goal_inset_px": 10.0
   },
-  "ledger_fact": "f01_ball_defeated"
+  "ledger_fact": "f01_ball_defeated",
+  "wide_arena": {
+    "room_path": "assets/levels/floor01/ball_arena_wide.room.json",
+    "width_px": 960.0
+  },
+  "roll_guard": {
+    "max_run_px": 480.0,
+    "escape_run_px_per_tick": 3.0,
+    "refuge_gap_px": 18.0,
+    "min_escape_ticks": 24,
+    "runup_back_px": 96.0
+  },
+  "drop_gate": {
+    "x": [464.0, 496.0],
+    "raised_bottom_px": 144.0,
+    "down_bottom_px": 64.0,
+    "warning_ticks": 42,
+    "move_ticks": 30,
+    "down_ticks": 150,
+    "rearm_ticks": 120,
+    "max_pause_ticks": 60,
+    "impact_damage": 3,
+    "hit_stun_ticks": 66,
+    "may_kill": true,
+    "detach_on_hit": true,
+    "floor_lever": { "box": { "x": [880.0, 896.0], "y": [8.0, 40.0] }, "by": ["melee"] },
+    "latches": [
+      { "box": { "x": [384.0, 464.0], "y": [168.0, 192.0] }, "by": ["bolt", "melee"] },
+      { "box": { "x": [496.0, 576.0], "y": [168.0, 192.0] }, "by": ["bolt", "melee"] }
+    ]
+  },
+  "outer_support": {
+    "hits": 2,
+    "moves": ["push_kick", "follow_kick", "air_kick"],
+    "blast_hits": 2
+  },
+  "reliefs": [
+    { "id": "L1", "x": [30.0, 58.0], "top_px": 72.0, "h_px": 8.0, "side": -1 },
+    { "id": "L2", "x": [96.0, 152.0], "top_px": 152.0, "h_px": 16.0, "side": -1 },
+    { "id": "L3", "x": [898.0, 926.0], "top_px": 72.0, "h_px": 8.0, "side": 1 },
+    { "id": "L4", "x": [808.0, 864.0], "top_px": 152.0, "h_px": 16.0, "side": 1 }
+  ],
+  "intro": {
+    "ticks": 90,
+    "skip_after_ticks": 12,
+    "first_attempt_only": true,
+    "pan_ticks": [30, 30, 30]
+  },
+  "outro": { "stairwell_x": [928.0, 960.0] }
 }

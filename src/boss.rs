@@ -24,12 +24,22 @@ use crate::combat::{CombatEvent, solid_at};
 use crate::party::HeroId;
 use crate::prototype::{Block, HERO_HALF_HEIGHT, HERO_HALF_WIDTH, Rect};
 
+mod wide;
+pub use wide::{
+    DEVICE_LATCH_LEFT, DEVICE_LATCH_RIGHT, DEVICE_LEVER, DropGateData, GateState, GateTriggerData,
+    IntroData, OuterSupportData, OutroData, ReliefData, RollGuardData, RollPlan, SupportState,
+    WideArenaData, WideState,
+};
+
 /// The boss' target id in [`CombatEvent::EnemyDefeated`].
 pub const BOSS_ENEMY_ID: u32 = 0x4255;
 /// The boss' source id in [`CombatEvent::HeroHurt`].
 pub const BOSS_SOURCE_ID: u32 = 0x4255;
 /// The rack's source id in [`CombatEvent::HeroHurt`] (the falling stack).
 pub const RACK_SOURCE_ID: u32 = 0x5241;
+/// BOSC-Q11: the rack index the drop gate's killing blow is credited under (a drop hazard like
+/// the racks 0 and 1).
+pub const GATE_RACK: u8 = 2;
 const BUILTIN_JSON: &str = include_str!("../assets/data/bosses/brute_boss_f01.json");
 const BALL_JSON: &str = include_str!("../assets/data/bosses/ball_boss_f01.json");
 const TICK: f32 = 1.0 / 60.0;
@@ -316,6 +326,28 @@ pub struct BossData {
     /// Juicer): none.
     #[serde(default)]
     pub ledger_fact: String,
+    /// BOSC-Q1: the 960 px room. `None` (the Juicer, the BOS-A staging) is the 640 px arena with
+    /// none of the wide-arena rules below.
+    #[serde(default)]
+    pub wide_arena: Option<WideArenaData>,
+    /// BOSC-AD-SIEGE, BOSC-AD-SEEN: the roll guard, the fairness frame and the walk clamp.
+    #[serde(default)]
+    pub roll_guard: Option<RollGuardData>,
+    /// BOSC-Q3, BOSC-AD-GATE: the drop gate over the centre.
+    #[serde(default)]
+    pub drop_gate: Option<DropGateData>,
+    /// BOSC-Q4: the outer support (the left strut, re-specified).
+    #[serde(default)]
+    pub outer_support: Option<OuterSupportData>,
+    /// BOSC-Q5: the reliefs L1..L4.
+    #[serde(default)]
+    pub reliefs: Option<Vec<ReliefData>>,
+    /// BOSC-Q6: E0.
+    #[serde(default)]
+    pub intro: Option<IntroData>,
+    /// BOSC-Q6: E6.
+    #[serde(default)]
+    pub outro: Option<OutroData>,
 }
 
 /// BOSB-AD10: the follower bot's alcove flee.
@@ -453,6 +485,7 @@ impl BossData {
         if self.arena.hero_right_wall() < self.arena.right_wall_x {
             return Err("boss data: hero_right_wall_x lies inside the boss' right wall".to_owned());
         }
+        self.validate_wide()?;
         if let Some(siege) = &self.siege
             && !(siege.warn_ticks > 0 && siege.after_ticks > siege.warn_ticks)
         {
@@ -568,6 +601,19 @@ pub fn ball_bos_a() -> &'static BossData {
         data.bot_flee = None;
         data.ledger_fact = String::new();
         data.crash.self_damage = 0;
+        // BOSC-1 (spec 11.0): the BOS-A staging is the 640 px room it was proven on: none of the
+        // wide-arena blocks, and the 640 arena values.
+        data.wide_arena = None;
+        data.roll_guard = None;
+        data.drop_gate = None;
+        data.outer_support = None;
+        data.reliefs = None;
+        data.intro = None;
+        data.outro = None;
+        data.arena.right_wall_x = 512.0;
+        data.arena.centre_x = 320.0;
+        data.arena.boss_spawn_x = 448.0;
+        data.arena.hero_right_wall_x = Some(608.0);
         data
     })
 }
@@ -732,6 +778,9 @@ pub struct BossCtx<'a> {
     pub solo: bool,
     /// The scene tick of this step (attempt-local).
     pub tick: u64,
+    /// BOSC-Q2: the hashed 640 px scroll camera's view this tick (the fairness frame). The sim
+    /// never reads the display width.
+    pub view_x: (f32, f32),
 }
 
 /// A blow the boss (or its rack) lands on a hero.
@@ -757,6 +806,8 @@ pub struct BossOut {
     pub regroup: Option<HeroId>,
     /// A rack crush killed the boss: credit this player and rack.
     pub crushed_by: Option<(u32, u8)>,
+    /// BOSC-Q11: the drop gate killed the boss: credit this player.
+    pub gate_kill: Option<u32>,
 }
 
 /// One landed hit of a hero on the boss.
@@ -868,6 +919,8 @@ pub struct Boss {
     /// BOS-AD34: the ball is walking back to the centre after a Stun or a Pin.
     /// Hashed only when `data.siege` is Some.
     recentring: bool,
+    /// BOSC-1: the wide arena's state. Hashed only when `data.wide_arena` is Some.
+    pub(crate) wide: WideState,
 }
 
 impl Boss {
@@ -912,6 +965,7 @@ impl Boss {
             unreachable_ticks: 0,
             siege_roll: false,
             recentring: false,
+            wide: WideState::new(data),
         }
     }
 
@@ -1089,6 +1143,11 @@ impl Boss {
         // Past the whole box (and the hero's width): the ram has gone by.
         (gap > -(ram.x[1] - ram.x[0] + 2.0 * HERO_HALF_WIDTH))
             .then(|| gap.max(0.0) / (self.data.charge.speed_px_s * TICK))
+    }
+
+    /// Ticks since the last roll's tell began (a pilot times a device by it).
+    pub fn roll_age(&self) -> u64 {
+        self.clock.saturating_sub(self.charge_started)
     }
 
     /// The charge cooldown is over (a pilot baits the charge while it is).
@@ -1328,6 +1387,7 @@ impl Boss {
         }
         if mode == BossMode::ChargeTell {
             self.charge_started = self.clock;
+            self.note_roll_face();
         }
         // A siege roll ends in its crash: any other way out of the roll (a
         // weight that pins the ball in the tell) drops the flag.
@@ -1351,8 +1411,15 @@ impl Boss {
             && hero.x <= right.ledge_x[1]
             && hero.foot_y >= self.floor_y + right.ledge_height_px - 1.0;
         // BOS-AD18: a hero in an alcove is out of the ball's reach, but only
-        // when the encounter has a siege rule (the Juicer has none).
-        !on_ledge && self.alcove_side(hero.x).is_none()
+        // when the encounter has a siege rule (the Juicer has none). BOSC-Q5: so is a hero
+        // standing on a relief.
+        !on_ledge && self.siege_zone(hero).is_none()
+    }
+
+    /// The siege side (-1 / +1) a hero is out of reach on: its alcove, or a relief (BOSC section
+    /// 6). The relief rule exists only with `reliefs` data.
+    fn siege_zone(&self, hero: &HeroView) -> Option<i8> {
+        self.alcove_side(hero.x).or_else(|| self.relief_side(hero))
     }
 
     /// BOS-AD25: the alcove (-1 left, +1 right) a hero at pivot `x` is in, only
@@ -1402,29 +1469,48 @@ impl Boss {
         let present: Vec<&HeroView> = ctx.heroes.iter().filter(|h| h.present).collect();
         let player_hides = present
             .iter()
-            .any(|h| !h.bot && self.alcove_side(h.x).is_some());
+            .any(|h| !h.bot && self.siege_zone(h).is_some());
         let any_reachable = present.iter().any(|h| {
             self.reachable(h) && !(siege.ignore_bot_decoy && ctx.solo && h.bot && player_hides)
         });
         if present.is_empty() || any_reachable {
             self.unreachable_ticks = 0;
         } else if matches!(self.mode, BossMode::Neutral | BossMode::Turn) {
+            // BOSC rule 5: the counter neither counts nor resets while the gate blocks the
+            // alcove side.
+            if let Some(hero) = self.siege_nearest(ctx)
+                && self.gate_between(hero.x)
+            {
+                return;
+            }
             self.unreachable_ticks = self.unreachable_ticks.saturating_add(1);
+            // BOSC rule 2: the counter holds at the commit during a walk-in.
+            if self.data.roll_guard.is_some() {
+                self.unreachable_ticks = self.unreachable_ticks.min(siege.after_ticks);
+            }
         }
     }
 
     /// BOS-AD20: the alcove the siege turns to: the one holding the hero
     /// nearest to the ball by pivot distance, a tie going left.
     fn siege_side(&self, ctx: &BossCtx) -> Option<i8> {
+        self.siege_pick(ctx).map(|(_, side, _)| side)
+    }
+
+    /// The hero the siege turns to (the nearest one in a siege zone).
+    fn siege_nearest<'a>(&self, ctx: &'a BossCtx) -> Option<&'a HeroView> {
+        self.siege_pick(ctx).map(|(_, _, hero)| hero)
+    }
+
+    fn siege_pick<'a>(&self, ctx: &'a BossCtx) -> Option<(f32, i8, &'a HeroView)> {
         ctx.heroes
             .iter()
             .filter(|h| h.present)
             .filter_map(|h| {
-                self.alcove_side(h.x)
-                    .map(|side| ((h.x - self.x).abs(), side))
+                self.siege_zone(h)
+                    .map(|side| ((h.x - self.x).abs(), side, h))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
-            .map(|(_, side)| side)
     }
 
     /// Q3 B: the nearest reachable hero, with hysteresis and the solo bias.
@@ -1438,7 +1524,13 @@ impl Boss {
             };
             (h.x - self.x).abs() + bias
         };
-        let candidates: Vec<&HeroView> = ctx.heroes.iter().filter(|h| self.reachable(h)).collect();
+        let mut candidates: Vec<&HeroView> =
+            ctx.heroes.iter().filter(|h| self.reachable(h)).collect();
+        // BOSC rule 5: a hero behind the Down gate is not charge-eligible; the other hero is
+        // picked when it is on the Ball's side.
+        if candidates.iter().any(|h| !self.gate_between(h.x)) {
+            candidates.retain(|h| !self.gate_between(h.x));
+        }
         let nearest = candidates.iter().copied().min_by(|a, b| {
             effective(a)
                 .total_cmp(&effective(b))
@@ -1471,9 +1563,19 @@ impl Boss {
             }
             Gate::Closed | Gate::Released => {}
         }
+        // BOSC-Q6, E0: the Ball stays dormant and no boss timer runs.
+        if self.wide.intro_left > 0 {
+            self.wide.intro_left -= 1;
+            self.wide.intro_ran += 1;
+            if self.wide.intro_left == 0 {
+                self.enter(BossMode::Neutral);
+            }
+            return out;
+        }
         self.step_racks(ctx, &mut out);
         self.step_ripples(ctx, &mut out);
         if self.mode == BossMode::Defeated {
+            self.step_drop_gate(ctx, &mut out);
             return out;
         }
         if self.hit_stop > 0 {
@@ -1483,6 +1585,7 @@ impl Boss {
             self.siege_count(ctx);
             self.step_mode(ctx, &mut out);
         }
+        self.step_drop_gate(ctx, &mut out);
         self.push_heroes(ctx, &mut out);
         out
     }
@@ -1508,7 +1611,16 @@ impl Boss {
         if elapsed >= u64::from(gate.settle_ticks) && all_inside && !living.is_empty() {
             self.gate = Gate::Closed;
             self.gate_closed_tick = Some(ctx.tick);
-            self.enter(BossMode::Neutral);
+            // BOSC-Q6, E0: on the first attempt the Ball stays dormant for `intro.ticks`.
+            match self.data.intro.as_ref() {
+                Some(intro) if !self.wide.intro_done => {
+                    self.wide.intro_left = intro.ticks;
+                    self.wide.intro_ran = 0;
+                    self.wide.intro_done = true;
+                    self.enter(BossMode::Dormant);
+                }
+                _ => self.enter(BossMode::Neutral),
+            }
             out.events.push(CombatEvent::BossEngaged { tick: ctx.tick });
             for (index, rack) in self.racks.iter().enumerate() {
                 if rack.enabled {
@@ -1747,12 +1859,18 @@ impl Boss {
                 let per = d.crash.rebound_px / f32::from(d.crash.ticks.max(1));
                 self.x -= f32::from(self.charge_dir) * per;
                 if self.mode_tick >= d.crash.ticks {
-                    self.x = d.crash_pivot(self.charge_dir);
+                    self.x = self.rebound_pivot();
+                    self.wide.gate_stun = false;
                     self.enter(BossMode::Stun);
                 }
             }
             BossMode::Stun => {
-                if self.mode_tick >= self.by_phase(d.crash.stun_by_phase) {
+                let stun = match (self.wide.gate_stun, d.drop_gate.as_ref()) {
+                    (true, Some(g)) => g.hit_stun_ticks,
+                    _ => self.by_phase(d.crash.stun_by_phase),
+                };
+                if self.mode_tick >= stun {
+                    self.wide.gate_stun = false;
                     self.enter(BossMode::Neutral);
                     self.recentring = self.recentre_speed() > 0.0;
                 }
@@ -1836,11 +1954,13 @@ impl Boss {
             return;
         }
         let Some(target) = self.target_view(ctx).copied() else {
-            // Nobody reachable: walk to the centre and growl.
-            let centre = d.arena.centre_x;
+            // Nobody reachable: walk to the centre and growl (BOSC rule 4: never into the band
+            // while the gate is up).
+            let centre = self.band_clamp_target(d.arena.centre_x);
             if (centre - self.x).abs() > 1.0 {
                 self.facing = if centre > self.x { 1 } else { -1 };
-                self.x += f32::from(self.facing) * d.walk_px_s * TICK;
+                let to = self.x + f32::from(self.facing) * d.walk_px_s * TICK;
+                self.x = self.band_restrict(self.x, to);
             }
             return;
         };
@@ -1861,10 +1981,25 @@ impl Boss {
             });
             return;
         }
-        let run_room = (d.crash_pivot(self.facing) - self.x) * f32::from(self.facing);
+        // BOSC rule 4: a Ball inside the gate band while the gate is up walks out by the
+        // nearest edge (a pound in range still wins, above).
+        if let Some(edge) = self.band_exit() {
+            self.facing = if edge > self.x { 1 } else { -1 };
+            self.x += f32::from(self.facing) * d.walk_px_s * TICK;
+            return;
+        }
+        // BOSC rule 5: `run_room` measures to the face the roll would stop at (a Down gate
+        // shortens it).
+        let crash_pivot = if d.roll_guard.is_some() {
+            self.roll_plan(self.facing).crash_pivot
+        } else {
+            d.crash_pivot(self.facing)
+        };
+        let run_room = (crash_pivot - self.x) * f32::from(self.facing);
         if self.cooldown == 0
             && gap.abs() >= d.charge.min_target_px
             && run_room >= d.charge.min_room_px
+            && self.roll_allowed(ctx, self.facing, Some(target.x))
         {
             self.cooldown = self.by_phase(d.charge.cooldown_by_phase);
             self.enter(BossMode::ChargeTell);
@@ -1876,7 +2011,8 @@ impl Boss {
             return;
         }
         if ahead > d.pound.range_px[1] {
-            self.x = self.clamp_walk(self.x + f32::from(self.facing) * d.walk_px_s * TICK);
+            let to = self.clamp_walk(self.x + f32::from(self.facing) * d.walk_px_s * TICK);
+            self.x = self.band_restrict(self.x, to);
         }
     }
 
@@ -1901,12 +2037,20 @@ impl Boss {
                 return false;
             }
         }
-        let to = d.arena.centre_x - self.x;
+        // BOSC rule 3: after a crash the Ball backs off to the side away from the wall it hit, so
+        // the next roll at that wall has a long run; rule 4 keeps it out of the gate band.
+        let goal = match d.roll_guard.as_ref() {
+            Some(g) => d.arena.centre_x - f32::from(self.charge_dir) * g.runup_back_px,
+            None => d.arena.centre_x,
+        };
+        let goal = self.band_clamp_target(goal);
+        let to = goal - self.x;
         if to.abs() <= speed {
-            self.x = d.arena.centre_x;
+            self.x = goal;
             self.recentring = false;
         } else {
-            self.x = self.clamp_walk(self.x + to.signum() * speed);
+            let next = self.clamp_walk(self.x + to.signum() * speed);
+            self.x = self.band_restrict(self.x, next);
         }
         true
     }
@@ -1933,13 +2077,21 @@ impl Boss {
         }
         if self.unreachable_ticks >= commit_at {
             let d = self.data;
+            // BOSC-AD-SIEGE: the siege roll obeys the roll guard (max run, the escape guard, the
+            // frame rule); a Ball that may not roll yet walks in toward the alcove side.
+            let aimed = self.siege_nearest(ctx).map(|h| h.x);
+            if !self.roll_allowed(ctx, self.facing, aimed) {
+                let to = self.clamp_walk(self.x + f32::from(self.facing) * d.walk_px_s * TICK);
+                self.x = self.band_restrict(self.x, to);
+                return true;
+            }
             self.cooldown = self.by_phase(d.charge.cooldown_by_phase);
             self.siege_roll = true;
             self.enter(BossMode::ChargeTell);
             let target = ctx
                 .heroes
                 .iter()
-                .filter(|h| h.present && self.alcove_side(h.x) == Some(side))
+                .filter(|h| h.present && self.siege_zone(h) == Some(side))
                 .map(|h| h.id)
                 .next()
                 .unwrap_or(HeroId::Carl);
@@ -1998,6 +2150,7 @@ impl Boss {
     fn charge(&mut self, ctx: &BossCtx, out: &mut BossOut) {
         let d = self.data;
         let dir = self.charge_dir;
+        let front_before = self.x + f32::from(dir) * d.charge.ram_box.x[1];
         self.x += f32::from(dir) * d.charge.speed_px_s * TICK;
         let wall = if dir > 0 {
             d.arena.right_wall_x
@@ -2023,9 +2176,29 @@ impl Boss {
             }
         }
         out.blows.extend(landed);
+        // BOSC section 5.4: only a Down gate is a wall; a crash into it costs the Ball nothing.
+        if let Some(g) = d.drop_gate.as_ref()
+            && self.gate_is_wall()
+        {
+            let face = if dir > 0 { g.x[0] } else { g.x[1] };
+            if (front_before - face) * f32::from(dir) < 0.0
+                && (front - face) * f32::from(dir) >= 0.0
+            {
+                self.x = face - f32::from(dir) * d.charge.ram_box.x[1];
+                self.pivot_from = self.x;
+                self.wide.crash_face = face;
+                self.enter(BossMode::Rebound);
+                out.events.push(CombatEvent::BossCrash {
+                    tick: ctx.tick,
+                    wall: dir,
+                });
+                return;
+            }
+        }
         if (front - wall) * f32::from(dir) >= 0.0 {
             self.x = wall - f32::from(dir) * d.charge.ram_box.x[1];
             self.pivot_from = self.x;
+            self.wide.crash_face = wall;
             self.enter(BossMode::Rebound);
             out.events.push(CombatEvent::BossCrash {
                 tick: ctx.tick,
@@ -2087,7 +2260,7 @@ impl Boss {
             self.data.arena.left_wall_x
         };
         for hero in ctx.heroes.iter().filter(|h| h.present && h.vulnerable) {
-            if self.alcove_side(hero.x) == Some(dir) {
+            if self.siege_zone(hero) == Some(dir) {
                 out.blows.push(HeroBlow {
                     hero: hero.id,
                     source: BOSS_SOURCE_ID,
@@ -2209,6 +2382,9 @@ impl Boss {
             mix(u64::from(self.unreachable_ticks));
             mix(u64::from(self.siege_roll));
             mix(u64::from(self.recentring));
+        }
+        if self.data.wide_arena.is_some() {
+            self.wide.mix_into(mix);
         }
     }
 }
@@ -2359,6 +2535,7 @@ mod tests {
             solids: &[],
             solo: false,
             tick: 1,
+            view_x: (0.0, 640.0),
         }
     }
 

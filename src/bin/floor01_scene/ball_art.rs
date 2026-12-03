@@ -15,6 +15,7 @@
 use super::*;
 use dungeon_floorbreak::ball_art as art;
 use dungeon_floorbreak::ball_kit as kit_art;
+use dungeon_floorbreak::bosc_art;
 use dungeon_floorbreak::env_kit::ATLAS_ASSET_PREFIX;
 
 /// The sprites of the presenter.
@@ -23,7 +24,13 @@ pub(super) enum BallSprite {
     Body,
     Part(usize),
     Portal,
+    /// BOSC-1: one sprite of the wide arena's `floor01_bosc_kit` presenter (the gate, the latches, the
+    /// lever, the support, the reliefs, the stairwell, the dust and the edge arrow).
+    Bosc(usize),
 }
+
+/// The wide arena's sprites: the draws of [`bosc_art::draws`] plus the edge arrow.
+const BOSC_POOL: usize = 24;
 
 /// The weight's pool: the weight, the tie (5), the paid-out chain (up to 14).
 const PARTS: usize = 24;
@@ -32,6 +39,8 @@ const PARTS: usize = 24;
 #[derive(Resource)]
 pub(super) struct BallArt {
     rects: kit_art::PresenterRects,
+    /// BOSC-1: the kit atlas frames, `None` outside the wide arena (or when the atlas is missing).
+    bosc: Option<bosc_art::Rects>,
 }
 
 fn atlas_of(handles: &[(String, Handle<Image>)], name: &str) -> Option<Handle<Image>> {
@@ -142,7 +151,28 @@ pub(super) fn spawn(
             prop_layers,
         ));
     }
-    commands.insert_resource(BallArt { rects });
+    // BOSC-1: the wide arena's kit atlas, when the room is the wide one.
+    let bosc = match (atlas_of(handles, bosc_art::ATLAS), bosc_art::rects(&root)) {
+        (Some(image), Ok(bosc)) => {
+            for i in 0..BOSC_POOL {
+                commands.spawn((
+                    BallSprite::Bosc(i),
+                    Sprite {
+                        image: image.clone(),
+                        rect: Some(Rect::new(0.0, 0.0, 1.0, 1.0)),
+                        ..default()
+                    },
+                    Anchor::TOP_LEFT,
+                    Transform::from_xyz(0.0, 0.0, actor_z + BOSS_Z_BACK),
+                    Visibility::Hidden,
+                    actor_layers.clone(),
+                ));
+            }
+            Some(bosc)
+        }
+        _ => None,
+    };
+    commands.insert_resource(BallArt { rects, bosc });
     println!(
         "BALL_ART drawn: SWINE-01 body, the chain weight and the open stairwell from the exported atlases \
          (prototype art, owner review pending)"
@@ -151,11 +181,13 @@ pub(super) fn spawn(
 }
 
 /// The body, the weight and the stairwell for this tick. Presentation only.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub(super) fn sync_ball_art(
     combat: Res<Combat>,
     sim: Res<Sim>,
     setup: Res<Setup>,
+    cam: Res<SceneCam>,
+    reference: Res<ReferencePose>,
     art_res: Option<Res<BallArt>>,
     mut walk: Local<WalkTrack>,
     mut sprites: Query<(&BallSprite, &mut Transform, &mut Sprite, &mut Visibility)>,
@@ -176,6 +208,24 @@ pub(super) fn sync_ball_art(
     let actor_z = setup.kit.actor_z;
     let draws = art::weight_draws(boss);
     let defeat_age = dungeon_floorbreak::boss_art::defeat_age(&state.events, tick);
+    // BOSC-1: the wide arena's sprites from the sim state, then the edge arrow from the presentation view.
+    let walk_y = setup.kit.base_walk_line_y;
+    let height = setup.kit.height;
+    let mut bosc_draws = bosc_art::draws(boss, &state.events, tick, walk_y);
+    if boss.data().wide_arena.is_some() {
+        let view = presentation_view(&sim.0, &setup, &reference, &combat, &cam);
+        if let Some((x, left)) = dungeon_floorbreak::scene_camera::edge_arrow(boss, &view) {
+            bosc_draws.push(bosc_art::Draw {
+                piece: "bosc_edge_arrow",
+                frame: bosc_art::arrow_frame(tick),
+                x,
+                y: bosc_art::ARROW_Y + (walk_y as f32 - bosc_art::WALK_Y_AUTHORED),
+                mirror: left,
+                crop_top: 0.0,
+                band: bosc_art::Band::Front,
+            });
+        }
+    }
     for (kind, mut transform, mut sprite, mut visibility) in &mut sprites {
         let shown = match *kind {
             BallSprite::Body => {
@@ -223,6 +273,30 @@ pub(super) fn sync_ball_art(
                 None => false,
             },
             BallSprite::Portal => kit_art::stairwell_open(boss.released()),
+            BallSprite::Bosc(i) => match (bosc_draws.get(i), ball.bosc.as_ref()) {
+                (Some(draw), Some(bosc)) => match bosc.frame(draw.piece, draw.frame) {
+                    Some(rect) => {
+                        sprite.rect = Some(Rect::new(
+                            rect[0] as f32,
+                            rect[1] as f32 + draw.crop_top,
+                            (rect[0] + rect[2]) as f32,
+                            (rect[1] + rect[3]) as f32,
+                        ));
+                        sprite.flip_x = draw.mirror;
+                        transform.translation.x = draw.x.round();
+                        transform.translation.y = to_world_y(height, draw.y.round() as i32);
+                        transform.translation.z = actor_z
+                            + match draw.band {
+                                bosc_art::Band::Back => BOSS_Z_BACK,
+                                bosc_art::Band::Front => BOSS_Z_FRONT,
+                            }
+                            + i as f32 * 0.0001;
+                        true
+                    }
+                    None => false,
+                },
+                _ => false,
+            },
         };
         let want = if shown {
             Visibility::Inherited
