@@ -136,6 +136,8 @@ The owner answered the escalations of the REW plan: schedule all of them, after 
 | **CAMPAIGN-SAVE-01, then REW-08** (persistent capabilities) | after REW-06/07 | The save contract comes first; named persistent objects are drafted as adopted defaults and flagged for lore review. Nothing appears before its story chapter |
 | **REW-09B AI-synergy rows** | with **COMPANION-AI 01E** and **AUTOPLAY-02a** | Those two are scheduled so the AI rows can run; the non-AI rows of REW-09B are not held back by them |
 
+Execution specs for these items (stages EXT-1 to EXT-3, same order) are in the [F01-EXTRAS work order](../07-agents/f01-extras-workorder.md); the save contract is the proposed [ADR-0013](../05-decisions/ADR-0013-campaign-save.md).
+
 On by default (ADR-0012) applies to all of them once each is wired; the story gates (`broadcast_live`, the story chapter of each object) are not bypassed by "on".
 
 **Do not mark this roadmap complete until M2 passes human playtesting.** M3/M4 are intentionally future-gated and must be tracked as such, not silently scoped into the first slice.
