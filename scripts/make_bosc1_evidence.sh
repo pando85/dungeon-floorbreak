@@ -16,7 +16,7 @@
 # Output: gate_hit_640.gif ... e6_960.gif, capture_lines.txt (one BOSC1_GIF line per GIF) and SHA256SUMS.
 #
 # Needs the debug binary (cargo build --locked --bin floor01_scene), the exported atlases (bash scripts/export_assets.sh),
-# xvfb-run, flock, ImageMagick.
+# xvfb-run, flock, ffmpeg.
 #   BIN=<floor01_scene> (default ./target/debug/floor01_scene)
 #   OUT=<evidence dir> (default docs/evidence/bosc-1)
 #   CAPTURES=<scratch dir, under artifacts/> (deleted first)
@@ -41,10 +41,10 @@ rm -rf "$caps"
 mkdir -p "$caps" "$out"
 # name:pilot:first:step:count
 gifs=(
-  gate_hit:bos_gate:470:3:36
-  support:bos_weight:560:4:40
-  e0:bos:140:4:34
-  e6:bos:2090:8:34
+  gate_hit:bos_gate:790:3:40
+  support:bos_weight:460:2:32
+  e0:bos:20:3:40
+  e6:bos:1950:6:40
 )
 state() { grep "^COMBAT_STATE " "$1" | tail -n 1 | sed -E 's/.* hash=([0-9a-f]+) .*/\1/'; }
 # capture PILOT FIRST STEP COUNT SCALE DIR: the frames of one window run
@@ -82,7 +82,8 @@ for entry in "${gifs[@]}"; do
     match=no; [[ -n "$window" && "$window" == "$headless" ]] && match=yes
     [[ "$same" == yes && "$match" == yes ]] || fail=1
     # The GIF: the frames downscaled to the rest width (one virtual px per output px), 5 hundredths per frame.
-    convert -delay 5 -loop 0 "$caps/$name-$scale-pass1"/frame_*.png -resize "${width}x" -layers Optimize "$out/${name}_${width}.gif"
+    ffmpeg -v error -y -framerate 20 -pattern_type glob -i "$caps/$name-$scale-pass1/frame_*.png" \
+      -vf "scale=${width}:-1:flags=neighbor,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none" -loop 0 "$out/${name}_${width}.gif"
     echo "BOSC1_GIF name=$name pilot=$pilot rest_width=$width scale=$scale first=$first step=$step frames=$count last_tick=$last window_hash=$window headless_hash=$headless hash_match=$match passes_byte_identical=$same sha256=$(sha256sum "$out/${name}_${width}.gif" | cut -d' ' -f1)" >> "$out/capture_lines.txt"
   done
 done

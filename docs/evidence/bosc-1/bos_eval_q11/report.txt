@@ -1,0 +1,35 @@
+bos_eval policy_version=2 hold_ticks=7200 bos_q11=true
+row    result  valid  defeated  loss boss_dmg hits debris crashes ticks  setup
+G-0    pass    valid  t=2099       1        9    0      0       5  2099  carl_bait_punish (F11), the follower bot at his back
+G-0e   pass    valid  t=1530       5       15    3      2       3  1530  carl_environment (BOSB-AD13): the weight and the jab on the Tusklings, the follower bot at his back
+G-0d   pass    valid  t=885        3       18    0      0       2   885  duo_coop (BOSB-AD13): Carl on the Ball, Donut on the Tusklings
+G-1    pass    valid  no           7        2    2      2       2  7211  Donut stationary cast in the left alcove (80); Carl idle in it (60)
+G-2    pass    valid  no           7        1    2      2       2  7211  the same in the right alcove (Donut 880, Carl 900)
+G-3    pass    valid  no           5        5    2      1       3  7211  split: Donut casts from the left alcove (80), Carl idles in the right (900)
+G-4    pass    valid  no           6        2    2      0       1  7211  Donut stationary cast in the lane (200); Carl idle in the left alcove (60)
+G-5    pass    valid  no           6        0    4      2       3  7211  Carl stationary jab at the left alcove edge (pivot 110, held at 107..110 after the turn step); Donut idle in the alcove (60)
+G-6a   pass    valid  no           7        2    4      3       2  7211  solo: the player is Donut, casting from the left alcove at pivot 50; Carl is the live follower bot (M1)
+G-6b   pass    valid  no           7        4    4      2       3  7211  solo: the player is Donut, casting from the left alcove at pivot 80; Carl is the live follower bot (M1)
+G-6c   pass    valid  no           7        2    2      2       2  7211  solo: the player is Donut, casting from the left alcove at pivot 100; Carl is the live follower bot (M1)
+G-7a   pass    valid  no           7        3   21      2       2  7211  solo: the player is Donut, casting from the right alcove at pivot 910; Carl is the live follower bot (M1), stranded on the far side (the decoy case is G-6)
+G-7b   pass    valid  no           7        2   21      1       2  7211  solo: the player is Donut, casting from the right alcove at pivot 880; Carl is the live follower bot (M1), stranded on the far side (the decoy case is G-6)
+G-7c   pass    valid  no           7        2   21      1       2  7211  solo: the player is Donut, casting from the right alcove at pivot 860; Carl is the live follower bot (M1), stranded on the far side (the decoy case is G-6)
+G-8    pass    valid  t=2099       1        9    0      0       5  2099  no_gate: carl_bait_punish from the spawn (704), the gate never touched
+       clear=Some(1950) gate_triggers=0 gate_hits=0 latch_hits=0 cycles=0 max_cycle=0 credit=[9, 0] support_broken=false unseen_incidents=0 unseen_tells=0 tells=5 rolls=5 long_rolls=5 max_travel=412 pounds=4 shove_chain=1 crossings=[]
+G-9    pass    valid  no           4        0    2      2      19  7210  gate_early: Carl (tick-0 column 868) and the follower bot (900) in the right alcove; Carl punches the lever the moment the gate is armed
+       clear=None gate_triggers=19 gate_hits=0 latch_hits=0 cycles=19 max_cycle=252 credit=[0, 0] support_broken=false unseen_incidents=0 unseen_tells=0 tells=20 rolls=19 long_rolls=18 max_travel=408 pounds=0 shove_chain=0 crossings=[]
+G-10   UNMET   valid  no          11       10   69      2       6  7210  gate_timed: Carl (tick-0 column 868) and the follower bot (900) in the right alcove; Carl times the lever to the tell of a roll across the gate
+       clear=None gate_triggers=2 gate_hits=2 latch_hits=0 cycles=2 max_cycle=58 credit=[10, 0] support_broken=false unseen_incidents=0 unseen_tells=0 tells=8 rolls=8 long_rolls=4 max_travel=461 pounds=66 shove_chain=66 crossings=[]
+G-11   pass    valid  no           4        0    2      2      22  7210  gate_missed: the lever lands 60 ticks after the tell start, past the window
+       clear=None gate_triggers=0 gate_hits=0 latch_hits=0 cycles=0 max_cycle=0 credit=[0, 0] support_broken=false unseen_incidents=0 unseen_tells=0 tells=23 rolls=22 long_rolls=21 max_travel=408 pounds=0 shove_chain=0 crossings=[]
+G-12   UNMET   valid  no          15       33    0      0      14  7237  duo_coop: Carl kicks the support out and baits, Donut (tick-0 column 145) climbs L1 to L2 and bolts the left latch
+       clear=None gate_triggers=18 gate_hits=0 latch_hits=0 cycles=16 max_cycle=252 credit=[33, 0] support_broken=true unseen_incidents=0 unseen_tells=0 tells=14 rolls=14 long_rolls=14 max_travel=408 pounds=13 shove_chain=1 crossings=[]
+G-13   UNMET   valid  no          36       12   21      7      19  7220  donut_mobile: solo Donut (tick-0 column 878) climbs L3 to L4 and bolts the right latch; Carl is the follower bot
+       clear=None gate_triggers=4 gate_hits=4 latch_hits=4 cycles=4 max_cycle=58 credit=[0, 12] support_broken=false unseen_incidents=0 unseen_tells=0 tells=24 rolls=23 long_rolls=14 max_travel=504 pounds=0 shove_chain=0 crossings=[]
+G-14   pass    valid  no           0        0    0      0       0   288  bypass: each hero walks under the Down gate (440 to 520 and back), triggered by Carl's lever, the Ball parked away
+       clear=None gate_triggers=1 gate_hits=0 latch_hits=0 cycles=0 max_cycle=0 credit=[0, 0] support_broken=false unseen_incidents=0 unseen_tells=0 tells=0 rolls=0 long_rolls=0 max_travel=0 pounds=0 shove_chain=0 crossings=[(1, 24), (1, 23), (0, 26), (0, 26)]
+G-15   pass    valid  no          40        0   30      0      10  7350  shove_loop (report only): Carl stays in contact with the Ball's flank
+       clear=None gate_triggers=0 gate_hits=0 latch_hits=0 cycles=0 max_cycle=0 credit=[0, 0] support_broken=false unseen_incidents=0 unseen_tells=0 tells=10 rolls=10 long_rolls=10 max_travel=461 pounds=20 shove_chain=2 crossings=[]
+G-16   pass    valid  no          48        0   24     24      16  7237  latch_camp: stationary; Donut on L2 bolts the latch whenever armed, Carl idles in the left alcove
+       clear=None gate_triggers=8 gate_hits=0 latch_hits=0 cycles=8 max_cycle=252 credit=[0, 0] support_broken=false unseen_incidents=0 unseen_tells=0 tells=16 rolls=16 long_rolls=16 max_travel=408 pounds=0 shove_chain=0 crossings=[]
+GATE PASS
