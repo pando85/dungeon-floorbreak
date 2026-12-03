@@ -1,0 +1,568 @@
+//! REW-02: the rewards of one run, Bevy-free.
+//!
+//! [`RewardsRuntime`] is what `CombatState` owns while rewards are on (ADR-0012:
+//! the default of the game binary; a library fixture builds it only through
+//! `with_rewards`, so every golden is unchanged). It joins the spectacle
+//! evaluator (REW-01) and the momentum state (REW-02) and keeps the
+//! counters the REW-09A report reads. It reads the combat event stream and
+//! the authority of each hero; it never reads a pad slot, a gore preset, a CINE
+//! moment or a viewer number, and it writes nothing back by itself: the scene
+//! adapter asks it for a boost and tells it when the boost was spent.
+//!
+//! **Scope boundaries.** The evaluator cannot see a room relaunch (ticks and
+//! target ids start again), so [`RewardsRuntime::new`] and
+//! [`RewardsRuntime::room_relaunch`] emit a `RoomRelaunch` boundary, and the
+//! combat stream's own `Restart`, `Respawn { checkpoint }` and `BossEngaged`
+//! events are boundaries too. A boundary resets the evaluator's chains,
+//! cooldown and receipts (a restart or relaunch also its defeated set) and
+//! clears the momentum buffs of a retry.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::combat::{CombatEvent, MoveId};
+use crate::rewards::events::{
+    HeroSources, RejectReason, RewardInput, RewardRecord, ScopeCause, ScopeId, SuppressReason,
+};
+use crate::rewards::momentum::{HoldBoost, KickBoost, MomentumState, MomentumStats};
+use crate::rewards::spectacle::SpectacleEvaluator;
+use crate::rewards::{REWARD_RULES_VERSION, RewardsTuning, TUNING_HASH, momentum};
+
+/// The version of the `REWARD_STATE` line format (the run-level line printed
+/// next to `COMBAT_STATE` while rewards are on). Never reuse
+/// `AUDIENCE_STATE` or `REWARD_STYLE_STATE`; a change of the line bumps this.
+pub const REWARD_STATE_VERSION: u32 = 1;
+
+/// The most kick launches the runtime tracks for the REW-09A counters.
+const LAUNCH_TRACK_CAP: usize = 512;
+
+/// The counters of the evaluator side (diagnostics; never an input).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StyleStats {
+    pub facts: u32,
+    pub eligible: u32,
+    pub suppressed_cooldown: u32,
+    pub rejected: u32,
+    pub rejected_duplicate_event: u32,
+    pub scopes: u32,
+    /// Eligibilities of one hero in one scope beyond the first. The evaluator
+    /// grants once per hero per scope, so this stays 0; it is the report's
+    /// duplicate-payout detector.
+    pub duplicate_payouts: u32,
+}
+
+/// What became of the kicks Carl landed on a living goblin, split by whether
+/// the buff was on that kick (REW-09A: extra slams and contacts per buffed
+/// kick).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LaunchStats {
+    pub launches: u32,
+    pub wall_slams: u32,
+    pub body_contacts: u32,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct Launch {
+    buffed: bool,
+}
+
+/// The rewards of one run.
+#[derive(Debug, Clone)]
+pub struct RewardsRuntime {
+    eval: SpectacleEvaluator,
+    momentum: MomentumState,
+    stats: StyleStats,
+    paid: BTreeSet<(ScopeId, usize)>,
+    /// Carl's kick launches by move instance (bounded), for the counters.
+    launches: BTreeMap<u32, Launch>,
+    plain: LaunchStats,
+    buffed: LaunchStats,
+}
+
+impl Default for RewardsRuntime {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RewardsRuntime {
+    /// A runtime on the pinned tuning, already past its room-entry boundary
+    /// (see the module docs).
+    pub fn new() -> Self {
+        let tuning = RewardsTuning::active();
+        let mut runtime = Self {
+            eval: SpectacleEvaluator::new(tuning.clone()),
+            momentum: MomentumState::new(tuning.momentum.clone()),
+            stats: StyleStats::default(),
+            paid: BTreeSet::new(),
+            launches: BTreeMap::new(),
+            plain: LaunchStats::default(),
+            buffed: LaunchStats::default(),
+        };
+        runtime.room_relaunch(0, HeroSources::BOTH_HUMAN);
+        runtime
+    }
+
+    pub fn evaluator(&self) -> &SpectacleEvaluator {
+        &self.eval
+    }
+
+    pub fn momentum(&self) -> &MomentumState {
+        &self.momentum
+    }
+
+    pub fn style_stats(&self) -> StyleStats {
+        self.stats
+    }
+
+    pub fn momentum_stats(&self) -> MomentumStats {
+        self.momentum.stats()
+    }
+
+    pub const fn plain_launches(&self) -> LaunchStats {
+        self.plain
+    }
+
+    pub const fn buffed_launches(&self) -> LaunchStats {
+        self.buffed
+    }
+
+    /// A room relaunch: ticks and target ids start again, so the evaluator
+    /// starts a new attempt (no chain, cooldown, receipt or defeated target of
+    /// the earlier room survives) and no buff carries over.
+    pub fn room_relaunch(&mut self, tick: u64, sources: HeroSources) {
+        self.launches.clear();
+        self.feed(RewardInput::RoomRelaunch { tick }, sources);
+    }
+
+    /// Feed one combat event (the authority of each hero this tick comes from
+    /// the party). Events the rules do not score do nothing.
+    pub fn observe(&mut self, event: &CombatEvent, sources: HeroSources) {
+        let Some(input) = RewardInput::from_combat(event) else {
+            return;
+        };
+        self.count_launch_outcome(&input);
+        if matches!(
+            input,
+            RewardInput::Restart { .. } | RewardInput::Respawn { .. }
+        ) {
+            self.launches.clear();
+        }
+        self.feed(input, sources);
+    }
+
+    fn feed(&mut self, input: RewardInput, sources: HeroSources) {
+        let tick = input.tick();
+        let records = self.eval.observe_input(input, sources);
+        for record in &records {
+            match *record {
+                RewardRecord::Fact(_) => self.stats.facts += 1,
+                RewardRecord::Eligible(e) => {
+                    self.stats.eligible += 1;
+                    if !self.paid.insert((e.scope, e.hero.index())) {
+                        self.stats.duplicate_payouts += 1;
+                    }
+                }
+                RewardRecord::Suppressed {
+                    reason: SuppressReason::Cooldown,
+                    ..
+                } => self.stats.suppressed_cooldown += 1,
+                RewardRecord::Rejected { reason, .. } => {
+                    self.stats.rejected += 1;
+                    if reason == RejectReason::DuplicateEvent {
+                        self.stats.rejected_duplicate_event += 1;
+                    }
+                }
+                RewardRecord::ScopeStarted { cause, .. } => {
+                    self.stats.scopes += 1;
+                    if matches!(cause, ScopeCause::Restart | ScopeCause::RoomRelaunch) {
+                        self.paid.clear();
+                    }
+                }
+            }
+        }
+        self.momentum.on_records(tick, &records);
+    }
+
+    /// Count what became of a tracked kick launch.
+    fn count_launch_outcome(&mut self, input: &RewardInput) {
+        let launch = match *input {
+            RewardInput::WallSlam { launch, .. } | RewardInput::BodyContact { launch, .. } => {
+                launch
+            }
+            _ => return,
+        };
+        let Some(info) = self.launches.get(&launch) else {
+            return;
+        };
+        let stats = if info.buffed {
+            &mut self.buffed
+        } else {
+            &mut self.plain
+        };
+        match input {
+            RewardInput::WallSlam { .. } => stats.wall_slams += 1,
+            _ => stats.body_contacts += 1,
+        }
+    }
+
+    /// Advance the buff windows to `tick` (once per scene tick).
+    pub fn expire(&mut self, tick: u64) {
+        self.momentum.expire(tick);
+    }
+
+    /// The boost Carl's landing `move_id` gets at `tick`, if any. `cf02` says
+    /// the run has `cf02_rules` (the follow and air kicks exist).
+    pub fn kick_boost(&self, move_id: MoveId, cf02: bool, tick: u64) -> Option<KickBoost> {
+        self.momentum.kick_boost(move_id, cf02, tick)
+    }
+
+    /// Whether `move_id` is a kick the momentum may buff in this run.
+    pub fn kick_eligible(&self, move_id: MoveId, cf02: bool) -> bool {
+        self.momentum.tuning().kick_eligible(move_id, cf02)
+    }
+
+    /// Carl's kick instance `instance` launched a living goblin; `buffed` says
+    /// whether the boost was applied (and one charge is spent).
+    pub fn note_kick_launch(&mut self, instance: u32, buffed: bool, tick: u64) {
+        if self.launches.len() >= LAUNCH_TRACK_CAP {
+            self.launches.pop_first();
+        }
+        self.launches.insert(instance, Launch { buffed });
+        if buffed {
+            self.buffed.launches += 1;
+            self.momentum.spend_kick(tick);
+        } else {
+            self.plain.launches += 1;
+        }
+    }
+
+    /// The boost Donut's pounce gets at `tick`, if any.
+    pub fn hold_boost(&self, tick: u64) -> Option<HoldBoost> {
+        self.momentum.hold_boost(tick)
+    }
+
+    /// Donut's buffed pounce grew a hold by `added` ticks.
+    pub fn note_hold_extended(&mut self, tick: u64, added: u8) {
+        self.momentum.spend_hold(tick, added);
+    }
+
+    /// QA probe (REW-09A) and tests: grant `hero` the momentum buff at `tick`
+    /// without a chain, to measure what the buff does by itself. The game never
+    /// calls it; a probe run is labelled as one in the report.
+    #[doc(hidden)]
+    pub fn probe_grant(&mut self, hero: crate::party::HeroId, tick: u64) {
+        self.momentum.grant(hero, tick);
+    }
+
+    /// A full-state FNV-1a digest: the evaluator's and the momentum's. The
+    /// counters are diagnostics and are not part of it.
+    pub fn digest(&self) -> u64 {
+        let mut h = 0xcbf2_9ce4_8422_2325_u64;
+        for value in [
+            u64::from(REWARD_STATE_VERSION),
+            self.eval.digest(),
+            self.momentum.digest(),
+        ] {
+            for byte in value.to_le_bytes() {
+                h ^= u64::from(byte);
+                h = h.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+        }
+        h
+    }
+
+    /// The versioned run line, printed next to `COMBAT_STATE` while rewards are
+    /// on: `REWARD_STATE v1 rules=2 momentum_rules=1 tuning=<hash> rewards=on
+    /// facts=.. eligible=.. grants=.. kicks=.. holds=.. style=<hex> digest=<hex>`.
+    /// A run with rewards off prints none (identity).
+    pub fn state_line(&self) -> String {
+        let m = self.momentum.stats();
+        format!(
+            "REWARD_STATE v{} rules={} momentum_rules={} tuning={:016x} rewards=on facts={} eligible={} grants={} kicks={} holds={} style={:016x} digest={:016x}",
+            REWARD_STATE_VERSION,
+            REWARD_RULES_VERSION,
+            momentum::MOMENTUM_RULES_VERSION,
+            TUNING_HASH,
+            self.stats.facts,
+            self.stats.eligible,
+            m.grants,
+            m.kicks_spent,
+            m.holds_spent,
+            self.eval.digest(),
+            self.digest()
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::combat::{DefeatCause, ForceTier};
+    use crate::party::HeroId;
+
+    const BOTH: HeroSources = HeroSources::BOTH_HUMAN;
+
+    fn hit(tick: u64, mv: MoveId, target: u32) -> CombatEvent {
+        CombatEvent::Hit {
+            tick,
+            move_id: mv,
+            instance: 1,
+            target,
+            damage: 1,
+            health_left: 2,
+            hit_stop: 0,
+        }
+    }
+
+    fn slam(tick: u64, launch: u32, goblin: u32) -> CombatEvent {
+        CombatEvent::WallSlam {
+            tick,
+            launch,
+            goblin,
+            instigator: Some(0),
+        }
+    }
+
+    fn contact(tick: u64, launch: u32, source: u32, target: u32) -> CombatEvent {
+        CombatEvent::BodyContact {
+            tick,
+            launch,
+            source,
+            target,
+            instigator: Some(0),
+        }
+    }
+
+    fn defeat(tick: u64, target: u32) -> CombatEvent {
+        CombatEvent::EnemyDefeated {
+            tick,
+            target,
+            cause: DefeatCause::Melee,
+            force: ForceTier::Routine,
+            instigator: Some(0),
+        }
+    }
+
+    /// A chain that crosses the threshold for Carl at about tick `t0 + 40`: a
+    /// jab then a kick on one goblin (chained impact), a wall slam and a body
+    /// contact.
+    fn carl_chain(rt: &mut RewardsRuntime, t0: u64) {
+        rt.observe(&hit(t0, MoveId::Jab, 1), BOTH);
+        rt.observe(&hit(t0 + 10, MoveId::PushKick, 1), BOTH);
+        rt.observe(&slam(t0 + 20, 7, 1), BOTH);
+        rt.observe(&contact(t0 + 30, 7, 1, 2), BOTH);
+        rt.observe(&slam(t0 + 40, 8, 3), BOTH);
+        rt.observe(&contact(t0 + 50, 8, 3, 4), BOTH);
+    }
+
+    #[test]
+    fn a_routine_kill_grants_no_momentum() {
+        let mut rt = RewardsRuntime::new();
+        for (i, t) in [10_u64, 400, 800].into_iter().enumerate() {
+            rt.observe(&hit(t, MoveId::Jab, i as u32), BOTH);
+            rt.observe(&defeat(t + 1, i as u32), BOTH);
+        }
+        assert_eq!(rt.style_stats().eligible, 0);
+        assert!(!rt.momentum().live(HeroId::Carl, 900));
+        assert_eq!(rt.momentum_stats().grants, 0);
+    }
+
+    #[test]
+    fn a_real_chain_grants_one_buff_per_hero_per_scope() {
+        let mut rt = RewardsRuntime::new();
+        carl_chain(&mut rt, 100);
+        assert_eq!(rt.style_stats().eligible, 1, "{:?}", rt.style_stats());
+        assert!(rt.momentum().live(HeroId::Carl, 160));
+        assert_eq!(rt.momentum().charges(HeroId::Carl, 160), 2);
+        // The same hero's next chain in the same scope pays nothing more (the
+        // per-encounter cap), however good it is.
+        carl_chain(&mut rt, 300);
+        assert_eq!(rt.momentum_stats().grants, 1);
+        assert_eq!(rt.style_stats().duplicate_payouts, 0);
+    }
+
+    #[test]
+    fn the_buff_is_not_the_other_heros_and_not_a_pads() {
+        let mut rt = RewardsRuntime::new();
+        carl_chain(&mut rt, 100);
+        assert!(rt.momentum().live(HeroId::Carl, 200));
+        assert!(!rt.momentum().live(HeroId::Donut, 200));
+        // Whoever drives Carl, the buff stays Carl's: the same stream with Carl
+        // driven by the companion earns (almost) the same, and a hero switch
+        // later does not move it.
+        let other = HeroSources::new(
+            crate::rewards::events::SourceAuthority::Companion,
+            crate::rewards::events::SourceAuthority::Human,
+        );
+        assert!(rt.hold_boost(200).is_none());
+        let mut second = RewardsRuntime::new();
+        second.observe(&hit(100, MoveId::Jab, 1), other);
+        assert_eq!(second.style_stats().eligible, 0);
+    }
+
+    #[test]
+    fn an_ai_only_chain_pays_nothing_but_a_mixed_chain_does() {
+        let ai = HeroSources::new(
+            crate::rewards::events::SourceAuthority::Companion,
+            crate::rewards::events::SourceAuthority::Human,
+        );
+        let mut rt = RewardsRuntime::new();
+        let mut t = 100;
+        // A companion Carl alone: lots of style, no human points.
+        for _ in 0..2 {
+            rt.observe(&hit(t, MoveId::Jab, 1), ai);
+            rt.observe(&hit(t + 10, MoveId::PushKick, 1), ai);
+            rt.observe(&slam(t + 20, 7, 1), ai);
+            rt.observe(&contact(t + 30, 7, 1, 2), ai);
+            rt.observe(&slam(t + 40, 8, 3), ai);
+            rt.observe(&contact(t + 50, 8, 3, 4), ai);
+            t += 600;
+        }
+        assert_eq!(rt.momentum_stats().grants, 0);
+        assert_eq!(rt.style_stats().eligible, 0);
+        // The human opens the chain, the companion finishes it: eligible, and
+        // the buff is still just Carl's, granted once.
+        let mut mixed = RewardsRuntime::new();
+        mixed.observe(&hit(100, MoveId::Jab, 1), BOTH);
+        mixed.observe(&hit(110, MoveId::PushKick, 1), BOTH);
+        mixed.observe(&slam(120, 7, 1), BOTH);
+        mixed.observe(&contact(130, 7, 1, 2), BOTH);
+        // The companion's terrain finish counts at its weight (half).
+        mixed.observe(
+            &CombatEvent::EnemyDefeated {
+                tick: 140,
+                target: 3,
+                cause: DefeatCause::ShoreBlock { player: 0 },
+                force: ForceTier::Catastrophic,
+                instigator: None,
+            },
+            ai,
+        );
+        assert_eq!(mixed.momentum_stats().grants, 1);
+        assert!(mixed.momentum().live(HeroId::Carl, 160));
+    }
+
+    #[test]
+    fn a_room_relaunch_is_a_scope_boundary() {
+        // The earlier room ends at a high tick with a live chain, a spent
+        // cooldown and a defeated target; the next room is a new process whose
+        // ticks start again at 1.
+        let mut rt = RewardsRuntime::new();
+        carl_chain(&mut rt, 1700);
+        assert!(rt.momentum().live(HeroId::Carl, 1760));
+        rt.observe(&hit(1760, MoveId::Jab, 5), BOTH);
+        rt.observe(&defeat(1761, 5), BOTH);
+        let before = rt.evaluator().attempt();
+        rt.room_relaunch(0, BOTH);
+        assert_eq!(rt.evaluator().attempt(), before + 1);
+        // No stale buff, chain, cooldown or defeated set leaks.
+        assert!(!rt.momentum().live(HeroId::Carl, 1));
+        assert_eq!(rt.evaluator().weighted_points(HeroId::Carl), 0);
+        assert!(!rt.evaluator().is_granted(HeroId::Carl));
+        // The leak this guards: with the stale `chain_last` of 1760 a new
+        // room's tick 10 would not end the chain (10 - 1760 saturates to 0)
+        // and the old points would add to the new room's. After the boundary a
+        // fresh chain scores alone, and the old cooldown (tick 1750) does not
+        // suppress a new eligibility at tick 60.
+        carl_chain(&mut rt, 1);
+        assert_eq!(
+            rt.style_stats().eligible,
+            2,
+            "the new room's chain pays on its own: {:?}",
+            rt.style_stats()
+        );
+        assert_eq!(rt.style_stats().suppressed_cooldown, 0);
+        // The same target id of the old room (5) is scoreable again.
+        rt.observe(&hit(100, MoveId::Jab, 5), BOTH);
+        rt.observe(&defeat(101, 5), BOTH);
+        assert_eq!(rt.style_stats().duplicate_payouts, 0);
+    }
+
+    #[test]
+    fn without_the_boundary_the_stale_chain_does_leak() {
+        // The control of the test above: the bare evaluator, with no boundary
+        // between two rooms, lets the stale chain of tick 1710 survive a new
+        // room's tick 10 (10 - 1710 saturates to 0, so the window never ends).
+        let mut leaky = SpectacleEvaluator::with_active_tuning();
+        leaky.observe(&hit(1700, MoveId::Jab, 1), BOTH);
+        leaky.observe(&hit(1710, MoveId::PushKick, 1), BOTH);
+        let before = leaky.weighted_points(HeroId::Carl);
+        assert!(before > 0);
+        leaky.observe(&hit(10, MoveId::Jab, 9), BOTH);
+        assert_eq!(leaky.weighted_points(HeroId::Carl), before);
+        // With the boundary the chain is gone.
+        leaky.observe_input(RewardInput::RoomRelaunch { tick: 0 }, BOTH);
+        assert_eq!(leaky.weighted_points(HeroId::Carl), 0);
+    }
+
+    #[test]
+    fn the_other_boundaries_restart_respawn_and_boss_engaged_clear_a_retry() {
+        for boundary in [
+            CombatEvent::Restart { tick: 9, deaths: 1 },
+            CombatEvent::Respawn {
+                tick: 9,
+                checkpoint: 1,
+            },
+        ] {
+            let mut rt = RewardsRuntime::new();
+            carl_chain(&mut rt, 100);
+            assert!(rt.momentum().live(HeroId::Carl, 160));
+            rt.observe(&boundary, BOTH);
+            assert!(
+                !rt.momentum().live(HeroId::Carl, 161),
+                "{boundary:?} clears the buff"
+            );
+            // The retry pays once again, not twice.
+            carl_chain(&mut rt, 300);
+            assert_eq!(rt.style_stats().duplicate_payouts, 0, "{boundary:?}");
+        }
+        let mut rt = RewardsRuntime::new();
+        carl_chain(&mut rt, 100);
+        let scopes = rt.style_stats().scopes;
+        assert!(rt.momentum().live(HeroId::Carl, 160));
+        rt.observe(&CombatEvent::BossEngaged { tick: 200 }, BOTH);
+        assert_eq!(rt.style_stats().scopes, scopes + 1);
+        assert!(
+            !rt.momentum().live(HeroId::Carl, 201),
+            "REW-AD-BOSS: the boss gate ends the buff"
+        );
+    }
+
+    #[test]
+    fn buffed_and_plain_kick_launches_are_counted_apart() {
+        let mut rt = RewardsRuntime::new();
+        rt.note_kick_launch(7, false, 5);
+        rt.observe(&slam(9, 7, 1), BOTH);
+        assert_eq!(rt.plain_launches().launches, 1);
+        assert_eq!(rt.plain_launches().wall_slams, 1);
+        assert_eq!(rt.buffed_launches().launches, 0);
+        carl_chain(&mut rt, 100);
+        rt.note_kick_launch(20, true, 200);
+        rt.observe(&contact(210, 20, 1, 2), BOTH);
+        rt.observe(&slam(215, 20, 2), BOTH);
+        assert_eq!(rt.buffed_launches().launches, 1);
+        assert_eq!(rt.buffed_launches().body_contacts, 1);
+        assert_eq!(rt.buffed_launches().wall_slams, 1);
+        assert_eq!(rt.momentum_stats().kicks_spent, 1);
+    }
+
+    #[test]
+    fn the_state_line_is_versioned_and_reproducible() {
+        let run = || {
+            let mut rt = RewardsRuntime::new();
+            carl_chain(&mut rt, 100);
+            rt.state_line()
+        };
+        let a = run();
+        assert_eq!(a, run());
+        assert!(
+            a.starts_with("REWARD_STATE v1 rules=2 momentum_rules=1 tuning="),
+            "{a}"
+        );
+        assert!(a.contains(" rewards=on "), "{a}");
+        // It is a different line (and digest) from the style line and from a
+        // run that saw nothing.
+        let empty = RewardsRuntime::new().state_line();
+        assert_ne!(a, empty);
+    }
+}

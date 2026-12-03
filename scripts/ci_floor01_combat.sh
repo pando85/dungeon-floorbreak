@@ -805,6 +805,20 @@ case "$mode" in
       exit 1
     fi
     echo "F01_BOS_PILOT_OK: the Ball is defeated, Carl alive, the exit reached, final $(sed -E 's/.* (hash=[0-9a-f]+) .*/\1/' <<<"$bos_state"), twice identical"
+    # REW-02 (ADR-0012): the one rewards-ON golden. Every other lane runs with the rewards off (the goldens) or ends a
+    # room with `grants=0`; the QA probe of `cf02_jab_over_lying` grants both heroes the momentum buff at tick 0, so Carl's
+    # kick is the buffed launch (grants=2 kicks=1), and its `COMBAT_STATE` and `REWARD_STATE` lines are committed. The two
+    # runs must be identical and equal to the committed lines (the digest binds the reward state and the buffed launch).
+    rew_golden=docs/evidence/rew-02-momentum/rewards_on_golden.txt
+    rew_lines() { "$bin" --headless-floor01-smoke --party-fixture cf02_jab_over_lying --rewards-probe | grep -E '^(COMBAT_STATE|REWARD_STATE)'; }
+    rew_a="$(rew_lines)"; rew_b="$(rew_lines)"
+    if [[ -z "$rew_a" || "$rew_a" != "$rew_b" ]] || ! grep -q ' rewards=on .* grants=2 kicks=1 ' <<<"$rew_a" \
+      || ! diff <(echo "$rew_a") "$rew_golden"; then
+      echo "the rewards-on probe (cf02_jab_over_lying --rewards-probe) is not deterministic or differs from $rew_golden" >&2
+      echo "$rew_a" >&2
+      exit 1
+    fi
+    echo "REWARDS_ON_GOLDEN_OK: $(grep '^REWARD_STATE' <<<"$rew_a" | sed -E 's/.* (digest=[0-9a-f]+)$/\1/'), twice identical, equal to the committed lines"
     echo "F01_LATE_HEADLESS_OK: act1_chase, act1_shore, act1_guild, corral, rest_refuge, warren, hoarder, boiler, dozer, hazards, ring_court, ring_split, rest_camp, trog_run, trog_strength, juicer, rest_aftermath, mastery and bos (listed), story and all, each twice identical"
     ;;
   render)

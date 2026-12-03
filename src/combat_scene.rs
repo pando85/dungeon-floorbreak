@@ -72,6 +72,7 @@ mod interact;
 mod morale_cf02;
 pub mod pile_boss;
 pub mod rat;
+mod rewards;
 pub mod slime;
 mod slot;
 mod story;
@@ -1022,6 +1023,12 @@ pub struct CombatState {
     temperament_forced: Vec<crate::cf02::Temperament>,
     morale: Option<MoraleRuntime>,
     morale_feed: Vec<CombatEvent>,
+    /// REW-02: the rewards of this run (spectacle scoring and the two momentum
+    /// buffs). `None` unless `with_rewards` / `enable_rewards` was called: the
+    /// library default and every fixture, golden and eval, so nothing is read,
+    /// evented or hashed then. The game binary turns it on by default
+    /// (ADR-0012) and `--no-rewards` leaves it `None`.
+    rewards: Option<Box<crate::rewards::runtime::RewardsRuntime>>,
     /// ENEMY-GAMEPLAY-ENGINEER: the pinned engineer knobs (constant for the run).
     /// The Engineer exists only with `cf02_rules` and `engq25_enabled`.
     engineer: &'static EngineerTuning,
@@ -1188,6 +1195,7 @@ impl CombatState {
             temperament_forced: Vec::new(),
             morale: None,
             morale_feed: Vec::new(),
+            rewards: None,
             engineer: engineer::active(),
             ram_seq: 0,
             llama_party_target: false,
@@ -1671,10 +1679,13 @@ impl CombatState {
     fn restart_with(&mut self, scene: &mut SceneSim, kind: RestartKind) {
         // Logged but not folded into the attempt's event hash, so a replayed
         // attempt after a restart hashes like a fresh one.
-        self.push_event(CombatEvent::Restart {
+        let restart = CombatEvent::Restart {
             tick: scene.world.tick,
             deaths: self.deaths,
-        });
+        };
+        // REW-02: a restart is a scope boundary (its tick restarts too).
+        self.observe_rewards(&restart);
+        self.push_event(restart);
         let restart_tick = scene.world.tick;
         scene.reset();
         // CF02-Q58: the attempt index is part of the temperament draw, so it counts
@@ -1701,6 +1712,7 @@ impl CombatState {
     fn log(&mut self, event: CombatEvent) {
         self.observe_story(&event);
         self.observe_reflex(&event);
+        self.observe_rewards(&event);
         if self.morale.is_some() {
             self.morale_feed.push(event);
         }
@@ -1747,6 +1759,7 @@ impl CombatState {
         let inputs = self.companion_inputs(scene, inputs);
         let live = scene.party_live();
         let tick = scene.world.tick + 1;
+        self.rewards_tick(tick);
         let inputs = self.step_interact(scene, inputs, live, tick);
         let raw = inputs[0];
         self.elapsed += 1;
@@ -1915,6 +1928,17 @@ impl CombatState {
                         // A kick that launched a living goblin: stamp the move
                         // instance as the launch id (one contact per launch).
                         let goblin = &mut self.enemies[target as usize];
+                        // REW-02 RM-CARL-01: a live momentum buff raises the
+                        // impulse of this launch before it is stamped.
+                        Self::reward_kick_landed(
+                            &mut self.rewards,
+                            self.cf02.is_some(),
+                            goblin,
+                            move_id,
+                            instance,
+                            health_left,
+                            tick,
+                        );
                         if goblin.mode == GoblinMode::Launched && goblin.launch.is_none() {
                             goblin.launch = Some(instance);
                             goblin.launch_by = Some(attacker.player);
@@ -3728,6 +3752,8 @@ impl CombatState {
             put(self.checkpoint as u64);
         }
         self.companion.mix_hash(&mut put);
+        // REW-02: nothing is mixed while the rewards are off.
+        self.mix_rewards(&mut put);
         hash
     }
 

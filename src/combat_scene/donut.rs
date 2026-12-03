@@ -943,9 +943,13 @@ impl CombatState {
         };
         let landed = glance.apply(&DONUT_POUNCE, goblin.health);
         let was_attacking = goblin.token_held();
+        let hold_used_before = goblin.hold_used;
         let (outcome, split) = goblin.take_hit_split(&landed, facing, HitStopSplit::legacy);
         let health_left = goblin.health;
         goblin.hit_by = Some(DONUT_HERO);
+        // REW-02 RM-DONUT-01: a buffed pounce that started the Q38 hold adds
+        // its capped extra hold ticks.
+        Self::reward_pounce_landed(&mut self.rewards, goblin, hold_used_before, tick);
         let interrupted = was_attacking && goblin.mode != GoblinMode::Attack;
         let defeated = matches!(outcome, crate::combat::HitOutcome::Defeated);
         // A lethal pounce adds the lethal hit-stop the goblin also took.

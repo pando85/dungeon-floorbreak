@@ -1,0 +1,19 @@
+REWARDS_REPORT v1 scenario=cf02_arena_direct seeds=16 max_ticks=1800 rules=2 momentum_rules=1 tuning=cdb6d8c80ab1e306
+policy               clear_off  clear_on   tick_off    tick_on  grants  dupes  kicksB  kicksP  xSlam/1k  xCont/1k
+approach_and_attack      13/16     13/16        503        503      13      0       2       2         0         0
+reactive_survivor         0/16      0/16          0          0       0      0       0       0         0         0
+random_legal              0/16      0/16          0          0       0      0       0       0         0         0
+buff_chaser              13/16     13/16        503        496      13      0       2       2         0         0
+pilot_direct             14/16     14/16        578        578      11      0       0       0         0         0
+jab_farm (farm)           0/16      0/16          0          0       0      0       0       0         0         0
+kick_farm (farm)          0/16      0/16          0          0       0      0       0      36         0         0
+idle                      0/16      0/16          0          0       0      0       0       0         0         0
+approach_and_attack+primed (probe)     13/16     13/16        503        495      32      0       4       0         0         0
+buff_chaser+primed (probe)     13/16      8/16        503        579      32      0      13       0        76         0
+kick_farm+primed (farm)      0/16      0/16          0          0      32      0      32      16         0         0
+probe rows start both heroes with a forced buff (2 forced grants per episode, counted in grants)
+not measured:
+  - style category entropy over many encounters (one arena run per episode)
+  - active modifier pick skew (REW-04 has no picks yet)
+  - AI-synergy rows (need COMPANION-AI 01E and AUTOPLAY-02a)
+  - fun, motivation and fairness (the owner's game-feel review)

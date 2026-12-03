@@ -401,6 +401,7 @@ fn the_story_route_without_combat_replays_without_observations() {
         donut_prog: false,
         donut_light_feet: false,
         donut_puddle: false,
+        rewards: false,
         f01_room: None,
         f01_loadout: None,
         f01_roster: None,
@@ -951,6 +952,77 @@ fn a_cf02_room_session_verifies_from_its_reset_descriptor() {
         verify(&session).is_err(),
         "rules off: another room, another run"
     );
+}
+
+/// REW-02 (ADR-0012): a rewards-on `--cf02` session verifies from its reset
+/// descriptor (the verifier rebuilds the rewards at the same point as the
+/// binary), across a restart and a checkpoint respawn. The flag, the tuning pin
+/// and the per-tick state hashes bind it: a recording that claims the rewards
+/// were off is another run, and a rewards-off recording that claims them on is
+/// too.
+#[test]
+fn a_rewards_on_session_verifies_and_is_bound_to_the_rewards_flag() {
+    use crate::companion::profile::ProfileSetId;
+    use crate::party::{PROVISIONAL_TUNING, PartyState, PartyTuning, UncontrolledHero};
+    let party = || {
+        PartyState::new(
+            PartyTuning {
+                uncontrolled_hero: UncontrolledHero::Companion(ProfileSetId::Cf02Assist),
+                ..PROVISIONAL_TUNING
+            }
+            .with_cf02_swap(),
+        )
+    };
+    let play = |rig: &mut DemoRig| {
+        for tick in 0..700_u64 {
+            match tick {
+                420 => rig.restart(),
+                560 => rig.select_tap_respawn(),
+                _ => {}
+            }
+            rig.step(RawInput {
+                move_x: if tick % 300 < 240 { 1.0 } else { 0.0 },
+                swap: tick == 120 || tick == 180,
+                attack: tick % 11 == 0,
+                physical: tick % 37 == 0,
+                ..RawInput::NONE
+            });
+        }
+    };
+    let dir = TempDir::new("vfy-rewards-on");
+    let mut rig = DemoRig::cf02_rewards(&dir.0, party());
+    play(&mut rig);
+    let manifest = rig.rec.finish("test").unwrap();
+    assert!(manifest.reset.rewards, "the descriptor records rewards=on");
+    assert_eq!(
+        manifest.feature_flags.get("rewards").map(String::as_str),
+        Some("true")
+    );
+    assert!(manifest.content_hashes.contains_key("rewards_tuning"));
+    let session = dir.0.join(manifest.session_id);
+    let report = verify(&session).expect("a rewards-on session verifies");
+    assert_eq!(report.effective_inputs, 700);
+    // Claiming the rewards were off: the verifier rebuilds the legacy run.
+    tamper_manifest(&session, |m| {
+        m.reset.rewards = false;
+        m.feature_flags.remove("rewards");
+    });
+    assert!(verify(&session).is_err(), "rewards off: another run");
+
+    // The legacy recording: no flag, no pin; claiming the rewards on is refused.
+    let dir = TempDir::new("vfy-rewards-off");
+    let mut rig = DemoRig::cf02(&dir.0, party());
+    play(&mut rig);
+    let manifest = rig.rec.finish("test").unwrap();
+    assert!(!manifest.reset.rewards);
+    assert!(!manifest.feature_flags.contains_key("rewards"));
+    assert!(!manifest.content_hashes.contains_key("rewards_tuning"));
+    let text = serde_json::to_string(&manifest.reset).unwrap();
+    assert!(!text.contains("rewards"), "rewards=off is never written");
+    let session = dir.0.join(manifest.session_id);
+    verify(&session).expect("the rewards-off session verifies as before");
+    tamper_manifest(&session, |m| m.reset.rewards = true);
+    assert!(verify(&session).is_err(), "rewards on: another run");
 }
 
 #[test]

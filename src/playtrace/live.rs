@@ -385,6 +385,10 @@ pub(super) fn recorded_tuning_hash(tuning: &PartyTuning) -> u64 {
     })
 }
 
+/// The content-hash key of the rewards tuning, recorded only by a run with the
+/// rewards on (REW-02).
+pub const REWARDS_PIN_KEY: &str = "rewards_tuning";
+
 /// Fill what every manifest of this checkout shares: the build identity
 /// (embedded at build time), the ruleset and camera ids, the `cf02_rules` flag
 /// and the content hashes a verifier compares. The caller adds the run's own
@@ -413,6 +417,17 @@ pub fn stamp_manifest(manifest: &mut SessionManifest, kit_hash: u64) {
         "donut_motion".to_owned(),
         manifest.reset.donut_motion.name().to_owned(),
     );
+    // REW-02 (ADR-0012): only a run with the rewards on records the flag and the
+    // tuning pin, so every rewards-off recording stamps exactly what it did before.
+    if manifest.reset.rewards {
+        manifest
+            .feature_flags
+            .insert("rewards".to_owned(), "true".to_owned());
+        manifest.content_hashes.insert(
+            REWARDS_PIN_KEY.to_owned(),
+            format!("{:016x}", crate::rewards::TUNING_HASH),
+        );
+    }
     // PT-SCENE: a room pin is stamped only into a recording of a room it covers
     // (`f01_late::pin_applies`), so a run that names no room never depends on it.
     let room = manifest.reset.f01_room.clone();

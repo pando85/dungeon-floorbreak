@@ -774,6 +774,20 @@ pub enum AbilityRow {
     NoActions { special: SpecialSlot },
 }
 
+/// REW-AD-CUE (design doc section 10): the one small momentum notice beside a hero
+/// plate while that hero's buff is live. Presentation only: the scene reads the
+/// buff and tells the HUD, nothing here is hashed or read by the sim.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MomentumChip {
+    /// Uses left: Carl's kicks (2, then 1), Donut's one pounce boost.
+    pub charges: u8,
+    /// Ticks since the buff started while its start flash runs (`None` after).
+    pub flash_age: Option<u16>,
+}
+
+/// Ticks the momentum chip's start flash lasts (skipped under reduced motion).
+pub const MOMENTUM_FLASH_TICKS: u16 = 24;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlateView {
     pub portrait: PortraitId,
@@ -794,6 +808,9 @@ pub struct PlateView {
     /// locked plate draws exactly what it drew before. Owned per hero (indexed
     /// by the hero, never by controller slot or P1/P2).
     pub audience: Option<AudienceView>,
+    /// REW-AD-CUE: the momentum chip, `None` while this hero has no buff (a
+    /// plate without it draws exactly what it drew before).
+    pub momentum: Option<MomentumChip>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -984,6 +1001,8 @@ pub struct RealHudInputs {
     /// AUDIENCE-01: each hero's viewer view, `[Carl, Donut]`, `None` while the
     /// feature is locked. Filled by [`HudRuntime`] from the audience observer.
     pub audience: [Option<AudienceView>; 2],
+    /// REW-AD-CUE: each hero's momentum chip, `[Carl, Donut]`.
+    pub momentum: [Option<MomentumChip>; 2],
 }
 
 impl RealHudInputs {
@@ -1018,6 +1037,7 @@ impl RealHudInputs {
             high_contrast: false,
             boss: None,
             audience: [None, None],
+            momentum: [None, None],
         }
     }
 }
@@ -1091,6 +1111,7 @@ fn plate(
         abilities,
         socket_flash: None,
         audience: None,
+        momentum: None,
     }
 }
 
@@ -1146,6 +1167,8 @@ pub fn build_snapshot(real: &RealHudInputs, preview: Option<HudPreview>, tick: u
     donut.hp_flash = real.donut_hp_flash;
     carl.audience = real.audience[HeroId::Carl.index()];
     donut.audience = real.audience[HeroId::Donut.index()];
+    carl.momentum = real.momentum[HeroId::Carl.index()];
+    donut.momentum = real.momentum[HeroId::Donut.index()];
     let mut snapshot = HudSnapshot {
         plates: [carl, donut],
         // The location strip gives way to the boss strip.
@@ -1504,7 +1527,12 @@ type VisualKey = (
     Option<BossView>,
     DonutMagic,
     [Option<AudienceView>; 2],
-    (SpecialSlot, SpecialSlot, Option<SocketFlash>),
+    (
+        SpecialSlot,
+        SpecialSlot,
+        Option<SocketFlash>,
+        [Option<MomentumChip>; 2],
+    ),
 );
 
 /// The party facts the HUD draws (real ownership, never a fixture): who drives
@@ -1564,6 +1592,10 @@ pub struct HudRuntime {
     /// fed by the scene from the blink state and the event log).
     donut_special: SpecialSlot,
     donut_flash: Option<SocketFlash>,
+    /// REW-AD-CUE: each hero's momentum uses left (0 = no buff) and the age of the
+    /// start flash. Presentation only, never hashed.
+    momentum_charges: [u8; 2],
+    momentum_flash: [Option<u16>; 2],
     carl_name: String,
     donut_name: String,
     location: Option<String>,
@@ -1663,6 +1695,8 @@ impl HudRuntime {
             special_label: LabelId::Boom,
             donut_special: SpecialSlot::Locked,
             donut_flash: None,
+            momentum_charges: [0; 2],
+            momentum_flash: [None; 2],
             carl_name: FALLBACK_NAME_LEFT.to_string(),
             donut_name: FALLBACK_NAME_RIGHT.to_string(),
             location: None,
@@ -1805,6 +1839,35 @@ impl HudRuntime {
         if self.donut_magic() != before {
             self.revision += 1;
         }
+    }
+
+    /// REW-AD-CUE: the momentum uses each hero has left (`[Carl, Donut]`, 0 = no
+    /// buff), read by the scene from the rewards state. A buff that starts flashes
+    /// its chip once. Call once per tick before [`Self::step`]. Never hashed.
+    pub fn set_momentum(&mut self, charges: [u8; 2]) {
+        for i in 0..2 {
+            if self.momentum_charges[i] == 0 && charges[i] > 0 {
+                self.momentum_flash[i] = Some(0);
+            }
+            if charges[i] == 0 {
+                self.momentum_flash[i] = None;
+            }
+        }
+        if self.momentum_charges != charges {
+            self.momentum_charges = charges;
+            self.revision += 1;
+        }
+    }
+
+    /// The chips as drawn now.
+    fn momentum_chips(&self) -> [Option<MomentumChip>; 2] {
+        let chip = |i: usize| {
+            (self.momentum_charges[i] > 0).then_some(MomentumChip {
+                charges: self.momentum_charges[i],
+                flash_age: self.momentum_flash[i],
+            })
+        };
+        [chip(0), chip(1)]
     }
 
     /// The loaded `empty_press` rule, so a depleted plate shows what the press
@@ -2035,6 +2098,7 @@ impl HudRuntime {
                 self.special.slot(self.special_label),
                 self.donut_special,
                 self.donut_flash,
+                self.momentum_chips(),
             ),
         )
     }
@@ -2107,6 +2171,11 @@ impl HudRuntime {
                 self.depleted.step(mana);
             }
             None => self.depleted = donut_hud::DepletedFlash::default(),
+        }
+        for slot in &mut self.momentum_flash {
+            *slot = slot
+                .map(|age| age.saturating_add(1))
+                .filter(|age| *age < MOMENTUM_FLASH_TICKS);
         }
         // DP-Q33: the socket flash ages with the mana outline flash.
         self.donut_flash = self
@@ -2259,6 +2328,7 @@ impl HudRuntime {
         real.donut_magic = self.donut_magic();
         real.empty_press = self.empty_press;
         real.audience = self.audience_views();
+        real.momentum = self.momentum_chips();
         real
     }
 
@@ -4165,6 +4235,34 @@ mod tests {
         assert_eq!(live_counts(&hud), (4_250, 4_250), "fires once");
         let a = hud.snapshot().plates[0].audience.unwrap();
         assert_eq!(a.trend, Trend::Up, "a cue reads like any spectacular gain");
+    }
+
+    /// REW-AD-CUE: the momentum chip follows the scene's charges, flashes for
+    /// `MOMENTUM_FLASH_TICKS` when a buff starts, bumps the revision only on a
+    /// visible change, and clears with the buff.
+    #[test]
+    fn the_momentum_chip_follows_the_charges_and_flashes_once() {
+        let mut hud = HudRuntime::new(HudConfig::default());
+        let before = hud.revision();
+        hud.set_momentum([0, 0]);
+        hud.step(4, 4, &[], 0);
+        assert_eq!(hud.revision(), before, "no buff, no change");
+        hud.set_momentum([2, 0]);
+        assert!(hud.revision() > before);
+        let chip = hud.snapshot().plates[0].momentum.expect("the chip");
+        assert_eq!((chip.charges, chip.flash_age), (2, Some(0)));
+        assert!(hud.snapshot().plates[1].momentum.is_none());
+        for _ in 0..MOMENTUM_FLASH_TICKS {
+            hud.set_momentum([2, 0]);
+            hud.step(4, 4, &[], 0);
+        }
+        let chip = hud.snapshot().plates[0].momentum.unwrap();
+        assert_eq!(chip.flash_age, None, "the flash ran once");
+        hud.set_momentum([1, 0]);
+        assert_eq!(hud.snapshot().plates[0].momentum.unwrap().charges, 1);
+        assert_eq!(hud.snapshot().plates[0].momentum.unwrap().flash_age, None);
+        hud.set_momentum([0, 0]);
+        assert!(hud.snapshot().plates[0].momentum.is_none());
     }
 
     #[test]

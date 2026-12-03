@@ -278,6 +278,7 @@ impl RoomRig {
             donut_prog: donut.prog,
             donut_light_feet: donut.light_feet,
             donut_puddle: donut.puddle,
+            rewards: false,
             f01_room: Some(room.to_owned()),
             f01_loadout: loadout.map(|l| l.name().to_owned()),
             f01_roster: (room == "boiler").then(|| {

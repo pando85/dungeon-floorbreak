@@ -86,6 +86,14 @@ pub struct ResetDescriptor {
     pub donut_light_feet: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub donut_puddle: bool,
+    /// REW-02 (ADR-0012): the rewards were on in this run (the game binary's
+    /// default; `--no-rewards` leaves it off). **Absent means off**, through the
+    /// serde default and by never writing `false`, so a descriptor of every
+    /// earlier recording, fixture and golden serializes and verifies exactly as
+    /// before (they all pin `rewards=off`). The verifier rebuilds the run with
+    /// `CombatState::enable_rewards` only when this is true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub rewards: bool,
     /// PT-SCENE: the late-Floor-1 room of the run (`--scene f01_late
     /// --f01-room <id>`, or `--scene f01_boiler`) and its loadout label
     /// (`story` or `all`). Absent in every older recording and written only

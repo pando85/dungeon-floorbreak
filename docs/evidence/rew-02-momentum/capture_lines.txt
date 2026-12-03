@@ -1,0 +1,2 @@
+REW02_AB name=off flag=--no-rewards fixture=cf02_jab_over_lying tick=79 goblin_e0=491.667 window_hash=114f41ebb45018ae headless_hash=114f41ebb45018ae hash_match=yes 
+REW02_AB name=on flag=--rewards-probe fixture=cf02_jab_over_lying tick=79 goblin_e0=500.680 window_hash=e03c1469b647e384 headless_hash=e03c1469b647e384 hash_match=yes reward_line="REWARD_STATE v1 rules=2 momentum_rules=1 tuning=cdb6d8c80ab1e306 rewards=on facts=0 eligible=0 grants=2 kicks=1 holds=0 style=b60d78a558f37ec1 digest=71413a06d4137618"

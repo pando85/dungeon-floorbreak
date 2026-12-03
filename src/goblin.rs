@@ -1545,6 +1545,43 @@ impl Goblin {
         }
     }
 
+    /// REW-02 `RM-CARL-01`: raise the horizontal impulse of the launch this tick's
+    /// kick just gave a **living** goblin by `pct` percent, never above `cap` px/s
+    /// and never below its own base (a cap never slows a launch). Returns whether
+    /// the impulse changed. It changes nothing for a goblin that was not just
+    /// launched (a defeating kick, a hit on a committed swing, a stagger) or whose
+    /// base already reaches the cap, so the caller spends no charge on those.
+    /// Vertical impulse, damage and every timer stay as the move left them.
+    pub(crate) fn boost_launch_impulse(&mut self, pct: u8, cap: f32) -> bool {
+        if self.health == 0 || self.mode != GoblinMode::Launched || self.launch.is_some() {
+            return false;
+        }
+        let base = self.vx.abs();
+        if base == 0.0 {
+            return false;
+        }
+        let boosted = crate::rewards::momentum::boosted_launch_vx(base, pct, cap).min(KNOCK_VX_MAX);
+        if boosted <= base {
+            return false;
+        }
+        self.vx = boosted.copysign(self.vx);
+        true
+    }
+
+    /// REW-02 `RM-DONUT-01`: add up to `bonus` ticks to the hold a pounce just
+    /// started (the Q38 hold), never beyond `cap` ticks in total. Returns the
+    /// ticks actually added (0 when the goblin holds nothing or is already at the
+    /// cap, so the caller spends no charge).
+    pub(crate) fn extend_hold(&mut self, bonus: u8, cap: u8) -> u8 {
+        if self.hold_left == 0 || self.health == 0 {
+            return 0;
+        }
+        let room = cap.saturating_sub(self.hold_left);
+        let added = bonus.min(room);
+        self.hold_left += added;
+        added
+    }
+
     /// CF02-Q34: a non-lethal hit by move `id` on a lying goblin leaves it down
     /// (every hit but the two kicks, which relaunch it).
     fn keeps_down(&self, id: MoveId) -> bool {
