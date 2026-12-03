@@ -1,0 +1,54 @@
+EXT-1A attribution invariants on the full 16-seed grid (seeds 0..15, cf02_rules on, 3 policies, 6 layouts)
+== follow_and_jump_bot carl: 288 episodes
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+== follow_and_jump_bot donut: 288 episodes
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+== cf02_assist carl: 288 episodes
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+== cf02_assist donut: 288 episodes
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+== companion_v0_never carl: 288 episodes
+  PASS companion kills_direct = 0 under a never arm
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+== companion_v0_never donut: 288 episodes
+  PASS companion kills_direct = 0 under a never arm
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+== companion_v0_factual carl: 288 episodes
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+== companion_v0_factual donut: 288 episodes
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+== cf02_free carl: 288 episodes
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+== cf02_free donut: 288 episodes
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+== cf02_free_never carl: 288 episodes
+  PASS companion kills_direct = 0 under a never arm
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+== cf02_free_never donut: 288 episodes
+  PASS companion kills_direct = 0 under a never arm
+  PASS boss_ai_kills = 0
+  PASS cine_companion_moments = 0
+  PASS the companion is never defeated (AP-Q29)
+total episodes: 3456
