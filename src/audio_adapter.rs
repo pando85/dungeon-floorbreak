@@ -20,8 +20,8 @@ use bevy::audio::{
 use bevy::prelude::*;
 
 use crate::audio::{
-    AmbienceState, AudioCommand, AudioSettings, Bus, CueBank, CueId, Ducker, MusicState,
-    PresentationRng, VoiceLimiter,
+    AmbienceState, AudioCommand, AudioSettings, Bus, CueBank, CueId, CueLimiter, Ducker,
+    MusicState, PresentationRng,
 };
 
 /// Commands waiting for the next frame. Always present, so callers never
@@ -90,7 +90,7 @@ struct AudioRuntime {
     pack_dir: PathBuf,
     sources: HashMap<String, Handle<AudioSource>>,
     rng: PresentationRng,
-    limiter: VoiceLimiter,
+    limiter: CueLimiter,
     ducker: Ducker,
     clock: f32,
     last_take: HashMap<CueId, usize>,
@@ -137,7 +137,7 @@ impl Plugin for FloorAudioPlugin {
         }
         let runtime = AudioRuntime {
             rng: PresentationRng::new(self.settings.seed),
-            limiter: VoiceLimiter::new(bank.mixer.max_major_contacts),
+            limiter: CueLimiter::new(bank.mixer.max_major_contacts),
             ducker: Ducker::new(bank.mixer.duck_gain()),
             settings: self.settings.clone(),
             pack_dir: self.pack_dir.clone(),
@@ -232,7 +232,10 @@ fn play_cue(commands: &mut Commands, rt: &mut AudioRuntime, cue: CueId) {
     let mut rng = rt.rng.clone();
     let pick = rng.pick_variant(takes.len(), rt.last_take.get(&cue).copied());
     let path = takes[pick].clone();
-    if cue.is_major_contact() && !rt.limiter.try_acquire(rt.clock, rt.bank.duration(&path)) {
+    if !rt
+        .limiter
+        .try_acquire(cue, rt.clock, rt.bank.duration(&path))
+    {
         return;
     }
     rt.rng = rng;
@@ -359,7 +362,7 @@ mod tests {
         let bank = CueBank::load(&pack_dir).expect("bank");
         AudioRuntime {
             rng: PresentationRng::new(1),
-            limiter: VoiceLimiter::new(2),
+            limiter: CueLimiter::new(2),
             ducker: Ducker::new(0.7),
             settings: AudioSettings::default(),
             pack_dir,
@@ -401,8 +404,8 @@ mod tests {
         let mut queue = bevy::ecs::world::CommandQueue::default();
         let mut commands = Commands::new(&mut queue, &commands_world);
         // Fill the major-contact cap, then ask for one more hit confirm.
-        assert!(rt.limiter.try_acquire(0.0, 5.0));
-        assert!(rt.limiter.try_acquire(0.0, 5.0));
+        assert!(rt.limiter.try_acquire(CueId::WallBreak, 0.0, 5.0));
+        assert!(rt.limiter.try_acquire(CueId::WallBreak, 0.0, 5.0));
         let before = rt.rng.clone().next_u64();
         play_cue(&mut commands, &mut rt, CueId::PlayerKickHitConfirmed);
         assert_eq!(rt.rng.clone().next_u64(), before);

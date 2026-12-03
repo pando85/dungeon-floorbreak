@@ -25,20 +25,20 @@ The table above is the AUDIO-01 base. AUDIO-02 added the hooks and the per-room 
 
 AUDIO-02 hooks the cues AUDIO-01 defined but left silent, using events that already exist (AUD2-AD3; no sim event was added, and the adapter never writes the sim, AUD2-AD4). Rights (AUD2-AD1): only the owner-supplied pack is used; no audio was generated, downloaded or synthesized. Where no file fits, the closest existing cue is reused or the event stays silent and the gap is listed below.
 
-**Per-room music and ambience.** `assets/audio/floor01/room_audio.json` maps each of the 18 run rooms (the `f01_late` manifest ids) to a music state and an ambience state (or `null`). A room is one launch of the scene binary, so the room transition is the next launch starting its row; `RoomAudio::transition` (used by tests, and by any future in-process transition) emits only what changes, and `AudioCommand::StopMusic` / `StopAmbience` end a loop a room does not have. A scene with no row (every non-run scene) keeps the legacy music: Combat with a fixture, else Tension, over the vent bed. The music change is a cut to the new loop (no crossfade yet); the hit duck still applies. Adopted defaults (AUD2-AD3a, data, changeable without code): chase rooms `Chase` (`act1_chase`, `dozer`, no bed under the chase), boss rooms and the gym-like rooms (`hoarder`, `trog_strength`, `juicer`, `mastery`, `bos`) `Gym`, the other fight rooms `Combat`, `act1_shore` and `act1_guild` `Tension`, and the rest rooms (`rest_refuge`, `rest_camp`, `rest_aftermath`) no music with only a bed (the refuge uses the fluorescent hum).
+**Per-room music and ambience.** `assets/audio/floor01/room_audio.json` maps each of the 18 run rooms (the `f01_late` manifest ids) to a music state and an ambience state (or `null`). A room is one launch of the scene binary, so the room transition is the next launch starting its row; `RoomAudio::transition` (a pure comparison of two rows, used by its test only and by any future in-process transition; each room is a relaunch, so nothing drives it at runtime) emits only what changes, and `AudioCommand::StopMusic` / `StopAmbience` end a loop a room does not have. A scene with no row (every non-run scene) keeps the legacy music: Combat with a fixture, else Tension, over the vent bed. The music change is a cut to the new loop (no crossfade yet); the hit duck still applies. Adopted defaults (AUD2-AD3a, data, changeable without code): chase rooms `Chase` (`act1_chase`, `dozer`, no bed under the chase), boss rooms and the gym-like rooms (`hoarder`, `trog_strength`, `juicer`, `mastery`, `bos`) `Gym`, the other fight rooms `Combat`, `act1_shore` and `act1_guild` `Tension`, and the rest rooms (`rest_refuge`, `rest_camp`, `rest_aftermath`) no music with only a bed (AUD2-AD7: all three use the same `Ventilation` bed).
 
 **Event hooks added** (the global map, so the cf02 overlay falls back to them too; the overlay's own causes are unchanged):
 
 | Cue | New sources |
 | --- | --- |
-| `EnemyBodyCollision` | `BodyContact`, `WallSlam` and `RamBonk` (global map; under cf02 the wall slam and the ram keep `EnemyWallSlam`), `Dozer::WheelHit`, `PileBoss::Strike`, `Trog::Strike`, `Tuskling::Strike` and `Tuskling::KickContact` |
+| `EnemyBodyCollision` | `BodyContact`, `WallSlam` and `RamBonk` (global map; under cf02 the wall slam and the ram keep `EnemyWallSlam`), `Dozer::WheelHit`, `Trog::Strike`, `Tuskling::KickContact`, and the `HeroHurt` sourced by the pile boss or a Tuskling (the pile's and the Tuskling's own `Strike` events fire at attack start, hit or miss, so they stay silent) |
 | `HeavyPropCrash` | `BossStrike` (pound, second pound), `Dozer::BarrierImpact` and `Dozer::Stunned`, `PileBoss::Jammed`, `Trog::BenchSmash` |
 | `WallBreak` | `Dozer::TimberSmashed` |
 | `Warning` | `Dozer::Rumble` and `Dozer::ChargeTell`, `PileBoss::Tell`, `Trog::Tell`, `Tuskling::TellStart`, `RotProvoked` (the existing boss, prop, llama and rush tells stay) |
-| `EnemyHitReaction` | `EnvironmentHurt` (an enemy hurt by steam, acid or a wheel) |
+| `EnemyHitReaction` | `EnvironmentHurt` (only the acid patch emits it; steam and the wheel hurt through other events) |
 | music `Chase`, `Gym`; ambience `Gym` | the per-room table above |
 
-`Warning` is now a major transient: it counts against the same two-overlap cap as the contact cues (a 0.5 s siren), so a pile-up of tells and hits drops the extra cue instead of stacking sirens.
+**AUD2-AD6 (orchestrator, replaces the cap rule of AUD2-AD3):** `Warning` has its own one-voice limiter (`CueLimiter`), separate from the two-voice cap of the contact transients. A tell is never dropped because hits are sounding, a siren never takes a voice from a hit confirm, and a second warning that arrives while one plays is dropped (the newer one).
 
 ### Inventory (AUD2-AD2)
 
@@ -56,7 +56,7 @@ Status: **hooked** (sounds now), **hook now** (done in AUDIO-02), **no fitting c
 | Music `Chase` | hook now | `act1_chase`, `dozer` |
 | Music `Gym` | hook now | boss rooms and gym-like rooms |
 | Ambience `Ventilation` | hooked | most rooms |
-| Ambience `Gym` | hook now | `rest_refuge`, `trog_strength`, `mastery` |
+| Ambience `Gym` | hook now | `trog_strength`, `mastery` |
 | `MoveStarted`, `Hit`, `EnemyDefeated` | hooked | swing, confirm and reaction; heavy or catastrophic defeat under cf02 plays `EnemyDefeatHeavy` |
 | Death finishes (exploded, burned, dissolved) | no fitting cue | the finish art is silent; the defeat uses the hit and the heavy defeat cue only (AUD2-Q4) |
 | `GoblinContact`, `BodyContact`, `WallSlam`, `RamBonk` | hooked | body collision (wall slam under cf02) |
@@ -73,17 +73,17 @@ Status: **hooked** (sounds now), **hook now** (done in AUDIO-02), **no fitting c
 | `BossCrash`, `BossHurt` | hooked | wall break, hit reaction |
 | `RackArmed`, `RackHit`, `RackDropped` | no fitting cue | silent; `RackLanded` is hooked |
 | `PropHit`, `PropPhase` | hooked | clank, warning, wall break, heavy crash |
-| Steam (`PropPhase::Warning`, `Venting`, `EnvironmentHurt`) | hooked | warning, wall break (nearest), hit reaction; no hiss file (AUD2-Q3) |
-| Acid and slime (`EnvironmentHurt`, `EnvironmentKill`) | hook now | hit reaction on damage; no sizzle file (AUD2-Q3) |
+| Steam (`PropPhase::Warning`, `Venting`) | hooked | warning, wall break (nearest); no hiss file (AUD2-Q3) |
+| Acid and slime (`EnvironmentHurt`, `EnvironmentKill`) | hook now | hit reaction on acid damage (the only source of `EnvironmentHurt`); no sizzle file (AUD2-Q3) |
 | Wheel (`Dozer::WheelHit`) | hook now | body collision |
 | Dozer (`Rumble`, `ChargeTell`, `BarrierImpact`, `Stunned`, `TimberSmashed`) | hook now | warning, heavy crash, wall break; the chase is the room music |
 | Dozer other sub-events (`Emerged`, `BandChanged`, `Brake*`, `Clang`, `Glance`, `Charge*`, `Pocket`, `Wedged`, rescue) | no fitting cue | silent |
 | Shutter warning and closing | no fitting cue | no combat event exists (the shutter's phase is env state; AUD2-Q1) |
 | Ring waves | no fitting cue | no wave event exists (AUD2-Q2) |
-| `PileBoss`, `Trog`, `Tuskling` | hook now | tells warn, strikes collide, a jam or bench smash crashes; other acts silent |
+| `PileBoss`, `Trog`, `Tuskling` | hook now | tells warn, a troglodyte strike or a kicked Tuskling's contact collides, the pile's and Tuskling's landed blows collide through their `HeroHurt`, a jam or bench smash crashes; the pile's and Tuskling's `Strike` events (attack start, hit or miss) and other acts are silent |
 | `RotProvoked` | hook now | `Warning` |
 | `EnvironmentKill` | no fitting cue | the `EnemyDefeated` of the same kill sounds |
-| `HeroHurt`, `HeroDefeated`, `Restart`, `Respawn` | no fitting cue | the pack has no hero voice or hurt sound (AUD2-Q3) |
+| `HeroHurt` (from the pile boss or a Tuskling: hooked, body collision), other `HeroHurt`, `HeroDefeated`, `Restart`, `Respawn` | no fitting cue | the pack has no hero voice or hurt sound (AUD2-Q3) |
 | `DonutGlance`, `Mana`, `HeroEvaded`, `EvadeArmed`, `Special*`, `Blink*`, `Charge*` (thrown), `ChargeChained` | no fitting cue | silent; the pack has no whoosh, blink or throw sound |
 | `CapabilityGranted`, locks, `LedgerFact` | no fitting cue | `ui_pickup_synth.ogg`, `donut_warning_hiss_sketch.ogg` and `mongo_chirp_sketch.ogg` are in the pack but have no cue id (AUD2-Q6) |
 | Room clear panel, floor exit | no fitting cue | no combat event; the run layer sounds nothing (AUD2-Q6) |
@@ -148,5 +148,5 @@ FLOORBREAK_AUDIO_STYLE=arcade cargo run --bin floor01_scene -- --fixture cp01_tw
 - `src/audio.rs` unit tests: cue emission for swing, miss, verified hit, contacts and a real bomb wall break; every combat fixture checked for one swing cue per move and one confirm per real hit; settings, RNG, voice cap, duck.
 - `tests/audio_assets.rs`: every cue, state and style bank resolves to an existing Ogg; all 38 manifest assets exist with matching sha256 and none is unlisted; mixer values; engine cue names are IP-neutral.
 - CF02-AUDIO: `src/audio.rs` tests pin overlay-off equals the global map for every event, each Q24 cause's own cue and the reuse map, the overlay files and the 2-transient limit, that no simulation file names the audio module, and that the real `cf02_*` fixtures sound the new cues; `tests/audio_assets.rs` pins the overlay manifest (15 files, sha256, provenance fields, nothing unlisted) and IP-neutral ids; `python3 scripts/author_cf02_audio.py --check` verifies the committed files against the manifest.
-- AUDIO-02: `src/audio.rs` tests pin each new hook's cue from a synthetic event under the global map and the overlay, the warning's place in the two-transient cap, the music change and the no-restart rule on a room transition, the table's placement and the legacy fallback; `tests/audio_assets.rs` pins that the room table covers exactly the 18 run rooms.
+- AUDIO-02: `src/audio.rs` tests pin each new hook's cue from a synthetic event under the global map and the overlay, the warning's own one-voice limiter (a warning plays with two hit transients sounding), what `RoomAudio::transition` emits between two rows (a pure function; each room is a relaunch, so no playback or relaunch is exercised), the table's placement and the legacy fallback; `tests/audio_assets.rs` pins that the room table covers exactly the 18 run rooms.
 - Audio itself cannot be asserted headless. Listening is a human review; use `assets/audio/floor01/docs/REVIEW_SCORECARD.md`.

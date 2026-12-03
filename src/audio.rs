@@ -22,7 +22,7 @@ use crate::cf02::Cf02Tuning;
 use crate::combat::{CombatEvent, ForceTier, MoveId, PropPhase};
 use crate::dozer::DozerEvent;
 use crate::llama_rush::RushEnd;
-use crate::pile_boss::PileEvent;
+use crate::pile_boss::{PILE_BOSS_SOURCE_ID, PileEvent};
 use crate::trog::TrogAct;
 use crate::tuskling::TuskAct;
 
@@ -109,9 +109,9 @@ impl CueId {
         }
     }
 
-    /// Loud contact transients (and, since AUDIO-02, the warning siren). At most
-    /// [`Mixer::max_major_contacts`] may overlap, so a pile-up never turns into
-    /// a wall of noise.
+    /// Loud contact transients. At most [`Mixer::max_major_contacts`] may
+    /// overlap, so a pile-up never turns into a wall of noise. The warning siren
+    /// is not one: it has its own one-voice limiter ([`CueLimiter`], AUD2-AD6).
     pub fn is_major_contact(self) -> bool {
         matches!(
             self,
@@ -119,9 +119,6 @@ impl CueId {
                 | Self::EnemyBodyCollision
                 | Self::WallBreak
                 | Self::HeavyPropCrash
-                // AUDIO-02 (AUD2-AD3): the siren counts against the same
-                // two-transient cap, so a pile-up of tells never stacks sirens.
-                | Self::Warning
                 | Self::PlayerPunchHitConfirmed
                 | Self::PlayerStomp
                 | Self::EnemyWallSlam
@@ -169,7 +166,7 @@ impl MusicState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AmbienceState {
     Ventilation,
-    /// The fluorescent hum bed (AUDIO-02: the refuge and the gym-like rooms).
+    /// The fluorescent hum bed (AUDIO-02: the gym-like rooms).
     Gym,
 }
 
@@ -271,14 +268,25 @@ pub fn cues_from_combat_event(event: &CombatEvent) -> Vec<CueId> {
         CombatEvent::BodyContact { .. }
         | CombatEvent::WallSlam { .. }
         | CombatEvent::RamBonk { .. } => vec![CueId::EnemyBodyCollision],
-        // AUDIO-02: an enemy hurt by the room (steam, acid, a wheel) reacts.
+        // AUDIO-02: an enemy hurt by an acid patch reacts (only acid emits this event).
         CombatEvent::EnvironmentHurt { .. } => vec![CueId::EnemyHitReaction],
+        // AUDIO-02: the pile boss's and the Tuskling's strike events fire at the
+        // start of the attack, hit or miss, so they stay silent; a landed blow is
+        // the `HeroHurt` they source (the low 16 bits of `source` name the
+        // attacker, as the Rot sticker's does).
+        CombatEvent::HeroHurt { source, .. }
+            if matches!(
+                source & 0xffff,
+                PILE_BOSS_SOURCE_ID | crate::tuskling::TUSK_SOURCE_ID
+            ) =>
+        {
+            vec![CueId::EnemyBodyCollision]
+        }
         // AUDIO-02: the Rot sticker's provoke is a tell.
         CombatEvent::RotProvoked { .. } => vec![CueId::Warning],
         CombatEvent::Dozer { event, .. } => cues_from_dozer_event(event),
         CombatEvent::PileBoss { event, .. } => match event {
             PileEvent::Tell { .. } => vec![CueId::Warning],
-            PileEvent::Strike { .. } => vec![CueId::EnemyBodyCollision],
             PileEvent::Jammed { .. } => vec![CueId::HeavyPropCrash],
             _ => Vec::new(),
         },
@@ -290,7 +298,7 @@ pub fn cues_from_combat_event(event: &CombatEvent) -> Vec<CueId> {
         },
         CombatEvent::Tuskling { act, .. } => match act {
             TuskAct::TellStart => vec![CueId::Warning],
-            TuskAct::Strike | TuskAct::KickContact { .. } => vec![CueId::EnemyBodyCollision],
+            TuskAct::KickContact { .. } => vec![CueId::EnemyBodyCollision],
             _ => Vec::new(),
         },
         // BOIL-E (cue reuse, no new sound): a struck prop clanks, a prop's tell
@@ -1022,6 +1030,38 @@ impl VoiceLimiter {
 
     pub fn active(&self, now: f32) -> usize {
         self.ends.iter().filter(|end| **end > now).count()
+    }
+}
+
+/// The voice gate of every cue (AUDIO-02, AUD2-AD6): the two-voice cap of the
+/// major contact transients, and a separate one-voice limiter for the warning
+/// siren. A tell is never dropped because hits are sounding, a siren never takes
+/// a voice from a hit confirm, and a warning that arrives while one plays is
+/// dropped (the newer one). Every other cue is ungated.
+#[derive(Debug, Clone)]
+pub struct CueLimiter {
+    contacts: VoiceLimiter,
+    warning: VoiceLimiter,
+}
+
+impl CueLimiter {
+    pub fn new(max_major_contacts: usize) -> Self {
+        Self {
+            contacts: VoiceLimiter::new(max_major_contacts),
+            warning: VoiceLimiter::new(1),
+        }
+    }
+
+    /// Reserve a voice for `cue` (`duration` seconds from `now`); false when the
+    /// cue's own limiter is full and the cue must be dropped.
+    pub fn try_acquire(&mut self, cue: CueId, now: f32, duration: f32) -> bool {
+        if cue == CueId::Warning {
+            self.warning.try_acquire(now, duration)
+        } else if cue.is_major_contact() {
+            self.contacts.try_acquire(now, duration)
+        } else {
+            true
+        }
     }
 }
 
@@ -1818,14 +1858,21 @@ mod tests {
             dozer(DozerEvent::WheelHit { hero: HeroId::Carl }),
             &[CueId::EnemyBodyCollision],
         );
+        all(trog(TrogAct::Strike), &[CueId::EnemyBodyCollision]);
+        // The pile boss's and the Tuskling's strikes fire at attack start, hit or
+        // miss: silent. Their landed blow is the `HeroHurt` they source.
+        let hurt = |source| CombatEvent::HeroHurt {
+            tick: 1,
+            source,
+            health_left: 1,
+            hero: HeroId::Carl,
+        };
+        all(hurt(PILE_BOSS_SOURCE_ID), &[CueId::EnemyBodyCollision]);
         all(
-            pile(PileEvent::Strike {
-                attack: PileAttack::Shove,
-            }),
+            hurt(crate::tuskling::TUSK_SOURCE_ID | (3 << 16)),
             &[CueId::EnemyBodyCollision],
         );
-        all(trog(TrogAct::Strike), &[CueId::EnemyBodyCollision]);
-        all(tusk(TuskAct::Strike), &[CueId::EnemyBodyCollision]);
+        all(hurt(0x1234), &[]);
         all(
             tusk(TuskAct::KickContact {
                 launch: 1,
@@ -1925,6 +1972,10 @@ mod tests {
         for silent in [
             strike(BossMove::Charge),
             strike(BossMove::PhaseRoar),
+            pile(PileEvent::Strike {
+                attack: PileAttack::Shove,
+            }),
+            tusk(TuskAct::Strike),
             dozer(DozerEvent::Disabled),
             dozer(DozerEvent::Wedged),
             pile(PileEvent::Flinch),
@@ -1935,19 +1986,42 @@ mod tests {
         }
     }
 
-    /// AUD2-AD3: the siren shares the two-transient cap, so a third overlapping
-    /// transient (a siren included) is dropped, not queued.
+    /// AUD2-AD6: the siren has its own one-voice limiter. Two hit transients
+    /// are playing and a warning still plays; a warning never takes a hit's
+    /// voice; a second warning while one plays is dropped (the newer one).
     #[test]
-    fn audio_02_the_warning_counts_against_the_two_transient_cap() {
-        assert!(CueId::Warning.is_major_contact());
-        let mut limiter = VoiceLimiter::new(2);
-        assert!(limiter.try_acquire(0.0, 0.5));
-        assert!(limiter.try_acquire(0.1, 0.5));
+    fn audio_02_the_warning_has_its_own_one_voice_limiter() {
+        assert!(!CueId::Warning.is_major_contact());
+        let mut limiter = CueLimiter::new(2);
+        assert!(limiter.try_acquire(CueId::PlayerKickHitConfirmed, 0.0, 0.5));
+        assert!(limiter.try_acquire(CueId::EnemyBodyCollision, 0.1, 0.5));
         assert!(
-            !limiter.try_acquire(0.2, 0.5),
-            "third overlapping transient"
+            !limiter.try_acquire(CueId::WallBreak, 0.2, 0.5),
+            "a third hit transient is dropped"
         );
-        assert!(limiter.try_acquire(0.7, 0.5), "free again after the first");
+        assert!(
+            limiter.try_acquire(CueId::Warning, 0.2, 0.5),
+            "the warning plays with two hits sounding"
+        );
+        assert!(
+            !limiter.try_acquire(CueId::Warning, 0.3, 0.5),
+            "a second warning while one plays is dropped"
+        );
+        assert!(
+            !limiter.try_acquire(CueId::HeavyPropCrash, 0.3, 0.5),
+            "the siren took no hit voice: the two hits still hold the cap"
+        );
+        assert!(
+            limiter.try_acquire(CueId::Warning, 0.7, 0.5),
+            "free again after the first warning ends"
+        );
+        // A siren playing never blocks a hit confirm.
+        let mut limiter = CueLimiter::new(2);
+        assert!(limiter.try_acquire(CueId::Warning, 0.0, 0.5));
+        assert!(limiter.try_acquire(CueId::PlayerKickHitConfirmed, 0.1, 0.5));
+        assert!(limiter.try_acquire(CueId::EnemyBodyCollision, 0.1, 0.5));
+        // Ungated cues always play.
+        assert!(limiter.try_acquire(CueId::PlayerKickSwing, 0.1, 0.5));
     }
 
     fn table() -> RoomAudioTable {
@@ -1958,10 +2032,14 @@ mod tests {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(PACK_DIR)
     }
 
-    /// AUD2-AD5: the music cue changes on a room transition, a loop that stays
-    /// the same does not restart, and a loop that ends stops.
+    /// AUD2-AD5. Each Floor 1 room is a relaunch of the scene binary, so a room
+    /// transition is the next process starting its table row. This test proves
+    /// only the pure function that compares two rows ([`RoomAudio::transition`])
+    /// against the committed table: a changed loop emits its command, an
+    /// unchanged loop emits nothing, an ended loop emits a stop. It does not play
+    /// anything and does not drive a relaunch.
     #[test]
-    fn audio_02_music_changes_on_a_room_transition() {
+    fn audio_02_room_audio_transition_emits_only_the_changed_loops() {
         let t = table();
         let chase = t.room("act1_chase").unwrap();
         let shore = t.room("act1_shore").unwrap();
@@ -1977,23 +2055,14 @@ mod tests {
                 AudioCommand::Ambience(AmbienceState::Ventilation)
             ]
         );
-        // shore to guild: the same loops keep playing, no command.
+        // shore to guild: the same loops, no command.
         assert!(shore.transition(guild).is_empty());
-        // guild to the refuge: the music stops, the bed changes.
-        assert_eq!(
-            guild.transition(refuge),
-            [
-                AudioCommand::StopMusic,
-                AudioCommand::Ambience(AmbienceState::Gym)
-            ]
-        );
-        // the refuge to the Hoarder: a music loop starts again.
+        // guild to the refuge: the music ends, the bed is the same.
+        assert_eq!(guild.transition(refuge), [AudioCommand::StopMusic]);
+        // the refuge to the Hoarder: a music loop starts, the bed is the same.
         assert_eq!(
             refuge.transition(hoarder),
-            [
-                AudioCommand::Music(MusicState::Gym),
-                AudioCommand::Ambience(AmbienceState::Ventilation)
-            ]
+            [AudioCommand::Music(MusicState::Gym)]
         );
         // A launch starts from nothing: both commands, always.
         assert_eq!(
@@ -2023,7 +2092,8 @@ mod tests {
         for room in ["rest_refuge", "rest_camp", "rest_aftermath"] {
             let row = t.room(room).unwrap();
             assert_eq!(row.music, None, "{room}");
-            assert!(row.ambience.is_some(), "{room} has a bed");
+            // AUD2-AD7: the same bed in all three rest rooms.
+            assert_eq!(row.ambience, Some(AmbienceState::Ventilation), "{room}");
         }
     }
 
