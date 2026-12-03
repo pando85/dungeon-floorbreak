@@ -1,0 +1,42 @@
+{
+ "schema_version": 1,
+ "id": "floor01_bosc_kit_v1",
+ "type": "decor_atlas",
+ "source_path": "assets/source/props/floor01/bosc_kit.ase",
+ "grid_source": "assets/source/props/floor01/bosc_kit.grid.json",
+ "output_atlas": "generated/art/floor01_bosc_kit.png",
+ "output_metadata": "generated/art/floor01_bosc_kit.json",
+ "palette_id": "floor01-catacomb-v2",
+ "frame_size": [
+  192,
+  216
+ ],
+ "pivot": [
+  0,
+  0
+ ],
+ "animation_tags": [
+  "gate_shake",
+  "gate_dust",
+  "support_topple",
+  "roll_dust",
+  "edge_arrow"
+ ],
+ "required_alpha": true,
+ "kit_contract": "assets/source/terrain/floor01/floor01_bos_kit.json",
+ "owner": "AI-authored environment pixel art (BOSC-ART, route C execution by Claude Sonnet from the BOSC-D keys drawn and gated by Claude Opus; independent art review by Claude Opus pending)",
+ "tool_version": "LibreSprite=1.3 / Aseprite-compatible",
+ "license": "Original repo-specific environment art; no standalone asset reuse license; no game/asset-pack distribution rights",
+ "review_status": "prototype_fixture_unapproved",
+ "provenance": {
+  "origin": "The finished kit of the Ball of Swine's 960 px arena (BOSC-ART): the drop gate's states, housing, dust, latch arms and floor lever, the outer support's states, the reliefs, the stairwell, the roll dust and the edge arrow; cool iron, timber, brass, stone; nothing cropped, traced or resampled from concept art; no text, logos, brands, faces or likenesses",
+  "generator": "Deterministic authoring script scripts/author_bosc_kit.py written by an AI agent (route C: keys by Claude Opus, frames executed by Claude Sonnet); no image-model raster output",
+  "generated_art": true,
+  "publication_scope": "ART-PUBLICATION-ALL-V1 (owner-reported; docs/04-production/rights-and-release.md)",
+  "input_reference_ids": [
+   "floor01-catacomb-kit/env-kit-v2 (owner-approved ENV-01 kit, 2026-11-16)",
+   "floor-01-ball-of-swine-arena-concept (mood reference only; no pixel cropped, traced or resampled)",
+   "docs/01-design/floor-01-bos-c-arena.md section 12 (BOSC-D spec and keys)"
+  ]
+ }
+}

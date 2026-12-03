@@ -388,7 +388,10 @@ Placements on the 960 room (walking line y 520, so every BOS-ART layout y moves 
 - **BOSC-Q13:** is 20 px of headroom on L2/L4 too cramped (a hero can only hop)? [keep; raising the ceiling would move the girder, the weight's hang and the BOS-ART placements]
 - **BOSC-Q14:** the run-up back-off after a crash (`runup_back_px` 96) is new Ball behaviour. Does it read as "backing up for a run" or as retreating? [keep; tune in 64..160]
 - **BOSC-Q15:** the outer support stays at the left (the existing strut and weight) rather than #192's right-side "noncritical structure". [left: it reuses the merged rack fall and pin; the right side has the floor lever]
-- **BOSC-Q16:** the support key's kick zone (the split and the sprung band at 20..52 px) could read more clearly at 1x, and its footing uses the warm `stone` ramp, which pulls the eye at the floor. [BOSC-ART raises the split's contrast one ramp step and moves the footing to `stone_cold` with `mortar` joints when it draws `bosc_support_damaged`, re-pinning the key; the 1x silhouette gate must still pass]
+- **BOSC-Q16:** the support key's kick zone (the split and the sprung band at 20..52 px) could read more clearly at 1x, and its footing uses the warm `stone` ramp, which pulls the eye at the floor. [BOSC-ART raises the split's contrast one ramp step and moves the footing to `stone_cold` with `mortar` joints when it draws `bosc_support_damaged`, re-pinning the key; the 1x silhouette gate must still pass] **Executed by BOSC-ART** (the split's lit lip, the stretch one ramp step darker, the cool footing with mortar joints; the silhouette is identical, so the gate still passes): [evidence](../evidence/bosc-art/README.md).
+- **BOSC-Q17:** the topple's direction. [left, into the niche side, with the footing in the right half of the 48 px piece (placed 24 px left of the support); a right tip would hit the arch and L2]
+- **BOSC-Q18:** the gate impact's "two 1 px splinters off each stile" cannot leave the 32 px column. [four 1 px chips knocked out of the stiles; the presenter may spawn a generic debris effect]
+- **BOSC-Q19:** the stairwell before the exit is released. [`bosc_stairwell` shows when the exit is released (the BOS-ART rule); the composer's closed door stays before that]
 
 ## 14. Living-horizon review
 

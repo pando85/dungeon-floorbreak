@@ -19,10 +19,11 @@ ASE = ROOT / "assets/source/props/floor01/bosc_keys.ase"
 MANIFEST = ROOT / "assets/manifests/floor01_bosc_keys.json"
 EVIDENCE = ROOT / "docs/evidence/bosc-d"
 SIZES = {"bosc_gate_panel": (32, 160), "bosc_support_intact": (24, 216)}
-# The key pins: the route-C keys as gated. A key change is a design change (the design step re-gates it).
+# The key pins: the route-C keys as gated. A key change is a design change (the design step re-gates it). The support was
+# re-pinned once by BOSC-ART under BOSC-Q16 (the split's lip, the darker stretch, the cool footing; same silhouette).
 KEY_SHA = {
     "bosc_gate_panel": "317d34433e966275ddaba699e54356042288e56ab7cff94ad0f39b3123794f87",
-    "bosc_support_intact": "90fb7b15ba742d7fb03a3c601633a5e4df521e6ee669c18666f4bf42c3c8e43d",
+    "bosc_support_intact": "54f51a27f989d36eccb6e019ac48e7f3d4566985d67c7259f1be3654b9fd8635",
 }
 
 

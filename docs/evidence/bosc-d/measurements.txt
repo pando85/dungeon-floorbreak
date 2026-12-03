@@ -1,7 +1,7 @@
 bosc_gate_panel 32x160 opaque=5116 bbox=(0,0)-(31,159) colours=15 mean_luma=57.2 max_luma=193 ramps=['brass', 'iron', 'stone_cold', 'wood']
-bosc_support_intact 24x216 opaque=2610 bbox=(0,0)-(23,215) colours=27 mean_luma=51.7 max_luma=158 ramps=['brass', 'iron', 'lichen', 'mortar', 'stone', 'stone_cold', 'wood']
+bosc_support_intact 24x216 opaque=2610 bbox=(0,0)-(23,215) colours=20 mean_luma=49.0 max_luma=154 ramps=['brass', 'iron', 'lichen', 'mortar', 'stone_cold', 'wood']
 bosc_gate_panel bottom edge row 159 full width: ok; shoe rows 146..159; bands at [12, 48, 84, 120]
 bosc_support_intact contact row 215 full width: ok; rotten stretch 20..52 px over the floor (sim strut box 0..64)
-all pieces: 29 distinct palette entries (per-atlas budget 63); ramps ['brass', 'iron', 'lichen', 'mortar', 'stone', 'stone_cold', 'wood']
+all pieces: 22 distinct palette entries (per-atlas budget 63); ramps ['brass', 'iron', 'lichen', 'mortar', 'stone_cold', 'wood']
 KEY bosc_gate_panel sha256=317d34433e966275ddaba699e54356042288e56ab7cff94ad0f39b3123794f87
-KEY bosc_support_intact sha256=90fb7b15ba742d7fb03a3c601633a5e4df521e6ee669c18666f4bf42c3c8e43d
+KEY bosc_support_intact sha256=54f51a27f989d36eccb6e019ac48e7f3d4566985d67c7259f1be3654b9fd8635

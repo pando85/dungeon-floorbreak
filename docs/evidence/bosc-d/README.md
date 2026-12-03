@@ -1,6 +1,6 @@
 # BOSC-D evidence: the route-C keys and the silhouette gate
 
-Evidence for the two route-C keys of [the BOS-C arena spec](../../01-design/floor-01-bos-c-arena.md) (section 12): the central drop gate's panel and the outer support. **Owner art review pending**; nothing here is accepted. These are keys, not the finished set: the other frames (gate states, latches, lever, damaged and broken support, reliefs, dust) follow in BOSC-ART.
+Evidence for the two route-C keys of [the BOS-C arena spec](../../01-design/floor-01-bos-c-arena.md) (section 12): the central drop gate's panel and the outer support. **Owner art review pending**; nothing here is accepted. These are keys, not the finished set: the other frames (gate states, latches, lever, damaged and broken support, reliefs, dust) are executed by BOSC-ART ([`../bosc-art/`](../bosc-art/README.md)). **BOSC-Q16 re-pin:** BOSC-ART re-pinned `bosc_support_intact` (the split carries a lit lip, the kick stretch is one ramp step darker, the footing is cool `stone_cold` with `mortar` joints); the silhouette is unchanged, so the gate result below holds, and the images and measurements here were regenerated from the re-pinned key. The BOSC-D key is `q16_support_before_1x.png` in the BOSC-ART evidence.
 
 Regenerate with `python3 scripts/author_bosc_keys.py evidence` (needs Pillow). Every image is built from the committed pixel sources; nothing is a capture of the game window, because the 960 px arena does not exist in the runtime yet (BOSC-1 builds it).
 
