@@ -1,6 +1,6 @@
 # REWARDS-01 delivery roadmap — minimal equipment, performance rewards, curated sponsorship
 
-**Tracking status: planning baseline, 2026-11-20.** All REW-* implementation steps are **not started** at creation. The [design contract](../01-design/combat-rewards-and-no-inventory-v1.md) and [work order](../07-agents/rewards-01-workorder.md) define behavior and acceptance. [ADR-0010](../05-decisions/ADR-0010-combat-first-progression.md) records the no-inventory decision.
+**Tracking status: REW-01 implemented, not wired (2026-12-03); every other REW-* step is not started.** Rewards are **on by default once wired, `--no-rewards` opts out, and fixtures and goldens pin `rewards=off`** ([ADR-0012](../05-decisions/ADR-0012-rewards-on-by-default.md), owner decision 2026-12-03, amending ADR-0010 item 8). The [design contract](../01-design/combat-rewards-and-no-inventory-v1.md) and [work order](../07-agents/rewards-01-workorder.md) define behavior and acceptance. [ADR-0010](../05-decisions/ADR-0010-combat-first-progression.md) records the no-inventory decision.
 
 This is a **dependency-led roadmap, not a promised calendar**. State changes must cite a real merged PR, tested fixture and observable evidence. Do not mark complete merely because a design PR exists or another branch claims code is finished. Start the next independent step as soon as its *hard* prerequisites are merged and verified; do not wait for unrelated late-game features.
 
@@ -62,8 +62,8 @@ Allowed states: `blocked`, `ready`, `in_progress`, `implemented_tested`, `merged
 | ID / priority | Deliverable (PR ownership) | HARD prerequisites | Can run in parallel with | Exit criteria / acceptance gate | Initial state |
 | --- | --- | --- | --- | --- | --- |
 | **REW-00 / P0** | ADR, product spec, roadmap, workorder, backlog/horizon sync **(this PR)** | Existing combat/controller authority | Current CF02 and companion development | Docs validation + independent review; no runtime changes | in_progress |
-| **REW-01 / P0** | Pure `SpectacleEvaluator`, derived event ids (attempt, attempt-local tick, per-tick ordinal), `party::HeroId` attribution, the provisional M1 encounter scope with its 1800-tick cooldown knob, style chain/decay/dedupe and deterministic fixtures on synthetic facts; zero rewards applied | REW-00 merged; existing combat event data; audit actual event seam | CF02-A/B and later CF02 work (no shared combat edits), stage lifecycle design | Repeatable headless traces and no change to baseline hashes | blocked |
-| **REW-02 / P0** | Two opt-in momentum prototypes (Carl kick, Donut pounce), actual gameplay adapter; introduces the launch-impulse and hold-length cap knobs with tests | REW-01; **CF02-A** (Q38 pounce hold) and **CF02-B** (`WallSlam` / `BodyContact`) merged; CF02-00 seam merged (done, #134). The probe runs under `cf02_rules` (`--cf02`). Reason: without CF02-A/B legacy arithmetic reaches only 335 of 350 points (jab to haymaker 70, damped repeat 35, shore-block kill 170, three plain defeats 60) with at most one meaningful category | Stage lifecycle / story sponsor design | Same-seed A/B, 1P & 2P, cap/immunity, gamepad playtest; no baseline regression | blocked |
+| **REW-01 / P0** | Pure `SpectacleEvaluator`, derived event ids (attempt, attempt-local tick, per-tick ordinal), `party::HeroId` attribution, the provisional M1 encounter scope with its 1800-tick cooldown knob, style chain/decay/dedupe and deterministic fixtures on synthetic facts; zero rewards applied | REW-00 merged; existing combat event data; audit actual event seam | CF02-A/B and later CF02 work (no shared combat edits), stage lifecycle design | Repeatable headless traces and no change to baseline hashes | implemented_tested (pure domain, `src/rewards/`, tuning `rewards_v0.json`, versioned `REWARD_STYLE_STATE` fixture; nothing wired, so no hash changes; merged, game-feel review pending once the owner plays REW-02) |
+| **REW-02 / P0** | Two flag-gated momentum prototypes (Carl kick, Donut pounce; on by default once wired, `--no-rewards` opts out, ADR-0012), actual gameplay adapter; introduces the launch-impulse and hold-length cap knobs with tests | REW-01; **CF02-A** (Q38 pounce hold) and **CF02-B** (`WallSlam` / `BodyContact`) merged; CF02-00 seam merged (done, #134). The probe runs under `cf02_rules` (`--cf02`). Reason: without CF02-A/B legacy arithmetic reaches only 335 of 350 points (jab to haymaker 70, damped repeat 35, shore-block kill 170, three plain defeats 60) with at most one meaningful category | Stage lifecycle / story sponsor design | Same-seed A/B, 1P & 2P, cap/immunity, gamepad playtest; no baseline regression | blocked |
 | **STAGE-BOUNDARY-01 / P0** | Upstream contract: authoritative unique stage clear, encounter/attempt/floor IDs, checkpoint snapshot/restore and one-time choice eligibility | Audit current demo/respawn first; agree ownership with scene lead | REW-01, REW-02 (pure modules) | Deterministic stage clear and replay fixtures; floor transition tests | blocked |
 | **REW-03 / P1** | Reward state lifecycle and snapshot adapter (charges, expiration, floor boundary, choice receipts), no offer UI | REW-00; STAGE-BOUNDARY-01 | REW-01 if schema interfaces frozen | Death/checkpoint/retry/no duplicate grants golden cases | blocked |
 | **REW-04 / P1** | Fixed three-choice floor modifier system, eligibility catalogue, deterministic selection and 2-modifier team cap | REW-01 + REW-03; actual moves for particular catalogue entries | HUD presentation art of existing System/CRT elements (no runtime conflict) | Two-stage fixture + floor reset; no invalid pre-story offers; 1P/2P parity | blocked |
@@ -105,7 +105,7 @@ Use **the same seeds/scenes** with rewards disabled and enabled. Never infer imp
 
 | Gate | How to measure | Stop/rework trigger |
 | --- | --- | --- |
-| Correctness | Fixed-tick digest equality, no duplicated reward from replay/restart, immutable legacy baseline with flag off | Any nondeterminism / item duplication |
+| Correctness | Fixed-tick digest equality, no duplicated reward from replay/restart, immutable legacy baseline with `rewards=off` (fixtures, goldens, `--no-rewards`) | Any nondeterminism / item duplication |
 | Player action variety | Share of distinct meaningful contact/finish categories, repeat-action dominance, environmental usage | Rewards drive one repetitively optimal move |
 | Difficulty | 1P/2P success, deaths, remaining HP, time-to-clear, boss counterplay | Danger trivialized; dramatic stages lose fail states |
 | Player agency | Real pads: comprehensible grant feedback, ability to ignore reward and still progress | Mandatory new inputs or HUD clutter |
@@ -122,6 +122,19 @@ At each merged REW-* PR, update this file's ledger row, add a changelog entry be
 | Date | Status change | Evidence / unblock |
 | --- | --- | --- |
 | 2026-11-20 | Created REWARDS-01 design roadmap; policy established, implementation 0/N | ADR/spec/workorder in this design PR; pending independent review and CI |
+| 2026-12-03 | Owner decisions (ESC-1, ESC-2, ESC-3, ESC-5): rewards are **on by default**, `--no-rewards` opts out, fixtures and goldens pin `rewards=off` ([ADR-0012](../05-decisions/ADR-0012-rewards-on-by-default.md)); the previously unscheduled steps are now scheduled (section G) | ADR-0012; REW-01 implemented in the same PR |
 | 2026-11-20 | Independent review round 1 applied (rebased on `a572b89f`): REW-02 and the M1 verdict now require CF02-A and CF02-B and run under `cf02_rules`; provisional M1 encounter scope and derived event ids; caps introduced as data knobs, not "existing"; REW-09 split in the graph; `HeroId` attribution; RF-05 vs solo guard; #134 snapshot corrected (merged) | Design PR #138 head after this revision; re-review pending, docs CI re-run |
+
+## G. Scheduling decided by the owner, 2026-12-03
+
+The owner answered the escalations of the REW plan: schedule all of them, after REW-D (the REW-09B automated tuning pass and verdict packet). Order and pairing:
+
+| Item | Scheduled with | Note |
+| --- | --- | --- |
+| **REW-06 and REW-07** (sponsor eligibility and grants) | after REW-D, as one lane | The authored sponsor opportunity and its lore are drafted as **adopted defaults** (IP-neutral, antihero tone, no copyrighted content) and flagged for the owner's lore review. A numeric audience threshold would still need an AUDIENCE-01 migration first |
+| **CAMPAIGN-SAVE-01, then REW-08** (persistent capabilities) | after REW-06/07 | The save contract comes first; named persistent objects are drafted as adopted defaults and flagged for lore review. Nothing appears before its story chapter |
+| **REW-09B AI-synergy rows** | with **COMPANION-AI 01E** and **AUTOPLAY-02a** | Those two are scheduled so the AI rows can run; the non-AI rows of REW-09B are not held back by them |
+
+On by default (ADR-0012) applies to all of them once each is wired; the story gates (`broadcast_live`, the story chapter of each object) are not bypassed by "on".
 
 **Do not mark this roadmap complete until M2 passes human playtesting.** M3/M4 are intentionally future-gated and must be tracked as such, not silently scoped into the first slice.

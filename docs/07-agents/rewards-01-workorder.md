@@ -1,6 +1,6 @@
 # REWARDS-01 — Agent implementation handoff and verification matrix
 
-**State: SPECIFICATION ONLY.** Owner's direction is to remove conventional item/gear management and reward expressive combat. This PR does not implement it. Read [REWARDS-01 spec](../01-design/combat-rewards-and-no-inventory-v1.md), [roadmap](../04-production/rewards-roadmap.md), [ADR-0010](../05-decisions/ADR-0010-combat-first-progression.md), `AGENTS.md`, [MVP controls](../01-design/mvp-controller-contract.md), [character horizon](../01-design/character-progression-horizon.md), [AUTOPLAY](../03-tech/autoplay-01-automated-gameplay-evaluation.md), AUDIENCE-01, CINE-01, CF02 and COMPANION designs **before any coding**.
+**State: REW-01 (the pure scoring domain in `src/rewards/`, data in `assets/data/gameplay/rewards_v0.json`) is implemented and not wired at runtime; every other REW step is specification only.** Owner's direction is to remove conventional item/gear management and reward expressive combat. Rewards are on by default once wired, `--no-rewards` opts out ([ADR-0012](../05-decisions/ADR-0012-rewards-on-by-default.md)). Read [REWARDS-01 spec](../01-design/combat-rewards-and-no-inventory-v1.md), [roadmap](../04-production/rewards-roadmap.md), [ADR-0010](../05-decisions/ADR-0010-combat-first-progression.md), `AGENTS.md`, [MVP controls](../01-design/mvp-controller-contract.md), [character horizon](../01-design/character-progression-horizon.md), [AUTOPLAY](../03-tech/autoplay-01-automated-gameplay-evaluation.md), AUDIENCE-01, CINE-01, CF02 and COMPANION designs **before any coding**.
 
 ## A. Global implementation contract
 
@@ -8,7 +8,7 @@
 - One authoritative defeat and no derived kill events from death visuals. Read the *current* `CombatEvent`, `DefeatCause`, `MoveId`, `ForceTier`, and hero attribution before extending. Do not pretend hypothetical enum names in this document already compile.
 - No new persistent HUD bars, inventory screens, player attack buttons, consumable hotbar or sponsor UI at Floor 01 start. Existing `HudSettings` and native 640x360/400 captures remain the visual authority.
 - Product decisions are accepted; numeric points, 8 s duration, effect strengths and card selection defaults are **experiments**, stored as JSON tuning with schema + validator. Roll back any failing option.
-- Every implementation change is feature-flagged. Start with rewards **off** by default, including on `--demo`; opt in through an explicitly named scene/test flag, wired consistently to headless fixtures. Legacy `COMBAT_STATE`, camera, CINE and AUDIENCE goldens stay unchanged with flag off. Changes under flag on get independently versioned reward digests and replay evidence.
+- Every implementation change is feature-flagged. **Amended by [ADR-0012](../05-decisions/ADR-0012-rewards-on-by-default.md) (owner, 2026-12-03): rewards are on by default once wired (including the default run), and `--no-rewards` opts out.** Fixtures and goldens pin `rewards=off` in their descriptor, so legacy `COMBAT_STATE`, camera, CINE and AUDIENCE goldens stay byte-identical. Changes with rewards on get independently versioned reward digests and replay evidence. (This line used to say rewards start **off** by default, including on `--demo`.)
 - Stable hero identities, **not controller slot numbers**, govern attribution. AI and human control must not create new wallets or clone a grant on swap. Team modifiers are never per-player duplicated. Enemy material/immunity and story capability gates are always stronger than a reward.
 - Any effect must create an *observable combat decision* (push, timing, setup, survival), not merely inflate global damage. Keep authored floor navigation and boss tells intact.
 - Rebase on the merged **CF02-00 (#134, `a572b89f`, merged 2026-11-20)** and coordinate with the open **COMPANION-AI #129/#130/#131** PRs and the not-yet-merged CF02-A/B/H work. No simultaneous edits to shared combat, input, party, HUD or camera files without explicit API ownership transfer and rebasing.
@@ -79,7 +79,7 @@ Prefer existing domain IDs / ordered sets and structs from the live repo. Use at
 ### REW-03 — Snapshot and lifetime engine
 
 - Typed reward `snapshot()/restore()` with fixed-tick momentum, floor modifier stacks/charges, authoritatively consumed offer receipt, RNG seed and dedupe.
-- On respawn restore exact defined checkpoint snapshot with no duplicate reward. Stage clear retains floor modifiers; floor exit removes them; campaign capability flags remain. Feature flag off = identity.
+- On respawn restore exact defined checkpoint snapshot with no duplicate reward. Stage clear retains floor modifiers; floor exit removes them; campaign capability flags remain. `--no-rewards` (rewards off) = identity.
 - Test three distinct transitions: stage clear -> checkpoint death, floor boundary, complete replay from same seed, plus mixed swap ownership.
 - Do not invent a general cross-session persistence layer.
 
