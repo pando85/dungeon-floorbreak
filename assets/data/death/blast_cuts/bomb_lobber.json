@@ -1,0 +1,26 @@
+{
+ "format": "blast-cuts-v1",
+ "species": "bomb_lobber",
+ "stem": "bomb_lobber",
+ "label": "Goblin Bomb Bard",
+ "wired": "generic",
+ "work_order": "ENEMY-2",
+ "spec": "docs/01-design/floor-01-remaining-enemies.md",
+ "variant_tag": "BLAST",
+ "script": "scripts/author_blast_parts.py",
+ "family": "Floor 1",
+ "source_label": "BARD-01 idle",
+ "palette_id": "bomb-lobber-death-floor01-v0",
+ "material": "bomb_lobber_flesh",
+ "reference_ids": [],
+ "out_dir": "assets/source/characters/goblin/bard/death",
+ "source": {
+  "grid": "assets/source/characters/goblin/bard/bard_01.grid.json",
+  "frame": 0,
+  "layers": [
+   "body",
+   "prop"
+  ]
+ },
+ "recolour": "auto"
+}

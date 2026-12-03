@@ -17,6 +17,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 
+use crate::bomb_lobber::YardAct;
 use crate::boss::BossMove;
 use crate::cf02::Cf02Tuning;
 use crate::combat::{CombatEvent, ForceTier, MoveId, PropPhase};
@@ -309,6 +310,18 @@ pub fn cues_from_combat_event(event: &CombatEvent) -> Vec<CueId> {
             SwarmAct::GuardWallImpact { .. } => vec![CueId::EnemyWallSlam],
             _ => Vec::new(),
         },
+        // ENEMY-2 (cue reuse, no new sound; placeholders until AUDIO-03, ENEMY-Q21): the Bard's and the Chopper's tell is
+        // the siren, a ram on a hero the body collision, a hit the hit reaction, the Chopper's crash the heavy prop
+        // crash, the Bard's wall impact the wall slam. The bomb's burst is the `Blast` event's cue; the Chopper's
+        // defeat and the stack it breaks play through the `EnemyDefeated` and prop paths.
+        CombatEvent::Yard { act, .. } => match act {
+            YardAct::Tell { .. } => vec![CueId::Warning],
+            YardAct::RamHit { .. } => vec![CueId::EnemyBodyCollision],
+            YardAct::Hit { .. } => vec![CueId::EnemyHitReaction],
+            YardAct::BardWallImpact { .. } => vec![CueId::EnemyWallSlam],
+            YardAct::Crash { .. } => vec![CueId::HeavyPropCrash],
+            _ => Vec::new(),
+        },
         CombatEvent::Tuskling { act, .. } => match act {
             TuskAct::TellStart => vec![CueId::Warning],
             TuskAct::KickContact { .. } => vec![CueId::EnemyBodyCollision],
@@ -396,6 +409,13 @@ pub fn cues_from_combat_event_cf02(event: &CombatEvent, tuning: &Cf02Tuning) -> 
             if (crate::swarmer::CLUTCH_ID_BASE..crate::swarmer::ID_BLOCK_END).contains(target) =>
         {
             vec![CueId::WallBreak]
+        }
+        // ENEMY-2: the Chopper's wreck is the heavy defeat whatever the force.
+        CombatEvent::EnemyDefeated { target, .. }
+            if (crate::bomb_lobber::CHOPPER_ID_BASE..crate::bomb_lobber::ID_BLOCK_END)
+                .contains(target) =>
+        {
+            vec![CueId::EnemyDefeatHeavy]
         }
         CombatEvent::EnemyDefeated { force, .. } if *force >= ForceTier::Heavy => {
             vec![CueId::EnemyDefeatHeavy]

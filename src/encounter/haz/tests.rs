@@ -1347,13 +1347,16 @@ fn non_wave_sidecars_validate_identically() {
             // ENEMY-1: the warren (seven enemies in two beats, `waves`) is a wave room too; its pin is
             // checked by `f01_warren`.
             || rel == crate::f01_warren::ENCOUNTER_PATH
+            // ENEMY-2: the yard (two goblins and the Bard in Y1, the Chopper in Y2, `waves`) is a wave room too; its pin
+            // is checked by `f01_yard`.
+            || rel == crate::f01_yard::ENCOUNTER_PATH
         {
             continue;
         }
         let raw: Value = serde_json::from_str(&std::fs::read_to_string(&entry).unwrap()).unwrap();
         assert!(
             raw.get("waves").is_none_or(|w| w == &json!(false)),
-            "{rel}: only the mastery arena, the corral and the warren set waves"
+            "{rel}: only the mastery arena, the corral, the warren and the yard set waves"
         );
         let hash = pins
             .iter()

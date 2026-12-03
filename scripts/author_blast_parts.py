@@ -44,6 +44,8 @@ GLOBAL_PROFILES = ROOT / "assets/data/death/species_death_profiles.json"
 # ENEMY-1: the warren's own profile overlay. The blast overlay is layered over it, so its species are "known": the
 # exploded recipe goes in front of theirs (`recipes_first`) instead of adding a second row.
 SWARM_PROFILES = ROOT / "assets/data/death/species_death_profiles_swarm.json"
+# ENEMY-2: the yard's own profile overlay, merged the same way (the Bard's exploded recipe goes in front of its own).
+YARD_PROFILES = ROOT / "assets/data/death/species_death_profiles_yard.json"
 MANIFESTS = ROOT / "assets/manifests"
 GOB_PARTS = ROOT / "assets/source/characters/goblin/death/goblin_a_death_parts.grid.json"
 GOB_MANIFEST = MANIFESTS / "goblin_a_death_parts.json"
@@ -432,8 +434,11 @@ def outline_key(cut: Cut) -> str:
 def palette_for(cut: Cut, keys: set[str]) -> list[dict]:
     base = {p["key"]: p for p in cut.src_grid["palette"]}
     out = [dict(base[k]) for k in sorted(keys & set(base))]
+    # ENEMY-2: a sprite that already carries a gore key at the very same colour (the Bard's scarf: R and B) shares it
+    # instead of declaring it twice; a key of another colour still fails the duplicate check.
     out += [dict({"key": k, "name": n, "rgba": c}, **({"accent": True} if a else {}))
-            for k, n, c, a in GORE_KEYS if k in keys]
+            for k, n, c, a in GORE_KEYS
+            if k in keys and not (k in base and base[k]["rgba"].lower() == c.lower())]
     return out
 
 
@@ -674,8 +679,9 @@ def overlay(cuts: dict[str, Cut]) -> dict:
     in front of its own; any other species is added, and every other defeat takes its (artless) fallback."""
     base_profiles = {s["id"]: s for s in load(GLOBAL_PROFILES)["species"]}
     known = set(base_profiles)
-    if SWARM_PROFILES.is_file():
-        known |= {s["id"] for s in load(SWARM_PROFILES).get("add_species", [])}
+    for extra in (SWARM_PROFILES, YARD_PROFILES):
+        if extra.is_file():
+            known |= {s["id"] for s in load(extra).get("add_species", [])}
     recipe = lambda sp: {"kind": "exploded", "finish": exploded_finish(sp), "causes": ["blast"],  # noqa: E731
                          "min_force": "catastrophic"}
     first, added = [], []

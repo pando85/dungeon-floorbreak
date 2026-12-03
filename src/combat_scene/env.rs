@@ -826,7 +826,7 @@ impl EnvRuntime {
                     let members: Vec<u32> = enc
                         .beat_roster(beat)
                         .into_iter()
-                        .filter_map(|r| crate::swarmer::roster_target(&enc.roster[r], r))
+                        .filter_map(|r| beat_member(enc, r))
                         .collect();
                     if members.is_empty() {
                         return Err(format!(
@@ -2263,6 +2263,25 @@ fn layout_rect(layout_h: i32, r: Rect) -> IRect {
 
 // ------------------------------------------------------------- scene half
 
+/// ENEMY-2: the lock-table id of the `n`-th goblin of a roster (a `beat_cleared` member that is no slot enemy):
+/// far above every slot target id, never a real target.
+pub const BEAT_GOBLIN_BASE: u32 = 0x00F0_0000;
+
+/// The lock-table id of roster entry `r` as a `beat_cleared` member: a swarm or yard slot enemy's target id, or
+/// (ENEMY-2) the `n`-th goblin's [`BEAT_GOBLIN_BASE`] id. `None` for any other kind.
+fn beat_member(enc: &crate::encounter::Encounter, r: usize) -> Option<u32> {
+    let entry = &enc.roster[r];
+    crate::swarmer::roster_target(entry, r)
+        .or_else(|| crate::bomb_lobber::roster_target(entry, r))
+        .or_else(|| {
+            let goblin =
+                |e: &crate::encounter::RosterEntry| e.kind == RosterKind::Room(EnemyKind::Goblin);
+            goblin(entry).then(|| {
+                BEAT_GOBLIN_BASE + enc.roster[..r].iter().filter(|e| goblin(e)).count() as u32
+            })
+        })
+}
+
 /// What the slot enemies say about the locks and gates (HRD-A2), read once per
 /// sync: `(target id, alive, gate closed)`.
 struct SlotSolids(Vec<(u32, bool, bool)>);
@@ -2275,6 +2294,18 @@ impl SlotSolids {
                 .map(|e| (e.target_id(), e.alive(), e.gate_solid().is_some()))
                 .collect(),
         )
+    }
+
+    /// ENEMY-2: the room's goblins, for a `beat_cleared` lock whose beat holds some
+    /// ([`BEAT_GOBLIN_BASE`] plus the goblin's index).
+    fn with_goblins(mut self, goblins: &[crate::goblin::Goblin]) -> Self {
+        self.0.extend(
+            goblins
+                .iter()
+                .enumerate()
+                .map(|(i, g)| (BEAT_GOBLIN_BASE + i as u32, g.alive(), false)),
+        );
+        self
     }
 
     /// A lock stands while the enemy it waits on is alive. An enemy that is not
@@ -2534,7 +2565,7 @@ impl CombatState {
     /// block's `intact` from the prop state.
     fn env_sync_solids(&mut self, scene: &mut SceneSim) {
         let layout_h = scene.world.layout_height();
-        let dynamic = SlotSolids::of(&self.slot);
+        let dynamic = SlotSolids::of(&self.slot).with_goblins(&self.enemies);
         let cleared = self.exit_gate_open();
         let mana_unlocked = self.donut_kit.mana.unlocked();
         // ACT1-B: the barricade stands until the room's dozer reports the hit.

@@ -1,6 +1,6 @@
 //! ENEMY-1: `enemy_eval`, the headless gate table of the Floor 1 enemy rooms
 //! (`docs/01-design/floor-01-remaining-enemies.md` section 10, ENEMY-Q20). ENEMY-1 creates it with the
-//! warren rows WE-1 to WE-11; ENEMY-2 extends it with the yard rows.
+//! warren rows WE-1 to WE-11; ENEMY-2 extends it with the yard rows YE-1 to YE-12 ([`yard`]).
 //!
 //! One run per policy and room, from the shipped sidecar, deterministic, [`HORIZON`] ticks. Every run
 //! drives the real party simulation ([`crate::swarm_fixtures::SwarmSim`]: the live party step order, the
@@ -456,7 +456,7 @@ fn report(
 
 // --------------------------------------------------------------- the gate
 
-fn band(tick: Option<u64>, lo: u64, hi: u64) -> bool {
+pub(crate) fn band(tick: Option<u64>, lo: u64, hi: u64) -> bool {
     tick.is_some_and(|t| (lo..=hi).contains(&t))
 }
 
@@ -605,6 +605,8 @@ pub fn write_to(evaluation: &Evaluation, dir: &Path) -> Result<(), String> {
     }
     Ok(())
 }
+
+pub mod yard;
 
 #[cfg(test)]
 mod tests;

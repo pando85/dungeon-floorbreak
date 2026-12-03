@@ -92,7 +92,8 @@ fn spectacular_cause(cause: DefeatCause) -> Option<SpectacularCause> {
             crate::env_hazard::HazardClass::Steam
             | crate::env_hazard::HazardClass::Acid
             | crate::env_hazard::HazardClass::Slide
-            | crate::env_hazard::HazardClass::Wheel => None,
+            | crate::env_hazard::HazardClass::Wheel
+            | crate::env_hazard::HazardClass::Impact => None,
         },
     }
 }

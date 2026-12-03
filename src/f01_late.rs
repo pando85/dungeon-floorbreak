@@ -44,6 +44,7 @@ use crate::f01_rest::{self, RestRoom};
 use crate::f01_ring::{self, RingRoom};
 use crate::f01_trog::{self, TrogRoom};
 use crate::f01_warren;
+use crate::f01_yard;
 use crate::story_unlock::{Storage, StoryTable};
 use crate::{f01_dozer, f01_hazards, f01_hoarder, f01_mastery};
 
@@ -54,7 +55,7 @@ pub const MANIFEST_PATH: &str = "assets/levels/f01_late/manifest.json";
 /// hash is a constant, pinned to the file by a test and compared by every
 /// replay of a recorded room. A step that lists a room (CORRAL-WIRE, RING-A
 /// wire, HRD-A2, CORRAL-F, DR-A, ...) re-pins it on purpose.
-pub const MANIFEST_HASH: u64 = 0x46f7_ab78_89f9_30f5;
+pub const MANIFEST_HASH: u64 = 0xee1a_b3d5_b32a_19c6;
 /// The fixture-only stub trigger the story-order tie skips by name.
 pub const STUB_TRIGGER: &str = "carl_prog_find_zone_stub";
 /// The `data_pins()` key.
@@ -81,7 +82,7 @@ pub const fn data_pins() -> [(&'static str, u64); 1] {
 /// stamps nor needs them, so a later edit of the manifest (every room step) or of
 /// the Boiler files (BOIL-B/C wire) fails only the recordings it can change; a
 /// Juicer recording needs the manifest hash and not the Boiler's.
-pub const SCOPED_PIN_KEYS: [&str; 40] = [
+pub const SCOPED_PIN_KEYS: [&str; 43] = [
     f01_boiler::ROOM_PIN_KEY,
     f01_boiler::ENCOUNTER_PIN_KEY,
     f01_boiler::fixes::PIN_KEY,
@@ -122,6 +123,10 @@ pub const SCOPED_PIN_KEYS: [&str; 40] = [
     f01_warren::ROOM_PIN_KEY,
     f01_warren::ENCOUNTER_PIN_KEY,
     crate::swarmer::PIN_KEY,
+    // ENEMY-2: the yard's own files and the yard tuning (scoped to the yard).
+    f01_yard::ROOM_PIN_KEY,
+    f01_yard::ENCOUNTER_PIN_KEY,
+    crate::bomb_lobber::PIN_KEY,
     MANIFEST_PIN_KEY,
 ];
 
@@ -179,6 +184,10 @@ pub fn pin_applies(key: &str, room: Option<&str>) -> bool {
         // ENEMY-1: the warren's own files and the swarm tuning apply to the warren only.
         f01_warren::ROOM_PIN_KEY | f01_warren::ENCOUNTER_PIN_KEY | crate::swarmer::PIN_KEY => {
             room == Some(f01_warren::ROOM_ID)
+        }
+        // ENEMY-2: the yard's own files and the yard tuning apply to the yard only.
+        f01_yard::ROOM_PIN_KEY | f01_yard::ENCOUNTER_PIN_KEY | crate::bomb_lobber::PIN_KEY => {
+            room == Some(f01_yard::ROOM_ID)
         }
         f01_act1::SHORE_ROOM_PIN_KEY | f01_act1::SHORE_ENCOUNTER_PIN_KEY => {
             room == Some(Act1Room::Shore.id())
@@ -271,6 +280,10 @@ pub enum RoomScene {
     /// `--scene f01_late` only, listed after the refuge and before the Hoarder.
     #[serde(rename = "f01_warren")]
     Warren,
+    /// ENEMY-2: the yard (the Goblin Bomb Bard and the Goblin Copper Chopper); launched through
+    /// `--scene f01_late` only, listed after the Dozer and before the hazard room.
+    #[serde(rename = "f01_yard")]
+    Yard,
 }
 
 impl RoomScene {
@@ -297,6 +310,7 @@ impl RoomScene {
             Self::TrogRun => TrogRoom::Run.scene_name(),
             Self::TrogStrength => TrogRoom::Strength.scene_name(),
             Self::Warren => f01_warren::SCENE_NAME,
+            Self::Yard => f01_yard::SCENE_NAME,
         }
     }
 
@@ -536,6 +550,14 @@ impl Manifest {
                     f01_warren::ROOM_ID
                 ));
             }
+            // ENEMY-2: the yard scene runs the yard only.
+            if row.scene == RoomScene::Yard && row.id != f01_yard::ROOM_ID {
+                return Err(format!(
+                    "manifest: room {:?} names the scene of {:?}",
+                    row.id,
+                    f01_yard::ROOM_ID
+                ));
+            }
             // REST-WIRE: a quiet-room scene runs the room of its own id only.
             if let Some(rest) = row.scene.rest()
                 && row.id != rest.id()
@@ -706,6 +728,7 @@ fn check_rules(row: &RoomRow) -> Result<(), String> {
         | RoomScene::TrogRun
         | RoomScene::TrogStrength
         | RoomScene::Warren
+        | RoomScene::Yard
         | RoomScene::Corral => row.rules == RoomRules::Cf02,
         RoomScene::Boss | RoomScene::Ball => row.rules == RoomRules::Boss,
     };
@@ -1146,6 +1169,22 @@ pub fn warren_start(
     Ok((run, scene, combat))
 }
 
+/// Launch the yard and build its scene and combat state (ENEMY-2), the shared constructor of the binary,
+/// `enemy_eval` and the verifier. The seed is the temperament draw of the roster's goblins and the companion's
+/// CF02 draw.
+pub fn yard_start(
+    root: &Path,
+    view_height: i32,
+    carl: CarlProgFlags,
+    donut: DonutProgFlags,
+    cf02_seed: Option<u64>,
+) -> Result<(f01_yard::YardRun, SceneSim, CombatState), String> {
+    let run = f01_yard::launch(root)?;
+    let mut scene = SceneSim::new_at(&run.kit, view_height, run.fixture.carl_x)?;
+    let combat = f01_yard::combat_for(&run, &mut scene, carl, donut, cf02_seed)?;
+    Ok((run, scene, combat))
+}
+
 /// Launch a troglodyte room and build its scene and combat state (TROG-A), the shared
 /// constructor of the binary and the verifier. The room has no goblin, so the seed is only the
 /// companion's CF02 draw.
@@ -1243,6 +1282,7 @@ mod tests {
                 "hoarder",
                 "boiler",
                 "dozer",
+                "yard",
                 "hazards",
                 "ring_court",
                 "ring_split",
@@ -1273,7 +1313,7 @@ mod tests {
                 .grants
                 .is_empty()
         );
-        assert_eq!(m.listed().len(), 19);
+        assert_eq!(m.listed().len(), 20);
         // REST-WIRE (REST-A): the refuge is listed right after the corral at milestone
         // `greybox`, under the CF02 rules, on its own scene.
         let refuge = m.room("rest_refuge").unwrap();
@@ -1304,6 +1344,7 @@ mod tests {
         for id in [
             "hoarder",
             "dozer",
+            "yard",
             "hazards",
             "mastery",
             "ring_court",
@@ -1491,7 +1532,7 @@ mod tests {
         assert!(unknown.starts_with("unknown room"), "{unknown}");
         assert!(
             unknown.contains(
-                "corral, rest_refuge, warren, hoarder, boiler, dozer, hazards, ring_court, ring_split, rest_camp, trog_run, trog_strength, juicer, rest_aftermath, mastery, bos"
+                "corral, rest_refuge, warren, hoarder, boiler, dozer, yard, hazards, ring_court, ring_split, rest_camp, trog_run, trog_strength, juicer, rest_aftermath, mastery, bos"
             ),
             "{unknown}"
         );
@@ -1502,7 +1543,7 @@ mod tests {
         assert!(unlisted.starts_with("unlisted room"), "{unlisted}");
         assert!(
             unlisted.contains(
-                "corral, rest_refuge, warren, hoarder, boiler, dozer, hazards, ring_court, ring_split, rest_camp, trog_run, trog_strength, juicer, rest_aftermath, mastery, bos"
+                "corral, rest_refuge, warren, hoarder, boiler, dozer, yard, hazards, ring_court, ring_split, rest_camp, trog_run, trog_strength, juicer, rest_aftermath, mastery, bos"
             ),
             "{unlisted}"
         );
@@ -1591,7 +1632,7 @@ mod tests {
         let err = mutate(|order| {
             let from = index(order, "hoarder");
             let grant = order[from].grants.remove(0);
-            for id in ["boiler", "dozer", "hazards"] {
+            for id in ["boiler", "dozer", "yard", "hazards"] {
                 let i = index(order, id);
                 order[i].pins.clear();
             }
@@ -1606,7 +1647,7 @@ mod tests {
         let err = mutate(|order| {
             let from = index(order, "hoarder");
             let grant = order[from].grants.remove(0);
-            for id in ["boiler", "dozer", "hazards", "ring_court"] {
+            for id in ["boiler", "dozer", "yard", "hazards", "ring_court"] {
                 let i = index(order, id);
                 order[i].pins.clear();
             }
@@ -1724,6 +1765,7 @@ mod tests {
                 "hoarder",
                 "boiler",
                 "dozer",
+                "yard",
                 "hazards",
                 "ring_court",
                 "ring_split",
@@ -2192,6 +2234,7 @@ mod tests {
                     "boiler",
                     "hoarder",
                     "dozer",
+                    "yard",
                     "hazards",
                     "mastery",
                     "ring_court",
@@ -2338,6 +2381,10 @@ mod tests {
                     [f01_warren::ROOM_PIN_KEY, f01_warren::ENCOUNTER_PIN_KEY],
                 ),
                 (
+                    "yard",
+                    [f01_yard::ROOM_PIN_KEY, f01_yard::ENCOUNTER_PIN_KEY],
+                ),
+                (
                     "act1_chase",
                     [
                         f01_act1::CHASE_ROOM_PIN_KEY,
@@ -2379,6 +2426,7 @@ mod tests {
             Some("trog_run"),
             Some("trog_strength"),
             Some("warren"),
+            Some("yard"),
             Some("rest_aftermath"),
             Some("act1_chase"),
             Some("act1_shore"),
@@ -2394,6 +2442,9 @@ mod tests {
                 } else if key == crate::swarmer::PIN_KEY {
                     // ENEMY-1: the swarm tuning applies to the warren only.
                     room == Some("warren")
+                } else if key == crate::bomb_lobber::PIN_KEY {
+                    // ENEMY-2: the yard tuning applies to the yard only.
+                    room == Some("yard")
                 } else {
                     match owner(key) {
                         Some(own) => room == Some(own),

@@ -1279,7 +1279,8 @@ impl DefeatCause {
                 | HazardClass::Blast
                 | HazardClass::Acid
                 | HazardClass::Slide
-                | HazardClass::Wheel => ForceTier::Heavy,
+                | HazardClass::Wheel
+                | HazardClass::Impact => ForceTier::Heavy,
             },
         }
     }
@@ -1308,7 +1309,8 @@ impl DefeatCause {
                 | HazardClass::Blast
                 | HazardClass::Acid
                 | HazardClass::Slide
-                | HazardClass::Wheel => &[ForceTier::Heavy],
+                | HazardClass::Wheel
+                | HazardClass::Impact => &[ForceTier::Heavy],
             },
         }
     }
@@ -1901,6 +1903,14 @@ pub enum CombatEvent {
         tick: u64,
         enemy: u32,
         act: crate::swarmer::SwarmAct,
+    },
+    /// ENEMY-2, appended: a sub-event of a yard enemy (the Bomb Bard or the Copper Chopper; `enemy` is its slot
+    /// target id). Its defeat is the existing `EnemyDefeated`, its blows on heroes the existing `HeroHurt`, its
+    /// bomb's burst the existing `Blast`. Only the `yard` room emits it.
+    Yard {
+        tick: u64,
+        enemy: u32,
+        act: crate::bomb_lobber::YardAct,
     },
 }
 
@@ -2602,6 +2612,13 @@ impl CombatEvent {
                 mix(u64::from(enemy));
                 act.mix_into(mix);
             }
+            // ENEMY-2: "YARD"; only the yard emits it.
+            Self::Yard { tick, enemy, act } => {
+                mix(0x5941_5244);
+                mix(tick);
+                mix(u64::from(enemy));
+                act.mix_into(mix);
+            }
         }
     }
 }
@@ -3203,6 +3220,18 @@ impl fmt::Display for CombatEvent {
                 write!(
                     f,
                     "COMBAT_EVENT tick={tick} kind=swarm enemy={enemy} act={}",
+                    act.name()
+                )?;
+                let fields = act.fields();
+                if !fields.is_empty() {
+                    write!(f, " {fields}")?;
+                }
+                Ok(())
+            }
+            Self::Yard { tick, enemy, act } => {
+                write!(
+                    f,
+                    "COMBAT_EVENT tick={tick} kind=yard enemy={enemy} act={}",
                     act.name()
                 )?;
                 let fields = act.fields();

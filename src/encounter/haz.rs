@@ -221,6 +221,20 @@ fn body_x(e: &RosterEntry) -> (i32, i32) {
             let b = &crate::trog::TrogTuning::active().species(species).hurt_idle;
             (e.x - i32::from(b.x1), e.x - i32::from(b.x0))
         }
+        // ENEMY-2: the kind's idle hurtbox mirrored by its facing.
+        RosterKind::Yard(kind) => {
+            let t = crate::bomb_lobber::YardTuning::active();
+            let b = match kind {
+                crate::bomb_lobber::YardKind::Bard => t.bomb_lobber.hurt_idle,
+                crate::bomb_lobber::YardKind::Chopper => t.sidecar_ram.hurt,
+            };
+            let (x0, x1) = (i32::from(b.x0), i32::from(b.x1));
+            if e.facing > 0 {
+                (e.x + x0, e.x + x1)
+            } else {
+                (e.x - x1, e.x - x0)
+            }
+        }
         // ENEMY-1: the kind's idle hurtbox mirrored by its facing (the clutch: its 42 x 27 intact rect).
         RosterKind::Swarm(kind) => {
             let t = crate::swarmer::SwarmTuning::active();

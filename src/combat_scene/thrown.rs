@@ -278,6 +278,8 @@ impl CombatState {
     pub(super) fn clear_thrower(&mut self) {
         self.thrower = Thrower::default();
         self.charges.truncate(self.dynamite_slot());
+        // ENEMY-2: a Bard's bombs go with it; their reserved slots come back behind the thrown-charge slot.
+        self.bomb_reserve();
     }
 
     /// The thrown charge blew: its recharge starts on this tick.
@@ -418,6 +420,12 @@ impl CombatState {
         charge: BlastCharge,
         tick: u64,
     ) {
+        // ENEMY-2: the Bard's bomb hurts heroes only: no goblin, llama, boss, prop, structure or charge is
+        // reached (it never kills its own side, never chains).
+        if matches!(charge.owner_kind, crate::blast::OwnerKind::Enemy { .. }) {
+            self.blast_heroes(scene, charge, tick);
+            return;
+        }
         let profile = charge.profile;
         let (cx, cy) = charge.centre();
         let owner = charge.owner;

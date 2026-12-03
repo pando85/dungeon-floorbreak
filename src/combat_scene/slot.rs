@@ -165,6 +165,8 @@ impl CombatState {
         self.slot.install(enemies);
         // ENEMY-1: the warren's yard turns on when a swarm kind is in the slot.
         self.swarm_detect();
+        // ENEMY-2: the yard's bomb slots are reserved when a Bomb Bard is in the slot.
+        self.bomb_detect();
         Ok(self)
     }
 
@@ -345,6 +347,14 @@ impl CombatState {
             }
             self.apply_slot_out(scene, out, tick);
         }
+        // ENEMY-2: the same active box may return a Bard's bomb (push kick or air kick).
+        self.bomb_kick(
+            boxed,
+            move_tick.spec.id,
+            attacker.player,
+            attacker.facing,
+            tick,
+        );
     }
 
     /// The hero views a slot enemy reads (the boss' view of the heroes).

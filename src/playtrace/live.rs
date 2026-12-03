@@ -357,6 +357,14 @@ pub fn data_pins() -> Vec<(&'static str, u64)> {
             crate::f01_warren::ENCOUNTER_PIN_KEY,
             crate::f01_warren::ENCOUNTER_HASH,
         ),
+        // ENEMY-2: the yard tuning and the yard's room and sidecar pins, each scoped to `yard` by
+        // `f01_late::pin_applies`.
+        (crate::bomb_lobber::PIN_KEY, crate::bomb_lobber::TUNING_HASH),
+        (crate::f01_yard::ROOM_PIN_KEY, crate::f01_yard::ROOM_HASH),
+        (
+            crate::f01_yard::ENCOUNTER_PIN_KEY,
+            crate::f01_yard::ENCOUNTER_HASH,
+        ),
         // CF02-FU-C2F U3: the microarena's room file.
         (
             crate::cf02::arena::ROOM_PIN_KEY,
