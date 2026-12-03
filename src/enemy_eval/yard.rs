@@ -493,8 +493,8 @@ pub fn yard_rows(runs: &[YardRunReport], bards: usize) -> Vec<GateRow> {
     ));
     rows.push(row(
         "YE-2",
-        "donut_mobile clears in [1000, 3200], Donut alive",
-        band(donut.cleared, 1000, 3200) && donut.defeated.is_none(),
+        "donut_mobile clears in [700, 3200], Donut alive",
+        band(donut.cleared, 700, 3200) && donut.defeated.is_none(),
         describe(donut),
     ));
     rows.push(row(

@@ -80,21 +80,15 @@ fn a_source_maps_to_the_enemy_that_dealt_it() {
     assert_eq!(enemy_of_source(0xFFFF), None);
 }
 
-/// ENEMY-2: the yard's gate table. Eleven of the twelve rows hold. **YE-2 is the one reported miss (ENEMY-Q33):** the
-/// spec's band for `donut_mobile` is [1000, 3200] ticks, and the bot clears the yard faster than the band's floor
-/// (it is a walk of about 1300 px plus two short fights; the duo's own floor, row YE-3, is 700). It is reported as
-/// measured, not tuned around: the row stays as written and fails, the bot plays at full speed, and a design change
-/// of the floor (proposed: 700, the duo's) goes back to the design step. The report is deterministic.
+/// ENEMY-2: the yard's gate table, all twelve rows. YE-2's floor is 700 (ENEMY-Q33, adopted by the orchestrator in
+/// the PR #355 review): the warren's 1000 assumed the clutch beat, the yard has none, and 700 matches the duo's floor
+/// (YE-3). The report is deterministic.
 #[test]
-fn the_yard_rows_hold_but_ye_2_which_reports_its_measured_miss() {
+fn the_yard_rows_all_hold_12_of_12() {
     let e = yard::evaluate(root()).unwrap();
     println!("{}", e.text());
     assert_eq!(e.rows.len(), 12);
     for row in &e.rows {
-        if row.id == "YE-2" {
-            assert_eq!(row.passes, Some(false), "ENEMY-Q33: {}", row.detail);
-            continue;
-        }
         assert_eq!(
             row.passes,
             Some(true),
@@ -106,8 +100,8 @@ fn the_yard_rows_hold_but_ye_2_which_reports_its_measured_miss() {
     }
     let donut = e.run(Policy::DonutMobile);
     assert!(
-        donut.defeated.is_none() && donut.cleared.is_some_and(|t| t < 1000),
-        "the miss is a clear under the floor with nobody defeated: {:?}",
+        donut.defeated.is_none() && donut.cleared.is_some_and(|t| (700..=3200).contains(&t)),
+        "Donut clears inside [700, 3200] with nobody defeated: {:?}",
         donut.cleared
     );
     assert_eq!(donut.hp_lost, [0, 0]);
@@ -131,5 +125,5 @@ fn the_yard_rows_hold_but_ye_2_which_reports_its_measured_miss() {
     assert_eq!(e.text(), again.text());
     assert_eq!(e.json(), again.json());
     let last = e.text().lines().last().unwrap().to_owned();
-    assert_eq!(last, "ENEMY_EVAL 11/12");
+    assert_eq!(last, "ENEMY_EVAL 12/12");
 }
