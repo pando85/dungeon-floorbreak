@@ -1789,6 +1789,7 @@ impl CombatState {
         let live = scene.party_live();
         let tick = scene.world.tick + 1;
         self.rewards_tick(tick);
+        self.rewards_patch(scene);
         let inputs = self.step_interact(scene, inputs, live, tick);
         let raw = inputs[0];
         self.elapsed += 1;

@@ -7,6 +7,7 @@
 //! here is an immediate no-op: nothing is read, evented, stepped or hashed.
 
 use super::*;
+use crate::combat::HERO_HEALTH;
 use crate::rewards::events::{HeroSources, SourceAuthority};
 use crate::rewards::runtime::RewardsRuntime;
 
@@ -156,12 +157,69 @@ impl CombatState {
         if used_before || !goblin.hold_used {
             return;
         }
-        let Some(boost) = rewards.hold_boost(tick) else {
+        if let Some(boost) = rewards.hold_boost(tick) {
+            let added = goblin.extend_hold(boost.bonus_ticks, boost.cap_ticks);
+            if added > 0 {
+                rewards.note_hold_extended(tick, added);
+            }
+        }
+        // REW-04 RF-03 (a no-op without the card): the first pounce of a fight
+        // holds longer still, under the card's own cap.
+        if let Some(card) = rewards.feline_ready()
+            && goblin.extend_hold(card.hold_bonus_ticks, card.hold_cap_ticks) > 0
+        {
+            rewards.note_feline();
+        }
+    }
+
+    /// REW-04 `RF-01`: Carl's kick-launched goblin `goblin` survived a wall crash.
+    /// With the card active and a charge left it lies a little longer (bounded by
+    /// the card's cap); one charge per encounter. A no-op without the card.
+    pub(super) fn reward_wall_crash(&mut self, goblin: usize) {
+        let Some(rewards) = self.rewards.as_deref_mut() else {
             return;
         };
-        let added = goblin.extend_hold(boost.bonus_ticks, boost.cap_ticks);
-        if added > 0 {
-            rewards.note_hold_extended(tick, added);
+        let Some(card) = rewards.wall_dancer_ready() else {
+            return;
+        };
+        if self.enemies[goblin].add_wall_stagger(card.stagger_ticks, card.stagger_cap_ticks) > 0 {
+            rewards.note_wall_dancer();
+        }
+    }
+
+    /// REW-04 `RF-05`: at the start of a tick, heal the human hero a damaging hit
+    /// left on the last point on the previous tick (see
+    /// [`RewardsRuntime::take_pending_patch`]). It never undoes a defeat, never
+    /// heals a hero the companion drives or the solo guard keeps alive, and the
+    /// stage charge is spent only when a point was really restored.
+    pub(super) fn rewards_patch(&mut self, scene: &mut SceneSim) {
+        let Some(hero) = self
+            .rewards
+            .as_deref_mut()
+            .and_then(RewardsRuntime::take_pending_patch)
+        else {
+            return;
+        };
+        if self.hero_defeated
+            || scene.drive().is_guarded(hero)
+            || self.companion.driven()[hero.index()]
+        {
+            return;
+        }
+        let patch = crate::rewards::cards::catalogue().last_second_patch;
+        let body = scene.world.body_mut(hero);
+        if body.health == 0 || body.health > patch.at_or_below_hp || body.health >= HERO_HEALTH {
+            return;
+        }
+        let healed = patch.heal_hp.min(HERO_HEALTH - body.health);
+        body.health += healed;
+        let health = body.health;
+        if hero == HeroId::Donut {
+            // The HUD reads the companion's mirror at once (as the hurt path does).
+            scene.world.donut.health = health;
+        }
+        if let Some(rewards) = self.rewards.as_deref_mut() {
+            rewards.note_patch(healed);
         }
     }
 
@@ -570,5 +628,212 @@ mod tests {
             (sim.state_hash(), sim.combat.rewards().unwrap().state_line())
         };
         assert_eq!(run(), run());
+    }
+
+    // ---- REW-04: the floor modifier cards --------------------------------------
+
+    use crate::rewards::snapshot::RewardSnapshot;
+    use crate::rewards::stage::{FLOOR_F01, FloorModifierId};
+
+    /// Start the run from a reward state that holds `ids` (as a relaunch's
+    /// `--f01-rewards` carry would).
+    fn give_cards(sim: &mut PartyFixtureSim, ids: &[&str]) {
+        let mut snap = RewardSnapshot::fresh(FLOOR_F01)
+            .at_stage_clear("corral")
+            .unwrap()
+            .1;
+        for id in ids {
+            snap.add_floor_modifier(FloorModifierId::new(id).unwrap())
+                .unwrap();
+        }
+        sim.combat.restore_rewards(&snap, 0).unwrap();
+    }
+
+    fn card_charges(sim: &PartyFixtureSim, id: &str) -> u8 {
+        sim.combat.rewards().unwrap().card_charges(id)
+    }
+
+    /// `cf02_wall_slam_kill` with a goblin of `hp` health (the stock one dies to
+    /// the slam), the card `ids` active.
+    fn slam_sim(ids: &[&str], hp: u8) -> PartyFixtureSim {
+        let mut sim = self::sim("cf02_wall_slam_kill", true);
+        give_cards(&mut sim, ids);
+        sim.combat.enemies[0].health = hp;
+        sim
+    }
+
+    /// The tick on which the slammed goblin is back on its feet.
+    fn getup_tick(sim: &mut PartyFixtureSim) -> u64 {
+        let mut downed = false;
+        for tick in 1..=400u64 {
+            sim.step_scripted();
+            match sim.combat.enemies[0].mode {
+                GoblinMode::Downed => downed = true,
+                GoblinMode::Neutral if downed => return tick,
+                _ => {}
+            }
+        }
+        panic!("the goblin never got up");
+    }
+
+    #[test]
+    fn rf01_wall_dancer_keeps_a_goblin_that_survived_the_crash_down_longer() {
+        let mut plain = slam_sim(&[], 4);
+        let mut card = slam_sim(&["RF-01"], 4);
+        let (base, longer) = (getup_tick(&mut plain), getup_tick(&mut card));
+        let bonus = crate::rewards::cards::catalogue().wall_dancer.stagger_ticks;
+        assert_eq!(longer, base + u64::from(bonus), "+{bonus} ticks lying");
+        assert_eq!(card_charges(&card, "RF-01"), 0, "one use per encounter");
+        assert_eq!(card.combat.rewards().unwrap().card_stats().wall_dancer, 1);
+        // Non-lethal: the slam did the same damage with and without the card.
+        assert_eq!(
+            plain.combat.enemies[0].health,
+            card.combat.enemies[0].health
+        );
+        assert_eq!(
+            card.combat.enemies[0].wall_stagger, 0,
+            "spent by the get-up"
+        );
+    }
+
+    #[test]
+    fn rf01_does_nothing_for_a_defeat_or_without_the_card_or_with_rewards_off() {
+        // A crash that kills (the stock fixture): no stagger, no charge.
+        let mut killed = slam_sim(&["RF-01"], 2);
+        killed.run_scripted(60);
+        assert!(!killed.combat.enemies[0].alive());
+        assert_eq!(card_charges(&killed, "RF-01"), 1);
+        assert_eq!(killed.combat.enemies[0].wall_stagger, 0);
+        // Another card does not stagger.
+        let mut other = slam_sim(&["RF-03"], 4);
+        let mut plain = slam_sim(&[], 4);
+        assert_eq!(getup_tick(&mut other), getup_tick(&mut plain));
+        // Rewards off: the same fixture, same hash as an off-run that never knew them.
+        let mut off_a = self::sim("cf02_wall_slam_kill", false);
+        let mut off_b = self::sim("cf02_wall_slam_kill", false);
+        off_a.run_scripted(120);
+        off_b.run_scripted(120);
+        assert_eq!(off_a.state_hash(), off_b.state_hash());
+        // The stagger cap is a hard bound.
+        let mut g = crate::goblin::Goblin::new(0.0, 0.0, crate::combat::EnemyAi::Passive);
+        g.health = 3;
+        assert_eq!(g.add_wall_stagger(12, 18), 12);
+        assert_eq!(g.add_wall_stagger(12, 18), 6, "only the room under the cap");
+        assert_eq!(g.add_wall_stagger(12, 18), 0);
+        g.health = 0;
+        g.wall_stagger = 0;
+        assert_eq!(
+            g.add_wall_stagger(12, 18),
+            0,
+            "a defeated goblin takes none"
+        );
+    }
+
+    #[test]
+    fn rf03_feline_follow_up_lengthens_the_first_pounce_hold_once() {
+        let mut sim = self::sim("cf02_pounce_hold", true);
+        give_cards(&mut sim, &["RF-03"]);
+        sim.run_scripted(69);
+        let g = &sim.combat.enemies[0];
+        assert_eq!((g.hold_left, g.hold_used), (26, true), "20 + the card's 6");
+        assert_eq!(card_charges(&sim, "RF-03"), 0);
+        assert_eq!(sim.combat.rewards().unwrap().card_stats().feline, 1);
+        // With the momentum buff too the two stack up to the card's own cap.
+        let mut both = self::sim("cf02_pounce_hold", true);
+        give_cards(&mut both, &["RF-03"]);
+        grant(&mut both, HeroId::Donut);
+        both.run_scripted(69);
+        let cap = u64::from(
+            crate::rewards::cards::catalogue()
+                .feline_follow_up
+                .hold_cap_ticks,
+        );
+        assert_eq!(u64::from(both.combat.enemies[0].hold_left), cap.min(32));
+        assert_eq!(charges(&both, HeroId::Donut), 0);
+        assert_eq!(card_charges(&both, "RF-03"), 0);
+        // The second pounce (tick 102) has no hold and nothing left to spend.
+        sim.run_scripted(40);
+        assert_eq!(sim.combat.enemies[0].hold_left, 0);
+        // Without the card the hold is the plain 20.
+        let mut control = self::sim("cf02_pounce_hold", true);
+        control.run_scripted(69);
+        assert_eq!(control.combat.enemies[0].hold_left, 20);
+    }
+
+    fn hurt(sim: &mut PartyFixtureSim, hero: HeroId, health_before: u8) {
+        let tick = sim.scene.world.tick;
+        sim.scene.world.body_mut(hero).health = health_before;
+        sim.combat.hurt_hero_by(&mut sim.scene, hero, 0, 0.0, tick);
+    }
+
+    #[test]
+    fn rf05_last_second_patch_heals_a_human_hero_left_on_one_hp_once_per_stage() {
+        let mut sim = self::sim("cf02_jab_over_lying", true);
+        give_cards(&mut sim, &["RF-05"]);
+        // A hit that leaves Carl on 1 HP: healed at the next tick, once.
+        hurt(&mut sim, HeroId::Carl, 2);
+        assert_eq!(sim.scene.world.body_mut(HeroId::Carl).health, 1);
+        sim.step_scripted();
+        assert_eq!(sim.scene.world.body_mut(HeroId::Carl).health, 2, "patched");
+        assert_eq!(card_charges(&sim, "RF-05"), 0);
+        assert_eq!(sim.combat.rewards().unwrap().card_stats().patch, 1);
+        // Spent for the stage: the next such hit is not patched.
+        hurt(&mut sim, HeroId::Carl, 2);
+        sim.step_scripted();
+        assert_eq!(sim.scene.world.body_mut(HeroId::Carl).health, 1);
+    }
+
+    #[test]
+    fn rf05_never_undoes_a_defeat_and_a_hit_above_the_threshold_is_not_patched() {
+        let mut sim = self::sim("cf02_jab_over_lying", true);
+        give_cards(&mut sim, &["RF-05"]);
+        // A hit that leaves 3 HP queues nothing.
+        hurt(&mut sim, HeroId::Carl, 4);
+        sim.step_scripted();
+        assert_eq!(sim.scene.world.body_mut(HeroId::Carl).health, 3);
+        assert_eq!(card_charges(&sim, "RF-05"), 1);
+        // A defeating hit stays a defeat.
+        hurt(&mut sim, HeroId::Carl, 1);
+        assert!(sim.combat.hero_defeated);
+        sim.step_scripted();
+        assert_eq!(sim.scene.world.body_mut(HeroId::Carl).health, 0);
+        assert_eq!(card_charges(&sim, "RF-05"), 1, "no charge for a defeat");
+    }
+
+    #[test]
+    fn rf05_applies_to_human_heroes_only_the_solo_guard_and_the_companion_are_left_out() {
+        // Solo (`cf02_jab_over_lying`): Donut is the uncontrolled hero; the solo
+        // last-HP guard already keeps her on 1 HP, so there is no second safety net.
+        let mut solo = self::sim("cf02_jab_over_lying", true);
+        give_cards(&mut solo, &["RF-05"]);
+        hurt(&mut solo, HeroId::Donut, 2);
+        solo.step_scripted();
+        let donut = solo.scene.world.body_mut(HeroId::Donut).health;
+        assert!(donut <= 1, "the guard, not the patch: {donut}");
+        assert_eq!(card_charges(&solo, "RF-05"), 1, "nothing was spent on her");
+        // Two-player (`cf02_pounce_hold`): either human hero gets it.
+        for hero in [HeroId::Carl, HeroId::Donut] {
+            let mut duo = self::sim("cf02_pounce_hold", true);
+            give_cards(&mut duo, &["RF-05"]);
+            hurt(&mut duo, hero, 2);
+            duo.step_scripted();
+            assert_eq!(duo.scene.world.body_mut(hero).health, 2, "{hero:?}");
+            assert_eq!(card_charges(&duo, "RF-05"), 0, "{hero:?}");
+        }
+    }
+
+    #[test]
+    fn a_run_with_no_card_has_the_same_reward_state_line_and_a_card_run_is_its_own_digest() {
+        let run = |ids: &[&str]| {
+            let mut sim = self::sim("cf02_jab_over_lying", true);
+            give_cards(&mut sim, ids);
+            sim.run_scripted(130);
+            (sim.state_hash(), sim.combat.rewards().unwrap().state_line())
+        };
+        // The plain run is the one the committed rewards-on golden knows (the
+        // tuning hash aside, which the golden file records separately).
+        assert_eq!(run(&[]), run(&[]));
+        assert_ne!(run(&[]).0, run(&["RF-01"]).0, "a held card is hashed state");
+        assert_eq!(run(&["RF-01"]), run(&["RF-01"]));
     }
 }

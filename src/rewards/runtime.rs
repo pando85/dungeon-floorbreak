@@ -20,11 +20,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::combat::{CombatEvent, MoveId};
+use crate::party::HeroId;
+use crate::rewards::cards::{
+    self, FelineTuning, RF_FELINE_FOLLOW_UP, RF_LAST_SECOND_PATCH, RF_WALL_DANCER, Refill,
+    WallDancerTuning,
+};
+use crate::rewards::events::SourceAuthority;
 use crate::rewards::events::{
     HeroSources, RejectReason, RewardInput, RewardRecord, ScopeCause, ScopeId, SuppressReason,
 };
 use crate::rewards::momentum::{HoldBoost, KickBoost, MomentumState, MomentumStats};
-use crate::rewards::snapshot::{RewardSnapshot, SnapshotError};
+use crate::rewards::snapshot::{ModifierSlot, RewardSnapshot, SnapshotError};
 use crate::rewards::spectacle::SpectacleEvaluator;
 use crate::rewards::stage::{FLOOR_F01, FloorModifierId};
 use crate::rewards::{REWARD_RULES_VERSION, RewardsTuning, TUNING_HASH, momentum};
@@ -67,6 +73,19 @@ struct Launch {
     buffed: bool,
 }
 
+/// REW-04: how often each supported floor modifier card did its effect in this
+/// run (diagnostics for the report and the `REWARD_CARDS` line; never an input
+/// and not part of the digest).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CardStats {
+    /// RF-01: goblins kept down by a wall crash.
+    pub wall_dancer: u32,
+    /// RF-03: pounce holds extended.
+    pub feline: u32,
+    /// RF-05: hit points restored.
+    pub patch: u32,
+}
+
 /// The rewards of one run.
 #[derive(Debug, Clone)]
 pub struct RewardsRuntime {
@@ -83,6 +102,10 @@ pub struct RewardsRuntime {
     /// [`Self::momentum`]). The receipts are a run-layer fact and are **not** in
     /// [`Self::digest`]; the modifiers are, only when there is one (REW-C).
     floor: RewardSnapshot,
+    /// RF-05: a human hero a damaging hit left on the last point, healed at the
+    /// start of the next tick by the scene adapter (it holds the hero bodies).
+    pending_patch: Option<HeroId>,
+    cards: CardStats,
 }
 
 impl Default for RewardsRuntime {
@@ -105,6 +128,8 @@ impl RewardsRuntime {
             plain: LaunchStats::default(),
             buffed: LaunchStats::default(),
             floor: RewardSnapshot::fresh(FLOOR_F01),
+            pending_patch: None,
+            cards: CardStats::default(),
         };
         runtime.room_relaunch(0, HeroSources::BOTH_HUMAN);
         runtime
@@ -145,6 +170,12 @@ impl RewardsRuntime {
     /// Feed one combat event (the authority of each hero this tick comes from
     /// the party). Events the rules do not score do nothing.
     pub fn observe(&mut self, event: &CombatEvent, sources: HeroSources) {
+        if let CombatEvent::HeroHurt {
+            hero, health_left, ..
+        } = *event
+        {
+            self.note_hero_hurt(hero, health_left, sources.get(hero));
+        }
         let Some(input) = RewardInput::from_combat(event) else {
             return;
         };
@@ -182,6 +213,11 @@ impl RewardsRuntime {
                 }
                 RewardRecord::ScopeStarted { cause, .. } => {
                     self.stats.scopes += 1;
+                    // REW-04: every scope boundary ends an encounter, so the
+                    // encounter-scoped cards come back; a stage-scoped card
+                    // (RF-05) stays spent, so a retry cannot pay it twice.
+                    self.floor.refill_modifiers(Some(Refill::Encounter));
+                    self.pending_patch = None;
                     if matches!(cause, ScopeCause::Restart | ScopeCause::RoomRelaunch) {
                         self.paid.clear();
                     }
@@ -285,13 +321,89 @@ impl RewardsRuntime {
         snapshot.validate()?;
         self.floor = snapshot.clone();
         self.floor.momentum = [Default::default(); 2];
+        self.pending_patch = None;
         self.momentum.restore(&snapshot.momentum, tick);
         Ok(())
     }
 
-    /// The floor modifiers in force (REW-C reads them).
-    pub fn floor_modifiers(&self) -> &[FloorModifierId] {
+    /// The floor modifiers in force with their live charges (REW-C).
+    pub fn floor_modifiers(&self) -> &[ModifierSlot] {
         &self.floor.modifiers
+    }
+
+    /// The live charges of the card `id`, 0 when it is not active.
+    pub fn card_charges(&self, id: &str) -> u8 {
+        self.floor
+            .modifiers
+            .iter()
+            .find(|slot| slot.id.as_str() == id)
+            .map_or(0, |slot| slot.charges)
+    }
+
+    fn spend_card(&mut self, id: &str) {
+        if let Some(slot) = self
+            .floor
+            .modifiers
+            .iter_mut()
+            .find(|slot| slot.id.as_str() == id)
+        {
+            slot.charges = slot.charges.saturating_sub(1);
+        }
+    }
+
+    /// The per-run counters of the card effects.
+    pub const fn card_stats(&self) -> CardStats {
+        self.cards
+    }
+
+    /// RF-01: the knobs while the card is active with a charge left.
+    pub fn wall_dancer_ready(&self) -> Option<WallDancerTuning> {
+        (self.card_charges(RF_WALL_DANCER) > 0).then(|| cards::catalogue().wall_dancer)
+    }
+
+    /// RF-01: a goblin was kept down; one charge is spent.
+    pub fn note_wall_dancer(&mut self) {
+        self.spend_card(RF_WALL_DANCER);
+        self.cards.wall_dancer += 1;
+    }
+
+    /// RF-03: the knobs while the card is active with a charge left.
+    pub fn feline_ready(&self) -> Option<FelineTuning> {
+        (self.card_charges(RF_FELINE_FOLLOW_UP) > 0).then(|| cards::catalogue().feline_follow_up)
+    }
+
+    /// RF-03: a pounce hold grew; one charge is spent.
+    pub fn note_feline(&mut self) {
+        self.spend_card(RF_FELINE_FOLLOW_UP);
+        self.cards.feline += 1;
+    }
+
+    /// RF-05: a hero was hurt. A **human-sourced** hero that the hit left on at
+    /// most `at_or_below_hp` points (and above 0: a defeat is never undone) with
+    /// the card active and a charge left is queued for the patch the scene
+    /// adapter applies at the start of the next tick.
+    fn note_hero_hurt(&mut self, hero: HeroId, health_left: u8, source: SourceAuthority) {
+        if source != SourceAuthority::Human
+            || self.pending_patch.is_some()
+            || self.card_charges(RF_LAST_SECOND_PATCH) == 0
+        {
+            return;
+        }
+        let patch = cards::catalogue().last_second_patch;
+        if health_left > 0 && health_left <= patch.at_or_below_hp {
+            self.pending_patch = Some(hero);
+        }
+    }
+
+    /// RF-05: the hero queued for a patch, if any (read once by the adapter).
+    pub fn take_pending_patch(&mut self) -> Option<HeroId> {
+        self.pending_patch.take()
+    }
+
+    /// RF-05: the adapter healed `healed` points; the stage charge is spent.
+    pub fn note_patch(&mut self, healed: u8) {
+        self.spend_card(RF_LAST_SECOND_PATCH);
+        self.cards.patch += u32::from(healed);
     }
 
     /// Activate a floor modifier (REW-C's card choice), refused as a duplicate
@@ -320,12 +432,40 @@ impl RewardsRuntime {
             mix(value);
         }
         if !self.floor.modifiers.is_empty() {
-            mix(0x5245_5746_4c4d_0001); // "REWFLM"
-            for id in &self.floor.modifiers {
-                mix(crate::donut_mana::content_hash(id.as_str()));
+            mix(0x5245_5746_4c4d_0002); // "REWFLM", format 2 (id and charges)
+            for slot in &self.floor.modifiers {
+                mix(crate::donut_mana::content_hash(slot.id.as_str()));
+                mix(u64::from(slot.charges));
             }
         }
+        if let Some(hero) = self.pending_patch {
+            mix(0x5245_5750_4154_0001); // "REWPAT"
+            mix(hero.index() as u64);
+        }
         h
+    }
+
+    /// REW-04: the active floor modifiers and what they did, printed next to
+    /// `REWARD_STATE` **only while a card is active** (`REWARD_CARDS v1
+    /// rules=1 active=RF-01:1,RF-05:0 wall_dancer=.. feline=.. patch=..`).
+    pub fn cards_line(&self) -> Option<String> {
+        if self.floor.modifiers.is_empty() {
+            return None;
+        }
+        let active: Vec<String> = self
+            .floor
+            .modifiers
+            .iter()
+            .map(|slot| format!("{}:{}", slot.id.as_str(), slot.charges))
+            .collect();
+        Some(format!(
+            "REWARD_CARDS v1 rules={} active={} wall_dancer={} feline={} patch={}",
+            cards::CARD_RULES_VERSION,
+            active.join(","),
+            self.cards.wall_dancer,
+            self.cards.feline,
+            self.cards.patch
+        ))
     }
 
     /// The versioned run line, printed next to `COMBAT_STATE` while rewards are
@@ -672,7 +812,7 @@ mod tests {
         assert!(rt.momentum().live(HeroId::Carl, 160));
         let snap = rt.snapshot(160);
         assert_eq!(snap.stages.len(), 2);
-        assert_eq!(snap.modifiers, vec![rf("RF-01")]);
+        assert_eq!(snap.modifiers, vec![ModifierSlot::fresh(rf("RF-01"))]);
         assert_eq!(snap.momentum[0].charges, 2);
         assert_eq!(snap.momentum[0].ticks_left, 470);
         assert!(snap.momentum[1].charges == 0);
@@ -716,7 +856,7 @@ mod tests {
             assert_eq!(rt.floor_ledger().stages.len(), 2);
             // A modifier cannot be granted twice.
             assert!(rt.add_floor_modifier(rf("RF-01")).is_err());
-            assert_eq!(rt.floor_modifiers(), &[rf("RF-01")]);
+            assert_eq!(rt.floor_modifiers(), &[ModifierSlot::fresh(rf("RF-01"))]);
         }
     }
 
@@ -802,5 +942,97 @@ mod tests {
         );
         assert_eq!(gone.floor_ledger(), RewardSnapshot::fresh(FLOOR_F01));
         assert_eq!(gone.digest(), RewardsRuntime::new().digest());
+    }
+
+    fn hurt(tick: u64, hero: HeroId, health_left: u8) -> CombatEvent {
+        CombatEvent::HeroHurt {
+            tick,
+            source: 0,
+            health_left,
+            hero,
+        }
+    }
+
+    fn with_cards(ids: &[&str]) -> RewardsRuntime {
+        let mut snap = RewardSnapshot::fresh(FLOOR_F01)
+            .at_stage_clear("corral")
+            .unwrap()
+            .1;
+        for id in ids {
+            snap.add_floor_modifier(rf(id)).unwrap();
+        }
+        let mut rt = RewardsRuntime::new();
+        rt.restore(&snap, 0).unwrap();
+        rt
+    }
+
+    #[test]
+    fn a_card_is_ready_only_while_active_with_a_charge_and_spends_once() {
+        let mut rt = with_cards(&["RF-01", "RF-03"]);
+        assert!(rt.wall_dancer_ready().is_some() && rt.feline_ready().is_some());
+        rt.note_wall_dancer();
+        assert!(rt.wall_dancer_ready().is_none(), "one use per encounter");
+        assert_eq!(rt.card_charges("RF-01"), 0);
+        assert!(rt.feline_ready().is_some());
+        // The encounter boundary refills it (a restart, a respawn, the boss gate).
+        rt.observe(&CombatEvent::Restart { tick: 9, deaths: 1 }, BOTH);
+        assert!(rt.wall_dancer_ready().is_some());
+        // A card that is not active is never ready.
+        let none = with_cards(&[]);
+        assert!(none.wall_dancer_ready().is_none() && none.feline_ready().is_none());
+        assert_eq!(rt.card_stats().wall_dancer, 1);
+    }
+
+    #[test]
+    fn the_last_second_patch_queues_only_a_human_hero_left_on_the_last_point() {
+        let mut rt = with_cards(&["RF-05"]);
+        // A hit that leaves 2 HP, a defeat and a companion-driven hero queue nothing.
+        rt.observe(&hurt(10, HeroId::Carl, 2), BOTH);
+        assert_eq!(rt.take_pending_patch(), None);
+        rt.observe(&hurt(11, HeroId::Carl, 0), BOTH);
+        assert_eq!(rt.take_pending_patch(), None, "a defeat is never undone");
+        let companion = HeroSources::new(SourceAuthority::Human, SourceAuthority::Companion);
+        rt.observe(&hurt(12, HeroId::Donut, 1), companion);
+        assert_eq!(rt.take_pending_patch(), None, "the companion never gets it");
+        // A human hero left on 1 HP is queued, once, in either seat.
+        rt.observe(&hurt(13, HeroId::Donut, 1), BOTH);
+        assert_eq!(rt.take_pending_patch(), Some(HeroId::Donut));
+        rt.observe(&hurt(14, HeroId::Carl, 1), BOTH);
+        rt.note_patch(1);
+        assert_eq!(rt.card_charges("RF-05"), 0);
+        assert_eq!(rt.card_stats().patch, 1);
+        rt.take_pending_patch();
+        // Spent for the stage: a later hit queues nothing, even after a restart.
+        rt.observe(&hurt(20, HeroId::Carl, 1), BOTH);
+        assert_eq!(rt.take_pending_patch(), None);
+        rt.observe(
+            &CombatEvent::Restart {
+                tick: 30,
+                deaths: 1,
+            },
+            BOTH,
+        );
+        rt.observe(&hurt(31, HeroId::Carl, 1), BOTH);
+        assert_eq!(rt.take_pending_patch(), None, "a retry cannot pay twice");
+        // Without the card nothing queues.
+        let mut none = with_cards(&["RF-01"]);
+        none.observe(&hurt(10, HeroId::Carl, 1), BOTH);
+        assert_eq!(none.take_pending_patch(), None);
+    }
+
+    #[test]
+    fn a_card_state_joins_the_digest_and_the_cards_line_only_while_one_is_active() {
+        let plain = RewardsRuntime::new();
+        assert!(plain.cards_line().is_none());
+        let mut a = with_cards(&["RF-01"]);
+        assert_ne!(a.digest(), plain.digest());
+        let before = a.digest();
+        a.note_wall_dancer();
+        assert_ne!(a.digest(), before, "a spent charge is state");
+        let line = a.cards_line().unwrap();
+        assert!(line.starts_with("REWARD_CARDS v1 rules=1 active=RF-01:0 wall_dancer=1"));
+        assert!(!line.contains('\n'));
+        // The state line is the one rewards-on goldens know.
+        assert_eq!(plain.state_line(), RewardsRuntime::new().state_line());
     }
 }

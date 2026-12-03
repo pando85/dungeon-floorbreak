@@ -1,0 +1,12 @@
+REW05_PANEL size=640x360 mode=normal REWARD_OFFER stage=hoarder ordinal=0 receipt=b9fd1718cd3f963c chooser=P1 cards=RF-01,RF-03,RF-05
+REW05_PANEL size=640x360 mode=reduced_motion REWARD_OFFER stage=hoarder ordinal=0 receipt=b9fd1718cd3f963c chooser=P1 cards=RF-01,RF-03,RF-05
+REW05_PANEL size=640x360 mode=high_contrast REWARD_OFFER stage=hoarder ordinal=0 receipt=b9fd1718cd3f963c chooser=P1 cards=RF-01,RF-03,RF-05
+REW05_PANEL size=640x400 mode=normal REWARD_OFFER stage=hoarder ordinal=0 receipt=b9fd1718cd3f963c chooser=P1 cards=RF-01,RF-03,RF-05
+REW05_PANEL size=640x400 mode=reduced_motion REWARD_OFFER stage=hoarder ordinal=0 receipt=b9fd1718cd3f963c chooser=P1 cards=RF-01,RF-03,RF-05
+REW05_PANEL size=640x400 mode=high_contrast REWARD_OFFER stage=hoarder ordinal=0 receipt=b9fd1718cd3f963c chooser=P1 cards=RF-01,RF-03,RF-05
+REW05_REPLACE size=640x360 mode=normal REWARD_OFFER stage=hoarder ordinal=3 receipt=54fd036f80132324 chooser=P1 cards=RF-05
+REW05_REPLACE size=640x400 mode=high_contrast REWARD_OFFER stage=hoarder ordinal=3 receipt=54fd036f80132324 chooser=P1 cards=RF-05
+REW05_CHOOSE REWARD_OFFER stage=hoarder ordinal=0 receipt=b9fd1718cd3f963c chooser=P1 cards=RF-01,RF-03,RF-05
+REW05_CHOOSE REWARD_CHOICE stage=hoarder receipt=b9fd1718cd3f963c take=RF-03
+REW05_AB name=off fixture=cf02_pounce_hold tick=167 window_hash=dd86d07fce485c84 headless_hash=dd86d07fce485c84 hash_match=yes
+REW05_AB name=on fixture=cf02_pounce_hold tick=167 window_hash=aba3e1128c9103d4 headless_hash=aba3e1128c9103d4 hash_match=yes cards_line="REWARD_CARDS v1 rules=1 active=RF-03:0 wall_dancer=0 feline=1 patch=0"

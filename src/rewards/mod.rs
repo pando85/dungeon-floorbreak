@@ -23,6 +23,11 @@
 //! - [`stage`] (STAGE-BOUNDARY-01): the authoritative `StageCleared` and
 //!   `FloorExited` run-layer facts with their unique clear receipts, and the
 //!   versioned lifetime table (encounter, attempt, stage and floor scopes).
+//! - [`cards`] (REW-04): the floor modifier catalogue (RF-01..RF-06, of which
+//!   three are supported), the 3-card offer in a seeded order, the team cap of
+//!   two with explicit replacement and the 2P chooser.
+//! - [`menu`] (REW-05): the pure state machine and text of the floor-card menu
+//!   on the room-clear panel (focus, confirm, back, replacement).
 //! - [`snapshot`] (REW-03): the typed, versioned `RewardSnapshot`, its strict
 //!   `--f01-rewards` carry between room processes and the stage-clear and
 //!   floor-exit transitions.
@@ -32,7 +37,9 @@
 //! separate block, not part of `party_tuning`). The module path and the ids are
 //! IP-neutral (REW-Q1).
 
+pub mod cards;
 pub mod events;
+pub mod menu;
 pub mod momentum;
 pub mod runtime;
 pub mod snapshot;
@@ -49,10 +56,10 @@ pub const TUNING_JSON: &str = include_str!("../../assets/data/gameplay/rewards_v
 /// The committed FNV-1a 64 content hash of [`TUNING_JSON`]. Editing the file
 /// without updating this value fails [`RewardsTuning::pinned`] and the pin
 /// test, so a knob edit never changes a recorded reward outcome silently.
-pub const TUNING_HASH: u64 = 0xcdb6_d8c8_0ab1_e306;
+pub const TUNING_HASH: u64 = 0x0a50_f985_2294_9411;
 
 /// The schema version [`RewardsTuning`] accepts.
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// The version of the scoring **rules** (the code's reading of the tuning). It
 /// is printed in `REWARD_STYLE_STATE`. Changing how a fact is scored, not just
@@ -186,6 +193,8 @@ pub struct RewardsTuning {
     pub scoring: ScoringTuning,
     /// REW-02 (schema version 2): the two momentum effects.
     pub momentum: momentum::MomentumTuning,
+    /// REW-04 (schema version 3): the floor modifier catalogue and the offer.
+    pub catalogue: cards::CatalogueTuning,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -271,7 +280,7 @@ impl RewardsTuning {
 
     pub fn validate(&self) -> Result<(), TuningError> {
         if self.schema_version != SCHEMA_VERSION {
-            return bad("schema_version", "must be 2");
+            return bad("schema_version", "must be 3");
         }
         if self.rules_version != REWARD_RULES_VERSION {
             return bad("rules_version", "must equal REWARD_RULES_VERSION");
@@ -349,6 +358,9 @@ impl RewardsTuning {
         if let Err((field, reason)) = self.momentum.validate() {
             return bad(field, reason);
         }
+        if let Err((field, reason)) = self.catalogue.validate(&self.momentum) {
+            return bad(field, reason);
+        }
         Ok(())
     }
 }
@@ -406,6 +418,40 @@ mod tests {
             v["extra_block"] = serde_json::json!({});
         });
         assert!(matches!(top, TuningError::Parse(_)));
+        // REW-04: the catalogue block is part of the schema.
+        let no_catalogue = rejects(|v| {
+            v.as_object_mut().unwrap().remove("catalogue");
+        });
+        assert!(matches!(no_catalogue, TuningError::Parse(_)));
+        let unknown_card_knob = rejects(|v| {
+            v["catalogue"]["cards"][0]["rarity"] = "rare".into();
+        });
+        assert!(matches!(unknown_card_knob, TuningError::Parse(_)));
+        let unknown_block = rejects(|v| {
+            v["catalogue"]["wall_dancer"]["bogus"] = 1.into();
+        });
+        assert!(matches!(unknown_block, TuningError::Parse(_)));
+        let bad_catalogue = rejects(|v| {
+            v["catalogue"]["team_cap"] = 3.into();
+        });
+        assert!(matches!(
+            bad_catalogue,
+            TuningError::Field {
+                field: "catalogue.team_cap",
+                ..
+            }
+        ));
+        // A version 2 file (REW-02: no catalogue) is refused by version.
+        let old_schema = rejects(|v| {
+            v["schema_version"] = 2.into();
+        });
+        assert!(matches!(
+            old_schema,
+            TuningError::Field {
+                field: "schema_version",
+                ..
+            }
+        ));
         let version = rejects(|v| {
             v["schema_version"] = 1.into();
         });

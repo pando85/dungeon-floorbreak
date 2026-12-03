@@ -17,14 +17,18 @@
 //! | --------- | ---------------------------------------------------- | -------------------------------------- |
 //! | encounter | boss gate, respawn, restart, stage clear, floor exit | the chain, the momentum buff           |
 //! | attempt   | restart, stage clear, floor exit                     | the payout dedupe                      |
-//! | stage     | stage clear, floor exit                              | the per-stage offer (REW-C, reserved)  |
-//! | floor     | floor exit                                           | the stage receipts, the floor modifiers |
+//! | stage     | stage clear, floor exit                              | the per-stage offer (REW-C, live)      |
+//! | floor     | floor exit                                           | the stage receipts, the offer receipts, the floor modifiers and the RNG state |
 
 use serde::{Deserialize, Serialize};
 
 /// The version of the lifetime rules (the table above and the transitions of
-/// `RewardSnapshot`). Changing a row, not just a number, bumps it.
-pub const LIFETIME_RULES_VERSION: u32 = 1;
+/// `RewardSnapshot`). Changing a row, not just a number, bumps it. Version 2
+/// (REW-C): the per-stage offer is live (its receipt is floor-scoped, so a
+/// cleared stage never mints a second offer), a floor modifier carries its
+/// charges, which refill at the boundary of their own scope, and the floor holds
+/// the RNG state.
+pub const LIFETIME_RULES_VERSION: u32 = 2;
 
 /// The floor id of Floor 1 (the id space is the run layer's; the rewards only
 /// need it to be a stable `[a-z0-9_]` word).
@@ -97,11 +101,12 @@ pub enum RewardItem {
     MomentumBuff,
     /// The per-scope payout dedupe.
     PayoutDedupe,
-    /// REW-C's one team selection per stage. **Reserved**: no state yet.
+    /// REW-C's one team selection per stage (the offer being chosen; its
+    /// receipt is floor-scoped, see [`crate::rewards::cards::OfferReceipt`]).
     StageOffer,
     /// A stage clear receipt of the floor.
     StageReceipt,
-    /// An active floor modifier (REW-C fills the slot).
+    /// An active floor modifier with its charges (REW-C).
     FloorModifier,
 }
 
@@ -156,6 +161,20 @@ impl ClearReceipt {
             &[0],
             &ordinal.to_le_bytes(),
         ]))
+    }
+
+    /// The receipt of the offer of the stage whose clear receipt is `stage`:
+    /// the offered card ids in offer order and the chooser slot (0 or 1).
+    pub fn of_offer(stage: Self, cards: &[&str], chooser: u8) -> Self {
+        let mut parts: Vec<&[u8]> = vec![b"stage-offer-v1"];
+        let receipt = stage.0.to_le_bytes();
+        parts.push(&receipt);
+        for card in cards {
+            parts.push(card.as_bytes());
+        }
+        let chooser = [chooser];
+        parts.push(&chooser);
+        Self(fnv(&parts))
     }
 
     /// The receipt of the floor exit after `stages` distinct stage clears.
@@ -239,8 +258,8 @@ pub fn valid_stage_id(id: &str) -> bool {
 }
 
 /// A floor modifier id (REW-C's catalogue ids, for example `RF-01`): 1 to
-/// [`MAX_ID_LEN`] of `[A-Za-z0-9_-]`. The slot is typed here so REW-C puts its
-/// card choice into the carry without a format change.
+/// [`MAX_ID_LEN`] of `[A-Za-z0-9_-]`. The catalogue
+/// ([`crate::rewards::cards`]) says which ids are real cards.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct FloorModifierId(String);

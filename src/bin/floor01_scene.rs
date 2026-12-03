@@ -36,6 +36,10 @@ use bevy::{
     sprite::Anchor,
     window::{PresentMode, PrimaryWindow, WindowResolution},
 };
+use dungeon_floorbreak::combat_lab::flow::MenuKey;
+use dungeon_floorbreak::rewards::cards::{ChooserSlot, HumanSlots};
+use dungeon_floorbreak::rewards::menu::CardMenu;
+use dungeon_floorbreak::rewards::snapshot::RewardSnapshot;
 use dungeon_floorbreak::{
     actor_sprite::{
         ActorAssets, ActorSpec, FrameSource, actor_center, invulnerability_alpha, load_carl,
@@ -72,7 +76,9 @@ use dungeon_floorbreak::{
         flow::{self as lab_flow, ExitState, LabSelection, NextRoom},
     },
     combat_lab_fixtures::PENDING_FIXTURE,
-    combat_lab_overlay::{EndPanel, LabOverlay, LabOverlayPlugin, LabRequest, RecStatus},
+    combat_lab_overlay::{
+        CardInput, EndPanel, LabOverlay, LabOverlayPlugin, LabRequest, RecStatus,
+    },
     combat_scene::{CombatState, Fixture},
     companion::profile::ProfileSetId,
     corridor::{CorridorWorld, Scenario, SceneSim},
@@ -365,6 +371,17 @@ struct Args {
     /// buff does without waiting for a chain. A probe of a `--fixture` or
     /// `--party-fixture` only; it implies the rewards on and is never recorded.
     rewards_probe: bool,
+    /// REW-04 QA probe (`--rewards-probe-cards RF-01,RF-03`): the run starts with
+    /// these floor cards active (as a floor run's carry would hand them over), so
+    /// an A/B capture shows what a card does without playing the rooms before it.
+    /// Fixture runs only, like `--rewards-probe`; it implies the rewards on and is
+    /// never recorded.
+    rewards_probe_cards: Vec<dungeon_floorbreak::rewards::stage::FloorModifierId>,
+    /// REW-05 evidence script (`--f01-card-keys down,confirm,...`): a scripted
+    /// floor run presses these keys on the card menu of the room-clear panel, one
+    /// every [`CARD_SCRIPT_TICKS`] ticks, and prints the resulting carry. Evidence
+    /// only: a scripted run never relaunches, and the live run ignores it.
+    f01_card_keys: Vec<CardScriptKey>,
     /// REW-02: the **resolved** rewards state of this run (spectacle scoring and
     /// the two momentum buffs). Written into the PLAYTRACE descriptor; false is
     /// the exact pre-reward behaviour (no state, no digest, no line).
@@ -1340,7 +1357,13 @@ fn lab_overlay_plugin(args: &Args, root: &Path) -> Result<Option<LabOverlayPlugi
             LabOverlay::new(view_height(args.deck), selection.clone(), menu_open)
         }
         // F01-RUN: the floor run draws its panels with the lab's overlay.
-        _ if args.f01_run => LabOverlay::floor_run(view_height(args.deck)),
+        _ if args.f01_run => {
+            let mut overlay = LabOverlay::floor_run(view_height(args.deck));
+            // REW-05: the card menu follows the HUD's accessibility settings.
+            overlay.reduced_motion = args.hud_settings.reduced_motion;
+            overlay.high_contrast = args.hud_settings.high_contrast;
+            overlay
+        }
         _ => return Ok(None),
     };
     let path = root.join(dungeon_floorbreak::combat_lab_overlay::FONT_PATH);
@@ -1445,8 +1468,10 @@ enum RunNext {
     /// The room is still being played.
     #[default]
     Playing,
-    /// The panel is up; its confirmation does this.
-    Decided(f01_run::Decision),
+    /// The panel is up; its confirmation does this. REW-05: with a floor-card
+    /// offer the confirmation is the card menu's choice, and the carry of the
+    /// relaunch is rewritten with it ([`f01_run::OfferPrompt::relaunch_argv`]).
+    Decided(f01_run::Decision, Option<Box<f01_run::OfferPrompt>>),
     /// The exit could not be resolved (reported once); the room stays.
     Failed,
 }
@@ -1455,6 +1480,74 @@ enum RunNext {
 /// for after they open, so a jump press carried through the exit (either pad's
 /// South is also Confirm) does not skip the facts.
 const RUN_PANEL_ARM_FRAMES: u16 = 30;
+
+/// The floor id of the Floor 1 run (the reward state's floor).
+fn f01_rewards_floor() -> &'static str {
+    dungeon_floorbreak::rewards::stage::FLOOR_F01
+}
+
+/// REW-05 evidence script: ticks between two scripted card-menu keys.
+const CARD_SCRIPT_TICKS: u32 = 45;
+
+/// One scripted key of the card menu (`--f01-card-keys`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CardScriptKey {
+    Up,
+    Down,
+    Confirm,
+    Back,
+}
+
+impl CardScriptKey {
+    fn parse(text: &str) -> Result<Self, String> {
+        match text {
+            "up" => Ok(Self::Up),
+            "down" => Ok(Self::Down),
+            "confirm" => Ok(Self::Confirm),
+            "back" => Ok(Self::Back),
+            other => Err(format!(
+                "--f01-card-keys: {other:?} is not up, down, confirm or back"
+            )),
+        }
+    }
+}
+
+/// REW-05: which player slots are human: P2 only in two-player. The companion
+/// is never a chooser (REW-Q8).
+fn human_slots(party: &dungeon_floorbreak::party::PartyState) -> HumanSlots {
+    if party.mode() == dungeon_floorbreak::party::PartyMode::TwoPlayer {
+        HumanSlots::TWO_PLAYER
+    } else {
+        HumanSlots::SOLO
+    }
+}
+
+/// REW-05: whose input the card menu takes. Solo: anyone. Two-player: only the
+/// chooser (P1 owns the keyboard and its pad; P2 its pad, or anyone while its
+/// pad is not connected).
+fn card_input_for(
+    party: &dungeon_floorbreak::party::PartyState,
+    chooser: ChooserSlot,
+) -> CardInput {
+    if party.mode() != dungeon_floorbreak::party::PartyMode::TwoPlayer {
+        return CardInput::Any;
+    }
+    match chooser {
+        ChooserSlot::P1 => CardInput::Only {
+            keyboard: true,
+            pad: party
+                .pad_of(dungeon_floorbreak::party::PlayerSlot::P1)
+                .map(|p| p.0),
+        },
+        ChooserSlot::P2 => match party.pad_of(dungeon_floorbreak::party::PlayerSlot::P2) {
+            Some(pad) => CardInput::Only {
+                keyboard: false,
+                pad: Some(pad.0),
+            },
+            None => CardInput::Any,
+        },
+    }
+}
 
 /// F01-RUN: one fixed tick of the floor run, after `fixed_step`. When the
 /// room's exit is reached (the room's own rule: `world.complete`), the pure
@@ -1468,14 +1561,52 @@ fn f01_run_step(
     combat: Res<Combat>,
     setup: Res<Setup>,
     hud: Res<HudState>,
+    pads: Res<Pads>,
     mut overlay: ResMut<LabOverlay>,
     mut rec: ResMut<Recorder>,
     mut next: Local<RunNext>,
+    mut script: Local<(u32, usize, bool)>,
     mut exit: MessageWriter<AppExit>,
 ) {
     let (Some(combat), Some(room)) = (combat.0.as_ref(), setup.args.f01_room.as_deref()) else {
         return;
     };
+    // REW-05 evidence script: press the scripted keys on the open card menu.
+    if !setup.args.f01_card_keys.is_empty()
+        && !setup.args.manual
+        && let RunNext::Decided(_, Some(prompt)) = &*next
+        && overlay.cards.is_some()
+    {
+        script.0 += 1;
+        let done = overlay.cards.as_ref().is_some_and(|m| m.is_done());
+        if !done && script.0.is_multiple_of(CARD_SCRIPT_TICKS) {
+            if let Some(key) = setup.args.f01_card_keys.get(script.1) {
+                script.1 += 1;
+                overlay.end_lock_frames = 0;
+                match key {
+                    CardScriptKey::Up => overlay.press(MenuKey::Up),
+                    CardScriptKey::Down => overlay.press(MenuKey::Down),
+                    CardScriptKey::Confirm => overlay.press(MenuKey::Confirm),
+                    CardScriptKey::Back => overlay.press_back(),
+                }
+                // A scripted run never relaunches: drop the raised request.
+                overlay.request = None;
+            }
+        } else if done && !script.2 {
+            script.2 = true;
+            if let Some(choice) = overlay.cards.as_ref().and_then(|m| m.choice().cloned()) {
+                println!("{}", choice.line(&prompt.offer));
+                match prompt.resolve(&choice) {
+                    Ok(after) => println!(
+                        "REWARD_CHOICE_CARRY stage={} carry={}",
+                        prompt.offer.stage,
+                        after.encode_carry()
+                    ),
+                    Err(error) => eprintln!("REWARD_CHOICE_ERROR {error}"),
+                }
+            }
+        }
+    }
     if sim.0.world.complete && matches!(*next, RunNext::Playing) {
         let decided = std::env::current_dir()
             .map_err(|e| e.to_string())
@@ -1497,6 +1628,7 @@ fn f01_run_step(
                         .audience_carry()
                         .map(f01_run::AudienceCarry::from_counts),
                     audience_enabled: setup.args.audience_enabled(),
+                    humans: human_slots(pads.0.party()),
                 })
             });
         match decided {
@@ -1520,7 +1652,15 @@ fn f01_run_step(
                 overlay.end_hint = panel.hint;
                 overlay.end_lock_frames = RUN_PANEL_ARM_FRAMES;
                 overlay.end = Some(EndPanel { lines: panel.lines });
-                *next = RunNext::Decided(decision);
+                // REW-05: the floor-card menu of the room's offer, chosen by its chooser.
+                if let Some(prompt) = &facts.offer {
+                    println!("{}", prompt.offer.line());
+                    let menu = CardMenu::new(prompt.offer.clone(), &prompt.base);
+                    overlay.card_input = card_input_for(pads.0.party(), menu.chooser());
+                    overlay.frame = 0;
+                    overlay.cards = Some(menu);
+                }
+                *next = RunNext::Decided(decision, facts.offer.map(Box::new));
             }
             Err(error) => {
                 eprintln!("F01_RUN cannot resolve the exit of {room}: {error}");
@@ -1530,7 +1670,31 @@ fn f01_run_step(
     }
     if overlay.request.take() == Some(LabRequest::Continue) && setup.args.manual {
         match std::mem::take(&mut *next) {
-            RunNext::Decided(f01_run::Decision::Relaunch { room, argv }) => {
+            RunNext::Decided(f01_run::Decision::Relaunch { room, argv }, prompt) => {
+                // REW-05: the relaunch carries the state after the chooser's choice.
+                let argv = match prompt {
+                    Some(prompt) => {
+                        let Some(choice) = overlay.cards.as_ref().and_then(|m| m.choice().cloned())
+                        else {
+                            // The menu has no choice yet: stay on the panel.
+                            *next = RunNext::Decided(
+                                f01_run::Decision::Relaunch { room, argv },
+                                Some(prompt),
+                            );
+                            return;
+                        };
+                        println!("{}", choice.line(&prompt.offer));
+                        match prompt.relaunch_argv(&argv, &choice) {
+                            Ok(argv) => argv,
+                            Err(error) => {
+                                eprintln!("F01_RUN cannot apply the card choice: {error}");
+                                *next = RunNext::Failed;
+                                return;
+                            }
+                        }
+                    }
+                    None => argv,
+                };
                 // `exec` bypasses the exit path: close and flush the session first, so
                 // it is saved as completed and not recovered as a crash.
                 if let Some(recorder) = rec.0.as_mut() {
@@ -1541,7 +1705,7 @@ fn f01_run_step(
                 let current: Vec<String> = std::env::args().collect();
                 exec_next(&current, &argv, "floor run room");
             }
-            RunNext::Decided(f01_run::Decision::Quit) => {
+            RunNext::Decided(f01_run::Decision::Quit, _) => {
                 println!("F01_RUN_FLOOR_END");
                 exit.write(AppExit::Success);
             }
@@ -1754,6 +1918,8 @@ fn parse_args_full(
         audience_cue_x: AUDIENCE_PROBE_CUE_X,
         rewards_flag: None,
         rewards_probe: false,
+        rewards_probe_cards: Vec::new(),
+        f01_card_keys: Vec::new(),
         rewards: false,
         audience: None,
         cine_showcase: None,
@@ -1870,6 +2036,25 @@ fn parse_args_full(
             // spellings. The last one wins.
             "--no-rewards" => parsed.rewards_flag = Some(false),
             "--rewards-probe" => parsed.rewards_probe = true,
+            "--rewards-probe-cards" => {
+                let value = iter
+                    .next()
+                    .ok_or("--rewards-probe-cards needs card ids (RF-01,RF-03)")?;
+                parsed.rewards_probe_cards = value
+                    .split(',')
+                    .map(dungeon_floorbreak::rewards::stage::FloorModifierId::new)
+                    .collect::<Result<_, _>>()
+                    .map_err(|e| format!("--rewards-probe-cards: {e}"))?;
+            }
+            "--f01-card-keys" => {
+                let value = iter
+                    .next()
+                    .ok_or("--f01-card-keys needs keys (up, down, confirm, back)")?;
+                parsed.f01_card_keys = value
+                    .split(',')
+                    .map(CardScriptKey::parse)
+                    .collect::<Result<_, _>>()?;
+            }
             "--rewards" => {
                 parsed.rewards_flag = Some(true);
                 if let Some(value) = iter.clone().next().and_then(|v| parse_switch(v)) {
@@ -2741,6 +2926,29 @@ fn parse_args_full(
         }
         parsed.rewards = true;
     }
+    if !parsed.rewards_probe_cards.is_empty() {
+        if parsed.rewards_flag == Some(false) {
+            return Err("--rewards-probe-cards needs the rewards on: drop --no-rewards".into());
+        }
+        if !parsed.user_fixture() {
+            return Err(
+                "--rewards-probe-cards is a QA probe of a --fixture or --party-fixture run".into(),
+            );
+        }
+        if parsed.recording_enabled() {
+            return Err(
+                "--rewards-probe-cards runs are never recorded: drop --record (and --manual)"
+                    .into(),
+            );
+        }
+        parsed.rewards = true;
+    }
+    if !parsed.f01_card_keys.is_empty() && (!parsed.f01_run || parsed.manual) {
+        return Err(
+            "--f01-card-keys scripts the card menu of a scripted floor run: it needs --f01-run and no live input"
+                .into(),
+        );
+    }
     if parsed.f01_rewards.is_some() && !parsed.rewards {
         return Err("--f01-rewards carries the reward state into a room, so it needs the rewards on: drop --no-rewards (or drop --f01-rewards)".into());
     }
@@ -3276,6 +3484,18 @@ fn build_scene(
                     .restore_rewards(snapshot, 0)
                     .map_err(|e| format!("--f01-rewards: {e}"))?;
             }
+            if !args.rewards_probe_cards.is_empty() {
+                // The QA card probe: the cards are active from tick 0 (REW-04).
+                let mut snapshot = RewardSnapshot::fresh(f01_rewards_floor());
+                for id in &args.rewards_probe_cards {
+                    snapshot
+                        .add_floor_modifier(id.clone())
+                        .map_err(|e| format!("--rewards-probe-cards: {e}"))?;
+                }
+                combat
+                    .restore_rewards(&snapshot, 0)
+                    .map_err(|e| format!("--rewards-probe-cards: {e}"))?;
+            }
             if args.rewards_probe {
                 // The QA probe: both heroes start with the buff (tick 0, 8 s window).
                 for hero in HeroId::ALL {
@@ -3656,6 +3876,10 @@ fn print_combat_state(sim: &SceneSim, anim: &SceneAnimators, combat: &CombatStat
     // (a rewards-off run prints exactly the lines it printed before).
     if let Some(rewards) = combat.rewards() {
         println!("{}", rewards.state_line());
+        // REW-04: the floor cards in force and what they did, only while one is active.
+        if let Some(line) = rewards.cards_line() {
+            println!("{line}");
+        }
     }
     if let Some(art) = anim.art.as_ref() {
         println!("{}", art.state_line(sim.world.tick));
@@ -3674,15 +3898,33 @@ fn print_reward_stage(args: &Args, combat: &CombatState) {
     else {
         return;
     };
-    match ledger.at_stage_clear(room) {
-        Ok((event, next)) => println!(
-            "REWARD_STAGE_CARRY room={room} in={} out={} receipt={} first={} carry={}",
-            ledger.stages.len(),
-            next.stages.len(),
-            event.receipt.hex(),
-            event.first,
-            next.encode_carry()
-        ),
+    let held = f01_run::held_of(combat);
+    match f01_run::stage_exit(&ledger, room, &held, HumanSlots::SOLO) {
+        Ok(exit) => {
+            // REW-Q9: the headless and smoke policy is the first card. The carry
+            // printed is the state after that choice, which the next room starts from.
+            let mut carry = exit.after.clone();
+            if let Some(prompt) = &exit.prompt {
+                println!("{}", prompt.offer.line());
+                let choice = prompt.first_card();
+                println!("{}", choice.line(&prompt.offer));
+                match prompt.resolve(&choice) {
+                    Ok(after) => carry = after,
+                    Err(error) => {
+                        println!("REWARD_STAGE_CARRY_ERROR room={room} {error}");
+                        return;
+                    }
+                }
+            }
+            println!(
+                "REWARD_STAGE_CARRY room={room} in={} out={} receipt={} first={} carry={}",
+                ledger.stages.len(),
+                carry.stages.len(),
+                exit.cleared.receipt.hex(),
+                exit.cleared.first,
+                carry.encode_carry()
+            );
+        }
         Err(error) => println!("REWARD_STAGE_CARRY_ERROR room={room} {error}"),
     }
 }
@@ -7492,7 +7734,10 @@ fn capture_input(
         if commands.exit {
             // The lab's panels use Start as Confirm (the pad-only owner reads
             // START on the menu row): it never quits while one is open.
-            if !lab.as_mut().is_some_and(|lab| lab.pad_start()) {
+            if !lab
+                .as_mut()
+                .is_some_and(|lab| lab.pad_start_by(pad_id(entity).0))
+            {
                 exit.write(AppExit::Success);
             }
         }
@@ -15064,6 +15309,48 @@ mod tests {
         assert!(all.f01_hud.unwrap().1);
     }
 
+    /// REW-05: the card menu takes the chooser's input only. Solo: anyone. Two-player:
+    /// P1's keyboard and pad, or P2's pad; the chooser is a **slot**, so a controller
+    /// that is reassigned (unplugged and replaced) keeps its seat, and a P2 whose pad
+    /// is gone leaves the menu to anyone instead of locking the run.
+    #[test]
+    fn the_card_chooser_input_follows_the_slot_not_the_pad() {
+        use dungeon_floorbreak::party::{PadId, PartyState, PlayerSlot};
+        let mut party = PartyState::default();
+        // Solo: one human, anyone may choose; the companion never does.
+        assert_eq!(human_slots(&party), HumanSlots::SOLO);
+        assert_eq!(card_input_for(&party, ChooserSlot::P1), CardInput::Any);
+        assert_eq!(party.pad_connected(PadId(7)), Some(PlayerSlot::P1));
+        assert_eq!(card_input_for(&party, ChooserSlot::P1), CardInput::Any);
+        // A second pad joins with Start: two-player.
+        party.pad_start_pressed(PadId(9));
+        assert_eq!(human_slots(&party), HumanSlots::TWO_PLAYER);
+        let p1 = CardInput::Only {
+            keyboard: true,
+            pad: Some(7),
+        };
+        let p2 = CardInput::Only {
+            keyboard: false,
+            pad: Some(9),
+        };
+        assert_eq!(card_input_for(&party, ChooserSlot::P1), p1);
+        assert_eq!(card_input_for(&party, ChooserSlot::P2), p2);
+        // Controller reassign: P1's pad is replaced; the seat, not the pad, chooses.
+        party.pad_disconnected(PadId(7));
+        party.pad_connected(PadId(12));
+        assert_eq!(
+            card_input_for(&party, ChooserSlot::P1),
+            CardInput::Only {
+                keyboard: true,
+                pad: Some(12)
+            }
+        );
+        assert_eq!(card_input_for(&party, ChooserSlot::P2), p2);
+        // P2's pad is gone for good: anyone may choose for P2 rather than lock the run.
+        party.pad_disconnected(PadId(9));
+        assert_eq!(card_input_for(&party, ChooserSlot::P2), CardInput::Any);
+    }
+
     /// F01-RUN: the run's flags are refused outside their place.
     #[test]
     fn the_floor_run_flags_are_refused_outside_a_run() {
@@ -15137,7 +15424,7 @@ mod tests {
         assert_eq!(ok.f01_rewards.as_ref(), Some(&good));
         // Without the flag nothing is carried (a run's first room).
         assert!(run(&[]).unwrap().f01_rewards.is_none());
-        let wrong_version = text.replacen("\"version\":1", "\"version\":2", 1);
+        let wrong_version = text.replacen("\"version\":2", "\"version\":3", 1);
         let other_floor = RewardSnapshot::fresh("f02").encode_carry();
         let unlisted = RewardSnapshot::fresh(FLOOR_F01)
             .at_stage_clear("not_a_room")
@@ -15182,7 +15469,7 @@ mod tests {
             (vec!["--f01-rewards"], "--f01-rewards needs"),
             (
                 vec!["--f01-rewards", wrong_version.as_str()],
-                "version 2 is not supported",
+                "version 3 is not supported",
             ),
             (vec!["--f01-rewards", other_floor.as_str()], "is for floor"),
             (

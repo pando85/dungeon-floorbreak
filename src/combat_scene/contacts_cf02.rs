@@ -248,6 +248,9 @@ impl CombatState {
                 instigator,
                 spec,
             ));
+        } else if instigator == Some(0) {
+            // REW-04 RF-01 (a no-op without the card): Carl's crash keeps the goblin down.
+            self.reward_wall_crash(source);
         }
     }
 

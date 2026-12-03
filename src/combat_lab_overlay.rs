@@ -17,6 +17,13 @@
 //! panels, whose confirmation raises [`LabRequest::Continue`] (the rules are in
 //! [`crate::f01_run`]).
 //!
+//! REW-05: a floor-run room-clear panel can carry a floor-card menu
+//! ([`LabOverlay::cards`], the pure state machine of [`crate::rewards::menu`]):
+//! the rows are drawn below the facts with the same font and tones, the focus is
+//! a `>` and brackets (never color alone), a high-contrast mode brightens the
+//! tones and makes the panel opaque, and reduced motion keeps the focus caret
+//! steady. Only the chooser's input counts ([`CardInput`], the 2P rule).
+//!
 //! The REC badge shows the recorder state (PTI-09): `REC` while recording,
 //! `REC ERROR: <reason>` when the recorder failed or is losing writes, and
 //! `REC off (<reason>)` when it is off (`--no-record`, the environment, a
@@ -32,6 +39,7 @@ use bevy::{
 use crate::combat_lab::flow::{LabSelection, MenuKey, MenuOutcome, SetupMenu, back_to_cage};
 use crate::hud::VIEW_WIDTH;
 use crate::hud_adapter::LAYER_HUD;
+use crate::rewards::menu::{CardKey, CardMenu, LineRole};
 
 /// Silkscreen is the HUD's small-text font; the binary reads its bytes.
 pub const FONT_PATH: &str = "assets/fonts/silkscreen/Silkscreen-Regular.ttf";
@@ -107,13 +115,52 @@ pub enum Tone {
 }
 
 impl Tone {
-    fn color(self) -> Color {
+    /// The ink of the tone. High contrast (REW-05) lifts every tone to at least
+    /// 7:1 on the panel's near-black.
+    pub fn rgb(self, high_contrast: bool) -> [u8; 3] {
+        match (self, high_contrast) {
+            (Self::Normal, false) => [230, 226, 214],
+            (Self::Dim, false) => [138, 134, 126],
+            (Self::Amber, false) => [240, 182, 64],
+            (Self::Red, false) => [224, 72, 64],
+            (Self::Green, false) => [120, 200, 110],
+            (Self::Normal, true) => [255, 255, 255],
+            (Self::Dim, true) => [214, 210, 200],
+            (Self::Amber, true) => [255, 224, 80],
+            (Self::Red, true) => [255, 140, 128],
+            (Self::Green, true) => [140, 255, 140],
+        }
+    }
+
+    fn color(self, high_contrast: bool) -> Color {
+        let [r, g, b] = self.rgb(high_contrast);
+        Color::srgb_u8(r, g, b)
+    }
+}
+
+/// REW-05: whose input the card menu takes (the 2P chooser rule). The keyboard
+/// is P1's; a pad belongs to the slot that owns it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CardInput {
+    /// Anyone (solo, and a chooser whose pad is not connected).
+    #[default]
+    Any,
+    /// Only the chooser: the keyboard if it is P1, and the chooser's pad.
+    Only { keyboard: bool, pad: Option<u64> },
+}
+
+impl CardInput {
+    pub fn accepts_keyboard(self) -> bool {
         match self {
-            Self::Normal => Color::srgb_u8(230, 226, 214),
-            Self::Dim => Color::srgb_u8(138, 134, 126),
-            Self::Amber => Color::srgb_u8(240, 182, 64),
-            Self::Red => Color::srgb_u8(224, 72, 64),
-            Self::Green => Color::srgb_u8(120, 200, 110),
+            Self::Any => true,
+            Self::Only { keyboard, .. } => keyboard,
+        }
+    }
+
+    pub fn accepts_pad(self, pad: u64) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Only { pad: owner, .. } => owner == Some(pad),
         }
     }
 }
@@ -163,7 +210,22 @@ pub struct LabOverlay {
     /// floor run arms it when the panel opens, so a jump pressed through the exit
     /// does not skip the facts). The lab leaves it at 0.
     pub end_lock_frames: u16,
+    /// REW-05: the floor-card menu of the open room-clear panel, if the room
+    /// made an offer. While it is up the panel's confirm picks a card; the run
+    /// goes on only after the menu made its choice.
+    pub cards: Option<CardMenu>,
+    /// REW-05: whose input the card menu takes.
+    pub card_input: CardInput,
+    /// REW-05: reduced motion (the focus caret does not blink).
+    pub reduced_motion: bool,
+    /// REW-05: high contrast (brighter tones, an opaque panel).
+    pub high_contrast: bool,
+    /// REW-05: frames the card menu has been up (the caret's clock).
+    pub frame: u32,
 }
+
+/// Frames a focus caret stays on or off.
+const CARET_FRAMES: u32 = 24;
 
 impl LabOverlay {
     pub fn new(view_h: i32, selection: LabSelection, menu_open: bool) -> Self {
@@ -182,6 +244,11 @@ impl LabOverlay {
             end_hint: "Enter, A or Start: back to the Setup Cage".to_owned(),
             end_action: EndAction::BackToCage,
             end_lock_frames: 0,
+            cards: None,
+            card_input: CardInput::Any,
+            reduced_motion: false,
+            high_contrast: false,
+            frame: 0,
         }
     }
 
@@ -209,11 +276,37 @@ impl LabOverlay {
                 let picked = menu.selection();
                 self.request = Some(LabRequest::Relaunch(picked));
             }
+        } else if self.end.is_some() && self.cards.as_ref().is_some_and(|m| !m.is_done()) {
+            // REW-05: the card menu takes the keys; its choice ends the panel.
+            let card_key = match key {
+                MenuKey::Up | MenuKey::Left => CardKey::Up,
+                MenuKey::Down | MenuKey::Right => CardKey::Down,
+                MenuKey::Confirm => CardKey::Confirm,
+            };
+            if card_key == CardKey::Confirm && self.end_lock_frames > 0 {
+                return;
+            }
+            if let Some(menu) = self.cards.as_mut() {
+                menu.press(card_key);
+                if menu.is_done() {
+                    self.request = Some(LabRequest::Continue);
+                }
+            }
         } else if self.end.is_some() && key == MenuKey::Confirm && self.end_lock_frames == 0 {
             self.request = Some(match self.end_action {
                 EndAction::BackToCage => LabRequest::Relaunch(back_to_cage(&self.selection)),
                 EndAction::Continue => LabRequest::Continue,
             });
+        }
+    }
+
+    /// REW-05: the Back key (Backspace, B) of the card menu: from the replacement
+    /// screen to the offer. Nothing else in the overlay has a Back.
+    pub fn press_back(&mut self) {
+        if self.end.is_some()
+            && let Some(menu) = self.cards.as_mut()
+        {
+            menu.press(CardKey::Back);
         }
     }
 
@@ -225,6 +318,18 @@ impl LabOverlay {
             return false;
         }
         self.press(MenuKey::Confirm);
+        true
+    }
+
+    /// [`Self::pad_start`] for the pad `pad` (REW-05): while the card menu is up
+    /// only the chooser's pad confirms. The press never quits either way.
+    pub fn pad_start_by(&mut self, pad: u64) -> bool {
+        if !self.blocks_gameplay() {
+            return false;
+        }
+        if self.cards.is_none() || self.card_input.accepts_pad(pad) {
+            self.press(MenuKey::Confirm);
+        }
         true
     }
 
@@ -300,26 +405,53 @@ impl LabOverlay {
             );
         }
         if let Some(end) = &self.end {
-            let h = 40 + 12 * end.lines.len() as i32;
-            panel(&mut rects, 96, HUD_BAND_PX + 8, 448, h);
-            line(112, HUD_BAND_PX + 16, &self.end_heading, Tone::Green);
-            for (i, text) in end.lines.iter().enumerate() {
-                line(112, HUD_BAND_PX + 32 + 12 * i as i32, text, Tone::Normal);
+            // The facts, then (REW-05) the card menu: the same rows, the same font.
+            let mut rows: Vec<(String, Tone)> = end
+                .lines
+                .iter()
+                .map(|text| (text.clone(), Tone::Normal))
+                .collect();
+            let mut hint = self.end_hint.clone();
+            if let Some(menu) = self.cards.as_ref().filter(|m| !m.is_done()) {
+                rows.push((menu.header(), Tone::Green));
+                let caret_on = self.reduced_motion || (self.frame / CARET_FRAMES).is_multiple_of(2);
+                for line in menu.lines(caret_on) {
+                    let tone = match line.role {
+                        LineRole::Header => Tone::Green,
+                        LineRole::Focus => Tone::Amber,
+                        LineRole::Row => Tone::Normal,
+                        LineRole::Detail => Tone::Dim,
+                        LineRole::Note => Tone::Red,
+                    };
+                    rows.push((line.text, tone));
+                }
+                hint = menu.hint().to_owned();
             }
-            line(112, HUD_BAND_PX + 8 + h - 14, &self.end_hint, Tone::Dim);
+            let h = 40 + 12 * rows.len() as i32;
+            panel_alpha(
+                &mut rects,
+                96,
+                HUD_BAND_PX + 8,
+                448,
+                h,
+                if self.high_contrast { 255 } else { 225 },
+            );
+            line(112, HUD_BAND_PX + 16, &self.end_heading, Tone::Green);
+            for (i, (text, tone)) in rows.iter().enumerate() {
+                line(112, HUD_BAND_PX + 32 + 12 * i as i32, text, *tone);
+            }
+            line(112, HUD_BAND_PX + 8 + h - 14, &hint, Tone::Dim);
         }
         (rects, lines)
     }
 }
 
 fn panel(rects: &mut Vec<DrawRect>, x: i32, y: i32, w: i32, h: i32) {
-    rects.push(DrawRect {
-        x,
-        y,
-        w,
-        h,
-        alpha: 225,
-    });
+    panel_alpha(rects, x, y, w, h, 225);
+}
+
+fn panel_alpha(rects: &mut Vec<DrawRect>, x: i32, y: i32, w: i32, h: i32, alpha: u8) {
+    rects.push(DrawRect { x, y, w, h, alpha });
 }
 
 // -------------------------------------------------------------------- Bevy
@@ -404,9 +536,11 @@ fn spawn_overlay(
 }
 
 /// The keyboard and the d-pad drive the menu and the end panel. Edges only.
+/// While a floor-card menu is up (REW-05) only the chooser's keyboard or pad
+/// counts ([`CardInput`]), and Backspace or B (the pad's East button) is Back.
 fn overlay_input(
     keys: Res<ButtonInput<KeyCode>>,
-    gamepads: Query<&Gamepad>,
+    gamepads: Query<(Entity, &Gamepad)>,
     mut overlay: ResMut<LabOverlay>,
 ) {
     if !overlay.blocks_gameplay() {
@@ -415,6 +549,14 @@ fn overlay_input(
     if overlay.end_lock_frames > 0 {
         overlay.end_lock_frames -= 1;
     }
+    let cards_up = overlay.cards.as_ref().is_some_and(|m| !m.is_done());
+    if cards_up {
+        // The caret's clock (a redraw per frame only while the menu is up).
+        overlay.frame = overlay.frame.wrapping_add(1);
+    }
+    let filter = overlay.card_input;
+    let keyboard_ok = !cards_up || filter.accepts_keyboard();
+    let pad_ok = |entity: Entity| !cards_up || filter.accepts_pad(entity.to_bits());
     let mut pressed = |key: MenuKey| overlay.press(key);
     let map = [
         (
@@ -443,20 +585,30 @@ fn overlay_input(
         ),
     ];
     for (key, k1, k2, button) in map {
-        if keys.just_pressed(k1)
-            || keys.just_pressed(k2)
-            || gamepads.iter().any(|g| g.just_pressed(button))
+        if (keyboard_ok && (keys.just_pressed(k1) || keys.just_pressed(k2)))
+            || gamepads
+                .iter()
+                .any(|(e, g)| pad_ok(e) && g.just_pressed(button))
         {
             pressed(key);
         }
     }
-    if keys.just_pressed(KeyCode::Enter)
-        || keys.just_pressed(KeyCode::NumpadEnter)
+    if (keyboard_ok
+        && (keys.just_pressed(KeyCode::Enter) || keys.just_pressed(KeyCode::NumpadEnter)))
         || gamepads
             .iter()
-            .any(|g| g.just_pressed(GamepadButton::South))
+            .any(|(e, g)| pad_ok(e) && g.just_pressed(GamepadButton::South))
     {
         pressed(MenuKey::Confirm);
+    }
+    if cards_up
+        && ((keyboard_ok
+            && (keys.just_pressed(KeyCode::Backspace) || keys.just_pressed(KeyCode::KeyB)))
+            || gamepads
+                .iter()
+                .any(|(e, g)| pad_ok(e) && g.just_pressed(GamepadButton::East)))
+    {
+        overlay.press_back();
     }
 }
 
@@ -518,7 +670,7 @@ fn draw_overlay(
                 if text.0 != l.text {
                     text.0.clone_from(&l.text);
                 }
-                color.set_if_neq(TextColor(l.tone.color()));
+                color.set_if_neq(TextColor(l.tone.color(overlay.high_contrast)));
                 tr.translation = to_world(l.x, l.y, Z_TEXT);
                 vis.set_if_neq(Visibility::Inherited);
             }
@@ -678,5 +830,244 @@ mod tests {
         let (_, lines) = o.layout();
         assert!(lines.iter().any(|l| l.text == "REC" && l.tone == Tone::Red));
         assert!(lines.iter().any(|l| l.text.starts_with("LAB R00")));
+    }
+
+    // ---- REW-05: the floor-card menu on the room-clear panel ---------------------
+
+    use crate::rewards::cards::{Choice, HumanSlots, OfferContext};
+    use crate::rewards::snapshot::RewardSnapshot;
+    use crate::rewards::stage::FLOOR_F01;
+
+    /// A floor-run overlay with a room-clear panel and a card menu (the corral's
+    /// offer); `cleared` rooms came before it.
+    fn card_overlay(view_h: i32, held: usize) -> LabOverlay {
+        let mut snap = RewardSnapshot::fresh(FLOOR_F01);
+        let rooms = ["corral", "warren", "hoarder"];
+        snap = snap.at_stage_clear("corral").unwrap().1;
+        for (i, room) in rooms.iter().enumerate().take(held + 1) {
+            if i > 0 {
+                snap = snap.at_stage_clear(room).unwrap().1;
+            }
+            if i < held {
+                let ctx = OfferContext {
+                    held: &[],
+                    humans: HumanSlots::SOLO,
+                };
+                let offer = snap.offer_for(room, &ctx).unwrap();
+                let first = offer.cards[0].clone();
+                snap = snap.resolve_offer(&offer, &Choice::Take(first)).unwrap();
+            }
+        }
+        let room = rooms[held];
+        let ctx = OfferContext {
+            held: &[],
+            humans: HumanSlots::TWO_PLAYER,
+        };
+        let offer = snap.offer_for(room, &ctx).unwrap();
+        let mut o = LabOverlay::floor_run(view_h);
+        o.end_heading = "ROOM 4/20 CLEARED: THE INFERNAL CORRAL".into();
+        o.end_hint = "Enter, A or Start: next room (The Wrong Restaurant)".into();
+        o.end = Some(EndPanel {
+            lines: vec![
+                "1385 ticks (0:23), deaths 0, restarts 0".into(),
+                "granted here: nothing".into(),
+                "run so far: 4 rooms, 5100 ticks (1:25), deaths 0, restarts 0".into(),
+                "broadcast: live from the next room (viewers per hero)".into(),
+                "next: The Wrong Restaurant (story ledger carried)".into(),
+                "recording: REC off (scripted run)".into(),
+                "Facts only: no score, no rating.".into(),
+            ],
+        });
+        o.cards = Some(CardMenu::new(offer, &snap));
+        o
+    }
+
+    #[test]
+    fn the_card_menu_fits_the_panel_at_both_sizes_in_every_mode() {
+        for view_h in [360, 400] {
+            for held in 0..=2 {
+                for (reduced, contrast) in [(false, false), (true, false), (false, true)] {
+                    let mut o = card_overlay(view_h, held);
+                    o.reduced_motion = reduced;
+                    o.high_contrast = contrast;
+                    // Both screens of the menu: the offer and (at the cap) the replacement.
+                    let mut screens = vec![o.clone()];
+                    if held == 2 {
+                        let mut r = o.clone();
+                        r.cards.as_mut().unwrap().press(CardKey::Confirm);
+                        assert!(r.cards.as_ref().unwrap().replacing());
+                        screens.push(r);
+                    }
+                    for screen in screens {
+                        let (rects, lines) = screen.layout();
+                        assert!(lines.len() <= POOL_TEXTS && rects.len() <= POOL_RECTS);
+                        for r in &rects {
+                            assert!(
+                                r.x >= 0 && r.x + r.w <= VIEW_WIDTH && r.y + r.h <= view_h,
+                                "{view_h} held {held}: {r:?}"
+                            );
+                            assert_eq!(r.alpha, if contrast { 255 } else { 225 });
+                        }
+                        for l in &lines {
+                            let width = 6 * l.text.chars().count() as i32;
+                            assert!(
+                                l.x >= 0 && l.x + width <= VIEW_WIDTH && l.y + 8 <= view_h,
+                                "{view_h} held {held}: {l:?}"
+                            );
+                            assert!(l.y >= HUD_BAND_PX, "{l:?}");
+                            // The panel box ends at x 544.
+                            assert!(l.x + width <= 544, "{l:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_focus_is_marked_without_color_and_reduced_motion_keeps_the_caret_steady() {
+        let mut o = card_overlay(360, 0);
+        let marks = |o: &LabOverlay| -> Vec<String> {
+            o.layout()
+                .1
+                .into_iter()
+                .filter(|l| l.text.contains('['))
+                .map(|l| l.text)
+                .collect()
+        };
+        // The brackets are always there; the caret blinks only when motion is on.
+        let mut seen = std::collections::BTreeSet::new();
+        for frame in 0..(CARET_FRAMES * 2) {
+            o.frame = frame;
+            let m = marks(&o);
+            assert_eq!(m.len(), 1, "one focused row");
+            seen.insert(m[0].starts_with('>'));
+        }
+        assert_eq!(seen.len(), 2, "the caret blinks in the default mode");
+        o.reduced_motion = true;
+        for frame in 0..(CARET_FRAMES * 2) {
+            o.frame = frame;
+            assert!(marks(&o)[0].starts_with('>'), "steady under reduced motion");
+        }
+        // High contrast lifts every tone to a bright ink and the panel to opaque.
+        for tone in [Tone::Normal, Tone::Dim, Tone::Amber, Tone::Red, Tone::Green] {
+            let lum = |c: [u8; 3]| {
+                let f = |v: u8| {
+                    let v = f64::from(v) / 255.0;
+                    if v <= 0.03928 {
+                        v / 12.92
+                    } else {
+                        ((v + 0.055) / 1.055).powf(2.4)
+                    }
+                };
+                0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+            };
+            let bg = lum([8, 7, 14]);
+            let ratio = |c: [u8; 3]| (lum(c) + 0.05) / (bg + 0.05);
+            assert!(
+                ratio(tone.rgb(true)) >= 7.0,
+                "{tone:?} {}",
+                ratio(tone.rgb(true))
+            );
+            assert!(ratio(tone.rgb(false)) >= 4.5, "{tone:?}");
+            assert!(ratio(tone.rgb(true)) >= ratio(tone.rgb(false)));
+        }
+    }
+
+    #[test]
+    fn the_card_menu_takes_the_keys_and_its_choice_ends_the_panel() {
+        let mut o = card_overlay(360, 0);
+        o.end_lock_frames = 0;
+        // Move the focus: it is a card menu, not the old confirm-to-continue panel.
+        o.press(MenuKey::Down);
+        assert_eq!(o.cards.as_ref().unwrap().focus(), 1);
+        assert!(o.request.is_none());
+        o.press(MenuKey::Confirm);
+        assert_eq!(o.request.take(), Some(LabRequest::Continue));
+        assert!(matches!(
+            o.cards.as_ref().unwrap().choice(),
+            Some(Choice::Take(_))
+        ));
+        // A confirm during the lock after the panel opens is swallowed.
+        let mut locked = card_overlay(360, 0);
+        locked.end_lock_frames = 30;
+        locked.press(MenuKey::Confirm);
+        assert!(locked.request.is_none() && !locked.cards.as_ref().unwrap().is_done());
+        // Start confirms like A while the menu is up (and never quits).
+        let mut start = card_overlay(360, 0);
+        start.end_lock_frames = 0;
+        assert!(start.pad_start());
+        assert_eq!(start.request.take(), Some(LabRequest::Continue));
+    }
+
+    #[test]
+    fn at_the_cap_confirm_opens_the_replacement_and_back_returns_to_the_offer() {
+        let mut o = card_overlay(400, 2);
+        o.end_lock_frames = 0;
+        o.press(MenuKey::Confirm);
+        assert!(o.cards.as_ref().unwrap().replacing() && o.request.is_none());
+        let (_, lines) = o.layout();
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.text.starts_with("TEAM IS FULL: REPLACE WHICH"))
+        );
+        o.press_back();
+        assert!(!o.cards.as_ref().unwrap().replacing());
+        // Down to the second held card and confirm: the explicit replacement.
+        o.press(MenuKey::Confirm);
+        o.press(MenuKey::Down);
+        o.press(MenuKey::Confirm);
+        assert_eq!(o.request.take(), Some(LabRequest::Continue));
+        assert!(matches!(
+            o.cards.as_ref().unwrap().choice(),
+            Some(Choice::Replace { .. })
+        ));
+    }
+
+    #[test]
+    fn in_two_player_only_the_chooser_confirms() {
+        let mut o = card_overlay(360, 0);
+        o.end_lock_frames = 0;
+        // P2 chooses: only its pad counts, not the keyboard and not P1's pad.
+        o.card_input = CardInput::Only {
+            keyboard: false,
+            pad: Some(22),
+        };
+        assert!(!o.card_input.accepts_keyboard());
+        assert!(!o.card_input.accepts_pad(11) && o.card_input.accepts_pad(22));
+        assert!(o.pad_start_by(11), "Start never quits");
+        assert!(o.request.is_none(), "P1's Start is not P2's choice");
+        assert!(o.pad_start_by(22));
+        assert_eq!(o.request.take(), Some(LabRequest::Continue));
+        // Solo, or a chooser with no pad: anyone.
+        assert!(CardInput::Any.accepts_keyboard() && CardInput::Any.accepts_pad(99));
+        // P1 chooses: the keyboard and P1's pad.
+        let p1 = CardInput::Only {
+            keyboard: true,
+            pad: Some(11),
+        };
+        assert!(p1.accepts_keyboard() && p1.accepts_pad(11) && !p1.accepts_pad(22));
+    }
+
+    #[test]
+    fn a_panel_without_an_offer_is_the_old_panel() {
+        let mut o = LabOverlay::floor_run(360);
+        o.end_heading = "ROOM 1/5 CLEARED: THE HOARDER".into();
+        o.end_hint = "Enter, A or Start: next room (Goblin Boiler)".into();
+        o.end = Some(EndPanel {
+            lines: vec!["facts".into()],
+        });
+        assert!(o.cards.is_none());
+        let (_, lines) = o.layout();
+        assert_eq!(lines.len(), 3, "heading, one fact, the hint");
+        assert_eq!(
+            lines[2].text,
+            "Enter, A or Start: next room (Goblin Boiler)"
+        );
+        o.press_back();
+        o.end_lock_frames = 0;
+        o.press(MenuKey::Confirm);
+        assert_eq!(o.request.take(), Some(LabRequest::Continue));
     }
 }

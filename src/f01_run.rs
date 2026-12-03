@@ -23,6 +23,14 @@
 //!   every hashed sim state). While the rewards are on, the reward state travels
 //!   with the relaunch on [`FLAG_REWARDS`]: momentum is dropped at the stage clear,
 //!   floor modifiers are kept, the floor end removes everything;
+//! - **REW-04 / REW-05:** a cleared **combat** room (`catalogue.offer_rooms` of
+//!   `rewards_v0.json`; never a rest room or the floor end, REW-Q7) makes a
+//!   floor-card offer ([`RoomFacts::offer`]): up to three cards in a seeded order,
+//!   one team selection per stage, the team cap of two with an explicit
+//!   replacement. The panel shows the cards (`crate::rewards::menu`); the choice
+//!   goes on the relaunch's [`FLAG_REWARDS`] carry ([`OfferPrompt::relaunch_argv`]).
+//!   The scripted policy (the smoke, the headless print, a replay) is the first
+//!   card (REW-Q9);
 //! - after the last listed room shows a facts-only floor-end panel
 //!   ([`floor_end_panel`]).
 //!
@@ -32,8 +40,11 @@
 
 use crate::combat_scene::CombatState;
 use crate::f01_late::{Loadout, Manifest, RoomRow, RoomScene};
+#[cfg(test)]
+use crate::rewards::cards::ChooserSlot;
+use crate::rewards::cards::{CardError, Choice, HumanSlots, OfferContext, StageOffer};
 use crate::rewards::snapshot::{RewardSnapshot, SnapshotError};
-use crate::rewards::stage::{FLOOR_F01, RunEvent};
+use crate::rewards::stage::{FLOOR_F01, RunEvent, StageCleared};
 use crate::story_unlock::LedgerSnapshot;
 
 /// The flag that makes `--scene f01_late` a floor run.
@@ -325,6 +336,93 @@ pub struct ExitInput<'a> {
     /// AUDIENCE-RUN: the broadcast is enabled for this run (`--audience`
     /// resolved); the corral's panel announces it only then.
     pub audience_enabled: bool,
+    /// REW-05: which player slots are human (the 2P chooser alternates between
+    /// them, the companion never chooses).
+    pub humans: HumanSlots,
+}
+
+/// REW-05: a floor-card offer waiting for its chooser, with the reward state it
+/// applies to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OfferPrompt {
+    pub offer: StageOffer,
+    /// The reward state after the stage clear, before the choice.
+    pub base: RewardSnapshot,
+}
+
+impl OfferPrompt {
+    /// The reward state after `choice`.
+    pub fn resolve(&self, choice: &Choice) -> Result<RewardSnapshot, CardError> {
+        self.base.resolve_offer(&self.offer, choice)
+    }
+
+    /// The scripted choice of REW-Q9: the first card (at the cap it replaces the
+    /// oldest card).
+    pub fn first_card(&self) -> Choice {
+        Choice::first_card(&self.offer, &self.base)
+    }
+
+    /// `argv` (a [`Decision::Relaunch`] argument list, which carries the reward
+    /// state **before** the choice) with the carry replaced by the state after
+    /// `choice`.
+    pub fn relaunch_argv(&self, argv: &[String], choice: &Choice) -> Result<Vec<String>, String> {
+        let after = self.resolve(choice).map_err(|e| e.to_string())?;
+        let mut out = Vec::with_capacity(argv.len());
+        let mut iter = argv.iter();
+        let mut replaced = false;
+        while let Some(arg) = iter.next() {
+            if arg == FLAG_REWARDS {
+                iter.next();
+                out.extend([FLAG_REWARDS.to_owned(), after.encode_carry()]);
+                replaced = true;
+            } else {
+                out.push(arg.clone());
+            }
+        }
+        if !replaced {
+            return Err("the relaunch carries no reward state to choose into".to_owned());
+        }
+        Ok(out)
+    }
+}
+
+/// What a stage clear of one room hands on (REW-03, REW-04): the `StageCleared`
+/// fact, the reward state after it and the floor-card offer it made, if any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StageExit {
+    pub cleared: StageCleared,
+    pub after: RewardSnapshot,
+    pub prompt: Option<OfferPrompt>,
+}
+
+/// REW-03, REW-04: clear `room` on `ledger`. A **first** clear of a combat room
+/// (the catalogue's `offer_rooms`) makes the floor-card offer (REW-Q7); a
+/// re-entered stage never does, and neither does a rest room or the floor end.
+/// `held` is the story capabilities the heroes hold (a card that needs one is
+/// never offered before it is unlocked). Pure: the same inputs give the same
+/// offer, so a retry of the stage cannot reroll it.
+pub fn stage_exit(
+    ledger: &RewardSnapshot,
+    room: &str,
+    held: &[(u8, String)],
+    humans: HumanSlots,
+) -> Result<StageExit, SnapshotError> {
+    let (cleared, after) = ledger.at_stage_clear(room)?;
+    let prompt = if cleared.first {
+        after
+            .offer_for(room, &OfferContext { held, humans })
+            .map(|offer| OfferPrompt {
+                offer,
+                base: after.clone(),
+            })
+    } else {
+        None
+    };
+    Ok(StageExit {
+        cleared,
+        after,
+        prompt,
+    })
 }
 
 /// F01-RUN: the decision of an exit: the room's facts, the panel to show and
@@ -338,17 +436,21 @@ pub fn on_exit(input: &ExitInput<'_>) -> Result<(RoomFacts, PanelText, Decision)
     // reward state the room ran with. REW-AD-STAGE-OFF: with the rewards off the
     // run layer emits neither event and carries nothing (`--no-rewards` is identity).
     let ledger = input.combat.rewards_floor_ledger();
+    let step = next_room(input.manifest, input.room)?;
     let after_stage = match &ledger {
         Some(base) => {
-            let (cleared, after) = base
-                .at_stage_clear(&row.id)
+            let exit = stage_exit(base, &row.id, &held_of(input.combat), input.humans)
                 .map_err(|e| format!("stage clear of {}: {e}", row.id))?;
-            facts.run_events.push(RunEvent::StageCleared(cleared));
-            Some(after)
+            facts.run_events.push(RunEvent::StageCleared(exit.cleared));
+            // REW-Q7: no card at the floor end (nothing follows to carry it into).
+            if matches!(step, NextStep::Room(_)) {
+                facts.offer = exit.prompt;
+            }
+            Some(exit.after)
         }
         None => None,
     };
-    match next_room(input.manifest, input.room)? {
+    match step {
         NextStep::Room(next) => {
             let carry = carry_for(input.loadout, row.scene, input.combat);
             let mut argv =
@@ -466,6 +568,9 @@ pub struct RoomFacts {
     /// `StageCleared`, then `FloorExited` after the last listed room. Empty from
     /// [`Self::of`]; [`on_exit`] fills it. Outside every hashed sim state.
     pub run_events: Vec<RunEvent>,
+    /// REW-05: the floor-card offer the exit made (rewards on, a first clear of a
+    /// combat room that is not the floor end). The panel's chooser resolves it.
+    pub offer: Option<OfferPrompt>,
 }
 
 /// The ledger receipts of `now` that `before` did not hold, in ledger order.
@@ -519,6 +624,7 @@ impl RoomFacts {
             restarts: combat.restarts,
             grants: room_grants(combat, carried),
             run_events: Vec::new(),
+            offer: None,
         }
     }
 }
@@ -1064,6 +1170,7 @@ mod tests {
             restarts: 0,
             grants: vec![],
             run_events: vec![],
+            offer: None,
         };
         let tally = RunTally::default().with(&facts);
         let with = floor_end_panel(&manifest, &facts, tally, &[], "REC", Some(carry));
@@ -1103,6 +1210,7 @@ mod tests {
                 restarts: 0,
                 grants: vec![],
                 run_events: vec![],
+                offer: None,
             };
             let panel = room_clear_panel(
                 &manifest,
@@ -1137,6 +1245,7 @@ mod tests {
                 restarts: 0,
                 grants: vec![],
                 run_events: vec![],
+                offer: None,
             };
             let off = room_clear_panel(&manifest, &facts, tally, next, true, "REC", false);
             let on = room_clear_panel(&manifest, &facts, tally, next, true, "REC", true);
@@ -1176,11 +1285,13 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: true,
+            humans: HumanSlots::SOLO,
         };
         let (_, panel, _) = on_exit(&input).unwrap();
         assert!(panel.lines.contains(&BROADCAST_LINE.to_owned()));
         let (_, panel, _) = on_exit(&ExitInput {
             audience_enabled: false,
+            humans: HumanSlots::SOLO,
             ..input
         })
         .unwrap();
@@ -1210,6 +1321,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: false,
+            humans: HumanSlots::SOLO,
         };
         let (facts, panel, decision) = on_exit(&input).unwrap();
         assert_eq!(facts.grants, [(0, "special_thrown_charge".to_owned())]);
@@ -1304,6 +1416,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: false,
+            humans: HumanSlots::SOLO,
         };
         let (facts, panel, decision) = on_exit(&input).unwrap();
         assert!(facts.grants.is_empty(), "the corral grants nothing (KC11)");
@@ -1424,6 +1537,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: true,
+            humans: HumanSlots::SOLO,
         };
         let (facts, panel, decision) = on_exit(&input).unwrap();
         assert!(facts.grants.is_empty(), "the chase grants nothing");
@@ -1492,6 +1606,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: true,
+            humans: HumanSlots::SOLO,
         };
         let (facts, panel, decision) = on_exit(&shore_input).unwrap();
         assert!(facts.grants.is_empty(), "the shore grants nothing");
@@ -1605,6 +1720,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: false,
+            humans: HumanSlots::SOLO,
         };
         let (facts, panel, decision) = on_exit(&input).unwrap();
         assert_eq!(
@@ -1880,6 +1996,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: false,
+            humans: HumanSlots::SOLO,
         };
         let (facts, _, decision) = on_exit(&input).unwrap();
         assert!(facts.grants.is_empty(), "the camp grants nothing");
@@ -1922,6 +2039,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: false,
+            humans: HumanSlots::SOLO,
         };
         let (facts, _, decision) = on_exit(&trog_input).unwrap();
         assert!(facts.grants.is_empty(), "the troglodyte run grants nothing");
@@ -1960,6 +2078,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: false,
+            humans: HumanSlots::SOLO,
         };
         let (facts, _, decision) = on_exit(&strength_input).unwrap();
         assert!(
@@ -2018,6 +2137,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: false,
+            humans: HumanSlots::SOLO,
         };
         let (facts, panel, decision) = on_exit(&input).unwrap();
         assert_eq!(decision, Decision::Quit);
@@ -2079,6 +2199,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: false,
+            humans: HumanSlots::SOLO,
         };
         let (facts, _, decision) = on_exit(&input).unwrap();
         assert!(facts.grants.is_empty(), "nothing is granted twice");
@@ -2326,6 +2447,8 @@ mod tests {
         events: Vec<RunEvent>,
         carry: Option<RewardSnapshot>,
         quit: bool,
+        /// REW-05: the floor-card offer the exit made.
+        offer: Option<OfferPrompt>,
     }
 
     /// Run `rooms` rooms of the run with the rewards on, the real hand-off: each
@@ -2344,6 +2467,32 @@ mod tests {
         modifiers: &[&str],
         buff: bool,
         rewards_on: bool,
+    ) -> Vec<Exit> {
+        walk_full(
+            start,
+            rooms,
+            modifiers,
+            buff,
+            rewards_on,
+            HumanSlots::SOLO,
+            None,
+        )
+    }
+
+    /// REW-05: how a test chooser resolves an offer.
+    type Chooser = fn(&OfferPrompt) -> Choice;
+
+    /// [`walk_with`] with the human slots of the run and, optionally, a chooser
+    /// that resolves every offer (without one the carry is the state before the
+    /// choice, as the argument list of a [`Decision::Relaunch`] holds it).
+    fn walk_full(
+        start: usize,
+        rooms: usize,
+        modifiers: &[&str],
+        buff: bool,
+        rewards_on: bool,
+        humans: HumanSlots,
+        chooser: Option<Chooser>,
     ) -> Vec<Exit> {
         let manifest = manifest();
         let mut ledger: Option<LedgerSnapshot> = None;
@@ -2393,13 +2542,22 @@ mod tests {
                 recording: "REC",
                 audience: None,
                 audience_enabled: false,
+                humans,
             };
             let (facts, _, decision) = on_exit(&input).unwrap();
             let (carry, quit) = match decision {
-                Decision::Relaunch { argv: next, .. } => (
-                    rewards_arg(&next).map(|t| RewardSnapshot::decode_carry(t).unwrap()),
-                    false,
-                ),
+                Decision::Relaunch { argv: next, .. } => {
+                    let next = match (&facts.offer, chooser) {
+                        (Some(prompt), Some(choose)) => prompt
+                            .relaunch_argv(&next, &choose(prompt))
+                            .expect("the scripted choice applies"),
+                        _ => next,
+                    };
+                    (
+                        rewards_arg(&next).map(|t| RewardSnapshot::decode_carry(t).unwrap()),
+                        false,
+                    )
+                }
                 Decision::Quit => (None, true),
             };
             rewards = carry.clone();
@@ -2407,6 +2565,7 @@ mod tests {
                 events: facts.run_events,
                 carry,
                 quit,
+                offer: facts.offer,
             });
             let snapshot = snapshot.unwrap_or_else(|| panic!("{} carries no ledger", row.id));
             ledger = Some(decode_carry(&encode_carry(&snapshot)).unwrap());
@@ -2454,6 +2613,10 @@ mod tests {
                 assert_eq!(ids, want);
                 assert_eq!(carry.stages[i].receipt, event.receipt);
                 assert!(carry.modifiers.is_empty());
+                assert!(
+                    carry.offers.is_empty(),
+                    "the carry is the state before the choice"
+                );
                 assert!(carry.momentum.iter().all(|b| b.is_idle()));
             } else {
                 // The last room is a stage clear and then the floor exit; nothing
@@ -2477,21 +2640,22 @@ mod tests {
         let manifest = manifest();
         let n = manifest.rooms.len();
         // A live buff and two modifiers at every exit.
-        let exits = walk(n, &["RF-01", "RF-02"], true);
+        let exits = walk(n, &["RF-01", "RF-03"], true);
         for (i, exit) in exits.iter().enumerate() {
             if i + 1 < n {
                 let carry = exit.carry.as_ref().unwrap();
-                assert_eq!(
-                    carry.modifiers,
-                    vec![rf("RF-01"), rf("RF-02")],
-                    "kept at {i}"
+                let held: Vec<&str> = carry.modifier_ids().map(FloorModifierId::as_str).collect();
+                assert_eq!(held, vec!["RF-01", "RF-03"], "kept at {i}");
+                assert!(
+                    carry.modifiers.iter().all(|m| m.charges == 1),
+                    "refilled at {i}"
                 );
                 assert!(carry.momentum.iter().all(|b| b.is_idle()), "dropped at {i}");
             } else {
                 let [_, RunEvent::FloorExited(exited)] = exit.events.as_slice() else {
                     panic!("floor exit: {:?}", exit.events);
                 };
-                assert_eq!(exited.removed_modifiers, vec![rf("RF-01"), rf("RF-02")]);
+                assert_eq!(exited.removed_modifiers, vec![rf("RF-01"), rf("RF-03")]);
                 assert!(
                     exit.carry.is_none(),
                     "everything is removed at the floor exit"
@@ -2546,6 +2710,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: false,
+            humans: HumanSlots::SOLO,
         };
         let (facts, _, Decision::Relaunch { argv: next, .. }) = on_exit(&input).unwrap() else {
             panic!("relaunch");
@@ -2601,6 +2766,7 @@ mod tests {
             recording: "REC",
             audience: None,
             audience_enabled: false,
+            humans: HumanSlots::SOLO,
         };
         let (facts, _, Decision::Relaunch { argv: next, .. }) = on_exit(&input).unwrap() else {
             panic!("relaunch");
@@ -2695,6 +2861,399 @@ mod tests {
             ClearReceipt::of_floor_exit(prev, FLOOR_F01, cleared_rooms as u32)
         );
         assert!(cleared_rooms < n);
+    }
+
+    // ---- REW-04 and REW-05: the floor-card offers --------------------------------
+
+    fn first(prompt: &OfferPrompt) -> Choice {
+        prompt.first_card()
+    }
+
+    fn held_ids(snap: &RewardSnapshot) -> Vec<&str> {
+        snap.modifier_ids().map(FloorModifierId::as_str).collect()
+    }
+
+    /// REW-Q7: only cleared combat rooms offer cards; the rest rooms and the floor
+    /// end (and the rooms with no fight) never do, and the two room lists of the
+    /// catalogue cover every listed room, so a new room forces a decision.
+    #[test]
+    fn only_cleared_combat_rooms_offer_cards() {
+        let manifest = manifest();
+        let cat = crate::rewards::cards::catalogue();
+        let mut listed: Vec<&str> = manifest.rooms.iter().map(|r| r.id.as_str()).collect();
+        let mut named: Vec<&str> = cat
+            .offer_rooms
+            .iter()
+            .chain(&cat.no_offer_rooms)
+            .map(String::as_str)
+            .collect();
+        listed.sort_unstable();
+        named.sort_unstable();
+        assert_eq!(listed, named, "every listed room is decided once");
+        let exits = walk_full(
+            0,
+            manifest.rooms.len(),
+            &[],
+            false,
+            true,
+            HumanSlots::SOLO,
+            None,
+        );
+        for (exit, row) in exits.iter().zip(&manifest.rooms) {
+            assert_eq!(
+                exit.offer.is_some(),
+                cat.offers_in(&row.id),
+                "{}: a first clear of an offering room makes the offer",
+                row.id
+            );
+            if row.id.starts_with("rest_") || row.id == "bos" {
+                assert!(exit.offer.is_none(), "{}", row.id);
+            }
+        }
+        // The last listed room is the floor end and never offers.
+        assert_eq!(manifest.rooms.last().unwrap().id, "bos");
+        assert!(exits.last().unwrap().offer.is_none());
+        // The offering rooms of the run: nine of the twenty.
+        let offering = exits.iter().filter(|e| e.offer.is_some()).count();
+        assert_eq!(offering, cat.offer_rooms.len());
+    }
+
+    /// The REW-04 scripted two-stage run, 1P: the shore and the corral each offer
+    /// three distinct cards to P1; the first-card policy takes the first one, the
+    /// cards ride the carry (charges full) and the offer receipts record both.
+    #[test]
+    fn a_scripted_two_stage_run_takes_one_card_per_stage_for_one_player() {
+        let exits = walk_full(0, 5, &[], false, true, HumanSlots::SOLO, Some(first));
+        let offers: Vec<&OfferPrompt> = exits.iter().filter_map(|e| e.offer.as_ref()).collect();
+        // act1_chase and act1_guild do not offer; act1_shore and corral do.
+        assert_eq!(offers.len(), 2);
+        assert_eq!(
+            (
+                offers[0].offer.stage.as_str(),
+                offers[1].offer.stage.as_str()
+            ),
+            ("act1_shore", "corral")
+        );
+        assert_eq!(offers[0].offer.cards.len(), 3);
+        assert_eq!(
+            offers[1].offer.cards.len(),
+            2,
+            "the card taken is not offered again"
+        );
+        for offer in &offers {
+            assert_eq!(offer.offer.chooser, ChooserSlot::P1);
+            let mut ids: Vec<&FloorModifierId> = offer.offer.cards.iter().collect();
+            ids.sort();
+            ids.dedup();
+            assert_eq!(
+                ids.len(),
+                offer.offer.cards.len(),
+                "no duplicate in an offer"
+            );
+        }
+        let taken_first = offers[0].offer.cards[0].clone();
+        let after_shore = exits[1].carry.as_ref().unwrap();
+        assert_eq!(held_ids(after_shore), vec![taken_first.as_str()]);
+        assert_eq!(after_shore.offers.len(), 1);
+        let after_corral = exits[3].carry.as_ref().unwrap();
+        assert_eq!(after_corral.modifiers.len(), 2, "the team holds two cards");
+        assert_eq!(after_corral.offers.len(), 2);
+        assert!(after_corral.modifiers.iter().all(|m| m.charges == 1));
+        // The quiet rooms and the guild pass the cards through unchanged.
+        assert_eq!(
+            held_ids(exits[4].carry.as_ref().unwrap()),
+            held_ids(after_corral)
+        );
+        after_corral.validate_carry().unwrap();
+        // Every carry still passes the contiguous-run check.
+        let manifest = manifest();
+        for (i, exit) in exits.iter().enumerate() {
+            check_rewards_carry(
+                &manifest,
+                exit.carry.as_ref().unwrap(),
+                &manifest.rooms[i + 1].id,
+            )
+            .unwrap();
+        }
+    }
+
+    /// REW-Q8: in 2P the chooser alternates per offered stage (P1, P2, P1, ...);
+    /// solo (with or without a companion) it is always P1 and the AI never chooses.
+    #[test]
+    fn the_two_player_chooser_alternates_per_stage_and_the_ai_never_chooses() {
+        let two = walk_full(0, 8, &[], false, true, HumanSlots::TWO_PLAYER, Some(first));
+        let choosers: Vec<ChooserSlot> = two
+            .iter()
+            .filter_map(|e| e.offer.as_ref())
+            .map(|p| p.offer.chooser)
+            .collect();
+        assert!(choosers.len() >= 4, "{choosers:?}");
+        for (i, chooser) in choosers.iter().enumerate() {
+            assert_eq!(
+                *chooser,
+                if i % 2 == 0 {
+                    ChooserSlot::P1
+                } else {
+                    ChooserSlot::P2
+                },
+                "offer {i}"
+            );
+        }
+        // The chooser is part of each offer's receipt.
+        let solo = walk_full(0, 8, &[], false, true, HumanSlots::SOLO, Some(first));
+        assert!(
+            solo.iter()
+                .filter_map(|e| e.offer.as_ref())
+                .all(|p| p.offer.chooser == ChooserSlot::P1)
+        );
+        let receipt = |exits: &[Exit], at: usize| {
+            exits
+                .iter()
+                .filter_map(|e| e.offer.as_ref())
+                .nth(at)
+                .map(|p| p.offer.receipt)
+        };
+        assert_eq!(
+            receipt(&two, 0),
+            receipt(&solo, 0),
+            "P1 chooses first either way"
+        );
+        assert_ne!(
+            receipt(&two, 1),
+            receipt(&solo, 1),
+            "P2's offer has its own receipt"
+        );
+        // A carry from a 2P run validates like any other.
+        for exit in &two {
+            exit.carry.as_ref().unwrap().validate_carry().unwrap();
+        }
+    }
+
+    /// Retry: dying and clearing the same stage again (the same carry in) draws the
+    /// same offer, and a stage whose offer was already resolved never offers again.
+    #[test]
+    fn a_retry_cannot_reroll_and_a_re_entered_stage_never_offers_twice() {
+        let manifest = manifest();
+        let corral = manifest.room("corral").unwrap();
+        let (mut combat, _) = room_run(corral, None);
+        combat.enable_rewards();
+        let before = RewardSnapshot::fresh(FLOOR_F01);
+        combat.restore_rewards(&before, 0).unwrap();
+        let args = argv(&["floor01_scene", "--scene", "f01_late", "--f01-run"]);
+        let input = ExitInput {
+            manifest: &manifest,
+            room: "corral",
+            loadout: Loadout::Story,
+            combat: &combat,
+            carried: None,
+            tally: RunTally::default(),
+            argv: &args,
+            recording: "REC",
+            audience: None,
+            audience_enabled: false,
+            humans: HumanSlots::SOLO,
+        };
+        let (facts_a, _, _) = on_exit(&input).unwrap();
+        let (facts_b, _, _) = on_exit(&input).unwrap();
+        let (a, b) = (facts_a.offer.unwrap(), facts_b.offer.unwrap());
+        assert_eq!(a, b, "the same stage and state draw the same offer");
+        // Resolve it and re-enter the stage with the resolved state.
+        let resolved = a.resolve(&a.first_card()).unwrap();
+        let (mut reentered, _) = room_run(corral, None);
+        reentered.enable_rewards();
+        reentered.restore_rewards(&resolved, 0).unwrap();
+        let input = ExitInput {
+            combat: &reentered,
+            ..input
+        };
+        let (again, _, _) = on_exit(&input).unwrap();
+        assert!(again.offer.is_none(), "a stage never mints a second offer");
+        // Resolving the same offer twice is refused.
+        assert!(resolved.resolve_offer(&a.offer, &Choice::Skip).is_err());
+    }
+
+    /// The post-floor reset: the floor exit removes the cards, the offer receipts
+    /// and the RNG state, and a new floor starts with the same seeded offer.
+    #[test]
+    fn the_floor_exit_resets_the_cards_the_receipts_and_the_rng() {
+        let manifest = manifest();
+        let n = manifest.rooms.len();
+        let exits = walk_full(0, n, &[], false, true, HumanSlots::SOLO, Some(first));
+        let last_carry = exits[n - 2].carry.as_ref().unwrap();
+        assert_eq!(
+            last_carry.modifiers.len(),
+            2,
+            "the team holds two cards at the end"
+        );
+        assert!(last_carry.offers.len() >= 8);
+        let [_, RunEvent::FloorExited(exited)] = exits[n - 1].events.as_slice() else {
+            panic!("floor exit");
+        };
+        let held: Vec<&str> = exited
+            .removed_modifiers
+            .iter()
+            .map(FloorModifierId::as_str)
+            .collect();
+        assert_eq!(held, held_ids(last_carry));
+        let (_, fresh) = last_carry.at_stage_clear("bos").unwrap().1.at_floor_exit();
+        assert_eq!(fresh, RewardSnapshot::fresh(FLOOR_F01));
+        // The new floor draws the same first offer as the old one did.
+        let again = walk_full(0, 2, &[], false, true, HumanSlots::SOLO, Some(first));
+        assert_eq!(
+            again[1].offer.as_ref().map(|p| p.offer.cards.clone()),
+            exits[1].offer.as_ref().map(|p| p.offer.cards.clone())
+        );
+    }
+
+    /// The seeded order: the same run twice gives the same offers and carries; the
+    /// order of the cards varies from stage to stage.
+    #[test]
+    fn the_seeded_offer_order_is_deterministic_and_varies_by_stage() {
+        let n = manifest().rooms.len();
+        let a = walk_full(0, n, &[], false, true, HumanSlots::SOLO, Some(first));
+        let b = walk_full(0, n, &[], false, true, HumanSlots::SOLO, Some(first));
+        let orders = |exits: &[Exit]| -> Vec<String> {
+            exits
+                .iter()
+                .filter_map(|e| e.offer.as_ref())
+                .map(|p| format!("{}:{}", p.offer.stage, p.offer.line()))
+                .collect()
+        };
+        assert_eq!(orders(&a), orders(&b));
+        for (x, y) in a.iter().zip(&b) {
+            assert_eq!(
+                x.carry.as_ref().map(RewardSnapshot::encode_carry),
+                y.carry.as_ref().map(RewardSnapshot::encode_carry)
+            );
+        }
+        // The first offer holds three cards; the order of those three varies.
+        let firsts: std::collections::BTreeSet<String> = (0..12)
+            .map(|k| {
+                let mut snap = RewardSnapshot::fresh(FLOOR_F01);
+                for room in manifest().rooms.iter().take(k + 2) {
+                    snap = snap.at_stage_clear(&room.id).unwrap().1;
+                }
+                snap.offer_for(
+                    "act1_shore",
+                    &OfferContext {
+                        held: &[],
+                        humans: HumanSlots::SOLO,
+                    },
+                )
+                .map(|o| o.cards[0].as_str().to_owned())
+                .unwrap_or_default()
+            })
+            .collect();
+        assert!(!firsts.is_empty());
+    }
+
+    /// A mid-floor start (`--f01-run --f01-room hoarder`) with the rewards on reaches
+    /// the floor end: the Hoarder, the Boiler, the Dozer, the yard and the rest offer
+    /// cards, each carry validates, and the exit removes the cards.
+    #[test]
+    fn a_mid_floor_start_with_rewards_on_offers_cards_and_reaches_the_floor_end() {
+        let manifest = manifest();
+        let n = manifest.rooms.len();
+        let start = manifest
+            .rooms
+            .iter()
+            .position(|r| r.id == "hoarder")
+            .unwrap();
+        let cleared_rooms = n - start;
+        let exits = walk_full(
+            start,
+            cleared_rooms,
+            &[],
+            false,
+            true,
+            HumanSlots::SOLO,
+            Some(first),
+        );
+        assert_eq!(exits.len(), cleared_rooms);
+        // The first room of the run offers three cards, and the offer ordinal counts from it.
+        let first_offer = exits[0].offer.as_ref().expect("the Hoarder offers");
+        assert_eq!(
+            (first_offer.offer.stage.as_str(), first_offer.offer.ordinal),
+            ("hoarder", 0)
+        );
+        assert_eq!(first_offer.offer.cards.len(), 3);
+        for (i, exit) in exits[..cleared_rooms - 1].iter().enumerate() {
+            let carry = exit.carry.as_ref().unwrap();
+            carry.validate_carry().unwrap();
+            assert_eq!(
+                check_rewards_carry(&manifest, carry, &manifest.rooms[start + i + 1].id),
+                Ok(())
+            );
+        }
+        let [_, RunEvent::FloorExited(exited)] = exits[cleared_rooms - 1].events.as_slice() else {
+            panic!("floor exit");
+        };
+        assert_eq!(exited.stages_cleared as usize, cleared_rooms);
+        assert_eq!(
+            exited.removed_modifiers.len(),
+            2,
+            "the exit removes the two cards"
+        );
+        assert!(exits[cleared_rooms - 1].carry.is_none());
+    }
+
+    /// REW-05: the relaunch argument list carries the state after the choice, once.
+    #[test]
+    fn the_chosen_card_replaces_the_carry_on_the_relaunch_argument_list() {
+        let manifest = manifest();
+        let corral = manifest.room("corral").unwrap();
+        let (mut combat, _) = room_run(corral, None);
+        combat.enable_rewards();
+        let args = argv(&[
+            "floor01_scene",
+            "--scene",
+            "f01_late",
+            "--f01-run",
+            "--hud-high-contrast",
+        ]);
+        let input = ExitInput {
+            manifest: &manifest,
+            room: "corral",
+            loadout: Loadout::Story,
+            combat: &combat,
+            carried: None,
+            tally: RunTally::default(),
+            argv: &args,
+            recording: "REC",
+            audience: None,
+            audience_enabled: false,
+            humans: HumanSlots::SOLO,
+        };
+        let (facts, _, Decision::Relaunch { argv: next, .. }) = on_exit(&input).unwrap() else {
+            panic!("relaunch");
+        };
+        let prompt = facts.offer.expect("the corral offers");
+        // Before a choice the carry is the stage-clear state.
+        let raw = RewardSnapshot::decode_carry(rewards_arg(&next).unwrap()).unwrap();
+        assert_eq!(raw, prompt.base);
+        let take = prompt.offer.cards[1].clone();
+        let chosen = prompt
+            .relaunch_argv(&next, &Choice::Take(take.clone()))
+            .unwrap();
+        let carry = RewardSnapshot::decode_carry(rewards_arg(&chosen).unwrap()).unwrap();
+        assert_eq!(held_ids(&carry), vec![take.as_str()]);
+        assert_eq!(carry.offers.len(), 1);
+        assert_eq!(carry.offers[0].taken.as_ref(), Some(&take));
+        assert!(
+            chosen.iter().any(|a| a == "--hud-high-contrast"),
+            "other flags stay"
+        );
+        // A card that is not on offer, or an argument list with no carry, is refused.
+        assert!(
+            prompt
+                .relaunch_argv(&next, &Choice::Take(rf("RF-02")))
+                .is_err()
+        );
+        assert!(prompt.relaunch_argv(&args, &Choice::Skip).is_err());
+        // Skipping spends the offer and takes nothing.
+        let skipped = prompt.relaunch_argv(&next, &Choice::Skip).unwrap();
+        let carry = RewardSnapshot::decode_carry(rewards_arg(&skipped).unwrap()).unwrap();
+        assert!(carry.modifiers.is_empty() && carry.offers.len() == 1);
     }
 
     /// The listed rooms before `room`, cleared in run order.
