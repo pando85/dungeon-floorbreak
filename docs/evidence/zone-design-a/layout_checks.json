@@ -1,0 +1,85 @@
+{
+ "format": "zone-design-a-layout-checks-v1",
+ "note": "Presentation-only mock-up checks; the LR verdicts by eye are in README.md.",
+ "zone1": {
+  "zone": "ossuary_breach",
+  "lr7_decal_pixels_in_apertures": 0,
+  "arch_windows": 4,
+  "lr5_foreground_count": 6,
+  "lr5_needed": 5,
+  "lr5_actor_band_widths": [
+   {
+    "piece": "oss_timber_end_l",
+    "x": 0,
+    "actor_band_width": 18
+   },
+   {
+    "piece": "rubble_b",
+    "x": 600,
+    "actor_band_width": 0
+   },
+   {
+    "piece": "oss_rubble_lip",
+    "x": 1252,
+    "actor_band_width": 2
+   },
+   {
+    "piece": "rubble_a",
+    "x": 1928,
+    "actor_band_width": 0
+   },
+   {
+    "piece": "oss_rubble_lip",
+    "x": 2572,
+    "actor_band_width": 2
+   },
+   {
+    "piece": "oss_timber_end_r",
+    "x": 2992,
+    "actor_band_width": 18
+   }
+  ],
+  "lr5_overlaps": [],
+  "lr6_torches_x": [
+   352,
+   592,
+   992,
+   1232,
+   1632,
+   1872,
+   2272,
+   2512
+  ],
+  "lr6_min_gap": 240,
+  "lr6_max_per_640": 2,
+  "lr6_longest_unlit_gap": 496,
+  "lr12_max_lights_per_view": 26
+ },
+ "zone6": {
+  "zone": "dry_baths",
+  "lr7_decal_pixels_in_apertures": 0,
+  "arch_windows": 0,
+  "lr5_foreground_count": 2,
+  "lr5_needed": 2,
+  "lr5_actor_band_widths": [
+   {
+    "piece": "bath_kerb_end",
+    "x": 0,
+    "actor_band_width": 0
+   },
+   {
+    "piece": "bath_drain_kerb_fg",
+    "x": 656,
+    "actor_band_width": 0
+   }
+  ],
+  "lr5_overlaps": [],
+  "lr6_torches_x": [
+   40
+  ],
+  "lr6_min_gap": null,
+  "lr6_max_per_640": 1,
+  "lr6_longest_unlit_gap": 1112,
+  "lr12_max_lights_per_view": 5
+ }
+}
