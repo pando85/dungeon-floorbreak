@@ -6,6 +6,7 @@ use std::path::Path;
 
 use crate::env_kit::{EnvKit, IRect, PieceDef, load_contract};
 use crate::env_layout::*;
+use crate::lighting::MAX_LIGHTS;
 
 fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -301,6 +302,33 @@ fn baseline_lines() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The baseline comparison as a multiset: two identical violations are two lines and need two fixes.
+/// Returns the lines that happen more often than the baseline lists them, and the lines the baseline lists
+/// more often than they happen (each with its surplus count when it is more than one).
+fn compare_baseline(base: &[String], now: &[String]) -> (Vec<String>, Vec<String>) {
+    let tally = |lines: &[String]| {
+        let mut m: BTreeMap<String, usize> = BTreeMap::new();
+        for l in lines {
+            *m.entry(l.clone()).or_default() += 1;
+        }
+        m
+    };
+    let (base, now) = (tally(base), tally(now));
+    let surplus = |a: &BTreeMap<String, usize>, b: &BTreeMap<String, usize>| -> Vec<String> {
+        a.iter()
+            .filter_map(|(k, n)| {
+                let extra = n.saturating_sub(b.get(k).copied().unwrap_or(0));
+                match extra {
+                    0 => None,
+                    1 => Some(k.clone()),
+                    _ => Some(format!("{k}  (x{extra})")),
+                }
+            })
+            .collect()
+    };
+    (surplus(&now, &base), surplus(&base, &now))
+}
+
 /// ENVR-01: the composed layout of the 20 rooms of the run against LR-1..LR-12. Report mode: the
 /// baseline (`docs/evidence/envr-01/baseline_violations.txt`) lists the known violations, one line each
 /// (`room rule piece x y reason`); the test fails on a violation that is not in the baseline and on a
@@ -327,10 +355,7 @@ fn room_layout_rules() {
         std::fs::write(root().join(BASELINE), text).unwrap();
         return;
     }
-    let base: BTreeSet<String> = baseline_lines().into_iter().collect();
-    let now: BTreeSet<String> = found.iter().cloned().collect();
-    let new: Vec<&String> = now.difference(&base).collect();
-    let gone: Vec<&String> = base.difference(&now).collect();
+    let (new, gone) = compare_baseline(&baseline_lines(), &found);
     assert!(
         new.is_empty() && gone.is_empty(),
         "room layout rules: {} new violation(s) (fix them or, for a known defect, add the line), \
@@ -1371,11 +1396,11 @@ fn lr11_dressing_does_not_sit_in_a_solid_and_foreground_does_not_cover_gameplay(
 }
 
 #[test]
-fn lr12_at_most_30_lights_reach_a_view() {
+fn lr12_no_more_than_the_lighting_passs_array_reaches_a_view() {
     let mut l = base();
-    l.light_counts = vec![(0, 12), (16, 30)];
+    l.light_counts = vec![(0, 12), (16, MAX_LIGHTS)];
     assert!(lr12_light_rules(&l).is_empty());
-    l.light_counts = vec![(0, 12), (16, 31)];
+    l.light_counts = vec![(0, 12), (16, MAX_LIGHTS + 1)];
     assert_eq!(lr12_light_rules(&l).len(), 1);
 }
 
@@ -1434,4 +1459,233 @@ fn room_layout_data_covers_the_20_rooms_and_lists_the_kit_pieces_of_each_zone() 
         [5],
         "pipe_h (LR-9: pipes belong to zone 5)"
     );
+}
+
+#[test]
+fn the_baseline_is_a_multiset_so_a_second_identical_violation_is_new() {
+    let line = |s: &str| s.to_owned();
+    let base = vec![line("a"), line("b"), line("b")];
+    assert_eq!(compare_baseline(&base, &base), (vec![], vec![]));
+    // A third "b" is new; a missing second "b" is a stale baseline line; a missing "a" likewise.
+    let more = vec![line("a"), line("b"), line("b"), line("b")];
+    assert_eq!(compare_baseline(&base, &more), (vec![line("b")], vec![]));
+    assert_eq!(compare_baseline(&more, &base), (vec![], vec![line("b")]));
+    let less = vec![line("b")];
+    assert_eq!(
+        compare_baseline(&base, &less),
+        (vec![], vec![line("a"), line("b")])
+    );
+}
+
+/// A horizontal run of `n` pipe pieces from x `x0` at y 48.
+fn pipe_run(l: &mut RoomLayout, x0: i32, n: i32) {
+    for k in 0..n {
+        put(
+            l,
+            "prop",
+            "pipe_h",
+            Anchor::Span,
+            (x0 + k * 16, 48, 16, 16),
+            false,
+            false,
+        );
+    }
+}
+
+fn pier(l: &mut RoomLayout, x: i32) {
+    put(
+        l,
+        "structure",
+        "pier_l",
+        Anchor::Wall,
+        (x, 32, 72, 272),
+        true,
+        false,
+    );
+}
+
+fn reasons(l: &RoomLayout) -> Vec<String> {
+    lr1_anchored(l)
+        .iter()
+        .map(|v| format!("{} {}", v.piece, v.reason))
+        .collect()
+}
+
+#[test]
+fn lr1_a_run_ending_in_a_flange_in_mid_air_fails_and_one_on_a_pier_passes() {
+    // Run from the left end wall to a flange: x 16..192, flange_h at 192..200.
+    let mut bad = base();
+    pipe_run(&mut bad, 16, 11);
+    put(
+        &mut bad,
+        "prop",
+        "pipe_flange_h",
+        Anchor::Span,
+        (192, 40, 8, 32),
+        false,
+        false,
+    );
+    let r = reasons(&bad);
+    assert_eq!(r.len(), 1, "{r:?}");
+    assert!(
+        r[0].contains("ends in a pipe_flange_h") && r[0].contains("touches no wall"),
+        "{r:?}"
+    );
+    // The same flange against a pier that is itself on the wall.
+    let mut good = bad.clone();
+    pier(&mut good, 200);
+    assert!(reasons(&good).is_empty(), "{:?}", reasons(&good));
+}
+
+#[test]
+fn lr1_a_pipe_end_on_a_floating_structural_piece_is_not_held() {
+    // A bos post floating 200 px above the floor is structural but not anchored: not a support.
+    let mut bad = base();
+    pipe_run(&mut bad, 16, 11);
+    put(
+        &mut bad,
+        "structure",
+        "bos_post_shaft",
+        Anchor::Floor,
+        (192, 300, 24, 77),
+        true,
+        false,
+    );
+    let r = reasons(&bad);
+    assert!(
+        r.iter()
+            .any(|x| x.starts_with("pipe_h ") && x.contains("touches no wall")),
+        "{r:?}"
+    );
+    assert!(
+        r.iter().any(|x| x.starts_with("bos_post_shaft ")),
+        "the post itself floats too: {r:?}"
+    );
+    let mut good = base();
+    pipe_run(&mut good, 16, 11);
+    put(
+        &mut good,
+        "structure",
+        "bos_post_shaft",
+        Anchor::Floor,
+        (192, 503, 24, 77),
+        true,
+        false,
+    );
+    // The post stands on the floor but the run is at y 48: it must reach the post.
+    assert!(reasons(&good).iter().any(|x| x.starts_with("pipe_h ")));
+    let mut tall = base();
+    pipe_run(&mut tall, 16, 11);
+    put(
+        &mut tall,
+        "structure",
+        "bos_post_shaft",
+        Anchor::Floor,
+        (192, 503, 24, 77),
+        true,
+        false,
+    );
+    tall.placements.last_mut().unwrap().rect.h = 532; // a post from the floor up to the run
+    tall.placements.last_mut().unwrap().rect.y = 48;
+    assert!(reasons(&tall).is_empty(), "{:?}", reasons(&tall));
+}
+
+#[test]
+fn lr1_fittings_are_checked_against_their_run() {
+    // A drop from the ceiling to a floor collar with a valve wheel on it.
+    let mut good = base();
+    for k in 0..33 {
+        put(
+            &mut good,
+            "prop",
+            "pipe_v",
+            Anchor::Span,
+            (300, 32 + k * 16, 16, 16),
+            false,
+            false,
+        );
+    }
+    put(
+        &mut good,
+        "prop",
+        "pipe_collar_floor",
+        Anchor::Floor,
+        (292, 556, 32, 8),
+        false,
+        false,
+    );
+    put(
+        &mut good,
+        "prop",
+        "valve_wheel",
+        Anchor::Span,
+        (292, 300, 32, 32),
+        false,
+        false,
+    );
+    assert!(reasons(&good).is_empty(), "{:?}", reasons(&good));
+    // No collar: the run ends in the air and the valve sits on a run that reaches no support.
+    let mut bad = good.clone();
+    bad.placements.retain(|p| p.piece != "pipe_collar_floor");
+    let r = reasons(&bad);
+    assert!(r.iter().any(|x| x.starts_with("pipe_v ")), "{r:?}");
+    assert!(
+        r.iter()
+            .any(|x| x.starts_with("valve_wheel ") && x.contains("reaches no support")),
+        "{r:?}"
+    );
+    // A valve wheel on no pipe at all.
+    let mut lone = good.clone();
+    put(
+        &mut lone,
+        "prop",
+        "valve_wheel",
+        Anchor::Span,
+        (492, 300, 32, 32),
+        false,
+        false,
+    );
+    let r = reasons(&lone);
+    assert_eq!(r.len(), 1, "{r:?}");
+    assert!(r[0].contains("sits on no pipe run"));
+    // A flange_h on a vertical pipe is the wrong orientation.
+    let mut wrong = good.clone();
+    put(
+        &mut wrong,
+        "prop",
+        "pipe_flange_h",
+        Anchor::Span,
+        (304, 200, 8, 32),
+        false,
+        false,
+    );
+    assert!(
+        reasons(&wrong)
+            .iter()
+            .any(|x| x.starts_with("pipe_flange_h "))
+    );
+}
+
+#[test]
+fn lr1_a_closed_loop_of_pipes_that_touches_no_support_is_reported_once() {
+    let mut l = base();
+    for (id, x, y) in [
+        ("pipe_elbow_rd", 100, 100),
+        ("pipe_elbow_ld", 132, 100),
+        ("pipe_elbow_ru", 100, 132),
+        ("pipe_elbow_lu", 132, 132),
+    ] {
+        put(
+            &mut l,
+            "prop",
+            id,
+            Anchor::Span,
+            (x, y, 32, 32),
+            false,
+            false,
+        );
+    }
+    let r = reasons(&l);
+    assert_eq!(r.len(), 1, "{r:?}");
+    assert!(r[0].contains("reaches no wall, floor, ceiling or anchored pier"));
 }

@@ -24,7 +24,7 @@ concurrency:
 jobs:
   export-validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -54,6 +54,18 @@ jobs:
             echo 'Rebuild with scripts/export_assets.sh and commit the updated sources.' >&2
             exit 1
           fi
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: bevy-linux-dev
+      - name: Install Bevy build dependencies for the room layout check
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libasound2-dev libudev-dev \
+            libx11-dev libxi-dev libxrandr-dev libxcursor-dev libxkbcommon-dev libwayland-dev
+      - name: Room layout check (ENVR-01 Rust validator, layout dump, then the LR-7 pixel check)
+        run: bash scripts/check_room_layout.sh
       - name: Regression tests (including rejection of bad metadata)
         run: python3 -m unittest discover -s tests -p 'test_art_*.py' -v
       - name: Pixel-art toolkit and agent cost report tests (PIPE-01, PIPE-02)

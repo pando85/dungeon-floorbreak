@@ -182,7 +182,7 @@ Every rule is written so that a test can check it on the **composed layout** of 
 | **LR-9 Zone kit** | A room uses only pieces from its zone's kit list plus the shared base (ENV-01 brick, fill, deck, torches, thresholds); in particular `pipe_*` and `valve_wheel` only in zone 5 and in listed exceptions (the BOS chain weight); magenta light only in zone 9 | piece ids of the composed layout against an allowlist per zone in `room_layout_v1.json` |
 | **LR-10 Backdrop type** | The room is composed with its declared backdrop type: parallax strips, aperture kinds and upper tiers match section 3.1 | compare the layout's `parallax_layers` and structure pieces with the type's definition |
 | **LR-11 Gameplay clear** | No dressing overlaps a solid, a door, an exit, a hazard telegraph rect or a pickup; no dressing is collidable; the window `COMBAT_STATE` hash equals the headless hash | rect tests against the sidecar; the existing window-versus-headless capture check |
-| **LR-12 Same light rules** | Light emitters come from pieces (ENV-01 contract); at most 30 lights per 640x360 view (the COMP-02 uniform array) | count emitters per sliding 640 px view |
+| **LR-12 Same light rules** | Light emitters come from pieces (ENV-01 contract); at most `MAX_LIGHTS` (`src/lighting.rs`, the size of the lighting pass's uniform array, 64 today) lights per 640x360 view; the stricter static budget is LR-6's cap of 24 (ENVR-AD2). Read the constant, not a copy of its value | count emitters per sliding 640 px view |
 
 **Not a rule but a check for review:** the 1x silhouette read of the landmark against its backdrop at 640x360 (the silhouette gate, for new landmark keys).
 

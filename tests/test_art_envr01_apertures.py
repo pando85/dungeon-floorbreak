@@ -2,8 +2,8 @@
 
 The unit tests plant a violation in the committed ENV-01 sample corridor (a clean layout with arch windows) and
 prove the script finds it; the room test runs the script over the composed layout of the 20 rooms of the run
-when a dump exists (`ENVR_DUMP_DIR=<dir> cargo test --lib room_layout_rules`, then `ENVR_LAYOUT_DIR=<dir>` or the
-default `generated/envr01/layouts`) and compares with `docs/evidence/envr-01/baseline_apertures.txt`.
+from the dump in `ENVR_LAYOUT_DIR` or `generated/envr01/layouts`; without one it writes the dump itself
+(`ENVR_DUMP_DIR=<dir> cargo test --lib room_layout_rules`) and skips only when there is no Rust toolchain. It compares with `docs/evidence/envr-01/baseline_apertures.txt`.
 """
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ import copy
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import unittest
 from contextlib import redirect_stdout
@@ -104,13 +106,35 @@ def layout_dir() -> Path | None:
     return path if path.is_dir() and any(path.glob("*.layout.json")) else None
 
 
+def dump_layouts() -> tuple[Path | None, str]:
+    """The composed layouts of the 20 rooms: an existing dump, else the one the Rust test writes
+    (`ENVR_DUMP_DIR=<dir> cargo test --lib room_layout_rules`). Returns (directory, why not) ; the only
+    reason to give up is a missing Rust toolchain."""
+    found = layout_dir()
+    if found:
+        return found, ""
+    if shutil.which("cargo") is None:
+        return None, "no layout dump and no Rust toolchain (cargo) to write one: run `bash scripts/check_room_layout.sh`"
+    target = ROOT / "generated/envr01/layouts"
+    env = dict(os.environ, ENVR_DUMP_DIR=str(target), FLOORBREAK_AUDIO="off", FLOORBREAK_SAVE="off")
+    env.pop("DISPLAY", None)
+    env.pop("WAYLAND_DISPLAY", None)
+    done = subprocess.run(["cargo", "test", "--lib", "room_layout_rules"], cwd=ROOT, env=env, capture_output=True,
+                          text=True, timeout=1800)
+    if done.returncode != 0:
+        raise RuntimeError("the Rust room layout test failed:\n" + done.stdout[-3000:] + done.stderr[-3000:])
+    return layout_dir(), "the Rust test wrote no layouts"
+
+
 @unittest.skipUnless(EXPORTED, "run bash scripts/export_assets.sh first")
-@unittest.skipUnless(layout_dir(), "dump the rooms first: ENVR_DUMP_DIR=<dir> cargo test --lib room_layout_rules")
 class MainRoomsTests(unittest.TestCase):
     def test_the_20_rooms_of_the_run_match_the_aperture_baseline(self) -> None:
+        directory, why = dump_layouts()
+        if directory is None:
+            self.skipTest(why)
         out = io.StringIO()
         with redirect_stdout(out):
-            code = cra.main([str(layout_dir()), "--baseline", str(BASELINE)])
+            code = cra.main([str(directory), "--baseline", str(BASELINE)])
         self.assertEqual(code, 0, out.getvalue())
         self.assertIn("20 rooms", out.getvalue())
 

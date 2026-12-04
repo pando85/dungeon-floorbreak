@@ -22,7 +22,7 @@ use std::fmt;
 use serde::Deserialize;
 
 use crate::env_kit::{EnvKit, IRect, PieceDef};
-use crate::lighting::ViewRect;
+use crate::lighting::{MAX_LIGHTS, ViewRect};
 
 /// Width of the view the rules measure (the 640x360 presentation view).
 pub const VIEW_W: i32 = 640;
@@ -919,33 +919,200 @@ fn span_ends(p: &Placement) -> Option<Vec<(i32, i32)>> {
     Some(vec![(x - 1, y + h / 2), (x + w, y + h / 2)])
 }
 
-fn span_supported(l: &RoomLayout, i: usize) -> Result<(), String> {
-    let p = &l.placements[i];
-    let Some(ends) = span_ends(p) else {
-        return Ok(());
+/// Whether a placement of a floor, wall or ceiling kind rests on its support (the checks of LR-1 for that kind).
+fn kind_supported(l: &RoomLayout, i: usize) -> bool {
+    match l.placements[i].anchor {
+        Anchor::Floor => floor_supported(l, i),
+        Anchor::Ceiling => ceiling_supported(l, i),
+        Anchor::Wall => wall_supported(l, i).is_ok(),
+        Anchor::Hang => hang_supported(l, i),
+        Anchor::Span | Anchor::Free => false,
+    }
+}
+
+/// A fitting sits on a pipe run (a flange, a bracket or a valve wheel); it has no free end of its own.
+fn is_fitting(p: &Placement) -> bool {
+    p.anchor == Anchor::Span && span_ends(p).is_none()
+}
+
+/// A fitting that may end a run: a collar, or a flange that touches a wall, a floor or a ceiling.
+fn is_terminator(p: &Placement) -> bool {
+    p.piece.starts_with("pipe_collar") || p.piece.starts_with("pipe_flange")
+}
+
+/// The vertical or horizontal orientation of a fitting (`_v`, `_h`; a valve wheel sits on a vertical drop).
+fn fitting_runs_vertically(p: &Placement) -> bool {
+    p.piece == "valve_wheel" || p.piece.ends_with("_v")
+}
+
+/// What the ends of a pipe network resolve to. The guide's LR-1: a span ends on a wall, a pier or a collar,
+/// and a pipe run ends in a collar, an elbow or a flange that touches a wall, a ceiling or a floor. This
+/// walks each connected run back to a real support: a solid, or a structural piece that is itself anchored
+/// (a pier on its wall, a soffit on the ceiling); a joint with another piece of the run only passes the
+/// question on to that piece's own ends, and a run that reaches no support at all is reported. Fittings are
+/// checked against their run. Returns the reason per failing placement index.
+fn span_problems(l: &RoomLayout) -> BTreeMap<usize, String> {
+    let layers = |p: &Placement| matches!(p.layer.as_str(), "prop" | "structure");
+    let runs: Vec<usize> = (0..l.placements.len())
+        .filter(|&i| {
+            let p = &l.placements[i];
+            layers(p) && p.anchor == Anchor::Span && span_ends(p).is_some()
+        })
+        .collect();
+    // Structural pieces that are themselves anchored are supports; a floating pier is not.
+    let anchored: Vec<usize> = (0..l.placements.len())
+        .filter(|&i| {
+            let p = &l.placements[i];
+            layers(p)
+                && p.structural
+                && matches!(p.anchor, Anchor::Floor | Anchor::Wall | Anchor::Ceiling)
+                && kind_supported(l, i)
+        })
+        .collect();
+    let real_support = |x: i32, y: i32| {
+        l.solids.iter().any(|s| contains_pt(s, x, y))
+            || anchored
+                .iter()
+                .any(|&j| contains_pt(&l.placements[j].rect, x, y))
     };
-    for (ex, ey) in ends {
-        let held = l.solids.iter().any(|s| contains_pt(s, ex, ey))
-            || l.placements.iter().enumerate().any(|(j, q)| {
-                j != i
-                    && matches!(q.layer.as_str(), "prop" | "structure")
-                    && (q.anchor == Anchor::Span
-                        || q.structural
-                        || q.piece.starts_with("pipe_collar"))
+    let touches_support = |r: &IRect| {
+        let grown = IRect {
+            x: r.x - TOL,
+            y: r.y - TOL,
+            w: r.w + 2 * TOL,
+            h: r.h + 2 * TOL,
+        };
+        l.solids.iter().any(|s| overlap_area(&grown, s) > 0)
+            || anchored
+                .iter()
+                .any(|&j| overlap_area(&grown, &l.placements[j].rect) > 0)
+    };
+    // Resolve every end of every run piece; join runs that meet.
+    let mut parent: Vec<usize> = (0..l.placements.len()).collect();
+    fn find(parent: &mut [usize], i: usize) -> usize {
+        let mut r = i;
+        while parent[r] != r {
+            r = parent[r];
+        }
+        parent[i] = r;
+        r
+    }
+    let mut end_failure: BTreeMap<usize, String> = BTreeMap::new();
+    // Terminating fittings (a collar or flange that a run ends in) are judged by the run's end, not as hosts.
+    let mut terminating: BTreeSet<usize> = BTreeSet::new();
+    let mut grounded: BTreeSet<usize> = BTreeSet::new();
+    for &i in &runs {
+        for (ex, ey) in span_ends(&l.placements[i]).unwrap_or_default() {
+            if real_support(ex, ey) {
+                grounded.insert(i);
+                continue;
+            }
+            if let Some(&j) = runs
+                .iter()
+                .find(|&&j| j != i && contains_pt(&l.placements[j].rect, ex, ey))
+            {
+                let (a, b) = (find(&mut parent, i), find(&mut parent, j));
+                parent[a] = b;
+                continue;
+            }
+            let fitting = l.placements.iter().enumerate().find(|(j, q)| {
+                *j != i
+                    && layers(q)
+                    && (is_fitting(q) || q.piece.starts_with("pipe_collar"))
                     && contains_pt(&q.rect, ex, ey)
             });
-        if !held {
-            return Err(format!(
-                "the end at ({ex}, {ey}) touches no wall, pier, collar or elbow"
-            ));
+            match fitting {
+                Some((j, q)) if is_terminator(q) => {
+                    terminating.insert(j);
+                    let ok = if q.piece.starts_with("pipe_collar") {
+                        kind_supported(l, j)
+                    } else {
+                        touches_support(&q.rect)
+                    };
+                    if ok {
+                        grounded.insert(i);
+                    } else {
+                        end_failure.entry(i).or_insert_with(|| {
+                            format!(
+                                "the run ends in a {} at ({}, {}) that touches no wall, floor or ceiling",
+                                q.piece, q.rect.x, q.rect.y
+                            )
+                        });
+                    }
+                }
+                _ => {
+                    end_failure.entry(i).or_insert_with(|| {
+                        format!(
+                            "the end at ({ex}, {ey}) touches no wall, pier, collar, flange or elbow"
+                        )
+                    });
+                }
+            }
         }
     }
-    Ok(())
+    // A connected run is grounded when any of its pieces is.
+    let mut component_grounded: BTreeSet<usize> = BTreeSet::new();
+    for &i in &grounded {
+        let root = find(&mut parent, i);
+        component_grounded.insert(root);
+    }
+    let mut out: BTreeMap<usize, String> = BTreeMap::new();
+    let roots: Vec<(usize, usize)> = runs.iter().map(|&i| (i, find(&mut parent, i))).collect();
+    let failing_roots: BTreeSet<usize> = roots
+        .iter()
+        .filter(|(i, _)| end_failure.contains_key(i))
+        .map(|&(_, r)| r)
+        .collect();
+    let mut bad_roots = failing_roots.clone();
+    for &(i, root) in &roots {
+        if let Some(e) = end_failure.get(&i) {
+            out.insert(i, e.clone());
+        } else if !component_grounded.contains(&root) {
+            // A closed run with no free end that touches no support at all: said once, on its first piece.
+            bad_roots.insert(root);
+            if roots.iter().find(|&&(_, r)| r == root).map(|&(j, _)| j) == Some(i) {
+                out.insert(
+                    i,
+                    "the run reaches no wall, floor, ceiling or anchored pier".to_owned(),
+                );
+            }
+        }
+    }
+    // A fitting is only as good as the whole connected run it sits on.
+    for (j, q) in l.placements.iter().enumerate() {
+        if !layers(q) || !is_fitting(q) {
+            continue;
+        }
+        let (cx, cy) = (q.cx(), q.cy());
+        let vertical = fitting_runs_vertically(q);
+        let host = runs.iter().copied().find(|&i| {
+            let r = &l.placements[i];
+            let r_vertical = r.piece.starts_with("pipe_v");
+            contains_pt(&r.rect, cx, cy) && r_vertical == vertical && r.piece.starts_with("pipe_")
+        });
+        match host {
+            None if terminating.contains(&j) || q.piece.starts_with("pipe_collar") => {}
+            None => {
+                out.insert(j, "a pipe fitting that sits on no pipe run".to_owned());
+            }
+            Some(i) => {
+                let root = find(&mut parent, i);
+                if bad_roots.contains(&root) {
+                    out.insert(
+                        j,
+                        "a pipe fitting on a run that reaches no support".to_owned(),
+                    );
+                }
+            }
+        }
+    }
+    out
 }
 
 /// LR-1: every prop and structure placement rests on a support.
 pub fn lr1_anchored(l: &RoomLayout) -> Vec<Violation> {
     let mut out = Vec::new();
+    let spans = span_problems(l);
     for (i, p) in l.placements.iter().enumerate() {
         if !matches!(p.layer.as_str(), "prop" | "structure") {
             continue;
@@ -985,7 +1152,7 @@ pub fn lr1_anchored(l: &RoomLayout) -> Vec<Violation> {
                 }
             }
             Anchor::Span => {
-                if let Err(e) = span_supported(l, i) {
+                if let Some(e) = spans.get(&i) {
                     out.push(fail(format!("span piece: {e}")));
                 }
             }
@@ -996,8 +1163,8 @@ pub fn lr1_anchored(l: &RoomLayout) -> Vec<Violation> {
 
 // ---------------------------------------------------------------------------------------------- LR-2
 
-/// LR-2: no structural piece is cut by the room edge, by a drawn solid or by another structural piece it is
-/// not designed to meet. One line per cut piece.
+/// LR-2: no structural piece is cut by the room edge or by a solid it is not designed to meet. One line per
+/// cut piece.
 pub fn lr2_whole(l: &RoomLayout, room: &RoomRules) -> Vec<Violation> {
     let mut out = Vec::new();
     for (i, p) in l.placements.iter().enumerate() {
@@ -1013,32 +1180,32 @@ pub fn lr2_whole(l: &RoomLayout, room: &RoomRules) -> Vec<Violation> {
                 out.push(fail("cut by the right room edge".to_owned()));
             }
         }
-        // Another structural piece drawn over this one: it covers part of it and not all of it, and the
-        // pair is not one arch (a pier and its ring). The later placement is the one that cuts.
-        let mut cutters: Vec<&Placement> = Vec::new();
-        for (j, q) in l.placements.iter().enumerate() {
-            if j == i || !q.structural || q.layer != "structure" || p.layer != "structure" {
-                continue;
+        // An arch (a ring, a pier, a threshold) cut by a drawn solid it is not designed to meet besides the
+        // collision tiles below: a soffit, the drawn underside of the lane ceiling slab, or a wall opening
+        // (a breach, a niche, a window frame) drawn over it (ENVR-AD8). Other structural pieces (girders,
+        // ledges, steps) are not solids and do not cut an arch; two structural pieces overlapping is not
+        // what the guide's LR-2 asks.
+        if is_arch_family(&p.piece) && p.layer == "structure" {
+            let cutters: Vec<&Placement> = l
+                .placements
+                .iter()
+                .enumerate()
+                .filter(|&(j, q)| j != i && cuts_arches(q))
+                .map(|(_, q)| q)
+                .filter(|q| {
+                    let area = overlap_area(&p.rect, &q.rect);
+                    area > 0 && area < i64::from(p.rect.w) * i64::from(p.rect.h)
+                })
+                .collect();
+            if let Some(first) = cutters.first() {
+                out.push(fail(format!(
+                    "cut by {} x{} from ({}, {})",
+                    first.piece,
+                    cutters.len(),
+                    first.rect.x,
+                    first.rect.y
+                )));
             }
-            if is_arch_family(&p.piece) && is_arch_family(&q.piece) {
-                continue;
-            }
-            let area = overlap_area(&p.rect, &q.rect);
-            let whole = i64::from(p.rect.w) * i64::from(p.rect.h);
-            let q_whole = i64::from(q.rect.w) * i64::from(q.rect.h);
-            // `q` covers `p` partly, and `p` is not just a small piece lying inside `q`.
-            if area > 0 && area < whole && (q_whole >= whole || area < q_whole) && cuts(q, p) {
-                cutters.push(q);
-            }
-        }
-        if let Some(first) = cutters.first() {
-            out.push(fail(format!(
-                "cut by {} x{} from ({}, {})",
-                first.piece,
-                cutters.len(),
-                first.rect.x,
-                first.rect.y
-            )));
         }
         // Partly inside a solid that a collision tile draws, unless the piece is a floor piece, a skin or an
         // edge-ok run (a soffit runs into the end walls by design).
@@ -1062,14 +1229,13 @@ pub fn lr2_whole(l: &RoomLayout, room: &RoomRules) -> Vec<Violation> {
     out
 }
 
-/// Whether `q` is drawn over `p` and so cuts it: the structural piece that is not an arch family member
-/// cuts an arch; otherwise the later placement does.
-fn cuts(q: &Placement, p: &Placement) -> bool {
-    match (is_arch_family(&q.piece), is_arch_family(&p.piece)) {
-        (false, true) => true,
-        (true, false) => false,
-        _ => q.index > p.index,
-    }
+/// Whether `q` is a drawn solid-like piece that cuts an arch it overlaps: a soffit (a structural ceiling
+/// piece) or a wall opening (a structural wall piece that is not part of an arch).
+fn cuts_arches(q: &Placement) -> bool {
+    q.structural
+        && q.layer == "structure"
+        && !is_arch_family(&q.piece)
+        && matches!(q.anchor, Anchor::Ceiling | Anchor::Wall)
 }
 
 // ---------------------------------------------------------------------------------------------- LR-3
@@ -1772,17 +1938,20 @@ pub fn lr11_gameplay_clear(l: &RoomLayout) -> Vec<Violation> {
 
 // --------------------------------------------------------------------------------------------- LR-12
 
-/// LR-12: at most 30 light emitters reach any 640x360 view (the COMP-02 uniform array).
+/// LR-12: no more than [`MAX_LIGHTS`] light emitters (the size of the lighting pass's uniform array) reach
+/// any 640x360 view. The 24 static lights of ENVR-AD2 (LR-6) are the stricter budget, so this rule only
+/// fires when the pass itself would have to drop lights.
 pub fn lr12_light_rules(l: &RoomLayout) -> Vec<Violation> {
-    const ARRAY_MAX: usize = 30;
     match l.light_counts.iter().max_by_key(|(_, n)| *n) {
-        Some(&(left, n)) if n > ARRAY_MAX => vec![v(
+        Some(&(left, n)) if n > MAX_LIGHTS => vec![v(
             &l.room,
             "LR-12",
             "-",
             left,
             0,
-            format!("{n} lights reach the 640x360 view at x {left} (the array holds {ARRAY_MAX})"),
+            format!(
+                "{n} lights reach the 640x360 view at x {left} (the lighting pass holds {MAX_LIGHTS})"
+            ),
         )],
         _ => Vec::new(),
     }

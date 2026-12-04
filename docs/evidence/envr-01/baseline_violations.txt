@@ -4,7 +4,6 @@ act1_chase LR-1 act1_soffit_a 976 272 ceiling piece with its top at 272 is not o
 act1_chase LR-1 act1_soffit_b 1152 272 ceiling piece with its top at 272 is not on the ceiling underside or a soffit
 act1_chase LR-1 act1_soffit_c 1328 272 ceiling piece with its top at 272 is not on the ceiling underside or a soffit
 act1_chase LR-1 act1_soffit_d 1504 272 ceiling piece with its top at 272 is not on the ceiling underside or a soffit
-act1_chase LR-12 - 2080 0 35 lights reach the 640x360 view at x 2080 (the array holds 30)
 act1_chase LR-2 arch_ring_a 864 304 cut by act1_gallery_breach x2 from (696, 342)
 act1_chase LR-2 arch_ring_a 1536 304 cut by act1_soffit_d x1 from (1504, 272)
 act1_chase LR-2 arch_ring_b 528 304 cut by act1_gallery_breach x1 from (696, 342)
@@ -15,7 +14,7 @@ act1_chase LR-2 arch_threshold 1584 272 cut by act1_soffit_d x1 from (1504, 272)
 act1_chase LR-2 arch_threshold 1920 544 cut by act1_alcove_niche x1 from (2064, 468)
 act1_chase LR-2 pier_l 848 304 cut by act1_gallery_breach x1 from (696, 342)
 act1_chase LR-2 pier_l 1184 32 cut by act1_soffit_b x1 from (1152, 272)
-act1_chase LR-2 pier_l 1184 304 cut by act1_soffit_b x5 from (1152, 272)
+act1_chase LR-2 pier_l 1184 304 cut by act1_soffit_b x1 from (1152, 272)
 act1_chase LR-2 pier_l 1184 304 cut by the solid at (1168, 564, 64, 16)
 act1_chase LR-2 pier_l 1520 32 cut by act1_soffit_d x1 from (1504, 272)
 act1_chase LR-2 pier_l 1520 304 cut by act1_soffit_d x1 from (1504, 272)
@@ -23,9 +22,9 @@ act1_chase LR-2 pier_r 736 304 cut by act1_gallery_breach x1 from (696, 342)
 act1_chase LR-2 pier_r 1072 32 cut by act1_soffit_a x1 from (976, 272)
 act1_chase LR-2 pier_r 1072 304 cut by act1_soffit_a x1 from (976, 272)
 act1_chase LR-2 pier_r 1408 32 cut by act1_soffit_c x1 from (1328, 272)
-act1_chase LR-2 pier_r 1408 304 cut by act1_soffit_c x4 from (1328, 272)
+act1_chase LR-2 pier_r 1408 304 cut by act1_soffit_c x1 from (1328, 272)
 act1_chase LR-2 pier_r 1408 304 cut by the solid at (1456, 564, 64, 16)
-act1_chase LR-2 pier_r 2080 304 cut by act1_alcove_niche x7 from (2064, 468)
+act1_chase LR-2 pier_r 2080 304 cut by act1_alcove_niche x1 from (2064, 468)
 act1_chase LR-2 pier_r 2080 304 cut by the solid at (2064, 564, 96, 16)
 act1_chase LR-5 - 0 0 0 foreground placements, 5 required (1 per 640 px)
 act1_chase LR-6 - 1440 0 the longest unlit stretch in the 1280 px from x 1440 is 128 px (at least 400)
@@ -46,7 +45,6 @@ act1_chase LR-6 torch_wall 2784 448 a light pool at a pier torch (the pier bakes
 act1_chase LR-6 torch_wall 2784 448 pooled torches 160 px apart on one tier (at least 240), the other at (2944, 432)
 act1_chase LR-7 arch_ring_b 528 304 122 backwall tiles inside the aperture, first at cell (39, 22) (a blind arch)
 act1_chase LR-8 - 16 580 a bare run of floor band 2976 px long (at most 320)
-act1_shore LR-12 - 304 0 31 lights reach the 640x360 view at x 304 (the array holds 30)
 act1_shore LR-4 - 0 0 no landmark piece declared (the wedged DOZ-01 rig (a Bevy presenter, not a kit piece))
 act1_shore LR-5 - 0 0 0 foreground placements, 2 required (1 per 640 px)
 act1_shore LR-6 - 304 0 31 static lights reach the 640x360 view at x 304 (cap 24)
@@ -71,7 +69,6 @@ act1_guild LR-8 - 16 580 a bare run of floor band 608 px long (at most 320)
 corral LR-10 arch_ring_a 0 0 Stock pen wall has no arch rings, the room has some
 corral LR-10 gallery_far 0 0 parallax_far is ["gallery_far"], Stock pen wall uses []
 corral LR-10 gallery_mid 0 0 parallax_mid is ["gallery_mid"], Stock pen wall uses []
-corral LR-12 - 928 0 34 lights reach the 640x360 view at x 928 (the array holds 30)
 corral LR-3 arch_ring_a 96 304 tier y 304 end margins differ: 64 left, 448 right
 corral LR-3 arch_ring_a 96 304 tier y 304 has 2 different bay pitches {336, 464}
 corral LR-3 arch_ring_b 96 32 1 upper arch tiers, Stock pen wall allows 0
@@ -99,12 +96,12 @@ rest_refuge LR-1 ff_window_frame 900 384 wall piece: the piece lies over an aper
 rest_refuge LR-10 arch_ring_a 0 0 Interior room has no arch rings, the room has some
 rest_refuge LR-10 gallery_far 0 0 parallax_far is ["gallery_far"], Interior room uses []
 rest_refuge LR-10 gallery_mid 0 0 parallax_mid is ["gallery_mid"], Interior room uses []
-rest_refuge LR-2 arch_ring_a 96 304 cut by ff_ceiling_tile x1 from (352, 336)
-rest_refuge LR-2 arch_ring_a 848 304 cut by ff_ceiling_tile x2 from (832, 336)
-rest_refuge LR-2 pier_l 80 304 cut by ff_soffit_stone x2 from (64, 336)
-rest_refuge LR-2 pier_l 832 304 cut by ff_ceiling_tile x2 from (896, 336)
-rest_refuge LR-2 pier_r 304 304 cut by ff_ceiling_tile x1 from (288, 336)
-rest_refuge LR-2 pier_r 1056 304 cut by ff_ceiling_tile x2 from (1120, 336)
+rest_refuge LR-2 arch_ring_a 96 304 cut by ff_ceiling_tile x9 from (288, 336)
+rest_refuge LR-2 arch_ring_a 848 304 cut by ff_ceiling_tile x10 from (832, 336)
+rest_refuge LR-2 pier_l 80 304 cut by ff_soffit_stone x3 from (64, 336)
+rest_refuge LR-2 pier_l 832 304 cut by ff_ceiling_tile x4 from (832, 336)
+rest_refuge LR-2 pier_r 304 304 cut by ff_ceiling_tile x3 from (288, 336)
+rest_refuge LR-2 pier_r 1056 304 cut by ff_ceiling_tile x4 from (1056, 336)
 rest_refuge LR-3 arch_ring_a 96 304 tier y 304 end margins differ: 64 left, 448 right
 rest_refuge LR-3 arch_ring_b 96 32 1 upper arch tiers, Interior room allows 0
 rest_refuge LR-3 arch_ring_b 96 32 tier y 32 end margins differ: 64 left, 128 right
@@ -129,7 +126,6 @@ rest_refuge LR-8 ff_floor_checker_a 288 580 repeated at a fixed pitch of 32 px m
 warren LR-10 arch_ring_a 0 0 Bricked storage vault has no arch rings, the room has some
 warren LR-10 gallery_far 0 0 parallax_far is ["gallery_far"], Bricked storage vault uses []
 warren LR-10 gallery_mid 0 0 parallax_mid is ["gallery_mid"], Bricked storage vault uses []
-warren LR-12 - 880 0 37 lights reach the 640x360 view at x 880 (the array holds 30)
 warren LR-3 arch_ring_b 48 32 1 upper arch tiers, Bricked storage vault allows 0
 warren LR-4 - 0 0 no landmark piece declared (the egg-clutch nest in a burst storage bay (a Bevy fixture))
 warren LR-5 - 0 0 0 foreground placements, 4 required (1 per 640 px)
@@ -153,7 +149,6 @@ hoarder LR-10 arch_ring_a 0 0 Bricked storage vault has no arch rings, the room 
 hoarder LR-10 gallery_far 0 0 parallax_far is ["gallery_far"], Bricked storage vault uses []
 hoarder LR-10 gallery_mid 0 0 parallax_mid is ["gallery_mid"], Bricked storage vault uses []
 hoarder LR-11 rubble_a 570 552 covers the enemy spawn at (592, 484)
-hoarder LR-12 - 304 0 35 lights reach the 640x360 view at x 304 (the array holds 30)
 hoarder LR-3 arch_ring_b 48 32 1 upper arch tiers, Bricked storage vault allows 0
 hoarder LR-4 - 0 0 no landmark piece declared (the lair mound (a Bevy fixture))
 hoarder LR-5 rubble_a 420 552 64 px wide inside the actor band, at most 24
@@ -172,13 +167,15 @@ hoarder LR-8 - 16 580 a bare run of floor band 404 px long (at most 320)
 boiler LR-1 pipe_collar_floor 692 506 floor piece with its bottom at 514 is not on the walking line or a platform top
 boiler LR-1 pipe_collar_floor 1092 506 floor piece with its bottom at 514 is not on the walking line or a platform top
 boiler LR-1 pipe_collar_floor 1442 506 floor piece with its bottom at 514 is not on the walking line or a platform top
-boiler LR-1 pipe_elbow_ld 528 32 span piece: the end at (527, 40) touches no wall, pier, collar or elbow
-boiler LR-1 pipe_h 1072 48 span piece: the end at (1088, 56) touches no wall, pier, collar or elbow
-boiler LR-1 pipe_v 700 480 span piece: the end at (708, 496) touches no wall, pier, collar or elbow
-boiler LR-1 pipe_v 1100 64 span piece: the end at (1108, 63) touches no wall, pier, collar or elbow
-boiler LR-1 pipe_v 1100 480 span piece: the end at (1108, 496) touches no wall, pier, collar or elbow
-boiler LR-1 pipe_v 1450 64 span piece: the end at (1458, 63) touches no wall, pier, collar or elbow
-boiler LR-1 pipe_v 1450 480 span piece: the end at (1458, 496) touches no wall, pier, collar or elbow
+boiler LR-1 pipe_elbow_ld 528 32 span piece: the end at (527, 40) touches no wall, pier, collar, flange or elbow
+boiler LR-1 pipe_h 1072 48 span piece: the end at (1088, 56) touches no wall, pier, collar, flange or elbow
+boiler LR-1 pipe_v 700 480 span piece: the end at (708, 496) touches no wall, pier, collar, flange or elbow
+boiler LR-1 pipe_v 1100 64 span piece: the end at (1108, 63) touches no wall, pier, collar, flange or elbow
+boiler LR-1 pipe_v 1100 480 span piece: the end at (1108, 496) touches no wall, pier, collar, flange or elbow
+boiler LR-1 pipe_v 1450 64 span piece: the end at (1458, 63) touches no wall, pier, collar, flange or elbow
+boiler LR-1 pipe_v 1450 480 span piece: the end at (1458, 496) touches no wall, pier, collar, flange or elbow
+boiler LR-1 valve_wheel 1092 400 span piece: a pipe fitting on a run that reaches no support
+boiler LR-1 valve_wheel 1442 400 span piece: a pipe fitting on a run that reaches no support
 boiler LR-10 arch_ring_a 0 0 Industrial hall has no arch rings, the room has some
 boiler LR-10 gallery_far 0 0 parallax_far is ["gallery_far"], Industrial hall uses ["works_far"]
 boiler LR-10 gallery_mid 0 0 parallax_mid is ["gallery_mid"], Industrial hall uses []
@@ -197,14 +194,14 @@ dozer LR-1 maint_hatch 900 476 wall piece: the piece lies over an aperture
 dozer LR-1 pipe_collar_floor 692 506 floor piece with its bottom at 514 is not on the walking line or a platform top
 dozer LR-1 pipe_collar_floor 1092 506 floor piece with its bottom at 514 is not on the walking line or a platform top
 dozer LR-1 pipe_collar_floor 1442 506 floor piece with its bottom at 514 is not on the walking line or a platform top
-dozer LR-1 pipe_v 1100 480 span piece: the end at (1108, 496) touches no wall, pier, collar or elbow
-dozer LR-1 pipe_v 1450 64 span piece: the end at (1458, 63) touches no wall, pier, collar or elbow
-dozer LR-1 pipe_v 1450 480 span piece: the end at (1458, 496) touches no wall, pier, collar or elbow
+dozer LR-1 pipe_v 1100 480 span piece: the end at (1108, 496) touches no wall, pier, collar, flange or elbow
+dozer LR-1 pipe_v 1450 64 span piece: the end at (1458, 63) touches no wall, pier, collar, flange or elbow
+dozer LR-1 pipe_v 1450 480 span piece: the end at (1458, 496) touches no wall, pier, collar, flange or elbow
 dozer LR-1 torch_wall 536 448 wall piece: the piece lies over an aperture
+dozer LR-1 valve_wheel 1442 400 span piece: a pipe fitting on a run that reaches no support
 dozer LR-10 arch_ring_a 0 0 Industrial hall has no arch rings, the room has some
 dozer LR-10 gallery_far 0 0 parallax_far is ["gallery_far"], Industrial hall uses ["works_far"]
 dozer LR-10 gallery_mid 0 0 parallax_mid is ["gallery_mid"], Industrial hall uses []
-dozer LR-12 - 288 0 36 lights reach the 640x360 view at x 288 (the array holds 30)
 dozer LR-3 arch_ring_b 32 32 1 upper arch tiers, Industrial hall allows 0
 dozer LR-4 - 0 0 no landmark piece declared (the low escape tunnel lintel (the DOZ-02 presenter))
 dozer LR-5 - 0 0 0 foreground placements, 3 required (1 per 640 px)
@@ -227,11 +224,10 @@ yard LR-1 maint_hatch 900 476 wall piece: the piece lies over an aperture
 yard LR-1 pipe_collar_floor 692 506 floor piece with its bottom at 514 is not on the walking line or a platform top
 yard LR-1 pipe_collar_floor 1092 506 floor piece with its bottom at 514 is not on the walking line or a platform top
 yard LR-1 pipe_collar_floor 1442 506 floor piece with its bottom at 514 is not on the walking line or a platform top
-yard LR-1 pipe_v 1450 480 span piece: the end at (1458, 496) touches no wall, pier, collar or elbow
+yard LR-1 pipe_v 1450 480 span piece: the end at (1458, 496) touches no wall, pier, collar, flange or elbow
 yard LR-10 arch_ring_a 0 0 Open scrap pit has no arch rings, the room has some
 yard LR-10 gallery_far 0 0 parallax_far is ["gallery_far"], Open scrap pit uses ["yard_far"]
 yard LR-10 gallery_mid 0 0 parallax_mid is ["gallery_mid"], Open scrap pit uses ["yard_mid"]
-yard LR-12 - 880 0 37 lights reach the 640x360 view at x 880 (the array holds 30)
 yard LR-2 arch_threshold 1776 544 cut by the solid at (1936, 548, 32, 32)
 yard LR-2 pier_l 1040 304 cut by the solid at (1024, 548, 64, 32)
 yard LR-2 pier_r 1936 304 cut by the solid at (1936, 548, 32, 32)
@@ -268,20 +264,17 @@ hazards LR-6 torch_wall 976 448 a light pool at a pier torch (the pier bakes its
 hazards LR-8 - 16 580 a bare run of floor band 1120 px long (at most 320)
 ring_court LR-1 ring_keystone_crowned 228 466 wall piece: the piece lies over an aperture
 ring_court LR-1 ring_shutter_housing 1192 512 ceiling piece with its top at 512 is not on the ceiling underside or a soffit
-ring_court LR-12 - 304 0 34 lights reach the 640x360 view at x 304 (the array holds 30)
-ring_court LR-2 arch_ring_a 64 304 cut by ring_soffit x1 from (320, 336)
-ring_court LR-2 arch_ring_b 400 304 cut by ring_soffit x1 from (384, 336)
-ring_court LR-2 arch_ring_b 736 304 cut by ring_soffit x1 from (992, 336)
-ring_court LR-2 pier_l 48 304 cut by ring_soffit x2 from (32, 336)
-ring_court LR-2 pier_l 384 304 cut by ring_soffit x1 from (448, 336)
-ring_court LR-2 pier_l 720 304 cut by ring_soffit x2 from (704, 336)
-ring_court LR-2 pier_r 272 304 cut by ring_soffit x1 from (256, 336)
-ring_court LR-2 pier_r 608 304 cut by ring_soffit x1 from (672, 336)
-ring_court LR-2 pier_r 944 304 cut by ring_soffit x1 from (928, 336)
+ring_court LR-2 arch_ring_a 64 304 cut by ring_soffit x9 from (64, 336)
+ring_court LR-2 arch_ring_b 400 304 cut by ring_soffit x9 from (384, 336)
+ring_court LR-2 arch_ring_b 736 304 cut by ring_soffit x9 from (736, 336)
+ring_court LR-2 pier_l 48 304 cut by ring_soffit x3 from (32, 336)
+ring_court LR-2 pier_l 384 304 cut by ring_soffit x3 from (384, 336)
+ring_court LR-2 pier_l 720 304 cut by ring_soffit x3 from (704, 336)
+ring_court LR-2 pier_r 272 304 cut by ring_soffit x3 from (256, 336)
+ring_court LR-2 pier_r 608 304 cut by ring_soffit x3 from (608, 336)
+ring_court LR-2 pier_r 944 304 cut by ring_soffit x3 from (928, 336)
 ring_court LR-2 ring_arc_upper_a 0 292 cut by the solid at (0, 32, 16, 560)
 ring_court LR-2 ring_arc_upper_b 1792 292 cut by the solid at (2032, 32, 16, 560)
-ring_court LR-2 ring_ledge_mid 1184 500 cut by ring_shutter_jamb_l x1 from (1192, 512)
-ring_court LR-2 ring_ledge_mid 1216 500 cut by ring_shutter_jamb_r x1 from (1232, 512)
 ring_court LR-3 arch_ring_a 64 304 tier y 304 end margins differ: 32 left, 1008 right
 ring_court LR-3 arch_ring_b 64 32 tier y 32 has 3 different bay pitches {336, 432, 528}
 ring_court LR-4 ring_keystone_crowned 228 466 the landmark is 30 px tall, at least 96 required
@@ -299,9 +292,9 @@ ring_court LR-6 torch_wall 1696 176 a light pool at a pier torch (the pier bakes
 ring_court LR-7 arch_ring_a 64 304 131 backwall tiles inside the aperture, first at cell (10, 22) (a blind arch)
 ring_court LR-8 - 16 580 a bare run of floor band 1312 px long (at most 320)
 ring_split LR-10 ring_camp_far 0 0 parallax_far is ["ring_camp_far"], Rotunda tiers uses ["ring_tiers_far"]
-ring_split LR-2 arch_ring_a 32 304 cut by ring_soffit x1 from (288, 336)
-ring_split LR-2 pier_l 16 304 cut by ring_soffit x2 from (0, 336)
-ring_split LR-2 pier_r 240 304 cut by ring_soffit x1 from (224, 336)
+ring_split LR-2 arch_ring_a 32 304 cut by ring_soffit x9 from (32, 336)
+ring_split LR-2 pier_l 16 304 cut by ring_soffit x3 from (0, 336)
+ring_split LR-2 pier_r 240 304 cut by ring_soffit x3 from (224, 336)
 ring_split LR-2 ring_arc_upper_a 0 292 cut by the solid at (0, 32, 16, 560)
 ring_split LR-3 arch_ring_a 32 304 tier y 304 end margins differ: 0 left, 816 right
 ring_split LR-3 arch_ring_b 32 32 tier y 32 end margins differ: 0 left, 48 right
@@ -313,7 +306,6 @@ ring_split LR-6 torch_wall 272 448 a light pool at a pier torch (the pier bakes 
 ring_split LR-8 - 16 580 a bare run of floor band 1120 px long (at most 320)
 rest_camp LR-1 camp_fire 758 526 floor piece with its bottom at 552 is not on the walking line or a platform top
 rest_camp LR-10 ring_tiers_mid 0 0 parallax_mid is ["ring_tiers_mid"], Ossuary gallery uses ["gallery_mid"]
-rest_camp LR-12 - 896 0 31 lights reach the 640x360 view at x 896 (the array holds 30)
 rest_camp LR-4 camp_hearth 720 496 the landmark is 64 px tall, at least 96 required
 rest_camp LR-5 - 0 0 0 foreground placements, 3 required (1 per 640 px)
 rest_camp LR-6 - 0 0 the longest unlit stretch in the 1280 px from x 0 is 208 px (at least 400)
@@ -324,9 +316,7 @@ rest_camp LR-6 torch_wall 1040 448 a light pool at a pier torch (the pier bakes 
 rest_camp LR-6 torch_wall 1136 448 a light pool at a pier torch (the pier bakes its own light)
 rest_camp LR-6 torch_wall 1376 448 a light pool at a pier torch (the pier bakes its own light)
 rest_camp LR-8 - 16 580 a bare run of floor band 1304 px long (at most 320)
-trog_run LR-12 - 928 0 36 lights reach the 640x360 view at x 928 (the array holds 30)
 trog_run LR-2 pier_r 368 304 cut by the solid at (352, 548, 64, 32)
-trog_run LR-2 pier_r 368 304 cut by trog_step_mid x4 from (360, 548)
 trog_run LR-3 arch_ring_a 160 304 tier y 304 end margins differ: 128 left, 0 right
 trog_run LR-3 arch_ring_a 160 304 tier y 304 has 2 different bay pitches {336, 496}
 trog_run LR-3 arch_ring_b 160 32 tier y 32 end margins differ: 128 left, 0 right
@@ -357,12 +347,6 @@ trog_strength LR-1 gym_fluoro_cold 820 450 ceiling piece with its top at 450 is 
 trog_strength LR-10 arch_ring_a 0 0 Interior room has no arch rings, the room has some
 trog_strength LR-10 gallery_far 0 0 parallax_far is ["gallery_far"], Interior room uses []
 trog_strength LR-10 gallery_mid 0 0 parallax_mid is ["gallery_mid"], Interior room uses []
-trog_strength LR-12 - 288 0 38 lights reach the 640x360 view at x 288 (the array holds 30)
-trog_strength LR-2 arch_ring_b 704 304 cut by gym_girder x6 from (892, 440)
-trog_strength LR-2 gym_girder 892 440 cut by gym_girder x1 from (884, 440)
-trog_strength LR-2 pier_l 688 304 cut by gym_girder x1 from (756, 440)
-trog_strength LR-2 pier_r 240 304 cut by trog_shelf48_end_l x3 from (288, 532)
-trog_strength LR-2 pier_r 912 304 cut by gym_girder x2 from (892, 440)
 trog_strength LR-3 arch_ring_b 32 32 1 upper arch tiers, Interior room allows 0
 trog_strength LR-4 trog_bench_intact 0 0 the landmark is placed 0 times, exactly one is required
 trog_strength LR-5 - 0 0 0 foreground placements, 2 required (1 per 640 px)
@@ -379,18 +363,13 @@ trog_strength LR-8 - 16 580 a bare run of floor band 656 px long (at most 320)
 juicer LR-1 gym_fluoro_accent 520 196 ceiling piece with its top at 196 is not on the ceiling underside or a soffit
 juicer LR-1 gym_fluoro_cold 232 196 ceiling piece with its top at 196 is not on the ceiling underside or a soffit
 juicer LR-1 gym_fluoro_cold 360 196 ceiling piece with its top at 196 is not on the ceiling underside or a soffit
-juicer LR-1 gym_gate_lintel 0 180 span piece: the end at (-1, 189) touches no wall, pier, collar or elbow
-juicer LR-1 gym_gate_lintel 592 306 span piece: the end at (591, 315) touches no wall, pier, collar or elbow
+juicer LR-1 gym_gate_lintel 0 180 span piece: the end at (-1, 189) touches no wall, pier, collar, flange or elbow
+juicer LR-1 gym_gate_lintel 592 306 span piece: the end at (591, 315) touches no wall, pier, collar, flange or elbow
 juicer LR-10 arch_ring_a 0 0 Interior room has no arch rings, the room has some
 juicer LR-10 gallery_far 0 0 parallax_far is ["gallery_far"], Interior room uses []
 juicer LR-10 gallery_mid 0 0 parallax_mid is ["gallery_mid"], Interior room uses []
-juicer LR-12 - 0 0 31 lights reach the 640x360 view at x 0 (the array holds 30)
-juicer LR-2 arch_ring_a 176 144 cut by gym_girder x1 from (432, 186)
 juicer LR-2 gym_gate_lintel 592 306 cut by the solid at (608, 32, 32, 400)
 juicer LR-2 gym_mirror_bay 528 326 cut by the solid at (608, 32, 32, 400)
-juicer LR-2 pier_l 160 144 cut by gym_girder x2 from (144, 186)
-juicer LR-2 pier_r 384 144 cut by gym_girder x1 from (368, 186)
-juicer LR-2 pilaster_plain 248 32 cut by gym_girder x2 from (240, 186)
 juicer LR-4 gym2_flex_mural 0 0 the landmark is placed 0 times, exactly one is required
 juicer LR-5 - 0 0 0 foreground placements, 1 required (1 per 640 px)
 juicer LR-6 - 0 0 31 static lights reach the 640x360 view at x 0 (cap 24)
@@ -402,11 +381,6 @@ juicer LR-6 torch_wall 416 288 pooled torches 160 px apart on one tier (at least
 rest_aftermath LR-10 arch_ring_a 0 0 Interior room has no arch rings, the room has some
 rest_aftermath LR-10 gallery_far 0 0 parallax_far is ["gallery_far"], Interior room uses []
 rest_aftermath LR-10 gallery_mid 0 0 parallax_mid is ["gallery_mid"], Interior room uses []
-rest_aftermath LR-12 - 352 0 34 lights reach the 640x360 view at x 352 (the array holds 30)
-rest_aftermath LR-2 arch_ring_b 496 304 cut by gym_girder x6 from (684, 440)
-rest_aftermath LR-2 gym_girder 684 440 cut by gym_girder x1 from (676, 440)
-rest_aftermath LR-2 pier_l 480 304 cut by gym_girder x1 from (548, 440)
-rest_aftermath LR-2 pier_r 704 304 cut by gym_girder x2 from (684, 440)
 rest_aftermath LR-3 arch_ring_b 160 32 1 upper arch tiers, Interior room allows 0
 rest_aftermath LR-4 aft_mirror_wreck 368 488 the landmark is 72 px tall, at least 96 required
 rest_aftermath LR-5 - 0 0 0 foreground placements, 2 required (1 per 640 px)
@@ -425,7 +399,6 @@ rest_aftermath LR-8 - 16 580 a bare run of floor band 606 px long (at most 320)
 mastery LR-10 arch_ring_a 0 0 Interior room has no arch rings, the room has some
 mastery LR-10 gallery_far 0 0 parallax_far is ["gallery_far"], Interior room uses []
 mastery LR-10 gallery_mid 0 0 parallax_mid is ["gallery_mid"], Interior room uses []
-mastery LR-12 - 304 0 33 lights reach the 640x360 view at x 304 (the array holds 30)
 mastery LR-2 pier_r 640 304 cut by the solid at (544, 500, 128, 12)
 mastery LR-3 arch_ring_a 48 304 tier y 304 end margins differ: 16 left, 48 right
 mastery LR-3 arch_ring_a 48 304 tier y 304 has 2 different bay pitches {368, 384}
@@ -445,18 +418,14 @@ mastery LR-7 arch_ring_a 432 304 131 backwall tiles inside the aperture, first a
 mastery LR-7 arch_ring_b 800 304 131 backwall tiles inside the aperture, first at cell (56, 22) (a blind arch)
 mastery LR-8 - 16 580 a bare run of floor band 484 px long (at most 320)
 mastery LR-9 wall_cavity 328 392 not in the kit list of zone 10 (The Ballroom)
-bos LR-1 bos_lintel 88 392 span piece: the end at (87, 398) touches no wall, pier, collar or elbow
-bos LR-1 bos_lintel 832 392 span piece: the end at (872, 398) touches no wall, pier, collar or elbow
+bos LR-1 bos_lintel 88 392 span piece: the end at (87, 398) touches no wall, pier, collar, flange or elbow
+bos LR-1 bos_lintel 832 392 span piece: the end at (872, 398) touches no wall, pier, collar, flange or elbow
 bos LR-1 gym_fluoro_accent 40 386 ceiling piece with its top at 386 is not on the ceiling underside or a soffit
 bos LR-1 gym_fluoro_accent 892 358 ceiling piece with its top at 358 is not on the ceiling underside or a soffit
 bos LR-1 pipe_collar_ceiling 24 128 ceiling piece with its top at 128 is not on the ceiling underside or a soffit
-bos LR-1 pipe_v 32 128 span piece: the end at (40, 127) touches no wall, pier, collar or elbow
-bos LR-1 pipe_v_seam 32 496 span piece: the end at (40, 512) touches no wall, pier, collar or elbow
+bos LR-1 pipe_v 32 128 span piece: the end at (40, 127) touches no wall, pier, collar, flange or elbow
+bos LR-1 pipe_v_seam 32 496 span piece: the end at (40, 512) touches no wall, pier, collar, flange or elbow
 bos LR-11 gym_fluoro_accent 892 358 overlaps the solid at (928, 128, 32, 400)
-bos LR-2 arch_ring_a 176 240 cut by gym_girder x1 from (160, 282)
-bos LR-2 pier_l 160 240 cut by bos_post_base x5 from (138, 500)
-bos LR-2 pier_r 720 240 cut by bos_post_base x4 from (794, 500)
-bos LR-2 pilaster_plain 248 32 cut by gym_girder x2 from (224, 282)
 bos LR-4 bosc_gate_housing 0 0 the landmark is placed 0 times, exactly one is required
 bos LR-5 - 0 0 0 foreground placements, 2 required (1 per 640 px)
 bos LR-6 - 288 0 26 static lights reach the 640x360 view at x 288 (cap 24)
