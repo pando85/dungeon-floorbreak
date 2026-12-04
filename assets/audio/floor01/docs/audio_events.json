@@ -143,7 +143,7 @@
       "assets": [
         "sfx/ui_pickup_synth.ogg"
       ],
-      "trigger": "AUDIO-03: the room-clear card offer appears and a card is chosen (an existing pack file that had no event row, AUD2-Q6)"
+      "trigger": "AUDIO-03: the room-clear card offer appears (an existing pack file that had no event row, AUD2-Q6)"
     }
   ],
   "compatibility_aliases": {
