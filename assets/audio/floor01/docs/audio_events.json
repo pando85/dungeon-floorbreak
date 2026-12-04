@@ -136,6 +136,14 @@
         "sfx/warning_siren.ogg"
       ],
       "trigger": "warning cue, attenuated"
+    },
+    {
+      "id": "ui.pickup",
+      "bus": "sfx",
+      "assets": [
+        "sfx/ui_pickup_synth.ogg"
+      ],
+      "trigger": "AUDIO-03: the room-clear card offer appears (an existing pack file that had no event row, AUD2-Q6)"
     }
   ],
   "compatibility_aliases": {

@@ -47,7 +47,7 @@ use dungeon_floorbreak::{
     anim::{Animator, Tag},
     audience::{AnticipationCue, AnticipationTrigger, ChainFeat},
     audio::{
-        AudioSettings, RoomAudioTable, StyleBank, cues_from_combat_event,
+        AudioSettings, RoomAudioTable, StyleBank, cues_from_card_offer, cues_from_combat_event,
         cues_from_combat_event_cf02, room_initial_commands,
     },
     audio_adapter::{AudioQueue, FloorAudioPlugin, resolve_pack_dir},
@@ -1818,6 +1818,7 @@ fn f01_run_step(
     mut rec: ResMut<Recorder>,
     mut next: Local<RunNext>,
     mut script: Local<(u32, usize, bool)>,
+    mut audio: ResMut<AudioQueue>,
     mut exit: MessageWriter<AppExit>,
 ) {
     let (Some(combat), Some(room)) = (combat.0.as_ref(), setup.args.f01_room.as_deref()) else {
@@ -1921,6 +1922,7 @@ fn f01_run_step(
                     overlay.card_input = card_input_for(pads.0.party(), menu.chooser());
                     overlay.frame = 0;
                     overlay.cards = Some(menu);
+                    audio.push_cues(cues_from_card_offer());
                 }
                 // CAMPAIGN-SAVE-01 (EXT-Q13): the save point is written when the run state is
                 // final: now, or once the floor-card choice is made (a room entry with an
