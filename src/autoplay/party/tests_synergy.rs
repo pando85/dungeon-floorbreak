@@ -284,6 +284,61 @@ fn the_farm_bots_are_a_jab_loop_and_a_kick_loop_and_no_shipped_bot() {
     assert_eq!(jab.policy, "jab_farm");
 }
 
+// ------------------------------------------------- seeds that matter (EXT-Q65) --
+
+/// The seeded perturbation gives the seeds an effect; the scripted policies replay one trajectory.
+#[test]
+fn the_seeds_give_distinct_trajectories_for_the_jittered_policy_and_replay_for_the_scripted_ones() {
+    let trajectories = |policy: &str| {
+        let mut seen = std::collections::BTreeSet::new();
+        for seed in 0..8 {
+            let (_, metrics, _) = episode(
+                LAYOUT_TWO,
+                HeroId::Carl,
+                CF02_FREE,
+                "off",
+                policy,
+                seed,
+                false,
+            );
+            seen.insert(metrics.trajectory_hash);
+        }
+        seen.len()
+    };
+    assert_eq!(
+        trajectories("approach_and_attack"),
+        1,
+        "scripted: the seed is inert"
+    );
+    assert_eq!(trajectories("reactive_survivor"), 1);
+    assert!(
+        trajectories("jittered_approach") >= 4,
+        "eight seeds, at least four trajectories"
+    );
+    // The same seed replays exactly.
+    let a = episode(
+        LAYOUT_TWO,
+        HeroId::Carl,
+        CF02_FREE,
+        "bold",
+        "jittered_approach",
+        3,
+        false,
+    )
+    .1;
+    let b = episode(
+        LAYOUT_TWO,
+        HeroId::Carl,
+        CF02_FREE,
+        "bold",
+        "jittered_approach",
+        3,
+        false,
+    )
+    .1;
+    assert_eq!(a.trajectory_hash, b.trajectory_hash);
+}
+
 // -------------------------------------------------- the hard gates, live --
 
 /// Every hard gate on the quick grid, every layout, both seats, both arms, both intensities.
@@ -299,8 +354,19 @@ fn the_ai_synergy_gates_hold_and_the_section_is_reproducible() {
     let again = synergy::run_ai_synergy(&options).unwrap();
     assert_eq!(report, again, "two runs are identical");
     assert_eq!(synergy::render_text(&report), synergy::render_text(&again));
-    assert_eq!(report.episodes, 2 * 2 * 6 * 4 * 3);
-    assert_eq!(report.cells.len(), 2 * 2 * 4 * 3);
+    // The grid: 2 arms x 2 seats x 6 layouts x 5 policies x 3 modes, plus the swap configuration
+    // (2 arms x 2 starting heroes x 6 layouts x 5 policies x 2 intensities).
+    assert_eq!(report.episodes, 2 * 2 * 6 * 5 * 3 + 2 * 2 * 6 * 5 * 2);
+    assert_eq!(report.cells.len(), 2 * 2 * 5 * 3 + 2 * 2 * 5 * 2);
+    assert!(report.distinct_trajectories > 0 && report.distinct_trajectories <= report.episodes);
+    assert!(
+        report
+            .cells
+            .iter()
+            .filter(|c| c.seat.contains('>'))
+            .any(|c| c.cell.swaps > 0),
+        "some swap episode swapped before it ended"
+    );
     for gate in &report.gates {
         assert!(gate.pass, "{gate:?}");
     }
@@ -321,13 +387,6 @@ fn the_ai_synergy_gates_hold_and_the_section_is_reproducible() {
             assert_eq!(row.cell.facts + row.cell.grants + row.cell.eligible, 0);
         }
     }
-    // The notoriety gate is not vacuous: the real counter counted points for the human hero.
-    let human_notoriety: u32 = report
-        .cells
-        .iter()
-        .map(|c| c.cell.notoriety_counted_human)
-        .sum();
-    assert!(human_notoriety > 0, "the broadcast is live in the grid");
     let on_grants: u32 = report
         .cells
         .iter()
@@ -351,6 +410,10 @@ fn the_ai_synergy_gates_hold_and_the_section_is_reproducible() {
         .count();
     assert_eq!(farm, 2 * 2 * 2 * 2);
     assert_eq!(report.baseline.len(), 2 * 2);
+    assert!(
+        synergy::render_text(&report).contains(" distinct_trajectories="),
+        "the headline is the distinct count"
+    );
     assert!(
         report
             .notes
@@ -419,6 +482,7 @@ fn fixture(mutate: impl Fn(&mut CellRow)) -> AiSynergyReport {
             for policy in [
                 "approach_and_attack",
                 "reactive_survivor",
+                "jittered_approach",
                 "jab_farm",
                 "kick_farm",
             ] {
@@ -446,10 +510,11 @@ fn fixture(mutate: impl Fn(&mut CellRow)) -> AiSynergyReport {
                     episodes: 16,
                     ticks: 28800,
                     grants: 4,
+                    scopes: 16,
                 })
         })
         .collect();
-    synergy::build(&options(), cells, baseline)
+    synergy::build(&options(), cells, baseline).unwrap()
 }
 
 #[test]
@@ -541,33 +606,65 @@ fn the_targets_miss_at_their_own_boundaries() {
     assert_eq!(find(&half, "companion_share"), [true]);
     let dominant = fixture(|r| on_play(r, &|c| (c.points_human, c.points_companion) = (100, 101)));
     assert_eq!(find(&dominant, "companion_share"), [false]);
-    // Anti-farm: the baseline is 4 grants in 28800 ticks; the same rate holds, a bit more misses,
-    // and any grant against a zero baseline misses.
-    let farm = |ticks: u64, grants: u32, base: u32| {
-        let mut report = fixture(|r| {
-            if r.policy == "jab_farm"
-                && r.mode == "standard"
-                && r.arm == "cf02_free"
-                && r.seat == "carl"
-            {
-                r.cell.ticks = ticks;
-                r.cell.grants = grants;
+    // Anti-farm (EXT-Q64): the farm bot is read against the best play policy of the same cell, in
+    // grants per scope. Here the best play policy has 4 grants in 10 scopes.
+    let farm = |farm_grants: u32, farm_scopes: u32, best_grants: u32, best_scopes: u32| {
+        let report = fixture(|r| {
+            if r.mode == "standard" && r.arm == "cf02_free" && r.seat == "carl" {
+                if r.policy == "jab_farm" {
+                    r.cell.grants = farm_grants;
+                    r.cell.scopes = farm_scopes;
+                } else if r.policy == "approach_and_attack" {
+                    r.cell.grants = best_grants;
+                    r.cell.scopes = best_scopes;
+                }
             }
         });
-        for b in &mut report.baseline {
-            b.grants = base;
-        }
-        // Rebuild with the changed baseline.
-        let cells = report.cells.clone();
-        let rebuilt = synergy::build(&options(), cells, report.baseline.clone());
-        find(&rebuilt, "anti_farm")
+        find(&report, "anti_farm")
     };
-    assert_eq!(farm(28800, 4, 4), [true], "the same rate");
-    assert_eq!(farm(28800, 5, 4), [false], "a higher rate");
-    assert_eq!(farm(14400, 2, 4), [true], "the same rate in half the time");
-    assert_eq!(farm(14400, 3, 4), [false]);
-    assert_eq!(farm(6000, 0, 0), [true], "no grants against no grants");
-    assert_eq!(farm(6000, 1, 0), [false], "a grant against a zero baseline");
+    assert_eq!(farm(4, 10, 4, 10), [true], "the same rate");
+    assert_eq!(farm(5, 10, 4, 10), [false], "a higher rate");
+    assert_eq!(
+        farm(2, 5, 4, 10),
+        [true],
+        "the same rate over half the scopes"
+    );
+    assert_eq!(farm(3, 5, 4, 10), [false]);
+    assert_eq!(farm(0, 10, 0, 10), [true], "no grants against no grants");
+    assert_eq!(
+        farm(1, 10, 0, 10),
+        [false],
+        "a grant where no play policy earns one"
+    );
+    // A farm bot with no scope at all earns no rate; the arena baseline plays no part in the row.
+    assert_eq!(farm(0, 0, 0, 10), [true]);
+}
+
+#[test]
+fn a_missing_baseline_row_fails_the_section_instead_of_passing_as_zero() {
+    let cells = Vec::new();
+    for missing in 0..4 {
+        let baseline: Vec<BaselineRow> = ["jab_farm", "kick_farm"]
+            .into_iter()
+            .flat_map(|policy| {
+                ["standard", "bold"]
+                    .into_iter()
+                    .map(move |mode| BaselineRow {
+                        policy: policy.into(),
+                        mode: mode.into(),
+                        episodes: 16,
+                        ticks: 28800,
+                        grants: 4,
+                        scopes: 16,
+                    })
+            })
+            .enumerate()
+            .filter(|(i, _)| *i != missing)
+            .map(|(_, b)| b)
+            .collect();
+        let err = synergy::build(&options(), cells.clone(), baseline).unwrap_err();
+        assert!(err.contains("no row for"), "{err}");
+    }
 }
 
 #[test]

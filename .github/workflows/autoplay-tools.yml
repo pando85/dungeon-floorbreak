@@ -9,6 +9,7 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'src/autoplay/**'
+      - 'src/rewards/**'
       - 'tools/autoplay/**'
       - '.github/workflows/autoplay-tools.yml'
   workflow_dispatch:
@@ -96,9 +97,33 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           # Seeds 0..3 of the 01E grid; the report prints the D-KILL criteria and the attribution invariants.
           "$bin/autoplay" companion-report --quick --out "$scratch/01e"
-          grep -q 'episodes' "$scratch/01e/companion_01e.txt"
+          python3 - "$scratch/01e/companion_01e.json" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["schema"] == "companion-01e-report/1", report["schema"]
+          # Seeds 0..3 over 6 arms x 2 seats x 6 layouts x 3 policies = 6 * 2 * 6 * 3 * 4 episodes.
+          assert report["episodes_total"] == 864, report["episodes_total"]
+          assert report["recommendation"] in ("factual", "never"), report["recommendation"]
+          PY
           # The AI-synergy section on seeds 0..3 (the idle policy keeps the REW-09A part short); a failed
           # hard gate (ai_only_momentum_grants, duplicate_payouts, team grants per target, credit stays
           # factual) exits 3 and fails this step.
           "$bin/rewards_report" --policies idle --seeds 1 --ai-synergy --ai-quick --out "$scratch/rewards"
-          grep -q 'HARD GATES (the PR fails if any is broken): ALL PASS' "$scratch/rewards/rewards_report.txt"
+          python3 - "$scratch/rewards/rewards_report.json" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))["ai_synergy"]
+          # Every hard gate holds and is one of the five the work order names.
+          ids = [g["id"] for g in report["gates"]]
+          assert ids == ["ai_only_momentum_grants", "duplicate_payouts",
+                         "team_grants_per_defeated_target_max",
+                         "momentum_grants_to_companion_driven_hero",
+                         "notoriety_points_for_companion_source"], ids
+          assert all(g["pass"] for g in report["gates"]), report["gates"]
+          # The grid has the size its own header names: the seat cells plus the swap configuration.
+          seats = [s for s in report["seats"]]
+          seat_cells = len(report["arms"]) * len(seats) * len(report["policies"]) * len(report["modes"])
+          swap_cells = len(report["arms"]) * 2 * len(report["policies"]) * 2
+          assert len(report["cells"]) == seat_cells + swap_cells, len(report["cells"])
+          assert report["episodes"] == (seat_cells * len(report["layouts"]) + swap_cells * len(report["layouts"])) * report["seeds"]
+          assert 0 < report["distinct_trajectories"] <= report["episodes"]
+          PY

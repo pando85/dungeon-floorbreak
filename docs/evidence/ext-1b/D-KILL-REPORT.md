@@ -37,4 +37,4 @@ In plain terms: with the free-roaming AI (`cf02_free`), `factual` lets Donut fin
 
 ## Not covered here
 
-No ordered comparison and no order metrics (deferred with 01D, EXT-Q03); no AI Carl push kick and no predicted-indirect-kill penalty (EXT-Q09, proposed for the AI Carl `brawler` work order); the reward and AI-synergy rows are EXT-1B part 2 and live in the `ai_synergy` section of the rewards report ([`../ext-1b-ai/README.md`](README.md#ext-1b-part-2-the-rew-09b-ai-synergy-rows)).
+No ordered comparison and no order metrics (deferred with 01D, EXT-Q03); no AI Carl push kick and no predicted-indirect-kill penalty (EXT-Q09, proposed for the AI Carl `brawler` work order); the reward and AI-synergy rows are EXT-1B part 2 and live in the `ai_synergy` section of the rewards report ([the part 2 section of the evidence README](README.md#ext-1b-part-2-the-rew-09b-ai-synergy-rows)).
