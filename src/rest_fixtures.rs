@@ -1554,7 +1554,6 @@ mod tests {
     #[test]
     fn ext_enh_idempotent() {
         let mut sim = aftermath(solo(), None, true);
-        let ex = exit_x(&sim);
         // Cross the zone, walk on, then back across it twice.
         for target in [980.0, 860.0, 980.0, 860.0] {
             while (sim.x_of(HeroId::Carl) - target).abs() > 3.0 && sim.tick() < 1600 {
@@ -1611,7 +1610,6 @@ mod tests {
         next.scene.world.hero.x = 960.0;
         walk_to_the_exit(&mut next, 1200);
         assert_eq!(strap_receipts(&next).len(), 1);
-        let _ = ex;
     }
 
     /// The run carry, for both seats under `cf02_free`: from `rest_aftermath` (the gate on through the

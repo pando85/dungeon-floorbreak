@@ -8,7 +8,7 @@ export FLOORBREAK_SAVE=off
 #   1. The aftermath crate before and after the grant, at gameplay scale (640x360 at scale 1, and 1920x1080 at
 #      scale 3): the `walk` pilot of `rest_aftermath` under the QA probe `--campaign-probe` (the only way a
 #      scripted run arms the `campaign_rewards` gate, EXT-Q62), one frame before Carl reaches the crate's zone
-#      (x 900..940) and one shortly after the grant (the `COUNTERWEIGHT` notice is up). The same room without
+#      (x 900..940) and one shortly after the grant (the strap is granted; there is no HUD headline for it, EXT-Q63). The same room without
 #      the probe (the gate off, as every fixture, smoke and replay) shows the crate at the same tick and no notice.
 #   2. The pierced haymaker, with and without the strap: the `ext_enh_pierce_goblin` fixture (the reinforced fist and the
 #      strap, the pin `ext_enh_held`) against its control `carl_prog_pierce_goblin` (the fist alone), the same script
@@ -89,7 +89,7 @@ gif() {
 }
 gif pierce_goblin_with_strap ext_enh_pierce_goblin 50 2 28 250,170,450,290
 gif pierce_goblin_without_strap carl_prog_pierce_goblin 50 2 28 250,170,450,290
-gif pierce_engineer_wall_with_strap ext_enh_pierce_engineer_wall 24 2 24 ${ENGINEER_CROP:-300,120,500,240}
+gif pierce_engineer_wall_with_strap ext_enh_pierce_engineer_wall 24 2 24 ${ENGINEER_CROP:-200,180,460,310}
 if grep -v ' match=yes$' "$out/capture_lines.txt" | grep -v '^EXT2B_TICKS' | grep -q .; then echo "a capture's window hash differs from its headless hash" >&2; exit 1; fi
 (cd "$out" && find . -type f \( -name '*.png' -o -name '*.gif' -o -name '*.txt' -o -name '*.md' \) -print | sort | sed 's#^\./##' | xargs sha256sum > SHA256SUMS)
 cat "$out/capture_lines.txt"
