@@ -47,7 +47,8 @@ use dungeon_floorbreak::{
     anim::{Animator, Tag},
     audience::{AnticipationCue, AnticipationTrigger, ChainFeat},
     audio::{
-        AudioSettings, RoomAudioTable, StyleBank, cues_from_card_offer, cues_from_combat_event, cues_from_combat_event_cf02, room_initial_commands,
+        AudioSettings, RoomAudioTable, StyleBank, cues_from_card_offer, cues_from_combat_event,
+        cues_from_combat_event_cf02, room_initial_commands,
     },
     audio_adapter::{AudioQueue, FloorAudioPlugin, resolve_pack_dir},
     blast::BLAST_CENTRE_DY,
