@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # ENEMY-1: the real Bevy evidence of the warren (`--scene f01_late --f01-room warren --warren-pilot bait|bite|wall`).
 #
 # Each clip is a window capture (`--capture-sequence TICK:STEP:COUNT`) rendered under xvfb at 640x360 (`--scale 1`, so every
@@ -59,13 +61,13 @@ capture() {
   local last=$((first + step * (count - 1)))
   for attempt in 1 2 3; do
     rm -rf "$dir"; mkdir -p "$dir"
-    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale 1 "${common[@]}" --warren-pilot "$pilot" \
+    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --no-audio --no-record --scale 1 "${common[@]}" --warren-pilot "$pilot" \
       --capture-sequence "$first:$step:$count" --capture-dir "$dir" > "$dir/run.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir/run.log" && break
     [[ "$attempt" -lt 3 ]] || { echo "capture $dir failed 3 times: see $dir/run.log" >&2; exit 1; }
   done
   grep -q '^F01_WARREN_ART drawn' "$dir/run.log" || { echo "the warren presenter did not draw: see $dir/run.log" >&2; exit 1; }
-  "$bin" --headless-floor01-smoke "${common[@]}" --warren-pilot "$pilot" --capture-tick "$last" > "$dir/headless.log" 2>&1
+  "$bin" --no-save --headless-floor01-smoke "${common[@]}" --warren-pilot "$pilot" --capture-tick "$last" > "$dir/headless.log" 2>&1
   local frames; frames="$(find "$dir" -name 'frame_*.png' | wc -l)"
   [[ "$frames" == "$count" ]] || { echo "$dir: $frames frames, expected $count" >&2; exit 1; }
   local frame; frame="$(find "$dir" -name 'frame_*.png' | sort | head -n 1)"

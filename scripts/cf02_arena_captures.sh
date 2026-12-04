@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # CF02-F evidence: real Bevy captures of the microarena (`floor01_scene --cf02`) at
 # 640x360, 640x400 and 1920x1080, and 1x GIFs of four beats (Donut's bail-out, a shore
 # drop, a goblin self-own, a perch dive), taken in the real render loop.
@@ -26,7 +28,7 @@ for spec in 360:--scale\ 1 400:--deck\ --scale\ 1 1080:--scale\ 3; do
   for tick in 40 330; do
     dir="$work/${label}_${tick}"
     # shellcheck disable=SC2086
-    "$bin" --cf02 --companion off --autopilot $flags \
+    "$bin" --no-save --cf02 --companion off --autopilot $flags \
       --capture-sequence "$((tick - 1)):1:2" --capture-dir "$dir" > "$work/log.txt" 2>&1
     grep -q 'FLOOR1_CAPTURE_SEQUENCE_DONE count=2' "$work/log.txt"
     frame="$(find "$dir" -name 'frame_0001_*.png')"
@@ -49,7 +51,7 @@ gifs=(
 for spec in "${gifs[@]}"; do
   IFS=: read -r name fixture first step count <<<"$spec"
   dir="$work/$name"
-  "$bin" --scale 1 --party-fixture "$fixture" \
+  "$bin" --no-save --scale 1 --party-fixture "$fixture" \
     --capture-sequence "${first}:${step}:${count}" --capture-dir "$dir" > "$work/log.txt" 2>&1
   grep -q "FLOOR1_CAPTURE_SEQUENCE_DONE count=${count}" "$work/log.txt"
   # The first frame of a run is often unlit (warm-up): drop it by capturing from

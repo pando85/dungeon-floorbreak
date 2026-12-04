@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # ENV-FINISH-ELEMENTAL evidence: real 640x360 window stills of the scalded and dissolved finishes, captured TWICE
 # (the two PNGs must be byte-identical) with the window's final COMBAT_STATE hash equal to the headless run's of the
 # same tick (the art is presentation only). No deterministic pilot reaches a real steam or acid kill (ENVF evidence),
@@ -36,7 +38,7 @@ capture() { # flags lab tick dir
   for attempt in 1 2 3; do
     rm -rf "$dir"; mkdir -p "$dir"
     # shellcheck disable=SC2086
-    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale 1 $flags --death-lab-elemental "$lab" \
+    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --no-audio --no-record --scale 1 $flags --death-lab-elemental "$lab" \
       --capture-sequence "$tick:1:1" --capture-dir "$dir" > "$dir.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir.log" && break
     [[ "$attempt" -lt 3 ]] || { echo "capture $tick failed 3 times: see $dir.log" >&2; exit 1; }
@@ -48,7 +50,7 @@ for spec in "${stills[@]}"; do
   capture "$flags" "$lab" "$tick" "$caps/$name.1"
   capture "$flags" "$lab" "$tick" "$caps/$name.2"
   # shellcheck disable=SC2086
-  "$bin" --headless-floor01-smoke $flags --death-lab-elemental "$lab" --capture-tick "$tick" > "$caps/$name.headless.log" 2>&1
+  "$bin" --no-save --headless-floor01-smoke $flags --death-lab-elemental "$lab" --capture-tick "$tick" > "$caps/$name.headless.log" 2>&1
   f1="$(find "$caps/$name.1" -name 'frame_*.png' | sort | tail -n 1)"
   f2="$(find "$caps/$name.2" -name 'frame_*.png' | sort | tail -n 1)"
   identical=no; cmp -s "$f1" "$f2" && identical=yes

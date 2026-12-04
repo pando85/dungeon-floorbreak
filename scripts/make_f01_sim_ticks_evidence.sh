@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # F01-SIM-TICKS: the in-scene evidence of the two tick-driven effects (spec:
 # docs/02-art/f01-sim-ticks-spec.md):
 #   - the Boiler weight's landing dust (room 2, `chain` plan: the weight lands on tick 695);

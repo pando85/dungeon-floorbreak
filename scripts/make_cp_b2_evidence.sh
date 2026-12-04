@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # CARL-PROG-01 CP-B2 + CP-C evidence: real windowed captures of the dynamite
 # fixtures, assembled into GIFs (1x and 3x) and HUD stills under
 # docs/evidence/carl-prog-01/cp-b2-c. Needs a debug binary (cargo build --locked
@@ -37,7 +39,7 @@ for spec in "${sequences[@]}"; do
   dir="$caps/$(printf '%02d' "$i")_${fixture}_${first}"
   mkdir -p "$dir"
   # shellcheck disable=SC2086
-  xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --scale 1 --party-fixture "$fixture" \
+  xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-save --scale 1 --party-fixture "$fixture" \
     $flags --capture-sequence "$first:$step:$count" --capture-dir "$dir" > "$dir/run.log" 2>&1
   i=$((i + 1))
 done

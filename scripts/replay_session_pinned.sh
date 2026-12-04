@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PLAYTRACE-RENDER-01 sim-pinned replay build (design section 3-C, PTR-Q16).
 #
 # Usage: scripts/replay_session_pinned.sh <commit> <session-id> [floor01_scene args...]

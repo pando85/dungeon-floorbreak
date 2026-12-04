@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # EXT-1A: the evidence of the party_solo harness (AUTOPLAY 02a-C and 02a-D).
 #
 # 1. One `party_eval.txt` per arm and seat (6 companion ids x 2 seats, `--cf02-rules on`, seeds 0..3) and the `compare` table.
@@ -99,7 +101,7 @@ for seat in carl donut; do
     dir="$caps/pass$pass-$seat"
     for attempt in 1 2 3; do
       rm -rf "$dir"; mkdir -p "$dir"
-      xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale 1 --autoplay-replay "$ep" \
+      xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --no-audio --no-record --scale 1 --autoplay-replay "$ep" \
         --capture-sequence "2:$step:$count" --capture-dir "$dir" > "$dir/run.log" 2>&1 || true
       grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir/run.log" && break
       [[ "$attempt" -lt 3 ]] || { echo "capture $dir failed 3 times: see $dir/run.log" >&2; exit 1; }
@@ -110,8 +112,8 @@ for seat in carl donut; do
     [[ "$(identify -format '%wx%h' "$frame")" == "$res" ]] || { echo "bad size: $frame" >&2; exit 1; }
     python3 scripts/room_gif.py "$dir" "$caps/pass$pass-$seat.gif" --step-ticks "$step"
   done
-  "$bin" --headless-floor01-smoke --autoplay-replay "$ep" --capture-tick "$last" > "$caps/headless_$seat.log" 2>&1
-  "$bin" --headless-floor01-smoke --autoplay-replay "$ep" --capture-tick "$total" > "$caps/headless_end_$seat.log" 2>&1
+  "$bin" --no-save --headless-floor01-smoke --autoplay-replay "$ep" --capture-tick "$last" > "$caps/headless_$seat.log" 2>&1
+  "$bin" --no-save --headless-floor01-smoke --autoplay-replay "$ep" --capture-tick "$total" > "$caps/headless_end_$seat.log" 2>&1
   a="$caps/pass1-$seat.gif" b="$caps/pass2-$seat.gif"
   same=no; cmp -s "$a" "$b" && same=yes
   window="$(state "$caps/pass1-$seat/run.log")"

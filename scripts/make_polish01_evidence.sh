@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # AREA-POLISH-01: the real Bevy evidence of the mastery arena, the Dozer's room shell, the corral's
 # grate and partition burst and the Juicer's exit lintel (`--scene f01_late --f01-room ROOM
 # --room-pilot PLAN`, the PT-GATE and EVID-ROOM pilots).

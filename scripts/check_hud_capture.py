@@ -18,6 +18,8 @@ Portraits and the System face use their own sprite palettes and are excluded.
 Exit status 0 on success, 1 on a failed check, 2 on bad usage.
 """
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import re
 import sys

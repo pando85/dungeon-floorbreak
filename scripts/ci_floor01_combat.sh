@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # COMBAT-INT-01 / CP-01 fixture replays.
 #   ci_floor01_combat.sh headless   no GPU: replay every fixture, compare the
 #                                   COMBAT_EVENT / COMBAT_STATE lines with the
@@ -126,8 +128,8 @@ replay() { local text; text="$(cat)"; events <<<"$text"; last_state <<<"$text"; 
 case "$mode" in
   headless)
     for f in "${fixtures[@]}"; do
-      "$bin" --headless-floor01-smoke --fixture "$f" | combat_lines > "$out/headless_${f}.txt"
-      "$bin" --headless-floor01-smoke --fixture "$f" | combat_lines > "$out/headless_${f}_again.txt"
+      "$bin" --no-save --headless-floor01-smoke --fixture "$f" | combat_lines > "$out/headless_${f}.txt"
+      "$bin" --no-save --headless-floor01-smoke --fixture "$f" | combat_lines > "$out/headless_${f}_again.txt"
       if ! cmp -s "$out/headless_${f}.txt" "$out/headless_${f}_again.txt"; then
         echo "fixture $f is not deterministic between two runs" >&2
         exit 1
@@ -144,14 +146,14 @@ case "$mode" in
     death_line() { grep '^DEATH_PRESENT' || true; }
     for f in "${fixtures[@]}"; do
       for preset in 1 2 3 4; do
-        "$bin" --headless-floor01-smoke --fixture "$f" --gore-preset "$preset" --death-trace > "$out/gore_${f}_p${preset}.txt"
+        "$bin" --no-save --headless-floor01-smoke --fixture "$f" --gore-preset "$preset" --death-trace > "$out/gore_${f}_p${preset}.txt"
         combat_lines < "$out/gore_${f}_p${preset}.txt" > "$out/gore_${f}_p${preset}_combat.txt"
         if ! diff "$committed/headless_${f}.txt" "$out/gore_${f}_p${preset}_combat.txt"; then
           echo "fixture $f at gore preset $preset differs from the committed replay" >&2
           exit 1
         fi
       done
-      "$bin" --headless-floor01-smoke --fixture "$f" --gore-preset 4 --death-trace | death_line > "$out/gore_${f}_p4_again.txt"
+      "$bin" --no-save --headless-floor01-smoke --fixture "$f" --gore-preset 4 --death-trace | death_line > "$out/gore_${f}_p4_again.txt"
       if ! cmp -s <(death_line < "$out/gore_${f}_p4.txt") "$out/gore_${f}_p4_again.txt"; then
         echo "the death presenter of $f is not deterministic between two runs" >&2
         exit 1
@@ -165,7 +167,7 @@ case "$mode" in
     done
     # The frames drawn are deterministic and reproduce the committed trace.
     for f in "${traced[@]}"; do
-      "$bin" --headless-floor01-smoke --fixture "$f" --anim-trace | grep '^COMBAT_ANIM_TRACE' > "$out/anim_trace_${f}.txt"
+      "$bin" --no-save --headless-floor01-smoke --fixture "$f" --anim-trace | grep '^COMBAT_ANIM_TRACE' > "$out/anim_trace_${f}.txt"
       if ! diff "$committed_anim/anim_trace_${f}.txt" "$out/anim_trace_${f}.txt"; then
         echo "anim trace of $f differs from the committed one ($committed_anim)" >&2
         exit 1
@@ -177,8 +179,8 @@ case "$mode" in
     # PARTY_STATE hashes).
     party_lines() { grep -E '^(COMBAT_EVENT|COMBAT_STATE|PARTY_STATE)' || true; }
     for f in "${party_fixtures[@]}"; do
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/party_${f}.txt"
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/party_${f}_again.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/party_${f}.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/party_${f}_again.txt"
       if ! cmp -s "$out/party_${f}.txt" "$out/party_${f}_again.txt"; then
         echo "party fixture $f is not deterministic between two runs" >&2
         exit 1
@@ -194,8 +196,8 @@ case "$mode" in
     # 4 and with the boss HUD preview flag (presentation never reaches the
     # simulation).
     for f in "${boss_fixtures[@]}"; do
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/boss_${f}.txt"
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/boss_${f}_again.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/boss_${f}.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/boss_${f}_again.txt"
       if ! cmp -s "$out/boss_${f}.txt" "$out/boss_${f}_again.txt"; then
         echo "boss fixture $f is not deterministic between two runs" >&2
         exit 1
@@ -205,13 +207,13 @@ case "$mode" in
         exit 1
       fi
       for preset in 1 4; do
-        "$bin" --headless-floor01-smoke --party-fixture "$f" --gore-preset "$preset" | party_lines > "$out/boss_${f}_p${preset}.txt"
+        "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" --gore-preset "$preset" | party_lines > "$out/boss_${f}_p${preset}.txt"
         if ! cmp -s "$out/boss_${f}.txt" "$out/boss_${f}_p${preset}.txt"; then
           echo "boss fixture $f at gore preset $preset differs from the default replay" >&2
           exit 1
         fi
       done
-      "$bin" --headless-floor01-smoke --party-fixture "$f" --hud-preview boss | party_lines > "$out/boss_${f}_hud.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" --hud-preview boss | party_lines > "$out/boss_${f}_hud.txt"
       if ! cmp -s "$out/boss_${f}.txt" "$out/boss_${f}_hud.txt"; then
         echo "boss fixture $f differs with --hud-preview boss" >&2
         exit 1
@@ -222,8 +224,8 @@ case "$mode" in
     # committed events and hash, and gives the same replay at gore presets 1 and
     # 4 and with the HUD preview flag (presentation never reaches the sim).
     for f in "${donut_fixtures[@]}"; do
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/donut_${f}.txt"
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/donut_${f}_again.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/donut_${f}.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/donut_${f}_again.txt"
       if ! cmp -s "$out/donut_${f}.txt" "$out/donut_${f}_again.txt"; then
         echo "Donut fixture $f is not deterministic between two runs" >&2
         exit 1
@@ -233,13 +235,13 @@ case "$mode" in
         exit 1
       fi
       for preset in 1 4; do
-        "$bin" --headless-floor01-smoke --party-fixture "$f" --gore-preset "$preset" | party_lines > "$out/donut_${f}_p${preset}.txt"
+        "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" --gore-preset "$preset" | party_lines > "$out/donut_${f}_p${preset}.txt"
         if ! cmp -s "$out/donut_${f}.txt" "$out/donut_${f}_p${preset}.txt"; then
           echo "Donut fixture $f at gore preset $preset differs from the default replay" >&2
           exit 1
         fi
       done
-      "$bin" --headless-floor01-smoke --party-fixture "$f" --hud-preview post-unlock | party_lines > "$out/donut_${f}_hud.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" --hud-preview post-unlock | party_lines > "$out/donut_${f}_hud.txt"
       if ! cmp -s "$out/donut_${f}.txt" "$out/donut_${f}_hud.txt"; then
         echo "Donut fixture $f differs with --hud-preview post-unlock" >&2
         exit 1
@@ -261,7 +263,7 @@ case "$mode" in
     # list names proves the listing works at all.
     list_names() {
       local listed
-      listed="$("$bin" --list-fixtures "$1")" || { echo "--list-fixtures $1 failed" >&2; exit 1; }
+      listed="$("$bin" --no-save --list-fixtures "$1")" || { echo "--list-fixtures $1 failed" >&2; exit 1; }
       printf '%s' "$listed"
     }
     canary="$(list_names cp01_)"
@@ -287,8 +289,8 @@ case "$mode" in
     # Every name the listing prints must be runnable (a listed name that
     # --party-fixture rejects fails the run below under `set -e`).
     for f in "${cf02_names[@]}"; do
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/cf02_${f}.txt"
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/cf02_${f}_again.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/cf02_${f}.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/cf02_${f}_again.txt"
       if ! cmp -s "$out/cf02_${f}.txt" "$out/cf02_${f}_again.txt"; then
         echo "CF02 fixture $f is not deterministic between two runs" >&2
         exit 1
@@ -300,8 +302,8 @@ case "$mode" in
       echo "CF02_HEADLESS_OK: $(grep '^PARTY_STATE' "$out/cf02_${f}.txt")"
     done
     for f in "${companion_names[@]}"; do
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/companion_${f}.txt"
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/companion_${f}_again.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/companion_${f}.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/companion_${f}_again.txt"
       if ! cmp -s "$out/companion_${f}.txt" "$out/companion_${f}_again.txt"; then
         echo "COMPANION fixture $f is not deterministic between two runs" >&2
         exit 1
@@ -314,10 +316,10 @@ case "$mode" in
     done
     # CARL-PROG-01: the `carl_prog_*` registry, enumerated by the binary (later
     # PRs add fixtures without editing this script); replays in docs/evidence/carl-prog-01.
-    for f in $(list_names carl_prog_); do { "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/carl_prog_${f}.txt"; "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines | cmp -s - "$out/carl_prog_${f}.txt" && diff docs/evidence/carl-prog-01/replays/headless_${f}.txt "$out/carl_prog_${f}.txt"; } || { echo "carl_prog fixture $f is not deterministic or differs from the committed replay" >&2; exit 1; }; echo "CARL_PROG_HEADLESS_OK: $(grep '^PARTY_STATE' "$out/carl_prog_${f}.txt")"; done
+    for f in $(list_names carl_prog_); do { "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/carl_prog_${f}.txt"; "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines | cmp -s - "$out/carl_prog_${f}.txt" && diff docs/evidence/carl-prog-01/replays/headless_${f}.txt "$out/carl_prog_${f}.txt"; } || { echo "carl_prog fixture $f is not deterministic or differs from the committed replay" >&2; exit 1; }; echo "CARL_PROG_HEADLESS_OK: $(grep '^PARTY_STATE' "$out/carl_prog_${f}.txt")"; done
     # DONUT-PROG-01: the `donut_prog_*` registry, enumerated by the binary (later
     # PRs add fixtures without editing this script); replays in docs/evidence/donut-prog-01.
-    for f in $(list_names donut_prog_); do { "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/donut_prog_${f}.txt"; "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines | cmp -s - "$out/donut_prog_${f}.txt" && diff docs/evidence/donut-prog-01/replays/headless_${f}.txt "$out/donut_prog_${f}.txt"; } || { echo "donut_prog fixture $f is not deterministic or differs from the committed replay" >&2; exit 1; }; echo "DONUT_PROG_HEADLESS_OK: $(grep '^PARTY_STATE' "$out/donut_prog_${f}.txt")"; done
+    for f in $(list_names donut_prog_); do { "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/donut_prog_${f}.txt"; "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines | cmp -s - "$out/donut_prog_${f}.txt" && diff docs/evidence/donut-prog-01/replays/headless_${f}.txt "$out/donut_prog_${f}.txt"; } || { echo "donut_prog fixture $f is not deterministic or differs from the committed replay" >&2; exit 1; }; echo "DONUT_PROG_HEADLESS_OK: $(grep '^PARTY_STATE' "$out/donut_prog_${f}.txt")"; done
     # CORRAL-B wire: the isolated `corral_*` llama rush and party-target fixtures,
     # enumerated by the binary (CORRAL-C and CORRAL-D append fixtures without
     # editing this script); replays in docs/evidence/corral-b-wire/replays. The
@@ -327,7 +329,7 @@ case "$mode" in
       echo "--list-fixtures corral_ returned too few names" >&2
       exit 1
     fi
-    for f in $corral_all; do { "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/corral_${f}.txt"; "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines | cmp -s - "$out/corral_${f}.txt" && diff docs/evidence/corral-b-wire/replays/headless_${f}.txt "$out/corral_${f}.txt"; } || { echo "corral fixture $f is not deterministic or differs from the committed replay" >&2; exit 1; }; echo "CORRAL_HEADLESS_OK: $(grep '^PARTY_STATE' "$out/corral_${f}.txt")"; done
+    for f in $corral_all; do { "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/corral_${f}.txt"; "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines | cmp -s - "$out/corral_${f}.txt" && diff docs/evidence/corral-b-wire/replays/headless_${f}.txt "$out/corral_${f}.txt"; } || { echo "corral fixture $f is not deterministic or differs from the committed replay" >&2; exit 1; }; echo "CORRAL_HEADLESS_OK: $(grep '^PARTY_STATE' "$out/corral_${f}.txt")"; done
     # DONUT-MOBILITY-01 DM-B: the reflex fixtures that run without `cf02_rules`
     # (an armed evade, the not-armed hit, the locked hit, the guild unlock);
     # replays in docs/evidence/donut-mobility-01/replays. The ram and the glob
@@ -335,8 +337,8 @@ case "$mode" in
     # DM-C adds the two cue evidence rooms (`cf02_` / `cf02_arena_` names that the
     # `--list-fixtures cf02_` registry does not enumerate).
     for f in dm_reflex_evades_swing dm_reflex_not_armed dm_evasion_locked_before_biscuit dm_evasion_unlocks_at_guild cf02_dm_reflex_cues cf02_arena_dm_perch_jump; do
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/dm_b_${f}.txt"
-      "$bin" --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/dm_b_${f}_again.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/dm_b_${f}.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture "$f" | party_lines > "$out/dm_b_${f}_again.txt"
       if ! cmp -s "$out/dm_b_${f}.txt" "$out/dm_b_${f}_again.txt"; then
         echo "DM-B fixture $f is not deterministic between two runs" >&2
         exit 1
@@ -352,7 +354,7 @@ case "$mode" in
     # presentation camera. The camera-parity fixture replays the plain run's
     # lines under both `--camera` modes.
     for cam in auto scroll; do
-      "$bin" --headless-floor01-smoke --party-fixture cf02_assist_camera_parity --camera "$cam" | party_lines > "$out/companion_camera_${cam}.txt"
+      "$bin" --no-save --headless-floor01-smoke --party-fixture cf02_assist_camera_parity --camera "$cam" | party_lines > "$out/companion_camera_${cam}.txt"
       if ! cmp -s "$out/companion_cf02_assist_camera_parity.txt" "$out/companion_camera_${cam}.txt"; then
         echo "cf02_assist_camera_parity replays differently with --camera $cam (the companion must not read the presentation camera)" >&2
         exit 1
@@ -367,8 +369,8 @@ case "$mode" in
       IFS=: read -r name beat <<<"$entry"
       # The companion is off in these probes: they isolate the CF02 rules (the
       # autopilot run is not a live party, so no companion runs here either).
-      cf02_a="$("$bin" --headless-floor01-smoke --cf02 --companion off --autopilot --demo-beat "$beat" --capture-tick 600 | party_lines)"
-      cf02_b="$("$bin" --headless-floor01-smoke --cf02 --companion off --autopilot --demo-beat "$beat" --capture-tick 600 | party_lines)"
+      cf02_a="$("$bin" --no-save --headless-floor01-smoke --cf02 --companion off --autopilot --demo-beat "$beat" --capture-tick 600 | party_lines)"
+      cf02_b="$("$bin" --no-save --headless-floor01-smoke --cf02 --companion off --autopilot --demo-beat "$beat" --capture-tick 600 | party_lines)"
       if [[ -z "$cf02_a" || "$cf02_a" != "$cf02_b" ]]; then
         echo "--cf02 is not deterministic on $name" >&2
         exit 1
@@ -384,7 +386,7 @@ case "$mode" in
         # fail if `--cf02` stops calling `CombatState::with_cf02` (redundant on the
         # arena path, FU-D); it fails if `--cf02` stops loading the arena or the
         # arena stops running morale. `--cf02-seed` is the one flag-only path.
-        plain="$("$bin" --headless-floor01-smoke --demo --autopilot --demo-beat "$beat" --capture-tick 600 | party_lines)"
+        plain="$("$bin" --no-save --headless-floor01-smoke --demo --autopilot --demo-beat "$beat" --capture-tick 600 | party_lines)"
         if ! grep -q 'kind=goblin_reaction' <<<"$cf02_a"; then
           echo "--cf02 on $name logged no goblin_reaction: the arena no longer runs the CF02 rules" >&2
           exit 1
@@ -393,7 +395,7 @@ case "$mode" in
           echo "--demo on $name logged a goblin_reaction: the CF02 rules leaked into the demo" >&2
           exit 1
         fi
-        seeded="$("$bin" --headless-floor01-smoke --cf02 --cf02-seed 7 --companion off --autopilot --demo-beat "$beat" --capture-tick 600 | party_lines)"
+        seeded="$("$bin" --no-save --headless-floor01-smoke --cf02 --cf02-seed 7 --companion off --autopilot --demo-beat "$beat" --capture-tick 600 | party_lines)"
         if [[ "$seeded" == "$cf02_a" ]]; then
           echo "--cf02-seed 7 replays $name exactly like the default seed: the seed no longer reaches the temperament draw" >&2
           exit 1
@@ -422,13 +424,13 @@ case "$mode" in
     : > "$out/audience_probe.txt"
     for entry in "${audience_probes[@]}"; do
       IFS='|' read -r name driver <<<"$entry"
-      plain="$("$bin" --headless-floor01-smoke $driver | party_lines)"
-      if grep -q AUDIENCE_STATE <("$bin" --headless-floor01-smoke $driver); then
+      plain="$("$bin" --no-save --headless-floor01-smoke $driver | party_lines)"
+      if grep -q AUDIENCE_STATE <("$bin" --no-save --headless-floor01-smoke $driver); then
         echo "a plain run of $name printed AUDIENCE_STATE (the audience must stay locked)" >&2
         exit 1
       fi
-      probed="$("$bin" --headless-floor01-smoke $driver --audience-probe)"
-      again="$("$bin" --headless-floor01-smoke $driver --audience-probe)"
+      probed="$("$bin" --no-save --headless-floor01-smoke $driver --audience-probe)"
+      again="$("$bin" --no-save --headless-floor01-smoke $driver --audience-probe)"
       if [[ "$probed" != "$again" ]]; then
         echo "the audience probe of $name is not deterministic between two runs" >&2
         exit 1
@@ -438,7 +440,7 @@ case "$mode" in
         exit 1
       fi
       for preview in viewers viewers-rising viewers-falling viewers-max; do
-        previewed="$("$bin" --headless-floor01-smoke $driver --hud-preview "$preview" | party_lines)"
+        previewed="$("$bin" --no-save --headless-floor01-smoke $driver --hud-preview "$preview" | party_lines)"
         if [[ "$previewed" != "$plain" ]]; then
           echo "--hud-preview $preview changed the replay of $name" >&2
           exit 1
@@ -459,7 +461,7 @@ case "$mode" in
     for f in cp01_haymaker_chain cp03_goblin_pileup; do
       reference=""
       for cam in scroll auto 1.0 1.25 1.5; do
-        got="$("$bin" --headless-floor01-smoke --fixture "$f" --camera-test-room 1 --camera "$cam" --camera-test-threat 880:30:150 --view-trace | grep -E '^(FLOOR1_SCENE_STATE|FLOOR1_VIEW_TRACE_HASH)')"
+        got="$("$bin" --no-save --headless-floor01-smoke --fixture "$f" --camera-test-room 1 --camera "$cam" --camera-test-threat 880:30:150 --view-trace | grep -E '^(FLOOR1_SCENE_STATE|FLOOR1_VIEW_TRACE_HASH)')"
         if [[ -z "$reference" ]]; then
           reference="$got"
         elif [[ "$got" != "$reference" ]]; then
@@ -474,7 +476,7 @@ case "$mode" in
     # every camera at 640, and the replay is still identical.
     reference=""
     for cam in scroll auto 1.5; do
-      got="$("$bin" --headless-floor01-smoke --fixture cp01_haymaker_chain --camera "$cam" --view-trace | grep -E '^(FLOOR1_SCENE_STATE|FLOOR1_VIEW_TRACE_HASH)')"
+      got="$("$bin" --no-save --headless-floor01-smoke --fixture cp01_haymaker_chain --camera "$cam" --view-trace | grep -E '^(FLOOR1_SCENE_STATE|FLOOR1_VIEW_TRACE_HASH)')"
       if [[ -z "$reference" ]]; then
         reference="$got"
       elif [[ "$got" != "$reference" ]]; then
@@ -487,7 +489,7 @@ case "$mode" in
     # the autopilot's route respawns Carl: the same replay for every camera.
     reference=""
     for cam in scroll auto 1.5; do
-      got="$("$bin" --headless-floor01-smoke --demo --demo-beat 4 --camera "$cam" --camera-test-threat 2560:30:150 --capture-tick 420 --view-trace | grep -E '^(FLOOR1_SCENE_STATE|FLOOR1_VIEW_TRACE_HASH)')"
+      got="$("$bin" --no-save --headless-floor01-smoke --demo --demo-beat 4 --camera "$cam" --camera-test-threat 2560:30:150 --capture-tick 420 --view-trace | grep -E '^(FLOOR1_SCENE_STATE|FLOOR1_VIEW_TRACE_HASH)')"
       if [[ -z "$reference" ]]; then
         reference="$got"
       elif [[ "$got" != "$reference" ]]; then
@@ -500,8 +502,8 @@ case "$mode" in
     # `cf02_rules`): the scripted walk loads the room and its sidecar and
     # reaches the protected exit through the checkpoint; the smoke replays
     # identically twice and prints its marker.
-    boiler_a="$("$bin" --headless-floor01-smoke --scene f01_boiler | grep -E '^(F01_BOILER_(ENTRY|SMOKE_OK)|COMBAT_STATE)')"
-    boiler_b="$("$bin" --headless-floor01-smoke --scene f01_boiler | grep -E '^(F01_BOILER_(ENTRY|SMOKE_OK)|COMBAT_STATE)')"
+    boiler_a="$("$bin" --no-save --headless-floor01-smoke --scene f01_boiler | grep -E '^(F01_BOILER_(ENTRY|SMOKE_OK)|COMBAT_STATE)')"
+    boiler_b="$("$bin" --no-save --headless-floor01-smoke --scene f01_boiler | grep -E '^(F01_BOILER_(ENTRY|SMOKE_OK)|COMBAT_STATE)')"
     if [[ "$boiler_a" != "$boiler_b" ]] || ! grep -q '^F01_BOILER_SMOKE_OK' <<<"$boiler_a"; then
       echo "--scene f01_boiler did not replay identically twice with its OK marker" >&2
       exit 1
@@ -511,7 +513,7 @@ case "$mode" in
     # headless smoke of each room and loadout replays identically twice and names
     # its room; the story loadout of the Boiler differs from the plain room (the
     # pin holds dynamite and Light on Your Feet), and the plain room is unchanged.
-    late_lines() { "$bin" --headless-floor01-smoke --scene f01_late "$@" | grep -E '^(F01_LATE_ENTRY|F01_(BOILER|HOARDER|DOZER|HAZARDS|MASTERY|RING_COURT|RING_SPLIT|CORRAL|REST_REFUGE|REST_CAMP|REST_AFTERMATH|ACT1_CHASE|ACT1_SHORE|ACT1_GUILD|TROG_RUN|TROG_STRENGTH|WARREN|YARD)_(ENTRY|SMOKE_OK)|COMBAT_STATE)'; }
+    late_lines() { "$bin" --no-save --headless-floor01-smoke --scene f01_late "$@" | grep -E '^(F01_LATE_ENTRY|F01_(BOILER|HOARDER|DOZER|HAZARDS|MASTERY|RING_COURT|RING_SPLIT|CORRAL|REST_REFUGE|REST_CAMP|REST_AFTERMATH|ACT1_CHASE|ACT1_SHORE|ACT1_GUILD|TROG_RUN|TROG_STRENGTH|WARREN|YARD)_(ENTRY|SMOKE_OK)|COMBAT_STATE)'; }
     for late_args in "--f01-room boiler" "--f01-room boiler --f01-loadout all" "--f01-room juicer" "--f01-room juicer --f01-loadout all" "--f01-room hoarder" "--f01-room hoarder --f01-loadout all" "--f01-room dozer" "--f01-room dozer --f01-loadout all" "--f01-room hazards" "--f01-room hazards --f01-loadout all" "--f01-room mastery" "--f01-room mastery --f01-loadout all" "--f01-room mastery --cf02-seed 7" "--f01-room ring_court" "--f01-room ring_court --f01-loadout all" "--f01-room ring_split" "--f01-room ring_split --cf02-seed 7" "--f01-room corral" "--f01-room corral --f01-loadout all" "--f01-room corral --cf02-seed 7" "--f01-room rest_refuge" "--f01-room rest_refuge --f01-loadout all" "--f01-room rest_refuge --cf02-seed 7" "--f01-room rest_camp" "--f01-room rest_camp --f01-loadout all" "--f01-room rest_camp --cf02-seed 7" "--f01-room rest_aftermath" "--f01-room rest_aftermath --f01-loadout all" "--f01-room rest_aftermath --cf02-seed 7" "--f01-room act1_chase" "--f01-room act1_chase --f01-loadout all" "--f01-room act1_chase --cf02-seed 7" "--f01-room act1_shore" "--f01-room act1_shore --f01-loadout all" "--f01-room act1_shore --cf02-seed 7" "--f01-room act1_guild" "--f01-room act1_guild --f01-loadout all" "--f01-room act1_guild --cf02-seed 7" "--f01-room trog_run" "--f01-room trog_run --f01-loadout all" "--f01-room trog_run --cf02-seed 7" "--f01-room trog_strength" "--f01-room trog_strength --f01-loadout all" "--f01-room trog_strength --cf02-seed 7" "--f01-room warren" "--f01-room warren --f01-loadout all" "--f01-room warren --cf02-seed 7" "--f01-room yard" "--f01-room yard --f01-loadout all" "--f01-room yard --cf02-seed 7"; do
       # shellcheck disable=SC2086
       late_a="$(late_lines $late_args)"
@@ -576,7 +578,7 @@ case "$mode" in
         exit 1
       fi
     done
-    ring_static_state="$("$bin" --headless-floor01-smoke --scene f01_late --f01-room ring_court --ring-static-gate)"
+    ring_static_state="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room ring_court --ring-static-gate)"
     if ! grep -q "^F01_RING_COURT_ENTRY .* goblins=2 shutter=static_closed " <<<"$ring_static_state"; then
       echo "the f01_late ring_court --ring-static-gate did not restore the static closed shutter" >&2
       exit 1
@@ -585,8 +587,8 @@ case "$mode" in
     # Act I rooms (the chase, the shore and the guild), and a bare floor run starts in the chase. It loads M0's two goblins and the
     # three llamas and stands its M3 gate on the two M2 llamas; a floor run launched at it starts there.
     corral_state="$(late_lines --f01-room corral)"
-    run_entry="$("$bin" --headless-floor01-smoke --scene f01_late --f01-run --f01-room corral | grep -E '^F01_CORRAL_ENTRY' || true)"
-    bare_run_entry="$("$bin" --headless-floor01-smoke --scene f01_late --f01-run | grep -E '^F01_ACT1_CHASE_ENTRY' || true)"
+    run_entry="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-run --f01-room corral | grep -E '^F01_CORRAL_ENTRY' || true)"
+    bare_run_entry="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-run | grep -E '^F01_ACT1_CHASE_ENTRY' || true)"
     if ! grep -q '^F01_CORRAL_SMOKE_OK .* env=live slot_enemies=0 enemies=2 ' <<<"$corral_state" \
       || ! grep -q '^F01_CORRAL_ENTRY .* goblins=2 llamas=3 m3_gate=2048..2064_on_llamas_1+2 listed=true ' <<<"$corral_state" \
       || [[ -z "$run_entry" ]] || [[ -z "$bare_run_entry" ]]; then
@@ -709,8 +711,8 @@ case "$mode" in
     # two slimes) and replay identically twice.
     for direct in f01_hoarder:F01_HOARDER:slot_enemies=1 f01_dozer:F01_DOZER:slot_enemies=1 f01_hazards:F01_HAZARDS:slot_enemies=2; do
       IFS=: read -r direct_scene direct_marker direct_slots <<<"$direct"
-      direct_a="$("$bin" --headless-floor01-smoke --scene "$direct_scene" | grep -E "^(${direct_marker}_(ENTRY|SMOKE_OK)|COMBAT_STATE)")"
-      direct_b="$("$bin" --headless-floor01-smoke --scene "$direct_scene" | grep -E "^(${direct_marker}_(ENTRY|SMOKE_OK)|COMBAT_STATE)")"
+      direct_a="$("$bin" --no-save --headless-floor01-smoke --scene "$direct_scene" | grep -E "^(${direct_marker}_(ENTRY|SMOKE_OK)|COMBAT_STATE)")"
+      direct_b="$("$bin" --no-save --headless-floor01-smoke --scene "$direct_scene" | grep -E "^(${direct_marker}_(ENTRY|SMOKE_OK)|COMBAT_STATE)")"
       if [[ -z "$direct_a" || "$direct_a" != "$direct_b" ]] || ! grep -q "^${direct_marker}_SMOKE_OK .* env=live ${direct_slots} " <<<"$direct_a"; then
         echo "--scene $direct_scene did not replay identically twice with its OK marker and ${direct_slots}" >&2
         exit 1
@@ -760,8 +762,8 @@ case "$mode" in
       hazards:carl_solo:0 hazards:donut_by_swap:4 boiler:carl_solo:direct:0 boiler:companion:both:5 \
       hoarder:carl_solo:2 dozer:brace dozer:retry dozer:crew; do
       aligned_room="${aligned%%:*}"
-      aligned_a="$("$bin" --headless-floor01-smoke --scene f01_late --f01-room "$aligned_room" --room-pilot "$aligned" --capture-tick 1500 | grep '^ROOM_PILOT_STATE')"
-      aligned_b="$("$bin" --headless-floor01-smoke --scene f01_late --f01-room "$aligned_room" --room-pilot "$aligned" --capture-tick 1500 | grep '^ROOM_PILOT_STATE')"
+      aligned_a="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room "$aligned_room" --room-pilot "$aligned" --capture-tick 1500 | grep '^ROOM_PILOT_STATE')"
+      aligned_b="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room "$aligned_room" --room-pilot "$aligned" --capture-tick 1500 | grep '^ROOM_PILOT_STATE')"
       if [[ -z "$aligned_a" || "$aligned_a" != "$aligned_b" ]]; then
         echo "--room-pilot $aligned did not replay identically twice with its ROOM_PILOT_STATE" >&2
         exit 1
@@ -772,8 +774,8 @@ case "$mode" in
     # 648 chains R2 over the slime S2 (a Chain provoke of sticker 1, R2's blast 8 ticks after the stick's), exactly one
     # throw, no Rot hurt, the exit is reached (the scene stops before tick 1500), the final hash is the filmed run's and
     # the run replays identically twice.
-    spectacular_a="$("$bin" --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot haz_spectacular --capture-tick 1500)"
-    spectacular_b="$("$bin" --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot haz_spectacular --capture-tick 1500)"
+    spectacular_a="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot haz_spectacular --capture-tick 1500)"
+    spectacular_b="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot haz_spectacular --capture-tick 1500)"
     spectacular_ticks="$(sed -n 's/^F01_HAZARDS_SMOKE_OK ticks=\([0-9]*\) .*/\1/p' <<<"$spectacular_a")"
     spectacular_hash="$(grep '^COMBAT_STATE ' <<<"$spectacular_a" | tail -n 1 | sed -E 's/.* hash=([0-9a-f]+) .*/\1/')"
     spectacular_rot_hurts="$(awk '/kind=hero_hurt source=/ { split($3, a, "="); if (a[2] % 65536 == 21076) n++ } END { print n + 0 }' <<<"$spectacular_a")"
@@ -791,8 +793,8 @@ case "$mode" in
     # PT-GATE-E: room 4's tactical route (HAZ-07 pattern 2): R1 is spent by bait and retreat, R2 is provoked by proximity
     # and its blast goes off (provoke + 24, the sheet's warning), no Rot blast hurts Carl, the exit is reached (the
     # scene stops before tick 1500) and the run replays identically twice.
-    tactical_a="$("$bin" --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot haz_tactical --capture-tick 1500)"
-    tactical_b="$("$bin" --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot haz_tactical --capture-tick 1500)"
+    tactical_a="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot haz_tactical --capture-tick 1500)"
+    tactical_b="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room hazards --room-pilot haz_tactical --capture-tick 1500)"
     tactical_ticks="$(sed -n 's/^F01_HAZARDS_SMOKE_OK ticks=\([0-9]*\) .*/\1/p' <<<"$tactical_a")"
     tactical_hash="$(grep '^COMBAT_STATE ' <<<"$tactical_a" | tail -n 1 | sed -E 's/.* hash=([0-9a-f]+) .*/\1/')"
     rot_hurts="$(awk '/kind=hero_hurt source=/ { split($3, a, "="); if (a[2] % 65536 == 21076) n++ } END { print n + 0 }' <<<"$tactical_a")"
@@ -808,8 +810,8 @@ case "$mode" in
     echo "F01_HAZ_TACTICAL_OK: second sticker baited over the slime, no Rot hurt, room cleared, final hash 8e10bd0986d23ad9 (the filmed run), twice identical"
     # BOS-A: the Ball's room pilot (`--room-pilot bos`, `carl_bait_punish`) defeats the Ball, walks out through the opened
     # wall (the scene stops before tick 3000, the exit reached) and the run replays identically twice.
-    bos_a="$("$bin" --headless-floor01-smoke --scene f01_late --f01-room bos --f01-loadout story --room-pilot bos --capture-tick 3000)"
-    bos_b="$("$bin" --headless-floor01-smoke --scene f01_late --f01-room bos --f01-loadout story --room-pilot bos --capture-tick 3000)"
+    bos_a="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room bos --f01-loadout story --room-pilot bos --capture-tick 3000)"
+    bos_b="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room bos --f01-loadout story --room-pilot bos --capture-tick 3000)"
     bos_state="$(grep '^COMBAT_STATE ' <<<"$bos_a" | tail -n 1)"
     if [[ "$bos_a" != "$bos_b" ]] || ! grep -q 'boss=0/24/defeated/p1' <<<"$bos_state" \
       || ! grep -q '^FLOOR1_HEADLESS_OK' <<<"$bos_a" || ! grep -q 'hero_hp=[1-4] ' <<<"$bos_state"; then
@@ -823,7 +825,7 @@ case "$mode" in
     # kick is the buffed launch (grants=2 kicks=1), and its `COMBAT_STATE` and `REWARD_STATE` lines are committed. The two
     # runs must be identical and equal to the committed lines (the digest binds the reward state and the buffed launch).
     rew_golden=docs/evidence/rew-02-momentum/rewards_on_golden.txt
-    rew_lines() { "$bin" --headless-floor01-smoke --party-fixture cf02_jab_over_lying --rewards-probe | grep -E '^(COMBAT_STATE|REWARD_STATE)'; }
+    rew_lines() { "$bin" --no-save --headless-floor01-smoke --party-fixture cf02_jab_over_lying --rewards-probe | grep -E '^(COMBAT_STATE|REWARD_STATE)'; }
     rew_a="$(rew_lines)"; rew_b="$(rew_lines)"
     if [[ -z "$rew_a" || "$rew_a" != "$rew_b" ]] || ! grep -q ' rewards=on .* grants=2 kicks=1 ' <<<"$rew_a" \
       || ! diff <(echo "$rew_a") "$rew_golden"; then
@@ -841,7 +843,7 @@ case "$mode" in
       # sets the attempt-local tick back to 0; `elapsed` does not).
       ticks="$(last_state <<<"$headless" | sed -n 's/.* elapsed=\([0-9]*\) .*/\1/p')"
       log="$out/render_live_${f}.log"
-      "$bin" --scale 3 --fixture "$f" --exit-after-ticks "$ticks" > "$log" 2>&1 &
+      "$bin" --no-save --scale 3 --fixture "$f" --exit-after-ticks "$ticks" > "$log" 2>&1 &
       run_log_wait "$!" "$log" 180
       rendered="$(replay < "$log")"
       if [[ "$rendered" != "$headless" ]]; then
@@ -850,7 +852,7 @@ case "$mode" in
         exit 1
       fi
       # The frames drawn at the end of the run equal the headless ones.
-      expected_anim="$("$bin" --headless-floor01-smoke --fixture "$f" | last_anim)"
+      expected_anim="$("$bin" --no-save --headless-floor01-smoke --fixture "$f" | last_anim)"
       if [[ "$(last_anim < "$log")" != "$expected_anim" ]]; then
         echo "Frames drawn by the render run of $f differ from the headless replay" >&2
         diff <(echo "$expected_anim") <(last_anim < "$log") || true
@@ -862,10 +864,10 @@ case "$mode" in
     # on the tall test room, the A1 lighting pass retargeted every frame) ends in
     # the same scene state as the headless replay, and really widened.
     log="$out/render_camera_auto.log"
-    "$bin" --scale 3 --fixture cp01_haymaker_chain --camera-test-room 1 --camera auto \
+    "$bin" --no-save --scale 3 --fixture cp01_haymaker_chain --camera-test-room 1 --camera auto \
       --camera-test-threat 880:30:150 --exit-after-ticks 230 > "$log" 2>&1 &
     run_log_wait "$!" "$log" 180
-    expected="$("$bin" --headless-floor01-smoke --fixture cp01_haymaker_chain --camera-test-room 1 --camera auto \
+    expected="$("$bin" --no-save --headless-floor01-smoke --fixture cp01_haymaker_chain --camera-test-room 1 --camera auto \
       --camera-test-threat 880:30:150 --view-trace | grep '^FLOOR1_SCENE_STATE' | tail -n 1)"
     if [[ "$(grep '^FLOOR1_SCENE_STATE' "$log" | tail -n 1)" != "$expected" ]]; then
       echo "Render run with --camera auto differs from the headless replay" >&2
@@ -887,7 +889,7 @@ case "$mode" in
       frames="$out/frames_${f}"
       log="$out/render_sequence_${f}.log"
       rm -rf "$frames"
-      "$bin" --scale 3 --fixture "$f" \
+      "$bin" --no-save --scale 3 --fixture "$f" \
         --capture-sequence "${first}:${step}:${count}" --capture-dir "$frames" > "$log" 2>&1 &
       run_log_wait "$!" "$log" 900
       grep -q "FLOOR1_CAPTURE_SEQUENCE_DONE count=${count}" "$log"
@@ -903,13 +905,13 @@ case "$mode" in
           exit 1
         fi
       done
-      "$bin" --headless-floor01-smoke --fixture "$f" --capture-tick "$last" \
+      "$bin" --no-save --headless-floor01-smoke --fixture "$f" --capture-tick "$last" \
         | combat_lines > "$out/headless_${f}_to_${last}.txt"
       if ! diff <(replay < "$log") "$out/headless_${f}_to_${last}.txt"; then
         echo "Capture sequence of $f differs from the headless replay to tick $last" >&2
         exit 1
       fi
-      expected_anim="$("$bin" --headless-floor01-smoke --fixture "$f" --capture-tick "$last" | last_anim)"
+      expected_anim="$("$bin" --no-save --headless-floor01-smoke --fixture "$f" --capture-tick "$last" | last_anim)"
       if [[ "$(last_anim < "$log")" != "$expected_anim" ]]; then
         echo "Frames drawn in the capture of $f differ from the headless replay to tick $last" >&2
         exit 1
@@ -921,7 +923,7 @@ case "$mode" in
   demo)
     for spec in "${demo_probes[@]}"; do
       IFS=: read -r f beat <<<"$spec"
-      run() { "$bin" --headless-floor01-smoke --demo --demo-beat "$beat" --autopilot "$@"; }
+      run() { "$bin" --no-save --headless-floor01-smoke --demo --demo-beat "$beat" --autopilot "$@"; }
       run | combat_lines > "$out/headless_${f}.txt"
       run | combat_lines > "$out/headless_${f}_again.txt"
       if ! cmp -s "$out/headless_${f}.txt" "$out/headless_${f}_again.txt"; then
@@ -947,7 +949,7 @@ case "$mode" in
     log="$out/render_live_demo01.log"
     committed_log="$demo_committed/headless_demo01.txt"
     ticks="$(last_state < "$committed_log" | sed -n 's/.* elapsed=\([0-9]*\) .*/\1/p')"
-    "$bin" --scale 3 --demo --autopilot --exit-after-ticks "$ticks" > "$log" 2>&1 &
+    "$bin" --no-save --scale 3 --demo --autopilot --exit-after-ticks "$ticks" > "$log" 2>&1 &
     pid="$!"
     for _ in $(seq 1 240); do
       kill -0 "$pid" 2>/dev/null || break
@@ -979,7 +981,7 @@ case "$mode" in
     )
     cine_run() { # log, then the flags
       local log="$1"; shift
-      timeout 300 "$bin" "$@" > "$log" 2>&1
+      timeout 300 "$bin" --no-save "$@" > "$log" 2>&1
       if grep -qE 'FLOOR1_ASSET_FAILURE|FLOOR1_CAPTURE_FAILURE|FLOOR1_LIGHTING_WARNING' "$log"; then
         tail -n 20 "$log"; echo "cine run $log reported a failure" >&2; exit 1
       fi
@@ -1054,11 +1056,11 @@ case "$mode" in
     for spec in "${showcase_probes[@]}"; do
       IFS='|' read -r name flags <<<"$spec"
       # shellcheck disable=SC2086
-      "$bin" --headless-floor01-smoke $flags --cine-showcase=on > "$out/showcase_${name}.log"
+      "$bin" --no-save --headless-floor01-smoke $flags --cine-showcase=on > "$out/showcase_${name}.log"
       # shellcheck disable=SC2086
-      "$bin" --headless-floor01-smoke $flags --cine-showcase=on > "$out/showcase_${name}_again.log"
+      "$bin" --no-save --headless-floor01-smoke $flags --cine-showcase=on > "$out/showcase_${name}_again.log"
       # shellcheck disable=SC2086
-      "$bin" --headless-floor01-smoke $flags > "$out/showcase_${name}_off.log"
+      "$bin" --no-save --headless-floor01-smoke $flags > "$out/showcase_${name}_off.log"
       { grep '^CINE01_MOMENT' "$out/showcase_${name}.log" || true; } > "$out/showcase_${name}.moments"
       { grep '^CINE01_MOMENT' "$out/showcase_${name}_again.log" || true; } > "$out/showcase_${name}_again.moments"
       cmp -s "$out/showcase_${name}.moments" "$out/showcase_${name}_again.moments" || { echo "showcase probe $name is not deterministic" >&2; exit 1; }
@@ -1084,7 +1086,7 @@ case "$mode" in
     cargo build --locked --bin playtrace
     pt=./target/debug/playtrace
     # `--record` forces the recorder on in this scripted run (the CI default is off).
-    timeout 300 "$bin" --cf02 --autopilot --record --record-dir "$rdir" --exit-after-ticks 600 --no-audio --scale 1 > "$out/replay_record.log" 2>&1
+    timeout 300 "$bin" --no-save --cf02 --autopilot --record --record-dir "$rdir" --exit-after-ticks 600 --no-audio --scale 1 > "$out/replay_record.log" 2>&1
     grep -q '^PLAYTRACE_SAVED .* ticks=600 status=Completed complete=true' "$out/replay_record.log" || { tail -n 20 "$out/replay_record.log"; echo "the synthetic session was not recorded" >&2; exit 1; }
     id="$(ls "$rdir")"
     "$pt" verify "$id" --dir "$rdir" > "$out/replay_verify.log"
@@ -1096,7 +1098,7 @@ case "$mode" in
     rm -rf "$ldir"; mkdir -p "$ldir"
     live_room="--no-audio --scale 1 --scene f01_late --f01-room mastery --record"
     # shellcheck disable=SC2086
-    timeout 300 "$bin" $live_room --record-dir "$ldir/exit" --exit-after-ticks 120 > "$out/replay_live_exit.log" 2>&1
+    timeout 300 "$bin" --no-save $live_room --record-dir "$ldir/exit" --exit-after-ticks 120 > "$out/replay_live_exit.log" 2>&1
     grep -q '^PLAYTRACE_SAVED .* ticks=120 status=Completed complete=true' "$out/replay_live_exit.log" || { tail -n 20 "$out/replay_live_exit.log"; echo "the live room scripted exit did not close its session" >&2; exit 1; }
     # An early quit (10 ticks, about 0.2 s of wall clock) exits 0. Before the fix it crashed with 134 or 139 after the
     # session was saved: the render pipelines still compiling on the async compute pool outlived the render device at
@@ -1104,7 +1106,7 @@ case "$mode" in
     # now compiles pipelines synchronously, so nothing is in flight at exit.
     for _ in 1 2 3; do
       code=0
-      timeout 300 "$bin" --cf02 --autopilot --no-audio --scale 1 --exit-after-ticks 10 > "$out/replay_early_exit.log" 2>&1 || code=$?
+      timeout 300 "$bin" --no-save --cf02 --autopilot --no-audio --scale 1 --exit-after-ticks 10 > "$out/replay_early_exit.log" 2>&1 || code=$?
       [[ "$code" -eq 0 ]] || { tail -n 20 "$out/replay_early_exit.log"; echo "--exit-after-ticks 10 did not exit cleanly (exit $code)" >&2; exit 1; }
     done
     # Wait (at most 30 s) for the background process $1 to exit; a window that ignores the signal fails the check
@@ -1121,7 +1123,7 @@ case "$mode" in
     for sig in TERM INT; do
       sdir="$ldir/$sig"; mkdir -p "$sdir"
       # shellcheck disable=SC2086
-      "$bin" $live_room --record-dir "$sdir" > "$out/replay_live_$sig.log" 2>&1 &
+      "$bin" --no-save $live_room --record-dir "$sdir" > "$out/replay_live_$sig.log" 2>&1 &
       app=$!
       for _ in $(seq 1 120); do
         [[ -n "$(find "$sdir" -name 'ticks-*.jsonl' -size +0 2>/dev/null | head -n 1)" ]] && break
@@ -1139,7 +1141,7 @@ case "$mode" in
     done
     # The replay viewer (a window kind of its own) ends on SIGTERM and SIGINT too, and prints its result line.
     for sig in TERM INT; do
-      "$bin" --no-audio --scale 1 --replay-session "$id" --record-dir "$rdir" > "$out/replay_viewer_$sig.log" 2>&1 &
+      "$bin" --no-save --no-audio --scale 1 --replay-session "$id" --record-dir "$rdir" > "$out/replay_viewer_$sig.log" 2>&1 &
       app=$!
       sleep 6
       kill -"$sig" "$app"
@@ -1157,7 +1159,7 @@ case "$mode" in
     replay_run() { # log, then the flags; returns the viewer's exit code
       local log="$1"; shift
       local code=0
-      timeout 300 "$bin" --replay-exit-at-end --no-audio --scale 2 "$@" > "$log" 2>&1 || code=$?
+      timeout 300 "$bin" --no-save --replay-exit-at-end --no-audio --scale 2 "$@" > "$log" 2>&1 || code=$?
       if grep -qE 'FLOOR1_ASSET_FAILURE|FLOOR1_CAPTURE_FAILURE|FLOOR1_LIGHTING_WARNING' "$log"; then
         tail -n 20 "$log"; echo "replay run $log reported a failure" >&2; exit 1
       fi

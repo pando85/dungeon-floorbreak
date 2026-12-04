@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # AREA-GYM-01: the real Bevy evidence of the gym-dressed boss arena (room 5).
 #
 # The PT-GATE-A room pilot `juicer` plays room 5 (`--scene f01_late --f01-room juicer`) and

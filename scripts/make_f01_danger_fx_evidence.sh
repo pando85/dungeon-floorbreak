@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # F01 danger FX: the in-scene evidence of the danger art (acid pool, blast reach rings, blast waves,
 # room 5 gate). Spec: docs/02-art/floor01-danger-fx-spec.md.
 #

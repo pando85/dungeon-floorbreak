@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # DR-A: the screenshot evidence of room 3 (the Dozer revenge, "The Machine Remembers") drawn with the approved DOZ-01
 # rig and the labelled stand-ins of the rear gate and the buffer stop (until DOZ-02, DZ-AD13).
 #
@@ -165,7 +167,7 @@ dr_gif crew "$crew" "396:4:75" "396..692"
 # of the late-Floor-1 source.
 pt="${PT:-./target/debug/playtrace}"
 sdir="$caps/session"; slog="$caps/session.log"; mkdir -p "$sdir"
-xvfb-run -a -s '-screen 0 1280x720x24' "$BIN" --scale 1 --no-audio --scene f01_late --f01-room dozer --room-pilot "$brace" \
+xvfb-run -a -s '-screen 0 1280x720x24' "$BIN" --no-save --scale 1 --no-audio --scene f01_late --f01-room dozer --room-pilot "$brace" \
   --record --record-dir "$sdir" --exit-after-ticks 520 > "$slog" 2>&1 || true
 sid="$(ls "$sdir")"
 {

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # AREA-HEAT-01: the real Bevy evidence of the scorched corral (Floor 01 room 0, `--scene f01_late --f01-run`).
 #
 # `scripts/room_capture.sh corral corral FIRST:STEP:COUNT` plays the corral's library pilot and renders the real
@@ -65,7 +67,7 @@ for pass in 1 2; do
     IFS=: read -r res scale deck <<<"$size"
     for still in "${stills[@]}"; do
       IFS=: read -r name first step count <<<"$still"
-      frame="$(capture "$bin" "$name" "$first:$step:$count" "$res" "$scale" "$deck" "$caps/pass$pass-$res-$name")"
+      frame="$(capture "$bin" --no-save "$name" "$first:$step:$count" "$res" "$scale" "$deck" "$caps/pass$pass-$res-$name")"
       cp "$frame" "$caps/pass$pass-${name}_$res.png"
     done
     if [[ -n "$base_bin" && "$deck" == "" ]]; then
@@ -80,7 +82,7 @@ for pass in 1 2; do
   for attempt in 1 2 3; do
     d="$caps/pass$pass-bare"
     rm -rf "$d"; mkdir -p "$d"
-    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale 1 --scene f01_late --f01-run \
+    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --no-audio --no-record --scale 1 --scene f01_late --f01-run \
       --capture-sequence 60:30:2 --capture-dir "$d" > "$d.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$d.log" && break
     [[ "$attempt" -lt 3 ]] || { echo "the bare run failed 3 times: see $d.log" >&2; exit 1; }
@@ -122,7 +124,7 @@ done
 a="$caps/pass1-bare_run_640x360.png" b="$caps/pass2-bare_run_640x360.png"
 same=no; cmp -s "$a" "$b" && same=yes
 window="$(state "$caps/pass1-bare.log")"
-"$bin" --headless-floor01-smoke --scene f01_late --f01-run --capture-tick 90 > "$caps/headless-bare.log" 2>&1
+"$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-run --capture-tick 90 > "$caps/headless-bare.log" 2>&1
 headless="$(state "$caps/headless-bare.log")"
 match=no; [[ -n "$window" && "$window" == "$headless" ]] && match=yes
 [[ "$same" == yes && "$match" == yes ]] || fail=1

@@ -21,6 +21,8 @@ the survivor figure is anonymous and faceless (REST-Q2).
     python3 scripts/author_camp01.py gate CAPS OUT [BOARD]   # the gate sheets (design stage, see gate())
 """
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import hashlib
 import json

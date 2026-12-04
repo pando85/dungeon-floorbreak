@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # ROOM-PORTALS-01: the in-scene evidence of the room exit door of rooms 2, 4, 4a, 4b and 6 (the drop grate down
 # while the `defeat_roster` exit gate stands, raised once it opens). Spec: docs/02-art/floor01-room-exit-spec.md.
 #
@@ -89,11 +91,11 @@ for pass in 1 2; do
     res="${size%%:*}" scale="${size##*:}"
     dir="$caps/pass$pass-$res-room4b_open"
     rm -rf "$dir"; mkdir -p "$dir"
-    flock -x "$lock" xvfb-run -a -s '-screen 0 1280x720x24' "$BIN" --scale "$scale" --scene f01_late --f01-room ring_split \
+    flock -x "$lock" xvfb-run -a -s '-screen 0 1280x720x24' "$BIN" --no-save --scale "$scale" --scene f01_late --f01-room ring_split \
       --capture-sequence "$ring_tick:1:1" --capture-dir "$dir" > "$dir/run.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir/run.log" || { echo "ring_split window run failed: $dir/run.log" >&2; exit 1; }
     grep -q '^ROOM_EXIT drawn' "$dir/run.log" || { echo "the exit door was not drawn: $dir/run.log" >&2; exit 1; }
-    "$BIN" --headless-floor01-smoke --scene f01_late --f01-room ring_split --capture-tick "$ring_tick" > "$dir/headless.log" 2>&1
+    "$BIN" --no-save --headless-floor01-smoke --scene f01_late --f01-room ring_split --capture-tick "$ring_tick" > "$dir/headless.log" 2>&1
     frame="$(find "$dir" -name 'frame_*.png')"
     [[ "$(identify -format '%wx%h' "$frame")" == "$res" ]] || { echo "bad size for $res: $frame" >&2; exit 1; }
     cp "$frame" "$caps/pass$pass-room4b_open_$res.png"

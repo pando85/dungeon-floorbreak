@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # Run inside xvfb-run with the target display resolution.
 # Usage: ci_floor01_render_smoke.sh desktop|desktop-720|deck|advanced|advanced-deck|nolight|nolight-advanced|reference|collision|live-lit|live-unlit|perf-lit|perf-unlit|anim-sequence|hud|hud-deck|boss|boss-deck|audience|audience-deck|audience-x3
 # desktop is the primary 1920x1080 (x3) capture; desktop-720 is 1280x720 (x2).
@@ -177,7 +179,7 @@ if [[ "$mode" == hud || "$mode" == hud-deck || "$mode" == boss || "$mode" == bos
     [[ "$preview" != "-" ]] && hud_flag=(--hud-preview "$preview")
     state_args=(${driver} ${extra} "${hud_flag[@]}")
     out="${hud_dir}/${prefix}-${name}-${suffix#${prefix}-}"
-    ./target/debug/floor01_scene "${deck_args[@]}" "${scale_args[@]}" "${state_args[@]}" > "${out}.log" 2>&1 &
+    ./target/debug/floor01_scene --no-save "${deck_args[@]}" "${scale_args[@]}" "${state_args[@]}" > "${out}.log" 2>&1 &
     pid=$!
     for _ in $(seq 1 40); do
       grep -qE 'FLOOR1_TEXTURES_READY|FLOOR1_ASSET_FAILURE' "${out}.log" && break
@@ -205,8 +207,8 @@ if [[ "$mode" == hud || "$mode" == hud-deck || "$mode" == boss || "$mode" == bos
     # The rendered simulation state equals the headless one, with or without
     # the fixture flag (a fixture never touches a replay).
     rendered_state="$(grep '^FLOOR1_SCENE_STATE' "${out}.log" | tail -n 1)"
-    plain_headless="$(./target/debug/floor01_scene --headless-floor01-smoke "${deck_args[@]}" ${driver} | grep -v -e '^FLOOR1_HEADLESS_OK' -e '^AUDIENCE_STATE')"
-    flag_headless="$(./target/debug/floor01_scene --headless-floor01-smoke "${deck_args[@]}" ${driver} ${extra} "${hud_flag[@]}" | grep -v -e '^FLOOR1_HEADLESS_OK' -e '^AUDIENCE_STATE')"
+    plain_headless="$(./target/debug/floor01_scene --no-save --headless-floor01-smoke "${deck_args[@]}" ${driver} | grep -v -e '^FLOOR1_HEADLESS_OK' -e '^AUDIENCE_STATE')"
+    flag_headless="$(./target/debug/floor01_scene --no-save --headless-floor01-smoke "${deck_args[@]}" ${driver} ${extra} "${hud_flag[@]}" | grep -v -e '^FLOOR1_HEADLESS_OK' -e '^AUDIENCE_STATE')"
     if [[ "$plain_headless" != "$flag_headless" ]]; then
       echo "HUD flags changed the headless replay of $name" >&2; exit 1
     fi
@@ -222,7 +224,7 @@ if [[ "$mode" == hud || "$mode" == hud-deck || "$mode" == boss || "$mode" == bos
   exit 0
 fi
 base="artifacts/floor01-scene-${suffix}"
-./target/debug/floor01_scene "${args[@]}" > "${base}.log" 2>&1 &
+./target/debug/floor01_scene --no-save "${args[@]}" > "${base}.log" 2>&1 &
 pid=$!
 cleanup() {
   kill "$pid" 2>/dev/null || true
@@ -255,7 +257,7 @@ if [[ "$mode" == live-* ]]; then
     exit 1
   fi
   live_state="$(grep '^FLOOR1_SCENE_STATE' "${base}.log" | tail -n 1)"
-  headless_state="$(./target/debug/floor01_scene --headless-floor01-smoke --scenario walk_right --capture-tick "$advanced_ticks" | grep '^FLOOR1_SCENE_STATE' | tail -n 1)"
+  headless_state="$(./target/debug/floor01_scene --no-save --headless-floor01-smoke --scenario walk_right --capture-tick "$advanced_ticks" | grep '^FLOOR1_SCENE_STATE' | tail -n 1)"
   if [[ -z "$live_state" || "$live_state" != "$headless_state" ]]; then
     echo "Live state differs from the headless simulation" >&2
     echo "  headless: $headless_state" >&2
@@ -266,7 +268,7 @@ if [[ "$mode" == live-* ]]; then
   # Animation is presentation only but must be deterministic too: the live
   # render loop and the headless run show the same frames.
   live_anim="$(grep '^FLOOR1_ANIM_STATE' "${base}.log" | tail -n 1)"
-  headless_anim="$(./target/debug/floor01_scene --headless-floor01-smoke --scenario walk_right --capture-tick "$advanced_ticks" | grep '^FLOOR1_ANIM_STATE' | tail -n 1)"
+  headless_anim="$(./target/debug/floor01_scene --no-save --headless-floor01-smoke --scenario walk_right --capture-tick "$advanced_ticks" | grep '^FLOOR1_ANIM_STATE' | tail -n 1)"
   if [[ -z "$live_anim" || "$live_anim" != "$headless_anim" ]]; then
     echo "Live animation state differs from the headless run" >&2
     echo "  headless: $headless_anim" >&2
@@ -318,7 +320,7 @@ if [[ "$mode" == anim-sequence ]]; then
       exit 1
     fi
   done
-  ./target/debug/floor01_scene --headless-floor01-smoke --scenario run_jump \
+  ./target/debug/floor01_scene --no-save --headless-floor01-smoke --scenario run_jump \
     --capture-tick "$anim_last" --anim-trace > "${anim_dir}/anim_trace_full.txt"
   headless_state="$(grep '^FLOOR1_SCENE_STATE' "${anim_dir}/anim_trace_full.txt" | tail -n 1)"
   headless_anim="$(grep '^FLOOR1_ANIM_STATE' "${anim_dir}/anim_trace_full.txt" | tail -n 1)"
@@ -337,7 +339,7 @@ if [[ "$mode" == anim-sequence ]]; then
   for strip in "takeoff:168:1:15" "landing:218:1:13"; do
     IFS=: read -r name first step count <<<"$strip"
     strip_log="${anim_dir}/strip_${name}.log"
-    timeout 300 ./target/debug/floor01_scene --scale 3 --scenario run_jump \
+    timeout 300 ./target/debug/floor01_scene --no-save --scale 3 --scenario run_jump \
       --capture-sequence "${first}:${step}:${count}" \
       --capture-dir "${anim_dir}/frames_${name}" > "$strip_log" 2>&1 || {
       tail -n 20 "$strip_log"
@@ -422,7 +424,7 @@ if [[ "$frozen" -eq 1 ]]; then
   # Deterministic capture: the render must show exactly the state the pure
   # simulation reaches headlessly.
   headless_args=("${args[@]}")
-  expected_state="$(./target/debug/floor01_scene --headless-floor01-smoke "${headless_args[@]}" | grep '^FLOOR1_SCENE_STATE' | tail -n 1)"
+  expected_state="$(./target/debug/floor01_scene --no-save --headless-floor01-smoke "${headless_args[@]}" | grep '^FLOOR1_SCENE_STATE' | tail -n 1)"
   rendered_state="$(grep '^FLOOR1_SCENE_STATE' "${base}.log" | tail -n 1)"
   if [[ -z "$expected_state" || "$expected_state" != "$rendered_state" ]]; then
     echo "State mismatch between headless and render" >&2
@@ -433,7 +435,7 @@ if [[ "$frozen" -eq 1 ]]; then
   echo "FLOOR1_STATE_MATCH: $rendered_state"
   # The animation state (tag and atlas frame per actor) is derived from the
   # simulation and must match between the headless run and the render too.
-  expected_anim="$(./target/debug/floor01_scene --headless-floor01-smoke "${headless_args[@]}" | grep '^FLOOR1_ANIM_STATE' | tail -n 1)"
+  expected_anim="$(./target/debug/floor01_scene --no-save --headless-floor01-smoke "${headless_args[@]}" | grep '^FLOOR1_ANIM_STATE' | tail -n 1)"
   rendered_anim="$(grep '^FLOOR1_ANIM_STATE' "${base}.log" | tail -n 1)"
   if [[ -z "$expected_anim" || "$expected_anim" != "$rendered_anim" ]]; then
     echo "Animation state mismatch between headless and render" >&2

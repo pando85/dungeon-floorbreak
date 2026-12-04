@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PT-GATE-A: the frame-time numbers of gate item 7 into docs/evidence/f01-playtest/perf.txt:
 # the Boiler's full chain (three runs, gore preset 4). The mastery arena (room 6) is PT-GATE-B's:
 # its command is `bash scripts/room_perf.sh mastery mastery N` with N = the aligned pilot's exit tick + 1 (738 on the current data: exit at tick 737), NOT RUN here. Run on a quiet machine: the

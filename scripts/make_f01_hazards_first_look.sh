@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # EVID-ROOM bonus: a NON-FINAL first look at the hazard room (`--scene f01_late
 # --f01-room hazards`) at gameplay scale (640 x 360), played by the `direct` room
 # pilot, into docs/evidence/f01-hazards/first-look. It is the first use of

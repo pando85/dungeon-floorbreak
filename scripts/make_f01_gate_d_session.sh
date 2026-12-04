@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PT-GATE-D (plan section 10, items 2 and 4c): one PLAYTRACE session of room 6 on the human default path
 # (`--scene f01_late --f01-room mastery`, no `--room-pilot`: the live `cf02_free` partner), verified with
 # the PLAYTRACE verifier into docs/evidence/f01-playtest/playtrace_session_default_path.txt.
@@ -23,7 +25,7 @@ rm -rf "$sessions"
 mkdir -p "$sessions" "$out"
 rm -f "$out/playtrace_session_default_path.txt"
 dir="$sessions/default"; log="$sessions/default.log"; mkdir -p "$dir"
-xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --scale 1 --no-audio --scene f01_late --f01-room mastery \
+xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-save --scale 1 --no-audio --scene f01_late --f01-room mastery \
   --record --record-dir "$dir" --exit-after-ticks 1200 > "$log" 2>&1
 id="$(ls "$dir")"
 {

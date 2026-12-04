@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # AREA-FASTFOOD-01: the real Bevy evidence of the fast-food refuge (Floor 01 room 1, `rest_refuge`).
 #
 # Each still is the REST-WIRE capture command (`--scene f01_late --f01-room rest_refuge --rest-pilot P --companion off
@@ -64,13 +66,13 @@ capture() {
   local pilot="$1" tick="$2" res="$3" scale="$4" deck="$5" dir="$6"
   for attempt in 1 2 3; do
     rm -rf "$dir"; mkdir -p "$dir"
-    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale "$scale" ${deck:+$deck} \
+    xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --no-audio --no-record --scale "$scale" ${deck:+$deck} \
       --scene f01_late --f01-room rest_refuge --rest-pilot "$pilot" --companion off \
       --capture-sequence "$tick:1:1" --capture-dir "$dir" > "$dir.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir.log" && break
     [[ "$attempt" -lt 3 ]] || { echo "capture $pilot $tick at $res failed 3 times: see $dir.log" >&2; exit 1; }
   done
-  "$bin" --headless-floor01-smoke ${deck:+$deck} --scene f01_late --f01-room rest_refuge --rest-pilot "$pilot" --companion off \
+  "$bin" --no-save --headless-floor01-smoke ${deck:+$deck} --scene f01_late --f01-room rest_refuge --rest-pilot "$pilot" --companion off \
     --capture-tick "$tick" > "$dir.headless.log" 2>&1
   local frame
   frame="$(find "$dir" -name 'frame_*.png' | sort | tail -n 1)"

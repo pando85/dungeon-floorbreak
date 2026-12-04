@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # DEMO-01 evidence: one real 1920x1080 screenshot per beat of the demo hall,
 # captured in the real Bevy render loop (scale 3, lighting on) while the
 # deterministic autopilot plays the beat from its checkpoint, plus the probe
@@ -29,7 +31,7 @@ for spec in "${shots[@]}"; do
   IFS=: read -r name beat tick <<<"$spec"
   dir="$(mktemp -d)"
   log="$dir.log"
-  "$bin" --scale 3 --demo --demo-beat "$beat" --autopilot \
+  "$bin" --no-save --scale 3 --demo --demo-beat "$beat" --autopilot \
     --capture-sequence "${tick}:1:1" --capture-dir "$dir" > "$log" 2>&1
   grep -q 'FLOOR1_CAPTURE_SEQUENCE_DONE count=1' "$log"
   # The sim state of the frame (the capture line itself names a temp path).

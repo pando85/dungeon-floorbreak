@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PT-GATE-B: the mastery arena's frame time (gate item 7) into docs/evidence/f01-playtest/perf_mastery.txt:
 # three runs at 640x360 and three at 640x400 (--deck), gore preset 4, the real Bevy window under xvfb.
 # FRAMES is the room pilot's exit tick plus one: the aligned pilot (`--room-pilot mastery` = `mastery:carl_solo:0`, PT-GATE-C1)

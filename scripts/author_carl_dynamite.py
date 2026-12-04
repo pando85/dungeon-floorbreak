@@ -28,6 +28,8 @@ Run ``python3 scripts/author_carl_dynamite.py`` to rewrite both grids and both e
 ``--ascii <frame id | atlas index | vfx>`` to dump frames as text.
 """
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import argparse
 import json

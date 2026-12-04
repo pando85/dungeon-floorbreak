@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # EVID-ROOM: the deterministic scripted capture of an f01_late room scene.
 # Reusable by every room evidence stage (BOIL-F, HAZ-C, HRD-D, ...).
 #
@@ -52,12 +54,12 @@ common=(--scene f01_late --f01-room "$room" --room-pilot "$plan" "$@")
 # by the capture-done marker, and by its final COMBAT_STATE hash for the timed run.
 xvfb() { xvfb-run -a -s '-screen 0 1280x720x24' "$@" || true; }
 # The window run (Bevy presentation, frames).
-xvfb "$bin" --scale 1 "${common[@]}" \
+xvfb "$bin" --no-save --scale 1 "${common[@]}" \
   --capture-sequence "$seq" --capture-dir "$out" > "$out/run.log" 2>&1
 grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$out/run.log" \
   || { echo "the window run did not finish its capture sequence: see $out/run.log" >&2; exit 1; }
 # The headless run to the same tick (no presentation).
-"$bin" --headless-floor01-smoke "${common[@]}" --capture-tick "$last" > "$out/headless.log" 2>&1
+"$bin" --no-save --headless-floor01-smoke "${common[@]}" --capture-tick "$last" > "$out/headless.log" 2>&1
 # The last COMBAT_STATE of each log: the state after the final captured tick (a
 # room that was completed stops advancing its scene tick, `elapsed` goes on).
 state() { grep "^COMBAT_STATE " "$1" | tail -n 1 | sed -E 's/.* hash=([0-9a-f]+).*/\1/'; }
@@ -68,7 +70,7 @@ headless_hash="$(state "$out/headless.log")"
 # whenever CHECK_TIMED=1. It must end on the same hash as the headless replay.
 timed_hash=skipped
 if [[ "$plan" == *:2p || "${CHECK_TIMED:-0}" == 1 ]]; then
-  xvfb "$bin" --scale 1 "${common[@]}" \
+  xvfb "$bin" --no-save --scale 1 "${common[@]}" \
     --exit-after-ticks "$last" > "$out/timed.log" 2>&1
   timed_hash="$(state "$out/timed.log")"
 fi

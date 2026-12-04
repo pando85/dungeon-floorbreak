@@ -20,6 +20,8 @@ Writes into ``docs/evidence/anim-mongo-01/`` (or ``--out``):
 All renders are nearest-neighbour integer enlargements of the grid pixels.
 """
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import argparse
 import hashlib

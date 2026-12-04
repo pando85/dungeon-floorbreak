@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # CF02-I evidence: real Bevy 640x360 (1x) GIFs of the CF02 acting frames.
 #
 #   cargo build --locked --bin floor01_scene && bash scripts/export_assets.sh
@@ -54,7 +56,7 @@ mkdir -p "$out"
 capture() { # fixture tick png
   local log pid
   log="$(mktemp)"
-  "$bin" --scale 1 --party-fixture "$1" --capture-tick "$2" >"$log" 2>&1 &
+  "$bin" --no-save --scale 1 --party-fixture "$1" --capture-tick "$2" >"$log" 2>&1 &
   pid=$!
   for _ in $(seq 1 120); do
     grep -qE 'FLOOR1_TEXTURES_READY|FLOOR1_ASSET_FAILURE' "$log" && break

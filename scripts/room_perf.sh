@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # PT-GATE-A: the frame-time probe of an f01_late room played by its room pilot
 # (gate item 7: "frame time with gore preset 4 ... --perf-frames").
 #
@@ -34,7 +36,7 @@ frames="${3:?frames}"
 shift 3
 bin="${BIN:-./target/debug/floor01_scene}"
 log="${OUT:-$(mktemp -t room_perf.XXXXXX.log)}"
-xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --scale 1 --no-audio \
+xvfb-run -a -s '-screen 0 1280x720x24' "$bin" --no-save --scale 1 --no-audio \
   --scene f01_late --f01-room "$room" --room-pilot "$plan" --gore-preset 4 \
   --perf-frames "$frames" --perf-from-tick 0 "$@" > "$log" 2>&1
 perf="$(grep '^FLOOR1_PERF ' "$log" | tail -n 1)"

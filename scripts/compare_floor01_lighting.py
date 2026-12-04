@@ -25,6 +25,8 @@ Usage::
         --out-image side_by_side.png --out-json lighting_compare.json
 """
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import argparse
 import json

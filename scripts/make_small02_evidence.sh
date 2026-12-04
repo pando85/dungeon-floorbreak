@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # SMALL-02: the real Bevy evidence of the presentation items of the Floor 1 small follow-ups bundle:
 # Mordecai's idle loop and talk key (`act1_guild`), the Boiler's landing plume beside the flush drum
 # (ST-OQ1) and the Hoarder's post hit flash and splinter burst (HC-OQ3).
@@ -47,13 +49,13 @@ capture() { # kind room plan first step count dir -> prints the frame path
   if [[ "$kind" == act1 ]]; then
     for attempt in 1 2 3; do
       rm -rf "$dir"; mkdir -p "$dir"
-      xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-audio --no-record --scale 1 \
+      xvfb-run -a -s '-screen 0 1920x1080x24' "$bin" --no-save --no-audio --no-record --scale 1 \
         --scene f01_late --f01-room "$room" --act1-pilot "$plan" --companion off \
         --capture-sequence "$first:1:1" --capture-dir "$dir" > "$dir.log" 2>&1 || true
       grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$dir.log" && break
       [[ "$attempt" -lt 3 ]] || { echo "capture $room $first failed 3 times: see $dir.log" >&2; exit 1; }
     done
-    "$bin" --headless-floor01-smoke --scene f01_late --f01-room "$room" --act1-pilot "$plan" --companion off \
+    "$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room "$room" --act1-pilot "$plan" --companion off \
       --capture-tick "$last" > "$dir.headless.log" 2>&1
   else
     for attempt in 1 2 3; do

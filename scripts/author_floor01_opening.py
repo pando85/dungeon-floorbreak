@@ -29,6 +29,8 @@ Usage::
     python3 scripts/author_floor01_opening.py --force   # grids, .ase, manifests, contract, layouts
 """
 from __future__ import annotations
+import os as _os  # CAMPAIGN-SAVE-01: fail closed, no script writes a campaign save (ADR-0013)
+_os.environ["FLOORBREAK_SAVE"] = "off"
 
 import argparse
 import math
