@@ -87,10 +87,10 @@ Most of the props are reuse. The design step stops at this spec and the keys. Wo
 Both rooms have no platform (REST-IMP-8). Every piece is non-collidable decor. The sim rects (hit target, checkpoints, exits) are unchanged. The dressing goes through `room_dressing.{room}` in a new kit contract, applied in `f01_boiler::compose_kit_hooked` like the refuge.
 
 **`rest_camp`**, contract `floor01_camp_kit.json` (extends `floor01_rings_kit.json`):
-- `remove_at`. These are the four torches and their pools that the lean-to and the hearth replace. The hearth's own fire is the light here.
+- `remove_at`. These are the torches and their pools that the lean-to and the hearth replace. The hearth's own fire is the light here. ENV-FIX-01: the torch (760, 432) and its pool (656, 348) are no longer composed (it stood 40 px from the pier torch at 800), so three torches and their pools (six entries, not eight) are removed here.
   - `prop torch_wall (368, 448)`, `backwall_decal torch_pool_b (264, 364)`;
   - `prop torch_wall (704, 448)`, `backwall_decal torch_pool_a_m (600, 364)`;
-  - `prop torch_wall (760, 432)`, `backwall_decal torch_pool_a_m (656, 348)`;
+  - ~~`prop torch_wall (760, 432)`, `backwall_decal torch_pool_a_m (656, 348)`~~ (not composed, ENV-FIX-01);
   - `prop torch_wall (800, 448)`, `backwall_decal torch_pool_a_m (696, 364)`.
   `grime_a (600, 376)` stays: a lived-in camp is not clean.
 - `parallax`: `ring_tiers_far` / `ring_tiers_mid`. The Ring owns the distant view (beat 1).
@@ -190,7 +190,7 @@ Each sway frame is the rest frame sheared about the hook: row y shifts by round(
 
 ## 8. Lighting (presentation only)
 
-- **Camp:** minus four torches (each a flame light and a floor pool, so minus 8 lights), plus the `camp_fire` lights:
+- **Camp:** minus three torches (each a flame light and a floor pool, so minus 6 lights; four and 8 before ENV-FIX-01), plus the `camp_fire` lights:
   - `flame`: colour `#ffb060`, radius 240, intensity 0.40, glow radius 40, additive 0.08, flicker [1.0, 0.9, 1.08, 0.95];
   - `floor_pool`: project `walk_line`, dy −6, squash_y 0.32, colour `#ffa95e`, radius 150, intensity 0.34.
 

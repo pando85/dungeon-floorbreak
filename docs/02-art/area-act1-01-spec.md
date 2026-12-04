@@ -72,10 +72,10 @@ Layers: `bw` = `backwall_decal`, `st` = `structure`, `pr` = `prop`. **P** marks 
 | --- | --- | --- | --- | --- |
 | S2 | `backwall_fill` {584, 352, 152, 208} | backwall | | brick bay 584..735; the breach needs a wall, not a window |
 | S2 | remove `arch_threshold` (576, 544), `arch_chain` (592, 384) | st | | no blue sill under a bricked bay; no chain over the breach |
-| S2 | remove `torch_wall` (768, 448), (824, 432), (864, 448) and pools (664, 364), (720, 348), (760, 364) | pr / bw | | the breach replaces pier_r 736..815 and the torches on it |
+| S2 | remove `torch_wall` (768, 448), (864, 448) and pools (664, 364), (760, 364) (ENV-FIX-01: the torch (824, 432) and its pool (720, 348) are no longer composed, 40 px from a pier torch) | pr / bw | | the breach replaces pier_r 736..815 and the torches on it |
 | S2 | **`act1_gallery_breach`** (key) | st | (696, 342) | = the sim window rect; placed after the arcade; covers pier_r 736..815 and the ring foot it crosses; 32 px of pier_l (888..919) stays |
 | S3 | `act1_soffit` slices (executor, from the ENV-02 R collision tiles, columns 61..104, rows 0..5) | st | (976, 272), 704 x 96 | = the soffit decor rect; no new pixels; non-collidable |
-| S3 | remove `torch_wall` (1104, 448), (1160, 432), (1440, 448), (1496, 432) and pools at x 1000, 1056, 1336, 1392 | pr / bw | | no flame inside a timber set |
+| S3 | remove `torch_wall` (1104, 448), (1440, 448) and pools at x 1000, 1336 (ENV-FIX-01: the torches (1160, 432), (1496, 432) and pools 1056, 1392 are no longer composed) | pr / bw | | no flame inside a timber set |
 | S3 | `timber_set_intact` / `_smashed` **P** | pr | (1104, 456), (1424, 456) | = the timber rects; the smashed frame stays shown |
 | S3 | `act1_step_mid`, `_end_l`, `_end_r` (executor, trog step rule) | st | 1168..1231 and 1456..1519, y 564 | 16 px faces on the hump statics |
 | S4 | remove `torch_wall` (2112, 448) and pool (2008, 364) | pr / bw | | the flame stood over the alcove ledge |
@@ -172,7 +172,7 @@ The ENV-02 splinter bursts are already wired (ACT1-IMP-18) and stay as they are.
 ## 8. Lighting (presentation only)
 
 The profile is `floor01_torchlit_a1`. Net light change:
-- chase: −8 torches (−16 lights), +1 (`alcove_glow`);
+- chase: −5 torches (−10 lights; −8 and −16 before ENV-FIX-01, which no longer composes three of them), +1 (`alcove_glow`). The free torch at (2168, 432), which the dressing kept, is no longer composed either (40 px from the pier torch at 2208);
 - shore: −1 torch (−2);
 - guild: −1 torch (−2), +2 (hearth), +1 (candle).
 

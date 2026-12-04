@@ -67,7 +67,7 @@ Named entries of the Floor 01 kit palette, values exact (38 colours, at most 63)
 | EXIT-AD4 | The Guild door's two light emitters stay (its grille light now falls on the passage lamp, its floor spill on the threshold) | Lighting is presentation only and is derived from the kit at load; keeping it leaves the room's light budget and look unchanged around the exit |
 | EXIT-AD5 | Only rooms 2, 4, 4a, 4b and 6 swap the door; room 1 (its own door), room 5 and the gym (their own gates), the CF02 microarena (`--cf02`) and the other composed scenes keep theirs | The audit's scope (V13) plus the Ring rooms wired since; the CF02 arena shares room 6's geometry but has its own exit rule and evidence |
 | EXIT-AD6 | Design and execution in one pass; the silhouette gate is folded into the independent review | Orchestrator brief; the grate was already designed |
-| EXIT-AD7 | The composer's end torch behind the doorway is not drawn in the replaced rooms; its light emitter stays | Its 8 px flame tip stood on the flat cap like a candle; presentation only, the room's light is unchanged |
+| EXIT-AD7 | The composer's end torch behind the doorway is not drawn in the replaced rooms; its light emitter stays. ENV-FIX-01: where the composer no longer places that end torch (the Hazards room: the torch at 1088 stood 112 px from the pier torch at 976, and the Court) there is no torch to hide and no emitter; the Hazards exit (x 1072..1135) is then lit by the pier torch at 976 (flame light radius 250), 88 px to its left, and loses the torch's own floor pool | Its 8 px flame tip stood on the flat cap like a candle; presentation only, the room's light is unchanged |
 
 ## 7. Follow-ups (gaps, not done here)
 
