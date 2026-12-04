@@ -62,7 +62,10 @@
    "state_of": {
     "group": "heat_partition",
     "state": "intact"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_partition_weakened",
@@ -88,7 +91,10 @@
    "state_of": {
     "group": "heat_partition",
     "state": "weakened"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_partition_broken",
@@ -114,7 +120,10 @@
    "state_of": {
     "group": "heat_partition",
     "state": "broken"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_scorch_wall_a",
@@ -137,7 +146,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "heat_scorch_wall_b",
@@ -160,7 +172,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "heat_scorch_wall_c",
@@ -183,7 +198,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "heat_trace_wall_a",
@@ -206,7 +224,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "heat_scorch_floor_a",
@@ -228,7 +249,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_scorch_floor_b",
@@ -250,7 +274,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_ash_floor_a",
@@ -272,7 +299,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_ash_floor_b",
@@ -294,7 +324,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_trace_spit_a",
@@ -316,7 +349,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_trace_spit_b",
@@ -338,7 +374,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_shelf_mid_a",
@@ -360,7 +399,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "heat_shelf_mid_b",
@@ -382,7 +424,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "heat_shelf_end_l",
@@ -404,7 +449,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "heat_shelf_end_r",
@@ -426,7 +474,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "heat_bumper",
@@ -448,7 +499,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "heat_pen_rail_a",
@@ -470,7 +524,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_pen_rail_b",
@@ -492,7 +549,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_timber_debris_a",
@@ -514,7 +574,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   }
  ],
  "state_groups": {

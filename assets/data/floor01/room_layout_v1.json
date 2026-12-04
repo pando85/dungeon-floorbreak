@@ -1,0 +1,63 @@
+{
+  "schema": "floor01-room-layout-v1",
+  "status": "ENVR-01 presentation data for the room layout validator (docs/02-art/floor-01-location-guide.md sections 3 and 4). Not read by the simulation: no room, sidecar or sim hash depends on it. Every value is an adopted default of the guide's design; the owner may change one in a follow-up PR.",
+  "adopted": {
+    "ENVR-AD1": "The support kind of a piece is the contract field `anchor_kind`: every contract piece already has an `anchor` field (the pivot [x, y] inside the piece, validated by scripts/env_kit.py), so the guide's `anchor` (floor, wall, ceiling, hang, span, free) cannot share the name. `structural` and `edge_ok` keep their guide names.",
+    "ENVR-AD2": "LR-6 caps the static lights that reach a 640x360 view at 24 (the zone 1 and 6 spec, section 6), leaving headroom under `MAX_LIGHTS` (src/lighting.rs) that LR-12 checks.",
+    "ENVR-AD3": "LR-1 floor pieces stand on the deck: the bottom lies from the deck's back edge (the 20 px deck surface above the walking line, `deck_top_px`) to the walking line, with 1 px tolerance; a floor piece may also rest on the top of another floor piece (a candle on a desk) or be the skin of a solid whose top it shares.",
+    "ENVR-AD4": "LR-4 and LR-5 read the main fight view as the 640 px window centred on the mean x of the sidecar's roster (the room centre without one); the first view is the 640 px window centred on the spawn.",
+    "ENVR-AD5": "`edge_continues` is empty for every room until its re-layout slice decides that the place visibly continues past an edge; `landmark` is the piece id of the guide's landmark and null while the landmark is not a kit piece (a Bevy presenter or fixture), `landmark_note` says what it is.",
+    "ENVR-AD6": "Zone kit lists (LR-9) follow the guide's section 3.2 'reuse' lines; the AREA-POLISH-01 kit (a reuse of heat scorch pieces) stays allowed in zones 5 and 10 because the executed area spec wins until a re-layout slice changes it on purpose.",
+    "ENVR-AD7": "LR-7 treats a window that reaches the floor back line (a ground window) as the aperture; an upper window is a blind arcade by design and LR-3 counts the tiers. Ground windows tolerate 4 backwall tiles in the Rust half and 256 visible pixels in the pixel half (scripts/check_room_apertures.py), the rounding of the composer's whole-cell opening mask. LR-11 reads 'overlaps' as: a prop or foreground piece inside a drawn solid (a collision-only slab is not drawn), and a foreground piece (drawn over the actors) over a door, the exit, a hazard telegraph or an enemy spawn column; props are drawn behind the actors and hide nothing.",
+    "ENVR-AD8": "LR-2 is the guide's scope: a structural piece cut by the room edge or by a solid it is not designed to meet. Besides the collision tiles that draw a solid, a solid is a soffit (the drawn underside of the lane ceiling slab) or a wall opening (a breach, a niche, a window frame) drawn over an arch, a pier or a threshold; two structural pieces overlapping (a girder over a pier, a girder over a girder) is not a cut. LR-1 walks each pipe run back to a real support: a solid, or a structural piece that is itself anchored; a joint with another piece of the run passes the question to that piece, a run that ends in a collar or flange needs that fitting to touch a wall, floor or ceiling, and a flange, bracket or valve wheel must sit on a run that reaches a support."
+  },
+  "light_cap_per_view": 24,
+  "magenta_zone": 9,
+  "backdrops": {
+    "BD-GALLERY": {"name": "Ossuary gallery", "parallax_far": ["gallery_far"], "parallax_mid": ["gallery_mid"], "arches": "required", "max_upper_tiers": 1},
+    "BD-PENS": {"name": "Stock pen wall", "parallax_far": [], "parallax_mid": [], "arches": "forbidden", "max_upper_tiers": 0},
+    "BD-INTERIOR": {"name": "Interior room", "parallax_far": [], "parallax_mid": [], "arches": "forbidden", "max_upper_tiers": 0},
+    "BD-VAULT": {"name": "Bricked storage vault", "parallax_far": [], "parallax_mid": [], "arches": "forbidden", "max_upper_tiers": 0},
+    "BD-HALL": {"name": "Industrial hall", "parallax_far": ["works_far"], "parallax_mid": [], "arches": "forbidden", "max_upper_tiers": 0},
+    "BD-YARD": {"name": "Open scrap pit", "parallax_far": ["yard_far"], "parallax_mid": ["yard_mid"], "arches": "forbidden", "max_upper_tiers": 0},
+    "BD-TILE": {"name": "Tiled bath hall", "parallax_far": [], "parallax_mid": [], "arches": "forbidden", "max_upper_tiers": 0},
+    "BD-ROTUNDA": {"name": "Rotunda tiers", "parallax_far": ["ring_tiers_far"], "parallax_mid": ["ring_tiers_mid"], "arches": "optional", "max_upper_tiers": 1},
+    "BD-BALLROOM": {"name": "Ballroom (own recipe)", "free": true, "arches": "optional", "max_upper_tiers": 9}
+  },
+  "shared": {"kits": ["floor01_catacomb_kit"], "exclude_prefixes": ["pipe_"], "exclude": ["valve_wheel"], "pieces": ["guild_portal_closed", "guild_portal_open", "guild_portal_ajar", "hazard_grit"]},
+  "zones": {
+    "1": {"name": "The Ossuary Breach", "kits": ["floor01_opening_kit", "floor01_act1_kit", "floor01_refuge_kit"]},
+    "2": {"name": "The Scorched Pens", "kits": ["floor01_heat_kit"]},
+    "3": {"name": "The Wrong Restaurant", "kits": ["floor01_fastfood_kit"]},
+    "4": {"name": "The Undercroft", "kits": [], "pieces": ["ring_crates_b", "wall_cavity", "alcove_niche"]},
+    "5": {"name": "The Goblin Works", "kits": ["floor01_polish_kit"], "pieces": ["pipe_h", "pipe_h_seam", "pipe_v", "pipe_v_seam", "pipe_elbow_rd", "pipe_elbow_ld", "pipe_elbow_ru", "pipe_elbow_lu", "pipe_flange_v", "pipe_flange_h", "pipe_bracket_v", "pipe_bracket_h", "pipe_collar_ceiling", "pipe_collar_floor", "valve_wheel", "maint_hatch"]},
+    "6": {"name": "The Dry Baths", "kits": []},
+    "7": {"name": "The Broken Ring", "kits": ["floor01_rings_kit", "floor01_camp_kit"]},
+    "8": {"name": "Back of the Gym", "kits": ["floor01_trog_kit", "floor01_gym_kit"]},
+    "9": {"name": "The Juicer's Gym", "kits": ["floor01_gym_kit", "floor01_aftermath_kit"], "pieces": ["ring_crates_b"]},
+    "10": {"name": "The Ballroom", "kits": ["floor01_bos_kit", "floor01_gym_kit", "floor01_polish_kit"], "pieces": ["pipe_v", "pipe_v_seam", "pipe_flange_v", "pipe_bracket_v", "pipe_collar_ceiling", "pipe_collar_floor", "valve_wheel"]}
+  },
+  "floor_dressing": ["hazard_grit", "heat_scorch_floor_a", "heat_scorch_floor_b", "heat_ash_floor_a", "heat_ash_floor_b", "heat_trace_spit_a", "heat_trace_spit_b", "aft_sand_spill", "aft_lane_chalk", "camp_chalk_floor", "trog_impact_crater", "trog_threshold", "gym_mat_a", "gym_mat_b", "ff_floor_checker_a", "ff_floor_checker_edge", "ff_floor_spill", "ring_fallen_voussoir_a", "ring_fallen_voussoir_b", "rubble_a", "rubble_b", "lichen_crust"],
+  "rooms": [
+    {"id": "act1_chase", "zone": 1, "backdrop": "BD-GALLERY", "landmark": "act1_gallery_breach", "landmark_note": "the torn wall (act1_gallery_breach with oss_breach_depth), between bays", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "act1_shore", "zone": 1, "backdrop": "BD-GALLERY", "landmark": null, "landmark_note": "the wedged DOZ-01 rig (a Bevy presenter, not a kit piece)", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "act1_guild", "zone": 1, "backdrop": "BD-INTERIOR", "landmark": "refuge_hearth", "landmark_note": "the hearth and guild portal as one group", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "corral", "zone": 2, "backdrop": "BD-PENS", "landmark": "heat_partition_intact", "landmark_note": "the timber partition (a Bevy fixture, not composed into the layout)", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "rest_refuge", "zone": 3, "backdrop": "BD-INTERIOR", "landmark": "ff_counter_a", "landmark_note": "the counter and canopy", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "warren", "zone": 4, "backdrop": "BD-VAULT", "landmark": null, "landmark_note": "the egg-clutch nest in a burst storage bay (a Bevy fixture)", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "hoarder", "zone": 4, "backdrop": "BD-VAULT", "landmark": null, "landmark_note": "the lair mound (a Bevy fixture)", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "boiler", "zone": 5, "backdrop": "BD-HALL", "landmark": null, "landmark_note": "the boiler (a Bevy fixture)", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "dozer", "zone": 5, "backdrop": "BD-HALL", "landmark": null, "landmark_note": "the low escape tunnel lintel (the DOZ-02 presenter)", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "yard", "zone": 5, "backdrop": "BD-YARD", "landmark": "yard_crane_hook", "landmark_note": "the crane hook (new piece of K-WORKS)", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "hazards", "zone": 6, "backdrop": "BD-TILE", "landmark": "bath_pool_niche", "landmark_note": "the drained pool niche (new piece of K-BATHS)", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "ring_court", "zone": 7, "backdrop": "BD-ROTUNDA", "landmark": "ring_keystone_crowned", "landmark_note": "the crowned keystone arc", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "ring_split", "zone": 7, "backdrop": "BD-ROTUNDA", "landmark": "ring_relief_landmark", "landmark_note": "ring_relief_landmark", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "rest_camp", "zone": 7, "backdrop": "BD-GALLERY", "landmark": "camp_hearth", "landmark_note": "the camp hearth", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false, "parallax_far": ["ring_tiers_far"]},
+    {"id": "trog_run", "zone": 8, "backdrop": "BD-GALLERY", "landmark": "trog_fist_hole", "landmark_note": "trog_fist_hole", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "trog_strength", "zone": 8, "backdrop": "BD-INTERIOR", "landmark": "trog_bench_intact", "landmark_note": "the bench stack", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "juicer", "zone": 9, "backdrop": "BD-INTERIOR", "landmark": "gym2_flex_mural", "landmark_note": "the mirror wall with the flex mural (new piece of the Juicer arena v2)", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "rest_aftermath", "zone": 9, "backdrop": "BD-INTERIOR", "landmark": "aft_mirror_wreck", "landmark_note": "aft_mirror_wreck", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "mastery", "zone": 10, "backdrop": "BD-INTERIOR", "landmark": "ball_cloak_rail", "landmark_note": "the cloakroom coat rail (new piece of K-BALL)", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false},
+    {"id": "bos", "zone": 10, "backdrop": "BD-BALLROOM", "landmark": "bosc_gate_housing", "landmark_note": "the drop gate and its housing", "foreground_min": 1, "edge_continues": [], "unlit_exempt": false}
+  ]
+}

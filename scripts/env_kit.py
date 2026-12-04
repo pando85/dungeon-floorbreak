@@ -47,6 +47,7 @@ HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 NON_NEUTRAL = re.compile(r"carl|donut|mongo|crawl|mordecai|goblin|dozer|princess", re.I)
 GRAMMAR = ("A", "B", "C")
 TILE = 16
+ANCHOR_KINDS = ("floor", "wall", "ceiling", "hang", "span", "free")  # ENVR-01 support kinds of a piece
 MAX_STEP_TILES = 2  # largest allowed walking-line step between neighbouring floor columns
 MAX_LIGHT_RADIUS = 1024
 DECK_VIEW = (640, 400)  # largest supported virtual view (Steam Deck); parallax must cover it
@@ -519,6 +520,13 @@ def validate_contract(kit: Kit) -> None:
         if "fixed_y" in piece:
             check(type(piece["fixed_y"]) is int and piece["fixed_y"] % piece["grid_snap"] == 0,
                   f"piece {pid}: fixed_y must be an integer on its grid")
+        # ENVR-01 layout fields (optional; scripts/piece_layout_fields.py fills them for every piece).
+        if "anchor_kind" in piece:
+            check(piece["anchor_kind"] in ANCHOR_KINDS,
+                  f"piece {pid}: anchor_kind must be one of {ANCHOR_KINDS}")
+        for flag in ("structural", "edge_ok"):
+            if flag in piece:
+                check(type(piece[flag]) is bool, f"piece {pid}: {flag} must be a boolean")
         anim = piece.get("animation")
         rects = [piece["rect"]]
         if anim:

@@ -40,6 +40,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import piece_layout_fields as plf  # noqa: E402  (ENVR-01: the layout fields of every contract piece)
 import author_floor01_kit as kit  # noqa: E402
 
 ld = kit.ld
@@ -1533,6 +1534,7 @@ STATUS = ("proposed - ENV-02 full set drawn (Claude Sonnet) on the Opus keys; aw
           "Opus review; not owner-approved")
 
 
+@plf.contract_fields
 def build_contract(tiles: list[dict], pieces: list[dict], grids: dict) -> dict:
     return {
         "format": "env-kit-v2",

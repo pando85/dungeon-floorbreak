@@ -120,6 +120,17 @@ pub struct PieceDef {
     /// and the parallax gallery shows through.
     #[serde(default)]
     pub window: Option<WindowDef>,
+    /// ENVR-01: what the piece rests on (`floor`, `wall`, `ceiling`, `hang`, `span` or `free`), the
+    /// input of layout rule LR-1. Presentation only (the layout validator reads it, nothing else).
+    /// Not the `anchor` pivot of the contract; see `scripts/piece_layout_fields.py`.
+    #[serde(default)]
+    pub anchor_kind: Option<String>,
+    /// ENVR-01: arches, piers, rings, tile blocks, girders and soffits (LR-2: never cut by the room edge).
+    #[serde(default)]
+    pub structural: Option<bool>,
+    /// ENVR-01: the piece may run off the room edge (brick fill, soffit runs, floor tiles, parallax).
+    #[serde(default)]
+    pub edge_ok: Option<bool>,
 }
 
 /// An arch window: the circle above the arc centre line plus the rectangle down to the floor back
@@ -518,6 +529,37 @@ fn irect(r: [i32; 4]) -> IRect {
     }
 }
 
+/// ENVR-01 (test builds only): remembers the layouts handed to [`EnvKit::build`] on this thread, so the
+/// layout validator can dump the composed layout of every room for the pixel check
+/// (`scripts/check_room_apertures.py`) without a second composition path.
+#[cfg(test)]
+pub(crate) mod capture {
+    use super::{Contract, Layout};
+    use std::cell::RefCell;
+
+    thread_local! {
+        static SINK: RefCell<Option<Vec<(String, Layout)>>> = const { RefCell::new(None) };
+    }
+
+    pub(crate) fn record(contract: &Contract, layout: &Layout) {
+        SINK.with(|s| {
+            if let Some(v) = s.borrow_mut().as_mut() {
+                v.push((contract.kit_id.clone(), layout.clone()));
+            }
+        });
+    }
+
+    /// Starts recording; the next [`take`] returns what was built since.
+    pub(crate) fn start() {
+        SINK.with(|s| *s.borrow_mut() = Some(Vec::new()));
+    }
+
+    /// Stops recording and returns the `(kit_id, layout)` of every build since [`start`].
+    pub(crate) fn take() -> Vec<(String, Layout)> {
+        SINK.with(|s| s.borrow_mut().take().unwrap_or_default())
+    }
+}
+
 impl EnvKit {
     /// Load a layout (path relative to `root`) and the contract it names.
     pub fn load(root: &Path, layout_path: &str) -> Result<Self, EnvError> {
@@ -527,6 +569,8 @@ impl EnvKit {
     }
 
     pub fn build(contract: &Contract, layout: &Layout) -> Result<Self, EnvError> {
+        #[cfg(test)]
+        capture::record(contract, layout);
         if contract.format != KIT_FORMAT {
             return invalid(format!(
                 "contract format {:?}, expected {KIT_FORMAT} (v1 is rejected, see the kit migration notes)",

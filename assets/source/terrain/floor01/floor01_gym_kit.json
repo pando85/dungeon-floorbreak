@@ -66,7 +66,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "wall",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "gym_gate_lintel",
@@ -88,7 +91,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "span",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "gym_girder",
@@ -110,7 +116,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "span",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "gym_fluoro_cold",
@@ -163,7 +172,10 @@
      "project_dy": -6,
      "squash_y": 0.3
     }
-   ]
+   ],
+   "anchor_kind": "ceiling",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "gym_fluoro_accent",
@@ -216,7 +228,10 @@
      "project_dy": -6,
      "squash_y": 0.3
     }
-   ]
+   ],
+   "anchor_kind": "ceiling",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "gym_cable_tower",
@@ -238,7 +253,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "gym_reception_desk",
@@ -260,7 +278,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "gym_dumbbell_rack",
@@ -282,7 +303,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "gym_turnstile",
@@ -304,7 +328,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "gym_bench",
@@ -326,7 +353,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "gym_plate_tree",
@@ -348,7 +378,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "gym_tyres",
@@ -370,7 +403,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "gym_mat_a",
@@ -392,7 +428,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "gym_mat_b",
@@ -414,7 +453,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "gym_exit_closed",
@@ -440,7 +482,10 @@
    "state_of": {
     "group": "gym_exit",
     "state": "closed"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "gym_exit_open",
@@ -496,7 +541,10 @@
    "state_of": {
     "group": "gym_exit",
     "state": "open"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   }
  ],
  "state_groups": {

@@ -58,7 +58,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_figure_sentry",
@@ -80,7 +83,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_figure_repair",
@@ -102,7 +108,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_figure_seated",
@@ -124,7 +133,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_figure_map",
@@ -146,7 +158,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_toy_cart",
@@ -168,7 +183,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_map_table",
@@ -190,7 +208,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_figure_sentry_breath",
@@ -212,7 +233,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_figure_repair_breath",
@@ -234,7 +258,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_figure_seated_breath",
@@ -256,7 +283,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_figure_map_breath",
@@ -278,7 +308,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_motifs",
@@ -301,7 +334,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_chalk_tally",
@@ -324,7 +360,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_chalk_floor",
@@ -346,7 +385,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "camp_fire",
@@ -457,7 +499,10 @@
       "duration": 100
      }
     ]
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   }
  ],
  "room_dressing": {

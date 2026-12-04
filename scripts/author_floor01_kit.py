@@ -45,6 +45,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import piece_layout_fields as plf  # noqa: E402  (ENVR-01: the layout fields of every contract piece)
 import lookdev_floor01_author as ld  # noqa: E402  (shared A1 shading core)
 
 TERRAIN_DIR = ROOT / "assets/source/terrain/floor01"
@@ -1650,6 +1651,7 @@ def build_all() -> dict:
     return {"grids": grids, "manifests": manifests, "contract": contract, "layout": layout}
 
 
+@plf.contract_fields
 def build_contract(tiles: list[dict], pieces: list[dict], grids: dict) -> dict:
     per_atlas = {name: len(g["palette"]) for name, g in grids.items()}
     return {

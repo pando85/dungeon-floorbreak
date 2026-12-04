@@ -45,7 +45,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "heat_scorch_wall_b",
@@ -68,7 +71,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "heat_scorch_wall_c",
@@ -91,7 +97,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "heat_scorch_floor_a",
@@ -113,7 +122,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_scorch_floor_b",
@@ -135,7 +147,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_ash_floor_a",
@@ -157,7 +172,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_ash_floor_b",
@@ -179,7 +197,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_trace_spit_a",
@@ -201,7 +222,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "heat_trace_spit_b",
@@ -223,7 +247,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   }
  ],
  "usage_rules": {

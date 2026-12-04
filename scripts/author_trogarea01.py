@@ -37,6 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import piece_layout_fields as plf  # noqa: E402  (ENVR-01: the layout fields of every contract piece)
 
 import author_floor01_kit as kit  # noqa: E402  (kit palette ramps and the grid writer)
 import author_gym01 as gym  # noqa: E402  (AREA-GYM-01: the bench the stack is built from)
@@ -1301,6 +1302,7 @@ def piece_entry(pid: str, atlas: str, rect: list) -> dict:
     return entry
 
 
+@plf.contract_fields
 def contract(rects: dict, colours: dict) -> dict:
     atlases, pieces = {}, []
     for name, spec in ATLASES.items():

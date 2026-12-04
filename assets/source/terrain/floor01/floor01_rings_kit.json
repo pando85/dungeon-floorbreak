@@ -66,7 +66,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "ring_arc_wall_b",
@@ -89,7 +92,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "ring_relief_landmark",
@@ -112,7 +118,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_keystone_crowned",
@@ -134,7 +143,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "wall",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_shield_notched",
@@ -157,7 +169,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_breach_r3",
@@ -180,7 +195,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ring_arc_upper_a",
@@ -203,7 +221,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ring_arc_upper_b",
@@ -226,7 +247,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ring_soffit",
@@ -248,7 +272,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "ceiling",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "ring_ledge_mid",
@@ -270,7 +297,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "ring_ledge_end_l",
@@ -292,7 +322,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ring_ledge_end_r",
@@ -314,7 +347,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_jamb_l",
@@ -336,7 +372,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_jamb_r",
@@ -358,7 +397,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_housing",
@@ -380,7 +422,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "ceiling",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_closed",
@@ -406,7 +451,10 @@
    "state_of": {
     "group": "ring_shutter",
     "state": "closed"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_grit_a",
@@ -428,7 +476,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_grit_b",
@@ -450,7 +501,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_shadow_a",
@@ -472,7 +526,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_shadow_b",
@@ -494,7 +551,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_shadow_c",
@@ -516,7 +576,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_dust_a",
@@ -538,7 +601,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_dust_b",
@@ -560,7 +626,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_shutter_dust_c",
@@ -582,7 +651,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_camp_a",
@@ -604,7 +676,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_crates_b",
@@ -626,7 +701,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_marker_a",
@@ -648,7 +726,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_fallen_voussoir_a",
@@ -670,7 +751,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_fallen_voussoir_b",
@@ -692,7 +776,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ring_tiers_far",
@@ -822,7 +909,10 @@
      },
      "group": "parallax_far"
     }
-   ]
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "ring_tiers_mid",
@@ -862,7 +952,10 @@
      },
      "group": "parallax_mid"
     }
-   ]
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "ring_camp_far",
@@ -992,7 +1085,10 @@
      },
      "group": "parallax_far"
     }
-   ]
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   }
  ],
  "state_groups": {
