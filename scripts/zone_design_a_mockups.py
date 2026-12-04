@@ -235,7 +235,11 @@ def put(layout: dict, layer: str, piece: str, x: int, y: int) -> None:
 # Zone 1: Ossuary Breach (act1_chase, 3008 px)
 # ---------------------------------------------------------------------------
 Z1_BAYS = [320, 960, 1600, 2240]
-Z1_PIER_TORCHES = [b + o for b in Z1_BAYS for o in (24, 264)]
+# LR-6: one pair of bay torches per 1280 px is a burnt-out sconce (``torch_wall_unlit``, same mount),
+# so the 400 px torch rhythm leaves a real unlit stretch (a torch flame reaches 250 px). Bay 2 (x 960)
+# and bay 4 (x 2240, the barricade bay, still lit by its own gallery bounce) are dark.
+Z1_UNLIT_BAYS = (960, 2240)
+Z1_PIER_TORCHES = [b + o for b in Z1_BAYS for o in (24, 264) if b not in Z1_UNLIT_BAYS]
 Z1_BREACH = (696, 70)
 
 
@@ -256,8 +260,9 @@ def zone1(kit: ek.Kit, sample: dict) -> dict:
             put(lay, "structure", "arch_chain", b + 80, 112)
         put(lay, "backwall_decal", "pier_spill_l", b - 48, 96)
         put(lay, "backwall_decal", "pier_spill_r", b + 288, 96)
-        put(lay, "prop", "torch_wall", b + 24, 176)
-        put(lay, "prop", "torch_wall", b + 264, 176)
+        sconce = "torch_wall_unlit" if b in Z1_UNLIT_BAYS else "torch_wall"
+        put(lay, "prop", sconce, b + 24, 176)
+        put(lay, "prop", sconce, b + 264, 176)
     # the declared pier group taking the 144 px end leftover (LR-3)
     put(lay, "structure", "pier_l", 2736, 32)
     put(lay, "structure", "pier_r", 2808, 32)
@@ -438,6 +443,43 @@ def rect_of(kit: ek.Kit, item: dict) -> tuple[int, int, int, int]:
     return item["x"], item["y"], item["x"] + r[2], item["y"] + r[3]
 
 
+def unlit_sweep(kit: ek.Kit, layout: dict) -> dict:
+    """LR-6 light sweep: a deck column x is torch-lit when it lies within the radius of a torch
+    flame (every light of a ``torch_wall`` placement; the flame reaches 250 px). The unlit stretches
+    are the maximal runs of columns no flame reaches; rooms of at least 1280 px need one stretch of
+    at least 400 px per 1280 px. The cool gallery bounce of an arch window (radius 150) is not a
+    torch and does not end a stretch, as in the ENV-01 sample's unlit stretch; it is listed so the
+    reader sees what light remains inside each stretch."""
+    width = layout["pixel_size"][0]
+    spans, other = [], []
+    for items in layout["piece_layers"].values():
+        for item in items:
+            for light in kit.pieces[item["piece"]].get("lights", []):
+                x, r = item["x"] + light["offset"][0], light["radius"]
+                if item["piece"] == "torch_wall":
+                    spans.append((x - r, x + r))
+                else:
+                    other.append({"piece": item["piece"], "x": x, "radius": r})
+    runs, start = [], None
+    for x in range(width + 1):
+        lit = x == width or any(a <= x < b for a, b in spans)
+        if not lit and start is None:
+            start = x
+        elif lit and start is not None:
+            runs.append([start, x, x - start])
+            start = None
+    needed = width // 1280
+    long_runs = [r for r in runs if r[2] >= 400]
+    inside = [o for o in other if any(a <= o["x"] < b for a, b, _ in long_runs)]
+    return {"lr6_sweep": "torch flames (torch_wall lights, radius 250)",
+            "lr6_unlit_stretches": runs,
+            "lr6_longest_unlit_stretch": max((r[2] for r in runs), default=0),
+            "lr6_unlit_stretches_needed": needed,
+            "lr6_unlit_stretches_400": len(long_runs),
+            "lr6_unlit_pass": len(long_runs) >= needed,
+            "lr6_non_torch_lights_in_stretches": inside}
+
+
 def checks(kit: ek.Kit, layout: dict, name: str, hazards=(), doors=(), spawns=()) -> dict:
     out: dict = {"zone": name}
     # LR-7 / ENV-FIX-01: no opaque backwall-decal pixel inside an arch window (arc + rect)
@@ -476,7 +518,9 @@ def checks(kit: ek.Kit, layout: dict, name: str, hazards=(), doors=(), spawns=()
     out["lr6_min_gap"] = min((b - a for a, b in zip(torches, torches[1:])), default=None)
     out["lr6_max_per_640"] = max((sum(1 for t in torches if s <= t < s + 640) for s in range(0, width, 16)),
                                  default=0)
-    out["lr6_longest_unlit_gap"] = max([b - a for a, b in zip([0] + torches, torches + [width])], default=width)
+    out["lr6_unlit_sconces_x"] = sorted(i["x"] + 8 for i in layout["piece_layers"]["prop"]
+                                        if i["piece"] == "torch_wall_unlit")
+    out.update(unlit_sweep(kit, layout))
     lights_per_view = 0
     for s in range(0, max(1, width - 640 + 1), 32):
         lights_per_view = max(lights_per_view, len(el.gather_lights(kit, layout, [s, 20, 640, 360])))

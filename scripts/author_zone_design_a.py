@@ -264,6 +264,17 @@ def cell_cap(cv: Canvas, x0: int, y0: int, var: int) -> None:
             cv.put(x0 + u, y0 + v, c)
 
 
+def glaze_chip(cv: Canvas, x0: int, y0: int) -> None:
+    """A chipped-glaze notch at the top-left corner of the 8 px tile whose face starts at (x0, y0)."""
+    notch = {0: range(0, 5), 1: range(0, 4), 2: range(0, 3), 3: range(0, 2)}
+    for v, us in notch.items():
+        for u in us:
+            c = C("brick", 7) if v == 0 else C("brick", 9) if u + v >= 3 else C("brick", 8)
+            cv.put(x0 + u, y0 + v, c)
+    for u, v in [(5, 0), (4, 1), (3, 2), (2, 3), (1, 4), (0, 4)]:
+        cv.put(x0 + u, y0 + v, C("tile", 5))
+
+
 def cell_field(cv: Canvas, x0: int, y0: int, var: str, ox: int, oy: int) -> None:
     """Rows 6..12: the cream field; variants plain_a/plain_b, crazed, chipped, stained, patched."""
     tile_white(cv, x0, y0, 16, 16, 0, seed=0 if var != "plain_b" else 5, ox=ox, oy=oy)
@@ -274,14 +285,11 @@ def cell_field(cv: Canvas, x0: int, y0: int, var: str, ox: int, oy: int) -> None
             if u % 8 not in (7,) and v % 8 not in (7,):
                 cv.put(x0 + u, y0 + v, C("tile", 2))
     elif var == "chipped":
-        # the lower-right tile has fallen: the brick and its torn glaze edge show
-        brick_patch(cv, x0 + 8, y0 + 8, 8, 8, 0, ox=ox, oy=oy)
-        for u, v in [(8, 8), (9, 8), (8, 9), (15, 8), (8, 15), (14, 15), (15, 15)]:
-            cv.put(x0 + u, y0 + v, C("tile", 3))
-        for u in range(9, 15):
-            cv.put(x0 + u, y0 + 8, C("mortar", 1))
-        for v in range(9, 15):
-            cv.put(x0 + 8 if v % 3 else x0 + 9, y0 + v, C("mortar", 1))
+        # chipped glaze: a knock has taken the top-left corner off the lower-right tile. The
+        # fired body shows as a light brick-tone notch (not the dark brick behind the tile, which
+        # read as an isolated dark-red dot at 1x). The notch's top row is a shadow edge under the
+        # joint above; the broken glaze rim along the diagonal catches the light.
+        glaze_chip(cv, x0 + 8, y0 + 8)
     elif var == "stained":
         for v in range(0, 16):
             if v % 8 == 7:
@@ -431,18 +439,21 @@ def bath_pool_niche() -> Canvas:
                 if t >= 7:
                     cv.put(x, y, C("tile", 4))
             elif inside(x, y, r_in):
-                # back wall of the recess: smaller cream tiles in shadow, an inner shadow at the lip
+                # back wall of the recess (the pool's far wall): the same cream tile in shadow, set
+                # back by value. The grout is one tile step darker than the tile face, never iron:
+                # near-black grout at this 8 px pitch read as a grille. The tile rows under the arch
+                # crown (the top two rows) sit one step darker, evenly; below them a few faces vary
+                # by one step, as on the hall wall.
                 d = math.hypot(x + 0.5 - cx, max(0.0, cy - (y + 0.5))) if y < cy else abs(x + 0.5 - cx)
                 edge = r_in - d
                 u, v = (x - 16) % 8, (y - 10) % 8
-                shade = 1 if y < 40 else 0
-                # one value step under the hall wall so the recess reads as set back at 1x
+                shade = 1 if (y - 10) // 8 < 2 else 0
+                vary = not shade and hn((x - 16) // 8, (y - 10) // 8, 61) < 0.10
+                face = 2 - shade - (1 if vary else 0)
                 if u == 7 or v == 7:
-                    c = C("iron", 3)
-                elif v == 0 or u == 0:
-                    c = C("tile", 1 - shade) if shade else C("tile", 2)
+                    c = C("tile", 1 - shade)
                 else:
-                    c = C("tile", 0) if shade else C("tile", 1)
+                    c = C("tile", face)
                 if edge < 2.5:
                     c = C("tile_green", 0)
                 elif edge < 6:
@@ -455,12 +466,25 @@ def bath_pool_niche() -> Canvas:
             cv.put(x, 47, C("tile_green", 3))
             cv.put(x, 48, C("tile_green", 2))
             cv.put(x, 49, C("tile_green", 1))
-    # tide rings on the back wall (old water levels), pale limescale
-    for ring_y, k in ((62, 0.85), (70, 0.6)):
-        for x in range(22, 139):
-            if hn(x // 2, ring_y, 3) < k:
-                cv.put(x, ring_y, C("tile", 4))
-            cv.put(x, ring_y + 1, C("iron", 5) if hn(x, ring_y, 9) < 0.6 else C("tile", 1))
+    # tide rings on the back wall (old water levels): soft continuous bands of dry limescale, one
+    # step lighter than the wall and laid over the grout too. No dark line under them (dashed rings
+    # over a dark underline read as rails). Each ring has the level top edge of a water line, a
+    # body whose thickness drifts slowly, and a sparse, irregular fade below it (scale ran down
+    # the wall as the water dropped). The upper ring is the stronger (a brighter crust on its top
+    # edge), the lower one fainter.
+    lift = C("tile", 3)
+    for ring_y, body, fade in ((60, 2, (0.55, 0.25)), (69, 1, (0.35,))):
+        for x in range(16, 144):
+            if not inside(x, ring_y, r_in - 6):
+                continue
+            thick = body + (1 if hn(x // 9, ring_y, 3) < 0.3 else 0)
+            for dy in range(thick):
+                cv.put(x, ring_y + dy, C("tile", 4) if dy == 0 and body > 1 else lift)
+            for k, p in enumerate(fade):
+                y = ring_y + thick + k
+                u, v = (x - 16) % 8, (y - 10) % 8
+                if u != 7 and v != 7 and hn(x, y, 17) < p:
+                    cv.put(x, y, lift)
     # the floor of the recess (behind the tank) and the tank
     for y in range(124, 144):
         for x in range(16, 144):
@@ -645,7 +669,7 @@ def bath_bench() -> Canvas:
     # a crazed corner and a chipped tile, never remains or rubbish
     for x, y in [(30, 30), (31, 31), (32, 31), (33, 32), (34, 34)]:
         cv.put(x, y, C("tile", 1))
-    brick_patch(cv, 16, 44, 7, 7, 0, ox=3, oy=1)
+    glaze_chip(cv, 16, 44)
     return cv
 
 

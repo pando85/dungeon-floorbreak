@@ -43,17 +43,62 @@
   "lr6_torches_x": [
    352,
    592,
-   992,
-   1232,
    1632,
-   1872,
-   2272,
-   2512
+   1872
   ],
   "lr6_min_gap": 240,
   "lr6_max_per_640": 2,
-  "lr6_longest_unlit_gap": 496,
-  "lr12_max_lights_per_view": 26
+  "lr6_unlit_sconces_x": [
+   992,
+   1232,
+   2272,
+   2512
+  ],
+  "lr6_sweep": "torch flames (torch_wall lights, radius 250)",
+  "lr6_unlit_stretches": [
+   [
+    0,
+    102,
+    102
+   ],
+   [
+    842,
+    1382,
+    540
+   ],
+   [
+    2122,
+    3008,
+    886
+   ]
+  ],
+  "lr6_longest_unlit_stretch": 886,
+  "lr6_unlit_stretches_needed": 2,
+  "lr6_unlit_stretches_400": 2,
+  "lr6_unlit_pass": true,
+  "lr6_non_torch_lights_in_stretches": [
+   {
+    "piece": "arch_ring_b",
+    "x": 1112,
+    "radius": 150
+   },
+   {
+    "piece": "arch_ring_b",
+    "x": 1112,
+    "radius": 120
+   },
+   {
+    "piece": "arch_ring_b",
+    "x": 2392,
+    "radius": 150
+   },
+   {
+    "piece": "arch_ring_b",
+    "x": 2392,
+    "radius": 120
+   }
+  ],
+  "lr12_max_lights_per_view": 22
  },
  "zone6": {
   "zone": "dry_baths",
@@ -79,7 +124,41 @@
   ],
   "lr6_min_gap": null,
   "lr6_max_per_640": 1,
-  "lr6_longest_unlit_gap": 1112,
+  "lr6_unlit_sconces_x": [],
+  "lr6_sweep": "torch flames (torch_wall lights, radius 250)",
+  "lr6_unlit_stretches": [
+   [
+    290,
+    1152,
+    862
+   ]
+  ],
+  "lr6_longest_unlit_stretch": 862,
+  "lr6_unlit_stretches_needed": 0,
+  "lr6_unlit_stretches_400": 1,
+  "lr6_unlit_pass": true,
+  "lr6_non_torch_lights_in_stretches": [
+   {
+    "piece": "bath_lamp_cold",
+    "x": 400,
+    "radius": 190
+   },
+   {
+    "piece": "bath_lamp_cold",
+    "x": 400,
+    "radius": 120
+   },
+   {
+    "piece": "bath_lamp_cold",
+    "x": 960,
+    "radius": 190
+   },
+   {
+    "piece": "bath_lamp_cold",
+    "x": 960,
+    "radius": 120
+   }
+  ],
   "lr12_max_lights_per_view": 5
  }
 }

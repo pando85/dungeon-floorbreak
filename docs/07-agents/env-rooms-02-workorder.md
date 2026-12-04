@@ -25,17 +25,17 @@
 
 ## Zone kits
 
-Each kit follows the [pixel-art pipeline](pixel-art-pipeline.md): editable sources on `floor01-catacomb-v2`, deterministic export, a kit contract with the new piece fields, 1x and 2x contacts, palette and bounds validators. The difficulty score decides the route (C: medium tier from the spec; B: top-tier keys then medium tier; plus the silhouette gate where a new landmark design is drawn).
+Each kit follows the [pixel-art pipeline](pixel-art-pipeline.md): editable sources on `floor01-catacomb-v2`, deterministic export, a kit contract with the new piece fields, 1x and 2x contacts, palette and bounds validators. The difficulty score decides the route (C: medium tier from the spec; B: top-tier keys then medium tier; plus the silhouette gate where a new landmark design is drawn). As the pipeline's [routing by difficulty](pixel-art-pipeline.md#routing-by-difficulty) says, a score of 0 or 1 takes route C and a score of 2 or more takes route B plus the silhouette gate.
 
 | Slice | Zone | New pieces (guide section 3.2) | Difficulty and route | Acceptance targets |
 | --- | --- | --- | --- | --- |
-| **K-OSSUARY** | 1 | `oss_niche_row`, `oss_rubble_lip`, `oss_breach_depth` | 2, route C plus a silhouette gate on the breach (the act1_chase landmark) | the niche row reads as empty niches at 1x (no remains drawn); the rubble lip passes LR-5's 24 px actor-band width; the breach interior shows depth, not flat black |
+| **K-OSSUARY** | 1 | `oss_niche_row`, `oss_rubble_lip`, `oss_breach_depth` | 2, route B plus a silhouette gate on the breach (the act1_chase landmark) | the niche row reads as empty niches at 1x (no remains drawn); the rubble lip passes LR-5's 24 px actor-band width; the breach interior shows depth, not flat black |
 | **K-PENS** | 2 | `pen_post_fg`, `pen_trough` | 1, route C | posts read as foreground at 1x; ember-pool light data in the kit contract |
-| **K-UNDERCROFT** | 4 | `vault_bricked_bay`, `vault_rack`, `burrow_mouth_a/b`, `vault_bulb` | 2, route C plus a silhouette gate on the rack | the burrow mouths replace the black blob holes; the bulb emits a light through the ENV-01 contract; the rack sits on the floor (LR-1) |
+| **K-UNDERCROFT** | 4 | `vault_bricked_bay`, `vault_rack`, `burrow_mouth_a/b`, `vault_bulb` | 2, route B plus a silhouette gate on the rack | the burrow mouths replace the black blob holes; the bulb emits a light through the ENV-01 contract; the rack sits on the floor (LR-1) |
 | **K-WORKS** | 5 | `works_girder_h`, `works_window_high`, `works_far`, `yard_far`, `yard_mid`, `yard_crane_hook`, `scrap_heap_fg_a/b` | 3, route B plus a gate on the crane hook (the yard landmark) and the scrap far strip | every pipe and girder end anchored (LR-1); the parallax strips tile seamlessly at 0.35 and 0.6; no pipes outside zone 5 (LR-9) |
 | **K-BATHS** | 6 | `bath_tile_wall`, `bath_pool_niche`, `bath_bench`, `bath_drain_grate` | 3, route B plus a gate on the pool niche (the landmark) | dry and clean (ADR-0007 locks: no sewer or toxic look); the acid teal stays only in the hazards 01B pockets; the bench tops dress the existing shelf platforms without changing collision |
 | **K-GYMBACK** | 8 | `gymback_locker_row`, `gymback_concrete_patch` | 1, route C | no magenta (zone 9 only) |
-| **K-BALL** | 10 | `ball_cloak_rail`, `ball_service_door` | 2, route C plus a gate on the rail (the mastery landmark) | reads as a cloakroom at 1x; no floor-end show lighting |
+| **K-BALL** | 10 | `ball_cloak_rail`, `ball_service_door` | 2, route B plus a gate on the rail (the mastery landmark) | reads as a cloakroom at 1x; no floor-end show lighting |
 
 **Pins for every kit:** presentation only; the kit adds pieces, it places none in a room (the re-layouts do).
 

@@ -1,6 +1,6 @@
 # ZONE-DESIGN-A: the Ossuary Breach and Dry Baths design art (design spec)
 
-**Status:** design spec and design art. Every new piece of zone 1 (the Ossuary Breach, room `act1_chase`) and zone 6 (the Dry Baths, room `hazards`) exists as a native-resolution `pixel-grid-v1` source in `assets/source/props/floor01/zone_design_a/`, written by `scripts/author_zone_design_a.py`. The two zone mock-ups use this art and have no placeholder boxes ([evidence](../evidence/zone-design-a/README.md)). Not yet done: execution (the `.ase` sources, manifests, atlas export, kit-contract entries and validators), the silhouette gate on the two landmark keys, and the independent review. Two new colour ramps are requested (section 4). Owner art review pending (design art and mock-ups); owner lore review pending (zone names). Not owner-approved.
+**Status:** design spec and design art. Every new piece of zone 1 (the Ossuary Breach, room `act1_chase`) and zone 6 (the Dry Baths, room `hazards`) exists as a native-resolution `pixel-grid-v1` source in `assets/source/props/floor01/zone_design_a/`, written by `scripts/author_zone_design_a.py`. The two zone mock-ups use this art and have no placeholder boxes ([evidence](../evidence/zone-design-a/README.md)). The independent art review has run once; its findings are fixed in section 8. Not yet done: execution (the `.ase` sources, manifests, atlas export, kit-contract entries and validators) and the silhouette gate on the two landmark keys. Two new colour ramps are requested (section 4; independent review: accept). Owner art review pending (design art and mock-ups); owner lore review pending (zone names). Not owner-approved.
 
 **Authorities.**
 
@@ -107,10 +107,10 @@ Each piece below is one grid in `assets/source/props/floor01/zone_design_a/<name
     - `bt_dado_{clean, tide, low}_{1,2}`.
     - `bt_edge_*`: the bullnose where the tile meets the brick entry.
   - The **grime tide line** is on `bt_dado_tide`: a limescale crust, the brown ring, sparse dry drips and a fade below it. It is the drained water level, about one metre above the floor.
-  - `chipped` shows the old red brick where a tile has fallen.
+  - `chipped` is chipped glaze: a knock has taken the top-left corner off one tile, showing the fired body as a small light brick-tone notch with a shadow on its top row and a bright broken-glaze rim on its diagonal. (The first design showed the dark brick behind a fallen tile; at 1x it read as an isolated dark-red dot.) `bath_bench` uses the same chip.
 - **`bath_pool_niche`** (the landmark) is a drained plunge pool seen through a round-headed tiled recess.
   - A green bullnose arch surround has a cream inner lip.
-  - The back wall is smaller tile, one value step under the hall wall, so the recess reads as set back. It has a green border band and two pale tide rings (old water levels).
+  - The back wall is the pool's far wall: the same 8 px cream tile in shadow, two value steps under the lit hall wall, so the recess reads as set back. Its grout is one tile step darker than the face, never iron (near-black grout at this pitch read as a grille); the two tile rows under the crown sit one step darker again. It has a green border band and two tide rings (old water levels): soft, continuous bands of pale limescale laid over the grout, each with a level top edge and a sparse fade below, and no dark underline.
   - Inside: a green-tiled tank with a coping, three tiled steps and a brass handrail on the left, and a broken hole in the tank front that shows dark.
   - Nothing in it is wet.
 - **`bath_lamp_cold`** is an enamelled green shade on a rod. Its light data:
@@ -125,7 +125,7 @@ Each piece below is one grid in `assets/source/props/floor01/zone_design_a/<name
 
 ### 2.3 Routes
 
-- **Kit routes:** the work order sets K-OSSUARY at score 2, route C plus a silhouette gate on the breach, and K-BATHS at score 3, route B plus a gate on the pool niche. The per-piece scores above agree with these as kit maxima.
+- **Kit routes:** K-OSSUARY scores 2 and K-BATHS scores 3, so both take **route B plus the silhouette gate** (on the breach and on the pool niche), as the pipeline's routing by difficulty says. The per-piece scores above agree with these as kit maxima.
 - **This stage draws every piece as a design key.** That is more than either route requires. Execution therefore does not redraw anything: it turns the grids into `.ase` sources, manifests, atlases and kit-contract entries (section 7).
 - **Silhouette gate:** it runs on `oss_breach_depth` and `bath_pool_niche`. Its input is `landmark_read.png` in the evidence folder:
   - each landmark in its lit room at 1x;
@@ -133,7 +133,7 @@ Each piece below is one grid in `assets/source/props/floor01/zone_design_a/<name
   - a 2x view.
 
   A wall-set key has no outline of its own, so the gate judges its value shape against the wall.
-- **Flagged contradiction (not resolved here):** the pipeline table routes a score of 2 to B, while the work order chose C for K-OSSUARY. Every key is already drawn, so the difference only decides who edits the keys if the gate fails.
+- **Route contradiction, resolved:** the work order first routed the score-2 slices (K-OSSUARY, K-UNDERCROFT, K-BALL) to C. The independent review sided with the pipeline table (score 2 is route B plus the gate), and the work order's route table is corrected to match.
 
 ## 3. Placement rules the art assumes
 
@@ -197,7 +197,7 @@ The nearest identity colour is given in brackets.
   - The goblins and the slime carry their own dark outlines.
   - Every backwall pixel is multiplied by the cold scene ambient (0.56, 0.66, 0.72), so the in-scene difference is larger than the palette-level one.
   - In the mock-ups every goblin, slime and acid pocket reads clearly against the dado (see the evidence README).
-- **Open for the palette owner:** accepting the two ramps as they are, or moving `tile_green_01/02` toward blue-grey. The adopted default is to keep them (ZDA-AD2).
+- **Independent review: accept.** The reviewer composited the goblins, slimes and acid on the green tile wall in its real lighting and accepted `tile` and `tile_green` as requested. The owner art review is still pending; the palette owner may still move `tile_green_01/02` toward blue-grey. The adopted default is to keep them (ZDA-AD2).
 
 ## 5. Acceptance targets and where to see them
 
@@ -231,7 +231,7 @@ The nearest identity colour is given in brackets.
 
 - the zone names (owner lore review);
 - the two new ramps (palette owner);
-- whether the zone 1 light count of up to 26 per view, close to the 30-light array, needs a cap rule in ENVR-01.
+- the light cap: **ENVR-01 should cap static lights at about 24 per 640x360 view**, leaving headroom under the 30-light array (COMP-02) for dynamic lights. The zone 1 mock-up peaked at 26 before the LR-6 fix and is 22 after it.
 
 ## 7. Execution (next stage, medium tier)
 
@@ -243,3 +243,14 @@ The nearest identity colour is given in brackets.
 - **Tests:** add bounds, pivot, transparency and palette validator tests. Keep `--check` on the authoring script.
 - **Do not redraw any key.** Design problems found during execution go back to design.
 - **Placement:** placing the pieces in the real rooms is ENVR-R1 (act1_chase) and ENVR-R3 (hazards), not this stage.
+
+## 8. Independent review, round 1 (fixed)
+
+| Finding | Class | Fix |
+| --- | --- | --- |
+| `bath_pool_niche`: the recess back wall read as an iron grille or cage at 1x and 2x (near-black `iron_03` grout on grey `tile_01` at an 8 px pitch, plus two dashed tide rings that read as rails) | blocking (design) | Grout one tile step darker than the face; the face raised to `tile_02` (`tile_01` under the crown); the tide rings redrawn as soft continuous limescale bands with no dark underline. The arch, the landmark position, the tank and the steps are unchanged. Checked at 1x and 2x beside Carl and Donut: it reads as an empty tiled pool (`zone6_dry_baths_2x.png`, `landmark_read.png`) |
+| Zone 1 LR-6: 400 px between torch pairs leaves no unlit stretch, because a torch flame reaches 250 px | fix | One pair of bay torches per 1280 px is `torch_wall_unlit` in the mock-up (bays 2 and 4). The sweep over the torch flames now records two real unlit stretches, 842..1382 (540 px) and 2122..3008 (886 px), in `layout_checks.json` |
+| `bath_tile_wall`: the chipped tiles read as isolated dark-red dots at 1x | non-blocking, fixed here | A chipped-glaze notch (section 2.2), also used on `bath_bench` |
+| The route table, the light cap and the palette verdict | docs | Sections 2.3, 4 and 6 |
+
+**Input to ENVR-R1 (act1_chase):** the 640 px bay rhythm with a torch on each pier leaves no unlit stretch (torches 400 px apart, flames 250 px). The re-layout must make one pair of bay torches per 1280 px `torch_wall_unlit`, or mark the room `unlit_exempt`. The mock-up darkens bays 2 and 4; the barricade bay stays readable in its arch window's cool bounce. The LR-6 sweep counts torch flames only: the window bounce (radius 150) does not end a stretch, as in the ENV-01 sample.

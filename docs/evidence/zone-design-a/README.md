@@ -17,7 +17,7 @@ These mock-ups supersede `mockup_zone1_ossuary_breach.png` and `mockup_zone6_dry
 
 | File | What it shows |
 | --- | --- |
-| `zone1_ossuary_breach_640x360.png` | Zone 1 (`act1_chase` as the Ossuary Breach): a native 640x360 view at x 480. It shows the breach landmark with `oss_breach_depth` between two pier-torched bays, with Carl and Donut on the walking line |
+| `zone1_ossuary_breach_640x360.png` | Zone 1 (`act1_chase` as the Ossuary Breach): a native 640x360 view at x 480. It shows the breach landmark with `oss_breach_depth` between a torch-lit bay and the unlit bay 2 (burnt-out sconces, LR-6), with Carl and Donut on the walking line |
 | `zone1_ossuary_breach_2x.png` | The same view at nearest 2x, with the mock-up header |
 | `zone1_ossuary_breach_room.png` | The whole 3008 px room at 1x, with the Dozer coming out of the breach and Carl and Donut ahead of it (gameplay scale) |
 | `zone6_dry_baths_640x360.png` | Zone 6 (`hazards` as the Dry Baths): a native view at x 0. It shows the brick entry with the warm torch, the tile wall, the bench on the first shelf, the pool-niche landmark under a cold lamp, and the first acid pocket |
@@ -51,13 +51,13 @@ The machine numbers come from `layout_checks.json`.
 | LR-3 Arch rhythm | Pass. Four bays of 304 px at a 640 px pitch, with a left margin of 320. The right-hand leftover is taken by the declared pier group (2736..2888) and the exit door | Not applicable (BD-TILE has no arch bays) |
 | LR-4 One landmark | Pass. The breach with its depth is 192x218. It is in the main fight view (the chase starts there) and emits its far lamp, with pier torches 104 px away. It is not the `act1_shore` landmark | Pass. The pool niche is 160x144 and is in the first view. The cold lamp hangs directly over it. It is not the `dozer` or `ring_court` landmark |
 | LR-5 Foreground | Pass. 6 foreground pieces (5 needed). Actor-band widths: timber ends 18, lips 2, `rubble_a/b` 0. Each piece covers at most 3.8 % of a view. Nothing overlaps the door or the spawn | Pass. 2 foreground pieces (2 needed), actor-band width 0, and nothing overlaps the acid rects or the spawns |
-| LR-6 Torch spacing | Pass on spacing: 8 pier torches, a minimum gap of 240 and at most 2 per 640. **Marginal on the unlit stretch:** the gaps between bay pairs are 400 px, and the longest is 496 px at the exit. The breach's weak far lamp sits in the 592..992 gap. By eye the wall sections between the bays stay dim. The validator's light-sweep definition decides this | Pass. One torch (the entry). The room is under 1280 px, so the unlit-stretch rule does not apply |
+| LR-6 Torch spacing | Pass. 4 lit pier torches (bays 1 and 3), a minimum gap of 240 and at most 2 per 640. Bays 2 and 4 carry `torch_wall_unlit` (burnt-out sconces on the same mounts), one pair per 1280 px. The light sweep over the torch flames (radius 250) gives two unlit stretches of at least 400 px, as the 3008 px room needs: 842..1382 (540 px) and 2122..3008 (886 px). Only the cool gallery bounce of each dark bay's arch window falls inside them, as in the ENV-01 sample's unlit stretch. By eye the dark bays read as burnt out, and the barricade in bay 4 stays readable in its window's bounce | Pass. One torch (the entry). The room is under 1280 px, so the unlit-stretch rule does not apply |
 | LR-7 Apertures empty (ENV-FIX-01) | Pass. 0 decal pixels across the 4 arch windows. The windows show only the gallery parallax, and the breach shows only its own interior | Pass. 0 decal pixels. The pool niche is opaque over its aperture |
 | LR-8 Floor band dressed | Pass. Grit at an irregular pitch in two alternating shapes, plus the breach threshold and the steps. No bare run is longer than 320 px | Pass. Four grates and two acid pockets, no bare run longer than 320 px, no fixed pitch |
 | LR-9 Zone kit | Pass. Only ENV-01, ENV-02, AREA-ACT1-01 and the new `oss_*` pieces; no pipes | Pass. Only the ENV-01 base and entry, AREA-HAZARDS-01B and the new `bath_*` pieces; no pipes, no magenta |
 | LR-10 Backdrop type | Pass. BD-GALLERY: the gallery far and mid parallax, ground arch bays, no upper tier | Pass. BD-TILE: no parallax (blank strips) and the pool niche as the aperture. The drain mouth was dropped (spec ZDA-AD3) |
 | LR-11 Gameplay clear | Pass by rect. No dressing overlaps the door, the exit or the spawn, and nothing new is collidable. The hash half does not apply to a mock-up; no sim file is touched | Pass by rect. The benches dress the platforms without adding a solid, and nothing overlaps the acid rects. The hash half does not apply |
-| LR-12 Same light rules | Pass. All emitters come from pieces, with at most 26 lights per 640 px view (the limit is 30; this is close, see the spec's open questions) | Pass. At most 5 lights per view |
+| LR-12 Same light rules | Pass. All emitters come from pieces, with at most 22 lights per 640 px view (the limit is 30; the spec proposes an ENVR-01 cap of about 24) | Pass. At most 5 lights per view |
 
 **Tone checks by eye:**
 
@@ -66,6 +66,8 @@ The machine numbers come from `layout_checks.json`.
   - The room reads dry and clean.
   - The only teal is in the two acid pockets.
   - The tide line reads as a dry brown ring.
+  - The pool niche reads as an empty tiled pool at 1x and 2x, beside Carl and Donut: its back wall is cream tile in shadow with grout one step darker (no grille read), and the two old water levels are soft pale limescale bands.
+  - A chipped field tile reads as chipped glaze: a small light brick-tone corner notch, not a dark dot.
   - The goblins, slimes and acid read clearly against the green dado.
 
 ## Reproduce
