@@ -126,6 +126,13 @@ pub struct ResetDescriptor {
     /// set (and only by a rewards-on run).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub f01_rewards: Option<crate::rewards::snapshot::RewardSnapshot>,
+    /// EXT-2b (EXT-AD-GATE): the campaign-reward gate was on in this run (rewards on and the
+    /// save enabled). **Absent means off**, through the serde default and by never writing
+    /// `false`, so every earlier recording serializes and verifies exactly as before. A replay
+    /// rebuilds the run with the recorded value, so a live session that earned the strap replays
+    /// with it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub campaign_rewards: bool,
     /// FNV-1a-64 of the layout and kit contract (0 when not computed).
     #[serde(with = "hex64")]
     pub kit_hash: u64,

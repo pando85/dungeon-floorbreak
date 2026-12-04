@@ -55,7 +55,7 @@ pub const MANIFEST_PATH: &str = "assets/levels/f01_late/manifest.json";
 /// hash is a constant, pinned to the file by a test and compared by every
 /// replay of a recorded room. A step that lists a room (CORRAL-WIRE, RING-A
 /// wire, HRD-A2, CORRAL-F, DR-A, ...) re-pins it on purpose.
-pub const MANIFEST_HASH: u64 = 0xee1a_b3d5_b32a_19c6;
+pub const MANIFEST_HASH: u64 = 0x5d73_ab84_38b3_879c;
 /// The fixture-only stub trigger the story-order tie skips by name.
 pub const STUB_TRIGGER: &str = "carl_prog_find_zone_stub";
 /// The `data_pins()` key.
@@ -1130,9 +1130,23 @@ pub fn rest_start(
     donut: DonutProgFlags,
     cf02_seed: Option<u64>,
 ) -> Result<(f01_rest::RestRun, SceneSim, CombatState), String> {
+    rest_start_gated(root, room, view_height, carl, donut, cf02_seed, false)
+}
+
+/// [`rest_start`] under the `campaign_rewards` gate (EXT-AD-GATE): the binary's resolved gate, or
+/// the one a PLAYTRACE session recorded.
+pub fn rest_start_gated(
+    root: &Path,
+    room: RestRoom,
+    view_height: i32,
+    carl: CarlProgFlags,
+    donut: DonutProgFlags,
+    cf02_seed: Option<u64>,
+    campaign: bool,
+) -> Result<(f01_rest::RestRun, SceneSim, CombatState), String> {
     let run = f01_rest::launch(root, room)?;
     let mut scene = SceneSim::new_at(&run.kit, view_height, run.fixture.carl_x)?;
-    let combat = f01_rest::combat_for(&run, &mut scene, carl, donut, cf02_seed)?;
+    let combat = f01_rest::combat_for_gated(&run, &mut scene, carl, donut, cf02_seed, campaign)?;
     Ok((run, scene, combat))
 }
 
@@ -1582,6 +1596,8 @@ mod tests {
             .pins
             .iter()
             .filter(|p| p.scene == crate::story_unlock::SceneKind::F01Late)
+            // EXT-2b: the enhancement fixtures' pin is named by no room, by design.
+            .filter(|p| p.id != crate::story_unlock::FIXTURE_ONLY_PIN)
         {
             assert!(
                 m.story_order.iter().any(|o| o.pins.contains(&pin.id)),
@@ -1607,6 +1623,67 @@ mod tests {
         let post = pin_capabilities(table(), "f01_pin_post_pile_boss");
         assert!(post.iter().any(|c| c == "special_thrown_charge"));
         assert!(post.iter().any(|c| c == "jump_reach_boost"));
+    }
+
+    /// EXT-2b, KR12: the Counterweight strap is granted in `rest_aftermath` (after the Juicer,
+    /// before the mastery arena) and the order test passes with it; **no** room pin holds the record
+    /// and a direct launch of any room before `rest_aftermath` never does: not under the Story
+    /// loadout's pins, not under the test loadout's start flags (`--f01-loadout all`).
+    #[test]
+    fn ext_enh_order() {
+        let m = manifest();
+        check_story_order(&m.story_order, table()).expect("the order with the strap grant");
+        let at = |id: &str| index(&m.story_order, id);
+        assert!(at("juicer") < at("rest_aftermath") && at("rest_aftermath") < at("mastery"));
+        let granted_at: Vec<&str> = m
+            .story_order
+            .iter()
+            .filter(|row| {
+                row.grants
+                    .iter()
+                    .any(|g| g.capability == "fist_reinforced_launch")
+            })
+            .map(|row| row.id.as_str())
+            .collect();
+        assert_eq!(granted_at, ["rest_aftermath"], "exactly one grant point");
+        let strap = "fist_reinforced_launch";
+        // No room pin holds it, in any room of the order (the aftermath included: it is granted
+        // there, held from the next room on, by the carry).
+        for row in &m.story_order {
+            for pin in &row.pins {
+                assert!(
+                    !pin_capabilities(table(), pin).iter().any(|c| c == strap),
+                    "{}: pin {pin} holds the strap",
+                    row.id
+                );
+            }
+        }
+        // Only the fixture-only pin names it, and no row of the order does.
+        assert!(m.story_order.iter().all(|row| {
+            !row.pins
+                .iter()
+                .any(|p| p == crate::story_unlock::FIXTURE_ONLY_PIN)
+        }));
+        // The test loadout's debug start flags never hold it either, in any quiet room scene.
+        let (carl, donut) = Loadout::All.flags();
+        for scene in [
+            crate::story_unlock::SceneKind::CfArena,
+            crate::story_unlock::SceneKind::RestAftermath,
+        ] {
+            let setup = crate::donut_prog::story_setup(carl, donut, scene);
+            assert!(
+                !setup.holds().iter().any(|id| id.as_str() == strap),
+                "{scene:?}"
+            );
+        }
+        // A direct launch of the aftermath (gate off, as every launch outside a live run) holds
+        // the fist but not the strap and arms nothing.
+        let (carl, donut) = Loadout::Story.flags();
+        let (_, _, combat) =
+            rest_start(&root(), RestRoom::Aftermath, 360, carl, donut, None).unwrap();
+        assert!(combat.story_holds(crate::story_unlock::FIST_REINFORCED));
+        assert!(!combat.story_holds(crate::story_unlock::FIST_REINFORCED_LAUNCH));
+        assert!(!combat.story_zone_armed(0));
     }
 
     /// KR12, the Ring rows (RING-A wire): both rooms sit after the Slime and Rot
@@ -1797,10 +1874,20 @@ mod tests {
                 (RoomRules::Cf02, "greybox")
             );
             assert_eq!(m.pins_of(id), [pin]);
-            assert!(
-                m.story_order[at(id)].grants.is_empty(),
-                "{id} grants nothing"
-            );
+            // EXT-2b: the camp grants nothing; the aftermath's one grant is the strap.
+            let grants: Vec<(&str, Option<&str>)> = m.story_order[at(id)]
+                .grants
+                .iter()
+                .map(|g| (g.capability.as_str(), g.trigger.as_deref()))
+                .collect();
+            if id == "rest_aftermath" {
+                assert_eq!(
+                    grants,
+                    [("fist_reinforced_launch", Some("f01_aftermath_crate_found"))]
+                );
+            } else {
+                assert!(grants.is_empty(), "{id} grants nothing");
+            }
         }
         assert_eq!(m.room("rest_camp").unwrap().title, "The Survivors' Camp");
         assert_eq!(m.room("rest_aftermath").unwrap().title, "After the Juicer");

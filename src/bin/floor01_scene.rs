@@ -371,6 +371,12 @@ struct Args {
     /// buff does without waiting for a chain. A probe of a `--fixture` or
     /// `--party-fixture` only; it implies the rewards on and is never recorded.
     rewards_probe: bool,
+    /// EXT-2b QA probe (`--campaign-probe`, EXT-Q62): turns the `campaign_rewards` gate
+    /// (EXT-AD-GATE) on for a **scripted** run of a late-Floor-1 room (a capture or the headless
+    /// smoke), so the evidence can show the Counterweight strap's crate before and after the
+    /// grant without a live run. It implies the rewards on and is never recorded; nothing but
+    /// this flag turns the gate on outside a live run that may save.
+    campaign_probe: bool,
     /// REW-04 QA probe (`--rewards-probe-cards RF-01,RF-03`): the run starts with
     /// these floor cards active (as a floor run's carry would hand them over), so
     /// an A/B capture shows what a card does without playing the rooms before it.
@@ -718,8 +724,24 @@ impl Args {
                 .name()
                 .to_owned(),
             rewards: self.rewards,
-            campaign_rewards: false,
+            campaign_rewards: self.campaign_rewards(),
         }
+    }
+
+    /// EXT-AD-GATE: the `campaign_rewards` gate of this run: on exactly when the rewards are on and
+    /// the save is enabled ([`Self::save_enabled_with`]: a live floor run without `--no-save` or
+    /// `FLOORBREAK_SAVE=off`). `--no-rewards`, `--no-save`, `FLOORBREAK_SAVE=off` and every
+    /// fixture, pilot, smoke, replay and capture leave it off, so every existing golden is
+    /// unchanged. A campaign-only reward (the Counterweight strap) is armed only through it.
+    fn campaign_rewards_with(&self, env_off: bool) -> bool {
+        // The one other way in is the scripted QA probe `--campaign-probe` (EXT-Q62), which the
+        // parser refuses with live input, `--no-rewards` and a recording.
+        self.rewards && (self.save_enabled_with(env_off) || self.campaign_probe)
+    }
+
+    /// [`Self::campaign_rewards_with`] with the `FLOORBREAK_SAVE` switch read from the environment.
+    fn campaign_rewards(&self) -> bool {
+        self.campaign_rewards_with(save_env_off())
     }
 
     /// AUDIENCE-RUN: whether the per-hero viewer counts are enabled for this
@@ -2175,6 +2197,7 @@ fn parse_args_full(
         audience_cue_x: AUDIENCE_PROBE_CUE_X,
         rewards_flag: None,
         rewards_probe: false,
+        campaign_probe: false,
         rewards_probe_cards: Vec::new(),
         rewards_profile: None,
         rewards_pick: None,
@@ -2298,6 +2321,7 @@ fn parse_args_full(
             // spellings. The last one wins.
             "--no-rewards" => parsed.rewards_flag = Some(false),
             "--rewards-probe" => parsed.rewards_probe = true,
+            "--campaign-probe" => parsed.campaign_probe = true,
             "--rewards-probe-cards" => {
                 let value = iter
                     .next()
@@ -3207,6 +3231,20 @@ fn parse_args_full(
         }
         parsed.rewards = true;
     }
+    if parsed.campaign_probe {
+        if parsed.rewards_flag == Some(false) {
+            return Err("--campaign-probe needs the rewards on: drop --no-rewards".into());
+        }
+        if parsed.f01_room.is_none() || parsed.manual {
+            return Err("--campaign-probe is a QA probe of a scripted late-Floor-1 room: use --scene f01_late --f01-room ROOM with a capture or --headless-floor01-smoke".into());
+        }
+        if parsed.recording_enabled() {
+            return Err(
+                "--campaign-probe runs are never recorded: drop --record (and --manual)".into(),
+            );
+        }
+        parsed.rewards = true;
+    }
     if !parsed.rewards_probe_cards.is_empty() {
         if parsed.rewards_flag == Some(false) {
             return Err("--rewards-probe-cards needs the rewards on: drop --no-rewards".into());
@@ -3650,8 +3688,14 @@ fn build_scene(
         } else if let Some(run) = &args.rest_run {
             // REST-WIRE: the refuge, the verifier's constructor.
             let mut sim = SceneSim::new_at(kit, view_height(args.deck), fixture.carl_x)?;
-            let combat =
-                f01_rest::combat_for(run, &mut sim, args.carl, args.donut, args.cf02.seed)?;
+            let combat = f01_rest::combat_for_gated(
+                run,
+                &mut sim,
+                args.carl,
+                args.donut,
+                args.cf02.seed,
+                args.campaign_rewards(),
+            )?;
             (sim, combat)
         } else if let Some(run) = &args.act1_run {
             // ACT1-A: an Act I room, the verifier's constructor.
@@ -4656,8 +4700,14 @@ fn main() -> ExitCode {
     if let Some(room) = args.f01_rest {
         let launched = f01_rest::launch(&root, room).and_then(|run| {
             let mut scene = SceneSim::new_at(&run.kit, 360, run.fixture.carl_x)?;
-            let mut combat =
-                f01_rest::combat_for(&run, &mut scene, args.carl, args.donut, args.cf02.seed)?;
+            let mut combat = f01_rest::combat_for_gated(
+                &run,
+                &mut scene,
+                args.carl,
+                args.donut,
+                args.cf02.seed,
+                args.campaign_rewards(),
+            )?;
             if let Some(snapshot) = &args.f01_carry {
                 combat
                     .carry_story(snapshot)
@@ -5816,6 +5866,8 @@ fn recording_manifest(
             .f01_rewards
             .clone()
             .filter(|_| args.rewards && combat.is_some_and(CombatState::rewards_on)),
+        // EXT-AD-GATE: the campaign-reward gate, so a replay rebuilds the room the same way.
+        campaign_rewards: args.campaign_rewards() && combat.is_some_and(CombatState::rewards_on),
         kit_hash,
         start_hash,
     };
@@ -15764,6 +15816,107 @@ mod tests {
         // P2's pad is gone for good: anyone may choose for P2 rather than lock the run.
         party.pad_disconnected(PadId(9));
         assert_eq!(card_input_for(&party, ChooserSlot::P2), CardInput::Any);
+    }
+
+    /// EXT-AD-GATE: `campaign_rewards` is on exactly when the rewards are on and the save is
+    /// enabled: a plain live `--f01-run` (any room, any companion). `--no-rewards`, `--rewards off`,
+    /// `--no-save`, `FLOORBREAK_SAVE=off` and every scripted, headless, capture, pilot, fixture and
+    /// autopilot mode leave it off, and the save stores the same resolved value.
+    #[test]
+    fn ext_enh_off_no_rewards_no_save_and_scripted() {
+        let live = ["--scene", "f01_late", "--f01-run"];
+        let with = |extra: &[&str]| {
+            let mut list = live.to_vec();
+            list.extend_from_slice(extra);
+            args(&list).unwrap_or_else(|e| panic!("{extra:?}: {e}"))
+        };
+        // On: a plain live floor run, the aftermath included.
+        assert!(with(&[]).campaign_rewards_with(false));
+        assert!(with(&["--f01-room", "rest_aftermath"]).campaign_rewards_with(false));
+        assert!(with(&["--companion", "off"]).campaign_rewards_with(false));
+        assert!(with(&["--save-dir", "somewhere"]).campaign_rewards_with(false));
+        // ext_enh_off_no_rewards: the rewards off turns it off.
+        assert!(!with(&["--no-rewards"]).campaign_rewards_with(false));
+        assert!(!with(&["--rewards", "off"]).campaign_rewards_with(false));
+        // ext_enh_off_no_save: so do `--no-save` and `FLOORBREAK_SAVE=off`.
+        assert!(!with(&["--no-save"]).campaign_rewards_with(false));
+        assert!(!with(&[]).campaign_rewards_with(true));
+        // Every scripted mode.
+        for extra in [
+            &["--headless-floor01-smoke"][..],
+            &["--headless-floor01-smoke", "--f01-room", "rest_aftermath"],
+            &["--capture-tick", "90"],
+            &["--capture-sequence", "60:30:2", "--capture-dir", "x"],
+            &[
+                "--f01-room",
+                "mastery",
+                "--room-pilot",
+                "mastery",
+                "--exit-after-ticks",
+                "300",
+            ],
+            &["--perf-frames", "100"],
+            &["--freeze"],
+            &["--rewards", "on", "--headless-floor01-smoke"],
+        ] {
+            let scripted = with(extra);
+            assert!(!scripted.campaign_rewards_with(false), "{extra:?}");
+        }
+        for scripted in [
+            &["--demo", "--autopilot"][..],
+            &["--fixture", "cp01_single_goblin"],
+            &[
+                "--rewards",
+                "on",
+                "--fixture",
+                "cp01_single_goblin",
+                "--headless-floor01-smoke",
+            ],
+            &[
+                "--headless-floor01-smoke",
+                "--party-fixture",
+                "duo_independent_moves",
+            ],
+            &["--cf02", "--autopilot"],
+        ] {
+            let parsed = args(scripted).unwrap_or_else(|e| panic!("{scripted:?}: {e}"));
+            assert!(!parsed.campaign_rewards_with(false), "{scripted:?}");
+        }
+        // The scripted QA probe is the one explicit way in outside a live run (EXT-Q62); it needs a
+        // room, no live input, the rewards on and no recording.
+        let probe = [
+            "--scene",
+            "f01_late",
+            "--f01-room",
+            "rest_aftermath",
+            "--rest-pilot",
+            "walk",
+        ];
+        let probed = |extra: &[&str]| {
+            let mut list = probe.to_vec();
+            list.extend_from_slice(extra);
+            args(&list)
+        };
+        assert!(
+            !probed(&["--rewards", "on", "--capture-tick", "90"])
+                .unwrap()
+                .campaign_rewards_with(false),
+            "without the probe a capture never arms the gate"
+        );
+        let on = probed(&["--campaign-probe", "--capture-tick", "90"]).unwrap();
+        assert!(on.rewards && on.campaign_rewards_with(false) && on.campaign_rewards_with(true));
+        assert!(probed(&["--campaign-probe", "--no-rewards", "--capture-tick", "90"]).is_err());
+        assert!(probed(&["--campaign-probe", "--record", "--capture-tick", "90"]).is_err());
+        assert!(
+            args(&["--campaign-probe", "--headless-floor01-smoke"]).is_err(),
+            "needs a room"
+        );
+        // The save stores what the run resolved (the environment of this process decides the
+        // switch, so compare against the same read).
+        let flags = with(&[]).save_flags();
+        assert_eq!(flags.campaign_rewards, with(&[]).campaign_rewards());
+        assert!(!with(&["--no-save"]).save_flags().campaign_rewards);
+        assert!(!with(&["--no-rewards"]).save_flags().campaign_rewards);
     }
 
     /// CAMPAIGN-SAVE-01 (EXT-Q14): `save_never_written_by_scripted_runs`. Only a plain live

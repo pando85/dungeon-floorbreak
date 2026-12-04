@@ -30,7 +30,7 @@ pub const TABLE_JSON: &str = include_str!("../assets/data/gameplay/story_unlocks
 
 /// The committed FNV-1a 64 content hash of [`TABLE_JSON`]. Editing the file
 /// without updating this value fails [`StoryTable::pinned`] and the pin test.
-pub const TABLE_HASH: u64 = 0xf41a_f63c_e01b_a84f;
+pub const TABLE_HASH: u64 = 0xe435_7df1_a202_0495;
 
 /// The schema version [`StoryTable`] accepts.
 pub const SCHEMA_VERSION: u32 = 1;
@@ -52,6 +52,21 @@ pub const SPECIAL_THROWN_CHARGE: CapabilityId = CapabilityId("special_thrown_cha
 
 /// The reinforced-fist row id of Carl.
 pub const FIST_REINFORCED: CapabilityId = CapabilityId("fist_reinforced");
+
+/// The Counterweight strap row id (REW-08, EXT-Q19): the enhancement of the reinforced fist.
+pub const FIST_REINFORCED_LAUNCH: CapabilityId = CapabilityId("fist_reinforced_launch");
+
+/// EXT-2b: the pin that only the enhancement fixtures name (the reinforced fist and the strap).
+/// It is a `f01_late` row, so a sidecar could name it, but no room does and the KR12 "every room
+/// pin is used by some room" test exempts exactly this id.
+pub const FIXTURE_ONLY_PIN: &str = "ext_enh_held";
+
+/// The gate flag the campaign grants wait for (EXT-AD-GATE): on exactly when the rewards are on
+/// and the save is enabled. Not a story flag: it names no hero.
+pub const CAMPAIGN_REWARDS_FLAG: &str = "campaign_rewards";
+
+/// The source suffix of a grant the room-exit fallback made (EXT-Q21).
+pub const EXIT_SOURCE_SUFFIX: &str = ":exit";
 
 /// A capability id: a data id, compared and ordered by its text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -128,6 +143,10 @@ pub enum SceneKind {
     /// scene, so a setup for it holds nothing and arms that one trigger under the
     /// program flags (the Donut program), exactly what the corridor armed before.
     RestRefuge,
+    /// EXT-2b (EXT-AD-GATE): REST-C, the quiet room after the Juicer (`rest_aftermath`). No pin row
+    /// carries the scene (the room's pin is the mastery room pin, chosen by id) and it arms only
+    /// the trigger `f01_aftermath_crate_found`, and only under the `campaign_rewards` gate.
+    RestAftermath,
 }
 
 /// How a data event id is matched against the combat events.
@@ -151,6 +170,12 @@ pub struct CapabilityRow {
     pub storage: Storage,
     #[serde(default)]
     pub requires: Vec<String>,
+    /// EXT-Q19: the capability this row improves (an enhancement record). It must name a
+    /// capability of the same hero that this row also `requires`. A row with `enhances` is a
+    /// campaign record: no room pin and no loadout holds it, only a grant, the run carry or a
+    /// save does.
+    #[serde(default)]
+    pub enhances: Option<String>,
     pub display: String,
     pub cp_q: String,
 }
@@ -205,6 +230,10 @@ pub struct TriggerRow {
     /// fixture arms by id (the Hoarder does not exist yet, K1).
     #[serde(default)]
     pub armed_in: Vec<SceneKind>,
+    /// EXT-AD-GATE: a gate flag (a `gate_flags` row) that must be enabled for the trigger to be
+    /// armed. `None`: armed by the scene and the program alone, exactly as before.
+    #[serde(default)]
+    pub requires_flag: Option<String>,
     pub cp_q: String,
 }
 
@@ -227,6 +256,15 @@ pub struct PinRow {
 pub struct StoryFlagRow {
     pub flag: String,
     pub heroes: Vec<u8>,
+    pub cp_q: String,
+}
+
+/// EXT-AD-GATE: a gate flag. Unlike a story flag it names no hero (a `story_flags` row needs a
+/// non-empty `heroes` list); it only gates the triggers that list it in `requires_flag`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GateFlagRow {
+    pub flag: String,
     pub cp_q: String,
 }
 
@@ -290,6 +328,9 @@ pub struct StoryTable {
     pub capabilities: Vec<CapabilityRow>,
     #[serde(default)]
     pub story_flags: Vec<StoryFlagRow>,
+    /// EXT-AD-GATE: the gate flags a trigger's `requires_flag` may name.
+    #[serde(default)]
+    pub gate_flags: Vec<GateFlagRow>,
     #[serde(default)]
     pub events: Vec<EventRow>,
     #[serde(default)]
@@ -386,6 +427,33 @@ impl StoryTable {
             if row.cp_q.is_empty() {
                 return Err(bad(at("cp_q"), "empty"));
             }
+            if let Some(enhanced) = &row.enhances {
+                // EXT-Q19: an enhancement names a capability of the same hero that it also requires.
+                match self.capability(enhanced) {
+                    None => {
+                        return Err(bad(
+                            at("enhances"),
+                            format!("unknown capability {enhanced}"),
+                        ));
+                    }
+                    Some(target) if target.hero != row.hero => {
+                        return Err(bad(
+                            at("enhances"),
+                            format!(
+                                "{enhanced} belongs to hero {}, not {}",
+                                target.hero, row.hero
+                            ),
+                        ));
+                    }
+                    Some(_) => {}
+                }
+                if !row.requires.contains(enhanced) {
+                    return Err(bad(
+                        at("enhances"),
+                        format!("{enhanced} must also be listed in requires"),
+                    ));
+                }
+            }
             for required in &row.requires {
                 if *required == row.id {
                     return Err(bad(at("requires"), "a capability cannot require itself"));
@@ -414,6 +482,24 @@ impl StoryTable {
                 return Err(bad(at("heroes"), format!("hero indices in 0..={MAX_HERO}")));
             }
         }
+        for (i, row) in self.gate_flags.iter().enumerate() {
+            let at = |name: &str| format!("gate_flags[{i}].{name}");
+            if !valid_id(&row.flag) {
+                return Err(bad(at("flag"), "lower snake_case ascii"));
+            }
+            if self.gate_flags[..i]
+                .iter()
+                .any(|prev| prev.flag == row.flag)
+            {
+                return Err(bad(at("flag"), "duplicate flag"));
+            }
+            if self.story_flags.iter().any(|f| f.flag == row.flag) {
+                return Err(bad(at("flag"), "a gate flag is not also a story flag"));
+            }
+            if row.cp_q.is_empty() {
+                return Err(bad(at("cp_q"), "empty"));
+            }
+        }
         for (i, row) in self.events.iter().enumerate() {
             if !valid_id(&row.id) {
                 return Err(bad(format!("events[{i}].id"), "lower snake_case ascii"));
@@ -435,6 +521,11 @@ impl StoryTable {
             }
             if !self.story_flags.iter().any(|f| f.flag == row.flag) {
                 return Err(bad(at("flag"), "undeclared story flag"));
+            }
+            if let Some(gate) = &row.requires_flag
+                && !self.gate_flags.iter().any(|f| f.flag == *gate)
+            {
+                return Err(bad(at("requires_flag"), "undeclared gate flag"));
             }
             match (row.kind, &row.zone, &row.event) {
                 (TriggerKind::Zone, Some(zone), None) => {
@@ -1068,7 +1159,13 @@ impl StorySetup {
                     .capability(id)
                     .is_some_and(|row| enabled.contains(&row.hero))
             });
-            if trigger.armed_in.contains(&scene) && program_on {
+            // EXT-AD-GATE: a trigger with a `requires_flag` is armed only while that gate flag
+            // is among the enabled flags; one without it arms exactly as before.
+            let gate_open = trigger
+                .requires_flag
+                .as_deref()
+                .is_none_or(|gate| flags.contains(&gate));
+            if trigger.armed_in.contains(&scene) && program_on && gate_open {
                 setup.triggers.push(trigger);
             }
         }
@@ -1326,36 +1423,46 @@ impl StoryRuntime {
                 continue;
             }
             state.fired = true;
-            for id in &state.row.grants {
-                if !grants_row(self.ledger.table, self.heroes.as_deref(), id) {
-                    self.debug_log.push(format!(
-                        "tick {tick}: trigger {} skipped {id}: its program is not enabled",
-                        state.row.id
-                    ));
-                    continue;
-                }
-                let table = self.ledger.table;
-                let unmet = table.capability(id).and_then(|row| {
-                    row.requires.iter().find(|needed| {
-                        !self
-                            .ledger
-                            .holds(CapabilityId(static_id(table, needed)), view)
-                    })
-                });
-                if let Some(needed) = unmet {
-                    self.debug_log.push(format!(
-                        "tick {tick}: trigger {} skipped {id}: requires {needed}, not held",
-                        state.row.id
-                    ));
-                    continue;
-                }
-                let id = CapabilityId(static_id(self.ledger.table, id));
-                if let Some(receipt) = self.ledger.grant(id, tick, &state.row.id) {
-                    out.push(receipt);
-                }
-            }
+            grant_list(
+                &mut self.ledger,
+                self.heroes.as_deref(),
+                &mut self.debug_log,
+                state.row,
+                tick,
+                view,
+                &state.row.id,
+                &mut out,
+            );
         }
         self.pending.clear();
+        out
+    }
+
+    /// EXT-Q21, the room-exit fallback: on the tick the room's exit is reached, every armed and
+    /// unspent **gated** trigger (a `requires_flag` row: a campaign reward found in the room)
+    /// is granted with the source `<trigger id>:exit`, so a hero that was regrouped past the
+    /// zone still gets it. One receipt either way: the trigger is consumed here exactly as a zone
+    /// hit consumes it, and a capability already held grants nothing. Nothing without a gated
+    /// trigger.
+    pub fn fire_on_exit(&mut self, tick: u64, view: &ReadThrough) -> Vec<Receipt> {
+        let mut out = Vec::new();
+        for state in &mut self.triggers {
+            if state.fired || state.row.requires_flag.is_none() {
+                continue;
+            }
+            state.fired = true;
+            let source = format!("trigger:{}{EXIT_SOURCE_SUFFIX}", state.row.id);
+            grant_list(
+                &mut self.ledger,
+                self.heroes.as_deref(),
+                &mut self.debug_log,
+                state.row,
+                tick,
+                view,
+                &source,
+                &mut out,
+            );
+        }
         out
     }
 
@@ -1379,6 +1486,47 @@ impl StoryRuntime {
 
     pub fn hash_into(&self, mix: &mut impl FnMut(u64)) {
         self.ledger.hash_into(mix);
+    }
+}
+
+/// Grant the entries of one firing trigger in list order with the per-entry guards of
+/// [`StoryRuntime::step`] (the hero's program enabled, every `requires` held).
+#[allow(clippy::too_many_arguments)]
+fn grant_list(
+    ledger: &mut UnlockLedger,
+    heroes: Option<&[u8]>,
+    debug_log: &mut Vec<String>,
+    row: &'static TriggerRow,
+    tick: u64,
+    view: &ReadThrough,
+    source: &str,
+    out: &mut Vec<Receipt>,
+) {
+    for id in &row.grants {
+        if !grants_row(ledger.table, heroes, id) {
+            debug_log.push(format!(
+                "tick {tick}: trigger {} skipped {id}: its program is not enabled",
+                row.id
+            ));
+            continue;
+        }
+        let table = ledger.table;
+        let unmet = table.capability(id).and_then(|cap| {
+            cap.requires
+                .iter()
+                .find(|needed| !ledger.holds(CapabilityId(static_id(table, needed)), view))
+        });
+        if let Some(needed) = unmet {
+            debug_log.push(format!(
+                "tick {tick}: trigger {} skipped {id}: requires {needed}, not held",
+                row.id
+            ));
+            continue;
+        }
+        let id = CapabilityId(static_id(table, id));
+        if let Some(receipt) = ledger.grant(id, tick, source) {
+            out.push(receipt);
+        }
     }
 }
 
@@ -1481,9 +1629,11 @@ mod tests {
             .iter()
             .filter(|p| p.scene == SceneKind::F01Late)
             .collect();
-        assert_eq!(room_pins.len(), 5);
-        assert_eq!(t.pins.len(), 7);
+        // EXT-2b: the fixture-only pin `ext_enh_held` is the one extra room-pin row.
+        assert_eq!(room_pins.len(), 6);
+        assert_eq!(t.pins.len(), 8);
         let ids = |id: &str| room_pins.iter().filter(|p| p.id == id).count();
+        assert_eq!(ids(FIXTURE_ONLY_PIN), 1, "the strap's fixture-only pin");
         assert_eq!(ids("f01_pin_pre_pile_boss"), 1, "Donut's boost only");
         assert_eq!(ids("f01_pin_post_pile_boss"), 2, "dynamite and the boost");
         assert_eq!(ids("f01_late_mastery"), 2, "every capability");
@@ -1539,6 +1689,218 @@ mod tests {
             let setup = StorySetup::for_scene(t, flags, &[], SceneKind::RestRefuge);
             assert!(setup.is_inert(), "{flags:?}");
         }
+    }
+
+    /// EXT-2b: the armed set of every existing trigger is what it was before the gate: a table
+    /// snapshot (taken from the pre-change rule, "the scene arms it and a granted hero's program is
+    /// on") over every scene kind and every combination of the two story flags, with and without
+    /// the `campaign_rewards` gate flag. Only the strap's trigger reads the gate.
+    #[test]
+    fn ext_enh_arming_unchanged() {
+        let t = table();
+        let scenes = [
+            SceneKind::Corridor,
+            SceneKind::Demo,
+            SceneKind::CfArena,
+            SceneKind::Boss,
+            SceneKind::PileBoss,
+            SceneKind::F01Late,
+            SceneKind::Corral,
+            SceneKind::RestRefuge,
+            SceneKind::RestAftermath,
+        ];
+        // (carl_prog, donut_prog) -> the pre-change armed set of the scene.
+        let before = |scene: SceneKind, carl: bool, donut: bool| -> Vec<&'static str> {
+            match scene {
+                SceneKind::PileBoss if carl => vec!["pile_boss_f01_defeated"],
+                SceneKind::Boss if carl || donut => vec!["brute_boss_f01_defeated"],
+                SceneKind::RestRefuge if donut => vec!["f01_safe_room_reward_found"],
+                _ => Vec::new(),
+            }
+        };
+        let mut seen_strap = 0;
+        for scene in scenes {
+            for (carl, donut) in [(false, false), (true, false), (false, true), (true, true)] {
+                let mut flags: Vec<&str> = Vec::new();
+                if carl {
+                    flags.push("carl_prog");
+                }
+                if donut {
+                    flags.push("donut_prog");
+                }
+                let plain = StorySetup::for_scene(t, &flags, &[], scene).trigger_ids();
+                assert_eq!(plain, before(scene, carl, donut), "{scene:?} {flags:?}");
+                // With the gate flag: every existing trigger arms exactly as before; the strap's
+                // trigger joins only in the aftermath under the Carl program.
+                let mut gated_flags = flags.clone();
+                gated_flags.push(CAMPAIGN_REWARDS_FLAG);
+                let gated = StorySetup::for_scene(t, &gated_flags, &[], scene).trigger_ids();
+                let mut expected = before(scene, carl, donut);
+                if scene == SceneKind::RestAftermath && carl {
+                    expected.push("f01_aftermath_crate_found");
+                    seen_strap += 1;
+                }
+                assert_eq!(gated, expected, "{scene:?} {gated_flags:?}");
+            }
+        }
+        assert_eq!(
+            seen_strap, 2,
+            "the aftermath under the Carl program, alone or with Donut's"
+        );
+        // The two kept exceptions: the Juicer's trigger arms for Donut under `donut_prog` alone and
+        // the refuge's reward trigger is the one row armed in `RestRefuge`.
+        let boss = StorySetup::for_scene(t, &["donut_prog"], &[], SceneKind::Boss);
+        assert_eq!(boss.trigger_ids(), ["brute_boss_f01_defeated"]);
+        // The gate never changes what the heroes may be granted.
+        let gated = StorySetup::for_scene(
+            t,
+            &["carl_prog", CAMPAIGN_REWARDS_FLAG],
+            &[],
+            SceneKind::RestAftermath,
+        );
+        assert_eq!(gated.grant_heroes(), Some(&[0u8][..]));
+        // A room pin applies under the aftermath scene exactly as under the CF02 arena.
+        let pinned = |scene| {
+            StorySetup::for_pin(
+                t,
+                &["carl_prog", "donut_prog"],
+                &[],
+                scene,
+                "f01_late_mastery",
+            )
+            .holds()
+            .to_vec()
+        };
+        assert_eq!(pinned(SceneKind::RestAftermath), pinned(SceneKind::CfArena));
+        assert!(!pinned(SceneKind::RestAftermath).contains(&FIST_REINFORCED_LAUNCH));
+    }
+
+    /// EXT-AD-GATE, EXT-Q19: the validators of `requires_flag`, `gate_flags` and `enhances`.
+    #[test]
+    fn ext_enh_requires_flag_validation() {
+        let broken = |from: &str, to: &str| {
+            let text = TABLE_JSON.replacen(from, to, 1);
+            assert_ne!(text, TABLE_JSON, "{from}");
+            match StoryTable::from_json(&text).expect_err(to) {
+                StoryError::Field { field, .. } => field,
+                other => panic!("expected a field error, got {other:?}"),
+            }
+        };
+        // A `requires_flag` naming no gate flag.
+        assert_eq!(
+            broken(
+                "\"requires_flag\": \"campaign_rewards\"",
+                "\"requires_flag\": \"no_such_gate\""
+            ),
+            "triggers[4].requires_flag"
+        );
+        // A gate flag that is also a story flag.
+        assert_eq!(
+            broken("\"flag\": \"campaign_rewards\"", "\"flag\": \"carl_prog\""),
+            "gate_flags[0].flag"
+        );
+        // `enhances` must name a capability that exists, that is the same hero's and that the row
+        // also requires.
+        assert_eq!(
+            broken(
+                "\"enhances\": \"fist_reinforced\"",
+                "\"enhances\": \"no_such_row\""
+            ),
+            "capabilities[5].enhances"
+        );
+        assert_eq!(
+            broken(
+                "\"enhances\": \"fist_reinforced\"",
+                "\"enhances\": \"jump_reach_boost\""
+            ),
+            "capabilities[5].enhances"
+        );
+        assert_eq!(
+            broken(
+                "\"requires\": [\"fist_reinforced\"],\n      \"enhances\"",
+                "\"requires\": [],\n      \"enhances\""
+            ),
+            "capabilities[5].enhances"
+        );
+        // The shipped rows.
+        let t = table();
+        let strap = t.capability("fist_reinforced_launch").unwrap();
+        assert_eq!(strap.enhances.as_deref(), Some("fist_reinforced"));
+        assert_eq!(strap.requires, ["fist_reinforced"]);
+        let trigger = t.trigger("f01_aftermath_crate_found").unwrap();
+        assert_eq!(
+            trigger.requires_flag.as_deref(),
+            Some(CAMPAIGN_REWARDS_FLAG)
+        );
+        assert_eq!(trigger.armed_in, [SceneKind::RestAftermath]);
+        assert_eq!(trigger.grants, ["fist_reinforced_launch"]);
+        assert_eq!(
+            t.notice("fist_reinforced_launch").unwrap().text,
+            "COUNTERWEIGHT"
+        );
+        // No other trigger carries the field.
+        assert!(
+            t.triggers
+                .iter()
+                .filter(|row| row.id != "f01_aftermath_crate_found")
+                .all(|row| row.requires_flag.is_none())
+        );
+        // Rows with `enhances` are campaign records: no pin but the fixture-only one holds them.
+        for pin in &t.pins {
+            for held in &pin.holds {
+                let is_enhancement = t.capability(held).is_some_and(|c| c.enhances.is_some());
+                assert!(
+                    !is_enhancement || pin.id == FIXTURE_ONLY_PIN,
+                    "pin {} holds the enhancement {held}",
+                    pin.id
+                );
+            }
+        }
+    }
+
+    /// EXT-Q21: the exit fallback grants an armed, unspent gated trigger once, with the `:exit`
+    /// source, and a zone hit and the fallback never both grant.
+    #[test]
+    fn the_exit_fallback_grants_a_gated_trigger_once() {
+        let t = table();
+        let setup = |gated: bool| {
+            let mut flags = vec!["carl_prog"];
+            if gated {
+                flags.push(CAMPAIGN_REWARDS_FLAG);
+            }
+            StorySetup::for_pin(t, &flags, &[], SceneKind::RestAftermath, "f01_late_mastery")
+        };
+        let far = [(100.0, 0.0), (100.0, 0.0)];
+        let view = ReadThrough::default();
+        // Gate off: no trigger, nothing to fall back to.
+        let mut off = StoryRuntime::new(&setup(false)).expect("the pin holds the fist");
+        assert!(off.fire_on_exit(10, &view).is_empty());
+        // Gate on, never in the zone: the fallback grants it once.
+        let mut on = StoryRuntime::new(&setup(true)).unwrap();
+        assert!(on.step(5, far, false, &view).is_empty());
+        let receipts = on.fire_on_exit(10, &view);
+        assert_eq!(receipts.len(), 1);
+        assert_eq!(receipts[0].capability, FIST_REINFORCED_LAUNCH);
+        assert_eq!(receipts[0].source, "trigger:f01_aftermath_crate_found:exit");
+        assert!(on.fire_on_exit(11, &view).is_empty(), "spent");
+        assert!(
+            on.step(12, [(910.0, 0.0), (0.0, 0.0)], false, &view)
+                .is_empty()
+        );
+        assert_eq!(on.ledger().receipts().len(), 1);
+        // Gate on, the zone first: the exit grants nothing more.
+        let mut zone = StoryRuntime::new(&setup(true)).unwrap();
+        let hit = zone.step(7, [(910.0, 0.0), (0.0, 0.0)], false, &view);
+        assert_eq!(hit.len(), 1);
+        assert_eq!(hit[0].source, "f01_aftermath_crate_found");
+        assert!(zone.fire_on_exit(20, &view).is_empty());
+        assert_eq!(zone.ledger().receipts().len(), 1);
+        // A defeated party never fires the zone.
+        let mut dead = StoryRuntime::new(&setup(true)).unwrap();
+        assert!(
+            dead.step(7, [(910.0, 0.0), (0.0, 0.0)], true, &view)
+                .is_empty()
+        );
     }
 
     #[test]

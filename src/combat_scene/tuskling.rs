@@ -53,6 +53,12 @@ impl TuskEnemy {
         Self { tusk, id }
     }
 
+    /// EXT-Q20: in the committed part of its attack (the lunge or the strike), what a piercing
+    /// haymaker interrupts. The tell and the recovery are not committed.
+    pub fn committed(&self) -> bool {
+        matches!(self.tusk.state, State::Lunge | State::Strike)
+    }
+
     /// The domain machine (the presenter and the fixtures read it).
     pub fn tusk(&self) -> &Tuskling {
         &self.tusk
@@ -1070,5 +1076,196 @@ mod tests {
             ),
             "a Tuskling defeat is an ordinary enemy defeat to the audience"
         );
+    }
+
+    // ------------------------------------------------- EXT-2b: the Counterweight strap (EXT-Q20)
+
+    /// How Carl's ledger is set for a strike test.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Ledger {
+        /// No story at all (no fist: the plain haymaker).
+        Plain,
+        /// The reinforced fist only (the CP-D state).
+        Fist,
+        /// The reinforced fist and the strap (`ext_enh_held`).
+        Strap,
+    }
+
+    /// A room whose Carl stands at x 340 facing left with a Tuskling 28 px to his left in
+    /// `state` at `hp`, the ball further left, and the ledger set as given. Returns the rig.
+    fn strap_room(ledger: Ledger, state: State, hp: u16) -> Rig {
+        let mut rig = room(340.0, 400.0);
+        let combat = rig.sim.combat.clone();
+        rig.sim.combat = match ledger {
+            Ledger::Plain => combat,
+            Ledger::Fist => combat
+                .with_story(crate::story_unlock::StorySetup::NONE.with_hold("fist_reinforced")),
+            Ledger::Strap => combat.with_story(crate::ext_enh_fixtures::held_setup()),
+        };
+        rig.sim.scene.world.hero.facing = -1;
+        rig.boss_mut().x = 216.0;
+        // The Tuskling stands on Carl's own floor (his feet), so the haymaker's box meets it.
+        let feet = rig.sim.scene.world.hero.y - crate::prototype::HERO_HALF_HEIGHT;
+        let data = rig.boss().data().tusklings.as_ref().unwrap();
+        let mut tusk = Tuskling::new(data, 0, 340.0 - 28.0, feet, 1);
+        tusk.state = state;
+        tusk.hp = hp;
+        rig.sim
+            .combat
+            .slot
+            .enemies
+            .push(Box::new(TuskEnemy::new(tusk)));
+        rig
+    }
+
+    /// Carl's haymaker through the real slot strike path: the move clock runs to its first
+    /// active tick and `strike_slot_enemies` resolves it on the Tuskling (the reinforced move when
+    /// the fist is held, as the scene's `landed_of` builds it).
+    fn haymaker(rig: &mut Rig) -> (State, u16) {
+        use crate::combat::{Attacker, CARL_HAYMAKER, Phase};
+        let tick = rig.sim.scene.world.tick + 1;
+        let mut move_tick = None;
+        for i in 0..24 {
+            let request = (i == 0).then_some(&CARL_HAYMAKER);
+            let m = rig
+                .sim
+                .scene
+                .world
+                .hero
+                .melee
+                .step(request, 0, true)
+                .expect("the move runs");
+            if m.phase == Phase::Active && !m.frozen {
+                move_tick = Some(m);
+                break;
+            }
+        }
+        let move_tick = move_tick.expect("the haymaker reaches its active frames");
+        let hero = &rig.sim.scene.world.hero;
+        let attacker = Attacker {
+            x: hero.x,
+            y: hero.y,
+            half_height: crate::prototype::HERO_HALF_HEIGHT,
+            facing: hero.facing,
+            player: 0,
+        };
+        let gauntlet = rig.sim.combat.gauntlet_now();
+        let landed_of =
+            |spec: &crate::combat::MoveSpec, _hp: u8| gauntlet.map_or(*spec, |t| t.reinforce(spec));
+        let scene = &mut rig.sim.scene;
+        rig.sim
+            .combat
+            .strike_slot_enemies(scene, &move_tick, attacker, tick, &landed_of);
+        let tusk = tusk_of(rig);
+        (tusk.tusk().state, tusk.tusk().hp)
+    }
+
+    fn tusk_of(rig: &Rig) -> &TuskEnemy {
+        rig.sim
+            .combat
+            .slot
+            .enemies
+            .iter()
+            .rev()
+            .find_map(|e| e.as_any()?.downcast_ref::<TuskEnemy>())
+            .expect("the Tuskling")
+    }
+
+    fn tusk_acts(rig: &Rig) -> Vec<TuskAct> {
+        acts(rig)
+    }
+
+    /// EXT-Q20: with the strap, a haymaker into a Tuskling's lunge or strike launches it
+    /// (`TuskHit.launch`, the push kick's impulse, so it logs `Kicked { launch }`); without the
+    /// strap it is today's flinch. A tell, a recovery and a chase are not committed: no launch. A
+    /// lethal hit keeps today's death path (the Tuskling has 2 HP and the haymaker deals 1).
+    #[test]
+    fn ext_enh_pierce_launch_tuskling() {
+        for state in [State::Lunge, State::Strike] {
+            let mut rig = strap_room(Ledger::Strap, state, 2);
+            let (after, hp) = haymaker(&mut rig);
+            assert_eq!((after, hp), (State::Kicked, 1), "{state:?}");
+            assert!(
+                tusk_acts(&rig)
+                    .iter()
+                    .any(|a| matches!(a, TuskAct::Kicked { .. })),
+                "{state:?}: {:?}",
+                tusk_acts(&rig)
+            );
+            let flight = tusk_of(&rig).tusk().kick_flight();
+            assert!(flight.is_some(), "{state:?}: in flight");
+            // Without the strap: the fist's haymaker flinches it, as before.
+            let mut plain = strap_room(Ledger::Fist, state, 2);
+            let (after, hp) = haymaker(&mut plain);
+            assert_eq!((after, hp), (State::Hurt, 1), "{state:?} control");
+            assert!(tusk_acts(&plain).contains(&TuskAct::Hurt));
+            assert!(
+                !tusk_acts(&plain)
+                    .iter()
+                    .any(|a| matches!(a, TuskAct::Kicked { .. }))
+            );
+        }
+        // Not a pierce of a committed attack: no launch with the strap held.
+        for state in [State::Chase, State::Tell, State::Recover] {
+            let mut rig = strap_room(Ledger::Strap, state, 2);
+            let (after, hp) = haymaker(&mut rig);
+            assert_eq!((after, hp), (State::Hurt, 1), "{state:?}");
+        }
+        // A lethal hit keeps the death path: laid down, never launched.
+        let mut rig = strap_room(Ledger::Strap, State::Strike, 1);
+        let (after, hp) = haymaker(&mut rig);
+        assert_eq!((after, hp), (State::Down, 0));
+        assert!(
+            !tusk_acts(&rig)
+                .iter()
+                .any(|a| matches!(a, TuskAct::Kicked { .. }))
+        );
+        // The plain haymaker (no fist) does not pierce, so the strap row alone launches nothing:
+        // the record is read only through the reinforced fist it enhances.
+        let mut rig = strap_room(Ledger::Plain, State::Strike, 2);
+        assert_eq!(haymaker(&mut rig).0, State::Hurt);
+    }
+
+    /// EXT-Q20, BOSB-AD8: the launched Tuskling that reaches the Ball of Swine freezes it for the
+    /// kick stagger (20 ticks) for 0 Ball damage, once per launch; without the strap the same
+    /// blow is only a flinch and the Ball is never touched.
+    #[test]
+    fn ext_enh_tuskling_ball() {
+        let mut rig = strap_room(Ledger::Strap, State::Strike, 2);
+        let hp = rig.boss().hp;
+        assert_eq!(haymaker(&mut rig).0, State::Kicked);
+        let mut contacts = 0;
+        let mut staggered = false;
+        for _ in 0..40 {
+            rig.step([IDLE, IDLE]);
+            contacts = acts(&rig)
+                .iter()
+                .filter(|a| matches!(a, TuskAct::KickContact { .. }))
+                .count();
+            staggered |= rig.boss().stagger_left() > 0;
+        }
+        assert_eq!(contacts, 1, "once per launch");
+        assert!(acts(&rig).iter().any(|a| matches!(
+            a,
+            TuskAct::KickContact {
+                staggered: true,
+                ..
+            }
+        )));
+        assert!(staggered, "the Ball stands still for the stagger");
+        assert_eq!(rig.boss().hp, hp, "enemy to enemy damage is 0");
+        assert_eq!(rig.tally.boss_damage, 0);
+        // Without the strap: no flight, no contact, the Ball untouched.
+        let mut plain = strap_room(Ledger::Fist, State::Strike, 2);
+        assert_eq!(haymaker(&mut plain).0, State::Hurt);
+        for _ in 0..40 {
+            plain.step([IDLE, IDLE]);
+        }
+        assert!(
+            !acts(&plain)
+                .iter()
+                .any(|a| matches!(a, TuskAct::KickContact { .. }))
+        );
+        assert_eq!(plain.tally.boss_damage, 0);
     }
 }

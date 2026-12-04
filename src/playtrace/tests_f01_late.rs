@@ -74,7 +74,7 @@ impl RoomRig {
         carry: Option<&crate::story_unlock::LedgerSnapshot>,
         view_h: i32,
     ) -> Self {
-        Self::build_full(base, room, loadout, seed, carry, view_h, false, None)
+        Self::build_full(base, room, loadout, seed, carry, view_h, false, None, false)
     }
 
     /// REW-03: a room of a floor run with the rewards on, started from the reward
@@ -95,6 +95,27 @@ impl RoomRig {
             360,
             true,
             rewards,
+            false,
+        )
+    }
+
+    /// EXT-AD-GATE: a quiet room of a floor run with the rewards on **and** the
+    /// `campaign_rewards` gate on (a live run that may save), recorded and rebuilt the same way.
+    fn start_campaign(
+        base: &Path,
+        room: &str,
+        carry: Option<&crate::story_unlock::LedgerSnapshot>,
+    ) -> Self {
+        Self::build_full(
+            base,
+            room,
+            Some(Loadout::Story),
+            None,
+            carry,
+            360,
+            true,
+            None,
+            true,
         )
     }
 
@@ -108,6 +129,7 @@ impl RoomRig {
         view_h: i32,
         rewards_on: bool,
         rewards_carry: Option<&crate::rewards::snapshot::RewardSnapshot>,
+        campaign: bool,
     ) -> Self {
         let (carl, donut) = loadout.map_or_else(Default::default, Loadout::flags);
         // The live party of a CF02-rules room: `cf02_assist` and the 12-tick swap.
@@ -241,7 +263,7 @@ impl RoomRig {
         } else if let Some(rest) = crate::f01_rest::RestRoom::from_id(room) {
             // REST-WIRE: a quiet room, the same way.
             let (run, scene, combat) =
-                f01_late::rest_start(&root(), rest, view_h, carl, donut, seed)
+                f01_late::rest_start_gated(&root(), rest, view_h, carl, donut, seed, campaign)
                     .expect("the quiet room launches");
             (
                 f01_late::SESSION_SOURCE,
@@ -343,6 +365,7 @@ impl RoomRig {
             }),
             f01_carry: carry.cloned(),
             f01_rewards: rewards_carry.cloned().filter(|_| rewards_on),
+            campaign_rewards: campaign && rewards_on,
             kit_hash: real_kit_hash(),
             start_hash: combat.state_hash(&scene),
         };
@@ -2314,4 +2337,84 @@ fn a_room_with_a_carried_reward_state_verifies_strict_from_its_descriptor() {
     // Absent from every older descriptor's text.
     let plain = serde_json::to_string(&super::tests::reset()).unwrap();
     assert!(!plain.contains("f01_rewards"));
+}
+
+/// EXT-AD-GATE, EXT-Q21: a live-shaped session of the aftermath with the rewards on and the
+/// `campaign_rewards` gate on records the gate in the header, earns the strap (here by the exit
+/// fallback: the recording walks past it), verifies strict, and the recorded value is what the
+/// replay uses: a header with the gate off (or the gate without the rewards) is another run and
+/// is refused, and a recording without the field (every older one) rebuilds the unarmed room.
+#[test]
+fn the_aftermath_records_the_campaign_gate_and_replays_with_it() {
+    use crate::party::HeroId;
+    let dir = TempDir::new("f01-rest-aftermath-campaign");
+    let mut rig = RoomRig::start_campaign(&dir.0, "rest_aftermath", None);
+    assert!(rig.combat.story_zone_armed(0), "armed under the gate");
+    // The strap is granted by the zone as Carl walks the lane.
+    for _ in 0..1200 {
+        if rig.scene.world.complete {
+            break;
+        }
+        let x = rig.scene.world.body(HeroId::Carl).x;
+        rig.step(RawInput {
+            move_x: crate::rest_fixtures::walk(x, 1232.0),
+            ..RawInput::NONE
+        });
+    }
+    assert!(rig.scene.world.complete, "the exit is reached");
+    let strap = |combat: &CombatState| {
+        combat
+            .events
+            .iter()
+            .filter(|e| {
+                matches!(
+                    e,
+                    CombatEvent::CapabilityGranted {
+                        capability: "fist_reinforced_launch",
+                        ..
+                    }
+                )
+            })
+            .count()
+    };
+    assert_eq!(strap(&rig.combat), 1, "exactly one grant");
+    let manifest = rig.rec.finish("test").expect("finished");
+    let session = dir.0.join(manifest.session_id);
+    let report = verify(&session).expect("the gated session verifies strict");
+    assert_eq!(report.scope, VerifyScope::Full);
+    let loaded = read_session(&session, false).unwrap();
+    assert!(
+        loaded.manifest.reset.campaign_rewards,
+        "the header records the gate"
+    );
+    assert!(loaded.manifest.reset.rewards);
+    // The recorded value is the one the replay uses: the gate off is another run.
+    tamper_manifest(&session, |m| m.reset.campaign_rewards = false);
+    assert!(
+        verify(&session).is_err(),
+        "the replay uses the recorded gate"
+    );
+    // The gate never stands without the rewards.
+    tamper_manifest(&session, |m| {
+        m.reset.campaign_rewards = true;
+        m.reset.rewards = false;
+    });
+    assert!(verify(&session).is_err(), "the gate needs the rewards");
+    tamper_manifest(&session, |m| {
+        m.reset.campaign_rewards = true;
+        m.reset.rewards = true;
+    });
+    verify(&session).expect("restored");
+    // A descriptor without the field is every older recording: absent means off.
+    let plain = serde_json::to_string(&super::tests::reset()).unwrap();
+    assert!(!plain.contains("campaign_rewards"));
+    let mut reset = super::tests::reset();
+    reset.campaign_rewards = true;
+    let text = serde_json::to_string(&reset).unwrap();
+    assert!(text.contains("\"campaign_rewards\":true"));
+    let back: ResetDescriptor = serde_json::from_str(&text).unwrap();
+    assert!(back.campaign_rewards);
+    let older: ResetDescriptor = serde_json::from_str(&plain).unwrap();
+    assert!(!older.campaign_rewards);
+    assert_eq!(serde_json::to_string(&older).unwrap(), plain);
 }

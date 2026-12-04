@@ -1646,8 +1646,8 @@ mod tests {
         );
         assert_eq!(
             crate::story_unlock::TABLE_HASH,
-            0xf41a_f63c_e01b_a84f,
-            "TABLE_HASH is unchanged"
+            0xe435_7df1_a202_0495,
+            "TABLE_HASH is the EXT-2b value (the strap row): the Ball fight itself is unchanged"
         );
     }
 

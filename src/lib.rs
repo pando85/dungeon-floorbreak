@@ -79,6 +79,7 @@ pub mod env_hazard;
 pub mod env_kit;
 pub mod env_prop;
 pub mod env_prop_art;
+pub mod ext_enh_fixtures;
 pub mod f01_act1;
 pub mod f01_boiler;
 pub mod f01_corral;

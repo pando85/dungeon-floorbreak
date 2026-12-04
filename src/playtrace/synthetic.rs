@@ -134,6 +134,7 @@ pub fn record_synthetic_fixture(
         f01_roster: None,
         f01_carry: None,
         f01_rewards: None,
+        campaign_rewards: false,
         kit_hash,
         start_hash: sim.combat.state_hash(&sim.scene),
     };

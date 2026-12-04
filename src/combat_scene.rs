@@ -1887,6 +1887,8 @@ impl CombatState {
             // CP-Q38..Q42: the reinforced fist, read once per strike from the
             // ledger (never stored), and which goblins were in a committed phase.
             let gauntlet = self.gauntlet_now();
+            // EXT-Q20: the strap, a record of the same ledger (the goblins and the Tusklings only).
+            let strap = self.strap_now();
             let was_committed: Vec<bool> = if gauntlet.is_some() {
                 self.enemies.iter().map(Goblin::committed_swing).collect()
             } else {
@@ -1971,6 +1973,19 @@ impl CombatState {
                         // A kick that launched a living goblin: stamp the move
                         // instance as the launch id (one contact per launch).
                         let goblin = &mut self.enemies[target as usize];
+                        // EXT-Q20: a pierced committed attack launches the goblin (the Common
+                        // goblin and the Engineer) instead of staggering it, with the push
+                        // kick's impulse. Before the launch stamp below, which then sees a
+                        // launched goblin exactly as it sees a kicked one.
+                        if let Some(t) = strap
+                            && move_id == MoveId::Haymaker
+                            && health_left > 0
+                            && was_committed.get(target as usize).copied().unwrap_or(false)
+                            && t.reinforce(move_tick.spec).pierces_commit
+                        {
+                            let (vx, vy) = t.pierce_launch_impulse();
+                            goblin.launch_from_pierce(attacker.facing, vx, vy);
+                        }
                         // REW-02 RM-CARL-01: a live momentum buff raises the
                         // impulse of this launch before it is stamped.
                         Self::reward_kick_landed(
@@ -3624,6 +3639,16 @@ impl CombatState {
     pub(crate) fn gauntlet_now(&self) -> Option<&'static crate::carl_prog::CarlProgTuning> {
         self.story_holds(crate::story_unlock::FIST_REINFORCED)
             .then(crate::carl_prog::CarlProgTuning::active)
+    }
+
+    /// EXT-Q20: the tuning of the Counterweight strap while Carl holds the record
+    /// `fist_reinforced_launch` (and the reinforced fist it enhances), `None` otherwise. Read from
+    /// the ledger on every strike and never stored, like [`Self::gauntlet_now`]; the data switch
+    /// `extq20_pierce_launch` can turn the mechanic off.
+    pub(crate) fn strap_now(&self) -> Option<&'static crate::carl_prog::CarlProgTuning> {
+        self.gauntlet_now().filter(|t| {
+            t.extq20_pierce_launch && self.story_holds(crate::story_unlock::FIST_REINFORCED_LAUNCH)
+        })
     }
 
     /// CP-Q41: how many hits Carl's move `id` counts on an authored support

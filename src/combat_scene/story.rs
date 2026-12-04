@@ -148,7 +148,13 @@ impl CombatState {
             (body.x, body.y - HERO_HALF_HEIGHT)
         };
         let pivots = [pivot(HeroId::Carl), pivot(HeroId::Donut)];
-        let receipts = story.step(tick, pivots, self.hero_defeated, &view);
+        let mut receipts = story.step(tick, pivots, self.hero_defeated, &view);
+        // EXT-Q21: the room-exit fallback of a gated campaign reward, on the exit tick and inside
+        // the deterministic step (so the carry snapshot the run layer takes after it holds the
+        // grant, and a replay reproduces it). Inert unless a gated trigger is armed and unspent.
+        if scene.world.complete && !self.hero_defeated {
+            receipts.extend(story.fire_on_exit(tick, &view));
+        }
         for receipt in receipts {
             self.log(CombatEvent::CapabilityGranted {
                 tick,

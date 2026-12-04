@@ -941,6 +941,8 @@ pub fn fixture_runs_cf02(name: &str) -> bool {
     name.starts_with("cf02_")
         || name.starts_with("eng_")
         || crate::carl_prog_fixtures::runs_cf02(name)
+        // EXT-2b: the strap's Engineer and wall-slam fixtures.
+        || crate::ext_enh_fixtures::runs_cf02(name)
         // DONUT-PROG-01 DP-F: the AI Donut's escape capture (the autonomy layer and
         // the 40 HP goblin are `cf02_rules` features).
         || name == "donut_prog_arena_blink_cornered"

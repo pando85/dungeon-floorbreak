@@ -85,6 +85,10 @@ pub fn story_setup(fixture: &str) -> StorySetup {
         name if name.starts_with("carl_prog_dyn_") => {
             StorySetup::NONE.with_hold("special_thrown_charge")
         }
+        // EXT-2b: the enhancement fixtures hold the fist and the strap through the fixture-only pin.
+        name if crate::ext_enh_fixtures::story_setup(name).is_some() => {
+            crate::ext_enh_fixtures::held_setup()
+        }
         // The second hero's registry (DONUT-PROG-01) declares its own pins the same way.
         other => crate::donut_prog_fixtures::story_setup(other),
     }
@@ -1177,6 +1181,8 @@ mod tests {
             if !name.starts_with("carl_prog_")
                 && !name.starts_with("donut_prog_")
                 && name != "corral_rush_pierce_haymaker"
+                // EXT-2b: the enhancement registry holds the fist and the strap by its own pin.
+                && !name.starts_with("ext_enh_")
             {
                 assert!(
                     story_setup(name).is_inert(),

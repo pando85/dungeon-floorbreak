@@ -112,8 +112,24 @@ impl RestSim {
         party: Party,
         carry: Option<&LedgerSnapshot>,
     ) -> Result<Self, String> {
+        Self::from_run_gated(run, view_h, carl, donut, party, carry, false)
+    }
+
+    /// [`Self::from_run`] with the `campaign_rewards` gate (EXT-AD-GATE) given. **Test-only
+    /// constructor** of the `ext_enh_*` grant tests: no fixture, pilot or smoke of the repo
+    /// passes `true`, so none arms the strap's trigger.
+    pub fn from_run_gated(
+        run: RestRun,
+        view_h: i32,
+        carl: CarlProgFlags,
+        donut: DonutProgFlags,
+        party: Party,
+        carry: Option<&LedgerSnapshot>,
+        campaign: bool,
+    ) -> Result<Self, String> {
         let mut scene = SceneSim::new_at(&run.kit, view_h, run.fixture.carl_x)?;
-        let mut combat = f01_rest::combat_for(&run, &mut scene, carl, donut, Some(SEED))?;
+        let mut combat =
+            f01_rest::combat_for_gated(&run, &mut scene, carl, donut, Some(SEED), campaign)?;
         if let Some(snapshot) = carry {
             combat.carry_story(snapshot).map_err(|e| e.to_string())?;
         }
@@ -1411,5 +1427,266 @@ mod tests {
             o.receipts, 1,
             "a restart cleared the first attempt's receipt"
         );
+    }
+
+    // ----------------------------------------------------------------- EXT-2b: the strap's crate
+
+    use crate::story_unlock::FIST_REINFORCED_LAUNCH;
+
+    const STRAP: &str = "fist_reinforced_launch";
+
+    /// The aftermath under the story flags with the `campaign_rewards` gate given (the test-only
+    /// constructor), optionally entered with a carried ledger.
+    fn aftermath(party: Party, carry: Option<&LedgerSnapshot>, campaign: bool) -> RestSim {
+        let (carl, donut) = story();
+        let run = f01_rest::launch(&root(), RestRoom::Aftermath).unwrap();
+        RestSim::from_run_gated(run, 360, carl, donut, party, carry, campaign).unwrap()
+    }
+
+    fn strap_receipts(sim: &RestSim) -> Vec<crate::story_unlock::SnapshotReceipt> {
+        sim.combat
+            .story_snapshot()
+            .map(|s| {
+                s.receipts
+                    .into_iter()
+                    .filter(|r| r.capability == STRAP)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    fn strap_grants(sim: &RestSim) -> Vec<(u64, u8, &'static str)> {
+        sim.grants().into_iter().filter(|g| g.2 == STRAP).collect()
+    }
+
+    fn solo() -> Party {
+        Party::Solo { uncontrolled: BOT }
+    }
+
+    /// EXT-Q21: with the gate on, Carl walking the lane through x 900..940 is granted the strap once, by
+    /// the zone: one `CapabilityGranted` on the first tick his pivot is inside, one receipt whose source is the
+    /// trigger, and the record is held from then on.
+    #[test]
+    fn ext_enh_grant_by_zone() {
+        let mut sim = aftermath(solo(), None, true);
+        assert!(sim.combat.story_zone_armed(0), "armed under the gate");
+        assert!(!sim.combat.story_holds(FIST_REINFORCED_LAUNCH));
+        let mut x_at_grant = None;
+        let ex = exit_x(&sim);
+        while sim.tick() < 1200 && !sim.complete() {
+            let input = RawInput {
+                move_x: walk(sim.x_of(HeroId::Carl), ex),
+                ..RawInput::NONE
+            };
+            let before = strap_grants(&sim).len();
+            sim.step([input, RawInput::NONE]);
+            if strap_grants(&sim).len() > before {
+                x_at_grant = Some(sim.x_of(HeroId::Carl));
+            }
+        }
+        assert!(sim.complete(), "the room is crossed");
+        let x = x_at_grant.expect("the strap is granted");
+        assert!((900.0..940.0).contains(&x), "inside the crate's zone: {x}");
+        let grants = strap_grants(&sim);
+        assert_eq!(grants.len(), 1, "{grants:?}");
+        assert_eq!(grants[0].1, 0, "Carl's");
+        assert!(sim.combat.story_holds(FIST_REINFORCED_LAUNCH));
+        let receipts = strap_receipts(&sim);
+        assert_eq!(receipts.len(), 1);
+        assert_eq!(receipts[0].source, "f01_aftermath_crate_found");
+        assert_eq!(sim.damage(), 0);
+        // The exit tick found the trigger spent: the fallback made no second receipt.
+        assert!(
+            !sim.combat
+                .story_snapshot()
+                .unwrap()
+                .receipts
+                .iter()
+                .any(|r| r.source.ends_with(":exit"))
+        );
+    }
+
+    /// EXT-Q21: a hero that is carried past the zone (here: placed beyond it) is granted the strap
+    /// by the exit fallback on the exit tick, once, with the `:exit` source.
+    #[test]
+    fn ext_enh_grant_by_exit_fallback() {
+        let mut sim = aftermath(solo(), None, true);
+        sim.scene.world.hero.x = 960.0;
+        walk_to_the_exit(&mut sim, 1200);
+        assert!(sim.complete());
+        let receipts = strap_receipts(&sim);
+        assert_eq!(receipts.len(), 1, "{receipts:?}");
+        assert_eq!(receipts[0].source, "trigger:f01_aftermath_crate_found:exit");
+        assert_eq!(strap_grants(&sim).len(), 1);
+        assert!(sim.combat.story_holds(FIST_REINFORCED_LAUNCH));
+    }
+
+    /// EXT-AD-GATE: with the gate off (`--no-rewards`, `--no-save`, every fixture, pilot, smoke
+    /// and replay) the trigger is unarmed in the aftermath and nothing is granted, by the zone or
+    /// by the exit. The aftermath goldens (the three cases) are the same rooms.
+    #[test]
+    fn ext_enh_off_no_rewards() {
+        let mut sim = aftermath(solo(), None, false);
+        assert!(!sim.combat.story_zone_armed(0), "unarmed without the gate");
+        walk_to_the_exit(&mut sim, 1200);
+        assert!(sim.complete());
+        assert!(strap_grants(&sim).is_empty());
+        assert!(strap_receipts(&sim).is_empty());
+        assert!(!sim.combat.story_holds(FIST_REINFORCED_LAUNCH));
+        // The ungated constructors are the same room.
+        let (carl, donut) = story();
+        let run = f01_rest::launch(&root(), RestRoom::Aftermath).unwrap();
+        let plain = RestSim::from_run(run, 360, carl, donut, solo(), None).unwrap();
+        assert_eq!(plain.hash(), aftermath(solo(), None, false).hash());
+        // And the quiet aftermath's goldens never grant it.
+        for case in [
+            Case::AftermathNoDuplicateUnlock,
+            Case::AftermathBlinkLane,
+            Case::AftermathCrossingBaseMoves,
+        ] {
+            let o = outcome(case);
+            assert!(o.grants.iter().all(|g| g.2 != STRAP), "{}", case.name());
+        }
+    }
+
+    /// EXT-Q21, EXT-Q19: the zone, a restart, the exit fallback and a relaunch from a carry each leave
+    /// exactly one receipt for the strap.
+    #[test]
+    fn ext_enh_idempotent() {
+        let mut sim = aftermath(solo(), None, true);
+        // Cross the zone, walk on, then back across it twice.
+        for target in [980.0, 860.0, 980.0, 860.0] {
+            while (sim.x_of(HeroId::Carl) - target).abs() > 3.0 && sim.tick() < 1600 {
+                let input = RawInput {
+                    move_x: walk(sim.x_of(HeroId::Carl), target),
+                    ..RawInput::NONE
+                };
+                sim.step([input, RawInput::NONE]);
+            }
+        }
+        assert_eq!(
+            strap_receipts(&sim).len(),
+            1,
+            "crossing the zone again grants nothing"
+        );
+        // A checkpoint retry keeps the ledger and the spent trigger.
+        sim.combat.respawn(&mut sim.scene);
+        sim.combat.take_respawned();
+        for _ in 0..30 {
+            sim.step([RawInput::NONE, RawInput::NONE]);
+        }
+        assert_eq!(strap_receipts(&sim).len(), 1, "a retry keeps one receipt");
+        assert!(sim.combat.story_holds(FIST_REINFORCED_LAUNCH));
+        // Leaving by the exit adds nothing: the trigger was spent by the zone.
+        walk_to_the_exit(&mut sim, 3000);
+        assert!(sim.complete());
+        assert_eq!(strap_receipts(&sim).len(), 1);
+        let carry = sim.combat.story_snapshot().unwrap();
+        assert_eq!(strap_grants(&sim).len(), 1);
+        // The next launch of the aftermath from that carry (a relaunch or a `--continue`): spent.
+        let mut again = aftermath(solo(), Some(&carry), true);
+        assert!(
+            !again.combat.story_zone_armed(0),
+            "the carried record spends the trigger"
+        );
+        again.scene.world.hero.x = 960.0;
+        walk_to_the_exit(&mut again, 1200);
+        assert!(again.complete());
+        assert!(strap_grants(&again).is_empty(), "no second grant");
+        assert_eq!(
+            again.combat.story_snapshot().unwrap(),
+            carry,
+            "the ledger is as it came"
+        );
+        // A fixture restart (R / Select) restores the carried start state: the record is in it.
+        again.combat.restart(&mut again.scene);
+        assert!(again.combat.story_holds(FIST_REINFORCED_LAUNCH));
+        // And a run that left by the exit fallback carries the same one receipt on.
+        let mut fallback = aftermath(solo(), None, true);
+        fallback.scene.world.hero.x = 960.0;
+        walk_to_the_exit(&mut fallback, 1200);
+        let carry = fallback.combat.story_snapshot().unwrap();
+        let mut next = aftermath(solo(), Some(&carry), true);
+        next.scene.world.hero.x = 960.0;
+        walk_to_the_exit(&mut next, 1200);
+        assert_eq!(strap_receipts(&next).len(), 1);
+    }
+
+    /// The run carry, for both seats under `cf02_free`: from `rest_aftermath` (the gate on through the
+    /// test-only constructor) to the entry of `mastery`, the record is held. The AI Carl of the
+    /// Donut seat may never reach the zone; the exit fallback is what gives it to him.
+    #[test]
+    fn ext_enh_run_carry_both_seats() {
+        for donut_seat in [false, true] {
+            let mut sim = aftermath(Party::Solo { uncontrolled: FREE }, None, true);
+            let mut swapped = false;
+            while sim.tick() < 3000 && !sim.complete() {
+                if donut_seat && !swapped {
+                    sim.step([swap(), RawInput::NONE]);
+                    swapped = true;
+                    continue;
+                }
+                let hero = sim.party.controlled_hero();
+                let ex = exit_x(&sim);
+                let input = RawInput {
+                    move_x: walk(sim.x_of(hero), ex),
+                    ..RawInput::NONE
+                };
+                sim.step([input, RawInput::NONE]);
+            }
+            assert!(
+                sim.complete(),
+                "donut_seat={donut_seat}: the room is crossed"
+            );
+            let carry = sim.combat.story_snapshot().unwrap();
+            assert_eq!(
+                carry
+                    .receipts
+                    .iter()
+                    .filter(|r| r.capability == STRAP)
+                    .count(),
+                1,
+                "donut_seat={donut_seat}"
+            );
+            let (carl, donut) = story();
+            let (_, _, mut mastery) =
+                crate::f01_late::mastery_start(&root(), 360, carl, donut, None).unwrap();
+            mastery.carry_story(&carry).unwrap();
+            assert!(
+                mastery.story_holds(FIST_REINFORCED_LAUNCH),
+                "donut_seat={donut_seat}: held at the entry of mastery"
+            );
+            assert!(mastery.story_holds(crate::story_unlock::FIST_REINFORCED));
+        }
+    }
+
+    /// EXT-Q21: every registry and every room pin holds the strap nowhere: no fixture (outside
+    /// the `ext_enh_*` registry), pilot or smoke grants it or arms its trigger.
+    #[test]
+    fn ext_enh_not_in_fixtures() {
+        for name in crate::cf02_fixtures::list_fixtures("") {
+            let setup = crate::carl_prog_fixtures::story_setup(name);
+            assert!(
+                !setup.trigger_ids().contains(&"f01_aftermath_crate_found"),
+                "{name} arms the strap trigger"
+            );
+            assert_eq!(
+                setup.holds().contains(&FIST_REINFORCED_LAUNCH),
+                name.starts_with("ext_enh_"),
+                "{name}"
+            );
+        }
+        // Every quiet-room case: no strap grant, no armed zone in the aftermath.
+        for case in Case::ALL {
+            let o = outcome(case);
+            assert!(o.grants.iter().all(|g| g.2 != STRAP), "{}", case.name());
+        }
+        // The headless launch of the aftermath (the smoke's constructor, gate off).
+        let (carl, donut) = story();
+        let (_, _, combat) =
+            crate::f01_late::rest_start(&root(), RestRoom::Aftermath, 360, carl, donut, None)
+                .unwrap();
+        assert!(!combat.story_zone_armed(0));
+        assert!(!combat.story_holds(FIST_REINFORCED_LAUNCH));
     }
 }

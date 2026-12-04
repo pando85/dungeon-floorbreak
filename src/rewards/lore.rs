@@ -30,6 +30,11 @@ pub struct LoreEntry {
     pub id: String,
     pub name: String,
     pub crt_line: String,
+    /// The longer flavour text (section 6 of the extras work order). Optional: only the entries
+    /// that carry one in the work order (EXT-2b: the Counterweight strap). The game shows only
+    /// the CRT lines in v1; the blurb is for the lore review and a release adapter.
+    #[serde(default)]
+    pub blurb: Option<String>,
     pub review: String,
 }
 
@@ -58,8 +63,9 @@ impl SponsorLore {
             .get_or_init(|| Self::from_json(LORE_JSON).expect("the embedded sponsor lore is valid"))
     }
 
-    /// The engine ids the layer must name: every sponsor, every supply and the
-    /// declined result.
+    /// The engine ids the layer must name: every sponsor, every supply, the
+    /// declined result and every enhancement record of the story table (EXT-2b: the
+    /// Counterweight strap, `fist_reinforced_launch`).
     pub fn engine_ids() -> Vec<String> {
         let t = crate::rewards::sponsor::tuning();
         t.sponsors
@@ -67,6 +73,13 @@ impl SponsorLore {
             .map(|s| s.id.clone())
             .chain(t.supplies.iter().map(|s| s.id.clone()))
             .chain(std::iter::once(DECLINED.to_owned()))
+            .chain(
+                crate::story_unlock::StoryTable::active()
+                    .capabilities
+                    .iter()
+                    .filter(|row| row.enhances.is_some())
+                    .map(|row| row.id.clone()),
+            )
             .collect()
     }
 
@@ -91,6 +104,9 @@ impl SponsorLore {
                     "sponsor lore: the CRT line of {:?} is empty, not ASCII or over {MAX_CRT_CHARS} characters",
                     e.id
                 ));
+            }
+            if e.blurb.as_deref().is_some_and(|b| b.trim().is_empty()) {
+                return Err(format!("sponsor lore: the blurb of {:?} is empty", e.id));
             }
             if e.name.trim().is_empty() || self.entries[..i].iter().any(|o| o.id == e.id) {
                 return Err(format!(
@@ -154,6 +170,42 @@ mod tests {
             "RUST BELT ACADEMY: LESSON TWO, DUCK."
         );
         assert_eq!(lore.crt_line(DECLINED), "KEPT YOUR OLD TRICKS");
+    }
+
+    /// EXT-2b: the Counterweight strap's entry (display name, CRT line, blurb) is in the fan layer
+    /// only, marked for the lore review, and names the engine id of its enhancement record.
+    #[test]
+    fn the_strap_is_a_fan_layer_entry_of_an_engine_enhancement_row() {
+        let lore = SponsorLore::active();
+        let entry = lore
+            .entry("fist_reinforced_launch")
+            .expect("the strap entry");
+        assert_eq!(entry.name, "Counterweight strap");
+        assert_eq!(entry.crt_line, "COUNTERWEIGHT STRAP FITTED");
+        assert_eq!(entry.review, REVIEW_MARKER);
+        assert!(
+            entry
+                .blurb
+                .as_deref()
+                .is_some_and(|b| b.contains("lead shot"))
+        );
+        assert!(
+            SponsorLore::engine_ids()
+                .iter()
+                .any(|id| id == "fist_reinforced_launch")
+        );
+        // The engine row names the mechanic, not the fan-layer words.
+        let row = crate::story_unlock::StoryTable::active()
+            .capability("fist_reinforced_launch")
+            .unwrap();
+        assert_eq!(row.enhances.as_deref(), Some("fist_reinforced"));
+        // A layer that drops it is refused: the engine id has no entry.
+        let without = LORE_JSON
+            .lines()
+            .filter(|l| !l.contains("fist_reinforced_launch"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(SponsorLore::from_json(&without).is_err());
     }
 
     #[test]

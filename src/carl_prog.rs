@@ -22,13 +22,20 @@ pub const TUNING_JSON: &str = include_str!("../assets/data/gameplay/carl_prog_v0
 /// The committed FNV-1a 64 content hash of [`TUNING_JSON`]. Editing the file
 /// without updating this value fails [`CarlProgTuning::pinned`] and the pin
 /// test, so a knob edit never changes a recorded outcome silently.
-pub const TUNING_HASH: u64 = 0x371a_22a2_c9b5_240d;
+pub const TUNING_HASH: u64 = 0x6b29_046d_d843_38fc;
 
 /// The schema version [`CarlProgTuning`] accepts.
 pub const SCHEMA_VERSION: u32 = 1;
 
 /// The story flag `--carl-prog` turns on (its pins and triggers).
 pub const STORY_FLAG: &str = "carl_prog";
+
+/// EXT-Q20: [`CarlProgTuning::strap_haymaker`] of the active tuning, built once (a slot enemy's
+/// hit carries a `'static` move spec).
+pub fn strap_haymaker_spec() -> &'static MoveSpec {
+    static SPEC: std::sync::OnceLock<MoveSpec> = std::sync::OnceLock::new();
+    SPEC.get_or_init(|| CarlProgTuning::active().strap_haymaker())
+}
 
 /// The three debug flags of the run (CP-Q09). All are refused by the
 /// command line in the combat lab scene and do nothing to a scripted fixture.
@@ -153,6 +160,14 @@ pub struct CarlProgTuning {
     pub cpq41_haymaker_support_hits: u8,
     pub cpq42_haymaker_hit_stop_bonus_ticks: u8,
     pub cpq42_pierce_camera_kick_px: u8,
+    /// EXT-Q20 (REW-08, the Counterweight strap): while the ledger holds
+    /// `fist_reinforced_launch`, a reinforced haymaker that pierces a committed attack of a
+    /// goblin or a Tuskling launches the target instead of staggering it. This switch is the
+    /// data's; the record is the ledger's.
+    pub extq20_pierce_launch: bool,
+    /// EXT-Q20: the launch's impulse as a percentage of the push kick's tuned
+    /// `KICK_FEEL` `knock_vx` / `knock_vy` (adopted 100).
+    pub extq20_pierce_launch_impulse_pct: u16,
 }
 
 impl CarlProgTuning {
@@ -219,6 +234,29 @@ impl CarlProgTuning {
         landed
     }
 
+    /// EXT-Q20: the strap's launch impulse `(knock_vx, knock_vy)` in px/s: the push kick's tuned
+    /// impulse ([`crate::feel::KICK_FEEL`]) times the data percent.
+    pub fn pierce_launch_impulse(&self) -> (f32, f32) {
+        let pct = f32::from(self.extq20_pierce_launch_impulse_pct) / 100.0;
+        (
+            crate::feel::KICK_FEEL.knock_vx * pct,
+            crate::feel::KICK_FEEL.knock_vy * pct,
+        )
+    }
+
+    /// EXT-Q20: the reinforced haymaker as it lands on a target the strap launches: the same
+    /// move and damage, the launch reaction of the push kick at the data percent. Pure; the
+    /// caller applies it only while the ledger holds the strap and only to a goblin or a Tuskling
+    /// whose committed attack the hit pierces.
+    pub fn strap_haymaker(&self) -> MoveSpec {
+        let mut landed = self.reinforce(&crate::combat::CARL_HAYMAKER);
+        let (vx, vy) = self.pierce_launch_impulse();
+        landed.reaction.launch = true;
+        landed.reaction.knock_vx = vx;
+        landed.reaction.knock_vy = vy;
+        landed
+    }
+
     /// CP-Q41: how many hits `id` counts on an authored support (the shore, the
     /// rack strut, a prop's brace) while the reinforced fist is held: the haymaker
     /// 2, the jab 1, every other move 1.
@@ -256,6 +294,13 @@ impl CarlProgTuning {
         };
         if self.schema_version != SCHEMA_VERSION {
             return bad("schema_version", "expected 1");
+        }
+        if self.extq20_pierce_launch_impulse_pct == 0 || self.extq20_pierce_launch_impulse_pct > 300
+        {
+            return bad(
+                "extq20_pierce_launch_impulse_pct",
+                "a percentage of the push kick's impulse, 1..=300",
+            );
         }
         if !self.cpq13_grounded_checked_at_press_only {
             return bad(
@@ -437,7 +482,7 @@ mod tests {
         for key in keys {
             let knob = key != "schema_version" && key != "provenance";
             assert!(
-                !knob || key.starts_with("cpq"),
+                !knob || key.starts_with("cpq") || key.starts_with("extq"),
                 "{key}: a knob name starts with its question ID"
             );
         }
