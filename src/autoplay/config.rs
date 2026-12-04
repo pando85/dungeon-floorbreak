@@ -26,6 +26,55 @@ pub enum SimSeed {
     FromReset,
 }
 
+/// The rewards switch of a `party_solo` env (EXT-1B part 2, EXT-Q11): `off` (the default, REW-AD-SCRIPTED:
+/// no reward state exists and every output is what it was), `on` (the shipped tuning) or a named
+/// intensity profile of REW-D (`standard`, `bold`). The env reads the reward diagnostics for the
+/// report only: nothing of the rewards reaches ObservationV2 or the policy reward.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum RewardsMode {
+    #[default]
+    Off,
+    On,
+    /// A profile id of `rewards_profiles_v0.json`.
+    Profile(String),
+}
+
+impl RewardsMode {
+    /// `off`, `on` or a profile id (checked against the shipped profiles).
+    pub fn parse(text: &str) -> Result<Self, AutoplayError> {
+        match text {
+            "off" => Ok(Self::Off),
+            "on" => Ok(Self::On),
+            id => {
+                crate::rewards::profiles::tuning_of(id)
+                    .map_err(|e| AutoplayError::InvalidConfig(format!("rewards {id:?}: {e}")))?;
+                Ok(Self::Profile(id.to_owned()))
+            }
+        }
+    }
+
+    /// The name as written on a command line and in a report.
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Off => "off",
+            Self::On => "on",
+            Self::Profile(id) => id,
+        }
+    }
+
+    pub fn is_on(&self) -> bool {
+        !matches!(self, Self::Off)
+    }
+
+    /// The tuning a profile installs while the env runs; `None` for `off` and `on`.
+    pub(crate) fn tuning(&self) -> Option<&'static crate::rewards::RewardsTuning> {
+        match self {
+            Self::Profile(id) => crate::rewards::profiles::tuning_of(id).ok(),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AutoplayConfig {
     pub scenario_id: String,
@@ -45,6 +94,8 @@ pub struct AutoplayConfig {
     /// Observation schema version, derived from `mode`: 1 for `solo`, 2 for
     /// `party_solo` (AP-Q22). A value that disagrees with the mode is rejected.
     pub obs_version: u32,
+    /// `party_solo` only (EXT-1B part 2): the rewards switch, `off` by default.
+    pub rewards: RewardsMode,
 }
 
 impl AutoplayConfig {
@@ -59,6 +110,7 @@ impl AutoplayConfig {
             reward_id: DEFAULT_REWARD_ID.to_string(),
             mode: AutoplayMode::Solo,
             obs_version: 1,
+            rewards: RewardsMode::Off,
         }
     }
 
@@ -85,6 +137,15 @@ impl AutoplayConfig {
     pub fn validate(&self) -> Result<(), AutoplayError> {
         if self.cf02_rules && !self.mode.is_party() {
             return Err(AutoplayError::Cf02Unsupported);
+        }
+        if self.rewards.is_on() && !self.mode.is_party() {
+            return Err(AutoplayError::InvalidConfig(
+                "rewards on|<profile> needs mode party_solo (the solo env has no reward path)"
+                    .into(),
+            ));
+        }
+        if let RewardsMode::Profile(id) = &self.rewards {
+            RewardsMode::parse(id)?;
         }
         if self.sim_seed != SimSeed::Fixture {
             return Err(AutoplayError::SimSeedUnsupported);

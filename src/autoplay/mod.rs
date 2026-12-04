@@ -31,7 +31,7 @@ pub mod scenario;
 
 pub use action::{ACTION_V1_LEN, ActionV1, UnavailableCounters};
 pub use config::{
-    ACTION_VERSION_V1, AutoplayConfig, DEFAULT_MAX_TICKS, MAX_ACTION_REPEAT, SimSeed,
+    ACTION_VERSION_V1, AutoplayConfig, DEFAULT_MAX_TICKS, MAX_ACTION_REPEAT, RewardsMode, SimSeed,
 };
 pub use diagnostics::{CarlDiagnostics, Diagnostics, EnemyDiagnostics, EventCounts};
 pub use env::{AutoplayEnv, Outcome, ResetInfo, StepOutcome};

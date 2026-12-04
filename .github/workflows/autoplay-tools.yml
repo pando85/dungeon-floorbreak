@@ -58,10 +58,10 @@ jobs:
       - name: Install the wheel and the pinned test dependencies
         working-directory: tools/autoplay
         run: python -m pip install --disable-pip-version-check dist/*.whl gymnasium==1.4.0 numpy==2.5.4 pytest==9.2.0
-      - name: Build the native autoplay CLI (shares the native target dir, so Bevy compiles once)
+      - name: Build the native autoplay CLI and the rewards report (shares the native target dir, so Bevy compiles once)
         run: |
           CARGO_TARGET_DIR="$GITHUB_WORKSPACE/tools/autoplay/native/target" \
-            cargo build --release --locked --bin autoplay
+            cargo build --release --locked --bin autoplay --bin rewards_report
       - name: Root dependency isolation (no PyO3 or NumPy in the game's cargo tree)
         run: |
           if cargo tree --locked | grep -Ei 'pyo3|numpy|ndarray'; then
@@ -87,3 +87,18 @@ jobs:
           "$GITHUB_WORKSPACE/tools/autoplay/native/target/release/autoplay" replay \
             --episode "$scratch/eval/replays/cp01_single_goblin/reactive_survivor/episode_0001.jsonl" \
             --verify --assets-root "$GITHUB_WORKSPACE"
+      - name: 01E companion report and REW-09B AI-synergy rows, quick variants (EXT-1B; headless, no window, no sound)
+        env:
+          FLOORBREAK_AUDIO: 'off'
+        run: |
+          bin="$GITHUB_WORKSPACE/tools/autoplay/native/target/release"
+          scratch="$(mktemp -d)"
+          cd "$GITHUB_WORKSPACE"
+          # Seeds 0..3 of the 01E grid; the report prints the D-KILL criteria and the attribution invariants.
+          "$bin/autoplay" companion-report --quick --out "$scratch/01e"
+          grep -q 'episodes' "$scratch/01e/companion_01e.txt"
+          # The AI-synergy section on seeds 0..3 (the idle policy keeps the REW-09A part short); a failed
+          # hard gate (ai_only_momentum_grants, duplicate_payouts, team grants per target, credit stays
+          # factual) exits 3 and fails this step.
+          "$bin/rewards_report" --policies idle --seeds 1 --ai-synergy --ai-quick --out "$scratch/rewards"
+          grep -q 'HARD GATES (the PR fails if any is broken): ALL PASS' "$scratch/rewards/rewards_report.txt"

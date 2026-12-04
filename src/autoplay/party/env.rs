@@ -21,7 +21,7 @@ use crate::party::HeroId;
 use crate::party_scene::{PartyFixture, PartyFixtureSim};
 
 use super::super::action::{ActionV1, UnavailableCounters};
-use super::super::config::AutoplayConfig;
+use super::super::config::{AutoplayConfig, RewardsMode};
 use super::super::env::{CORRIDOR_LAYOUT, Outcome, ResetInfo};
 use super::super::error::AutoplayError;
 use super::super::observation::ObsStats;
@@ -108,23 +108,54 @@ pub struct PartyAutoplayEnv {
 /// The sim a roster fixture runs: `PartyFixtureSim::new` while `cf02_rules` is
 /// off (byte-identical to the pinned construction), and the same construction
 /// under `CombatState::with_cf02()` through `from_parts` while it is on (EXT-Q05).
+#[cfg(test)]
 pub(crate) fn build_sim(
     kit: &EnvKit,
     fixture: &'static PartyFixture,
     cf02_rules: bool,
 ) -> Result<PartyFixtureSim, AutoplayError> {
-    if !cf02_rules {
-        return PartyFixtureSim::new(kit, VIEW_H, fixture).map_err(AutoplayError::Sim);
+    build_sim_with(kit, fixture, cf02_rules, &RewardsMode::Off)
+}
+
+/// [`build_sim`] with the rewards switch (EXT-1B part 2): `off` builds exactly what it always
+/// built, `on` or a profile enables the reward runtime on the finished state (the profile's tuning
+/// is installed for the construction, so the runtime copies it; the env installs it again around
+/// every step).
+pub(crate) fn build_sim_with(
+    kit: &EnvKit,
+    fixture: &'static PartyFixture,
+    cf02_rules: bool,
+    rewards: &RewardsMode,
+) -> Result<PartyFixtureSim, AutoplayError> {
+    let mut sim = if !cf02_rules {
+        PartyFixtureSim::new(kit, VIEW_H, fixture).map_err(AutoplayError::Sim)?
+    } else {
+        let mut scene =
+            SceneSim::new_at(kit, VIEW_H, fixture.base.carl_x).map_err(AutoplayError::Sim)?;
+        let combat = CombatState::new(fixture.base, kit, &scene)
+            .map_err(AutoplayError::Sim)?
+            .with_donut(fixture.donut)
+            .with_story(crate::carl_prog_fixtures::story_setup(fixture.name()))
+            .with_cf02();
+        fixture.place_donut(&mut scene);
+        PartyFixtureSim::from_parts(scene, combat, fixture)
+    };
+    if rewards.is_on() {
+        under_tuning(rewards, || sim.combat.enable_rewards());
+        // The notoriety gate needs a live broadcast (EXT-3: the story gate after the corral), or the
+        // counter would count nothing and the gate would hold by silence. The room name is not an
+        // opportunity room, so no sponsor delivery can touch the sim.
+        sim.combat.rewards_enter_room("party_solo", true);
     }
-    let mut scene =
-        SceneSim::new_at(kit, VIEW_H, fixture.base.carl_x).map_err(AutoplayError::Sim)?;
-    let combat = CombatState::new(fixture.base, kit, &scene)
-        .map_err(AutoplayError::Sim)?
-        .with_donut(fixture.donut)
-        .with_story(crate::carl_prog_fixtures::story_setup(fixture.name()))
-        .with_cf02();
-    fixture.place_donut(&mut scene);
-    Ok(PartyFixtureSim::from_parts(scene, combat, fixture))
+    Ok(sim)
+}
+
+/// Run `body` with the rewards mode's profile installed on this thread (a no-op for `off` and `on`).
+fn under_tuning<R>(rewards: &RewardsMode, body: impl FnOnce() -> R) -> R {
+    match rewards.tuning() {
+        Some(tuning) => crate::rewards::profiles::with_tuning(tuning, body),
+        None => body(),
+    }
 }
 
 impl PartyAutoplayEnv {
@@ -202,7 +233,7 @@ impl PartyAutoplayEnv {
         scenario::validate_fixture(entry.fixture)?;
         let kit = EnvKit::load(assets_root, CORRIDOR_LAYOUT)
             .map_err(|e| AutoplayError::Sim(e.to_string()))?;
-        let sim = build_sim(&kit, entry.fixture, config.cf02_rules)?;
+        let sim = build_sim_with(&kit, entry.fixture, config.cf02_rules, &config.rewards)?;
         let required: Vec<u32> = (0..entry.fixture.base.enemies.len() as u32).collect();
         let reward = PartyRewardTracker::new(
             PartyRewardProfile::by_id(&config.reward_id)?,
@@ -251,13 +282,24 @@ impl PartyAutoplayEnv {
         let mut sim = if self.raw_probe {
             PartyFixtureSim::new(&self.kit, VIEW_H, self.fixture).map_err(AutoplayError::Sim)?
         } else {
-            build_sim(&self.kit, self.fixture, self.config.cf02_rules)?
+            build_sim_with(
+                &self.kit,
+                self.fixture,
+                self.config.cf02_rules,
+                &self.config.rewards,
+            )?
         };
         let actual = sim.state_hash();
         // The roster pins are the `cf02_rules = false` construction; a
         // `cf02_rules = true` run records its own initial hash in the /2 header
         // and the verifier compares it (EXT-Q05).
-        if !self.raw_probe && !self.config.cf02_rules && actual != self.initial_hash {
+        // The reward runtime is part of the state hash, so a rewards-on run has its own initial hash
+        // too (recorded in the /2 header and compared by `verify`).
+        if !self.raw_probe
+            && !self.config.cf02_rules
+            && !self.config.rewards.is_on()
+            && actual != self.initial_hash
+        {
             return Err(AutoplayError::InitialHashMismatch {
                 expected: self.initial_hash,
                 actual,
@@ -380,7 +422,8 @@ impl PartyAutoplayEnv {
 
     /// Step the real sim once and drain the tick's events into the episode log.
     fn tick(&mut self, slots: SlotInputs) {
-        self.sim.step_slots(slots);
+        let sim = &mut self.sim;
+        under_tuning(&self.config.rewards, || sim.step_slots(slots));
         self.ticks += 1;
         let first_new = self.events.len();
         self.events
@@ -534,6 +577,21 @@ impl PartyAutoplayEnv {
             self.config.cf02_rules,
             self.defeated_hero,
         )
+    }
+
+    /// Privileged and report-only (EXT-1B part 2): the reward diagnostics of the episode, `None`
+    /// while the rewards are off. Never an observation, never part of the policy reward: no
+    /// function of the observation or of the party reward takes it (a source scan pins that).
+    pub fn reward_diagnostics(&self) -> Option<crate::autoplay::rewards::RewardDiagnostics> {
+        crate::autoplay::rewards::reward_diagnostics(&self.sim.combat)
+    }
+
+    /// Privileged and report-only (EXT-1B part 2): who earned what, `None` while the rewards are off.
+    pub fn synergy_stats(&self) -> Option<crate::rewards::runtime::SynergyStats> {
+        self.sim
+            .combat
+            .rewards()
+            .map(crate::rewards::runtime::RewardsRuntime::synergy_stats)
     }
 
     /// The wrapped sim, read-only (tests).

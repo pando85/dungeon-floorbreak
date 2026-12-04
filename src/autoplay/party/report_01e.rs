@@ -274,11 +274,20 @@ fn paired(factual: &[&EpisodeMetrics], never: &[&EpisodeMetrics]) -> PairedChang
     let (mut identical, mut differing, mut outcome_changed) = (0u64, 0u64, 0u64);
     let mut delta_sum = 0i64;
     // Both selections come from the same grid order, so index i is the same
-    // (seat, scenario, policy, seed) on both sides.
+    // (seat, scenario, policy, seed) on both sides. This is a correctness invariant of the
+    // pairing (a misaligned pair would silently compare two different episodes and print a
+    // plausible number), so it is a real `assert!` in release builds too (the report is run
+    // from a release binary), not a debug-only check.
+    assert_eq!(
+        factual.len(),
+        never.len(),
+        "the paired arms must have the same episodes"
+    );
     for (f, n) in factual.iter().zip(never) {
-        debug_assert_eq!(
+        assert_eq!(
             (&f.scenario, &f.policy, f.requested_seed),
-            (&n.scenario, &n.policy, n.requested_seed)
+            (&n.scenario, &n.policy, n.requested_seed),
+            "paired episodes must be the same scenario, policy and seed"
         );
         if f.final_state_hash == n.final_state_hash {
             identical += 1;

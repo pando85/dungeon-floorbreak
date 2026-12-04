@@ -32,7 +32,7 @@
 //! autoplay compare --runs DIR[,DIR...]
 //! autoplay companion-report [--quick | --seeds a..b] [--max-ticks N] --out DIR
 //! autoplay rewards-tuning [--quick] [--jobs N] [--scene-bin FILE] --out DIR
-//! autoplay benchmark --mode party_solo [--seat carl|donut] [--cf02-rules on|off]
+//! autoplay benchmark --mode party_solo [--seat carl|donut] [--cf02-rules on|off] [--rewards off|on|standard|bold]
 //!                    [--episodes N] [--repeat N] [--out FILE.json]
 //! ```
 //!
@@ -57,7 +57,7 @@ use std::process::{Command, ExitCode};
 
 use dungeon_floorbreak::autoplay::bench::{self, BenchOptions, PartyBenchOptions};
 use dungeon_floorbreak::autoplay::bots::{BOT_IDS, BOT_SETTINGS_VERSION, make_bot};
-use dungeon_floorbreak::autoplay::config::AutoplayConfig;
+use dungeon_floorbreak::autoplay::config::{AutoplayConfig, RewardsMode};
 use dungeon_floorbreak::autoplay::env::{AutoplayEnv, CORRIDOR_LAYOUT};
 use dungeon_floorbreak::autoplay::eval::{
     EvalOptions, PartyEvalOptions, ReplayMode, RunIdentity, compare_party, evaluate,
@@ -97,7 +97,8 @@ commands:
               earlier run are kept and are not listed in the manifest)
   replay     --episode FILE.jsonl [--verify]
   benchmark  [--scenario ID] [--episodes N] [--repeat N] [--out FILE.json]
-             [--mode party_solo [--seat carl|donut] [--cf02-rules on|off]]
+             [--mode party_solo [--seat carl|donut] [--cf02-rules on|off]
+              [--rewards off|on|standard|bold]]   (EXT-1B part 2: the party arms with the rewards on)
 all commands: [--assets-root DIR]";
 
 /// Parsed `--key value` options and bare `--flag`s.
@@ -666,7 +667,15 @@ fn run_replay_v2(args: &Args, text: &str) -> Result<bool, String> {
 }
 
 fn run_party_benchmark(args: &Args) -> Result<(), String> {
-    args.check_known(&["mode", "seat", "cf02-rules", "episodes", "repeat", "out"])?;
+    args.check_known(&[
+        "mode",
+        "seat",
+        "cf02-rules",
+        "rewards",
+        "episodes",
+        "repeat",
+        "out",
+    ])?;
     let seat_text = args.get("seat").unwrap_or("carl");
     let options = PartyBenchOptions {
         episodes: args.number("episodes", 100)?,
@@ -674,6 +683,8 @@ fn run_party_benchmark(args: &Args) -> Result<(), String> {
         seat: party::parse_seat(seat_text)
             .ok_or_else(|| format!("unknown --seat {seat_text} (carl, donut)"))?,
         cf02_rules: cf02_rules_flag(args, true)?,
+        rewards: RewardsMode::parse(args.get("rewards").unwrap_or("off"))
+            .map_err(|e| e.to_string())?,
         assets_root: args.assets_root(),
     };
     let report = bench::run_party(&options)?;

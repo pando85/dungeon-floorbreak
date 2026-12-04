@@ -158,6 +158,32 @@ impl Policy {
     }
 }
 
+/// The anti-farm loop of REW-09A as an ActionV1 for a party seat (EXT-1B part 2): the kick loop
+/// pulses every 8 ticks, the jab loop every 6, exactly as the arena policies do.
+pub(crate) fn strike_loop_action(obs: &ObservationV1, tick: u32, kick: bool) -> ActionV1 {
+    let raw = if kick {
+        strike_loop(obs, tick, 8, |_| Strike::Kick)
+    } else {
+        strike_loop(obs, tick, 6, |_| Strike::Jab)
+    };
+    let horizontal = if raw.move_x < 0.0 {
+        0
+    } else if raw.move_x > 0.0 {
+        2
+    } else {
+        1
+    };
+    ActionV1::new([
+        horizontal,
+        0,
+        u8::from(raw.attack),
+        u8::from(raw.physical),
+        0,
+        0,
+    ])
+    .expect("in range")
+}
+
 #[derive(Clone, Copy)]
 enum Strike {
     Jab,
@@ -526,9 +552,24 @@ pub struct Report {
     pub max_ticks: u64,
     pub policies: Vec<PolicyReport>,
     pub not_measured: Vec<String>,
+    /// EXT-1B part 2: the AI-synergy rows. Appended last and absent while it is `None`, so a report
+    /// without it keeps every byte it had; with it, only this key is added and the AI line of
+    /// `not_measured` (which this section now answers) is dropped.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ai_synergy: Option<super::party::synergy::AiSynergyReport>,
 }
 
+/// The `not_measured` line the AI-synergy section answers.
+const AI_NOT_MEASURED: &str = "AI-synergy rows (need COMPANION-AI 01E and AUTOPLAY-02a)";
+
 impl Report {
+    /// Attach the AI-synergy section (EXT-1B part 2) and drop the line it answers.
+    pub fn with_ai_synergy(mut self, ai: super::party::synergy::AiSynergyReport) -> Self {
+        self.not_measured.retain(|line| line != AI_NOT_MEASURED);
+        self.ai_synergy = Some(ai);
+        self
+    }
+
     pub fn policy(&self, id: &str) -> Option<&PolicyReport> {
         self.policies.iter().find(|p| p.policy == id)
     }
@@ -590,6 +631,7 @@ pub fn run_report(
             "AI-synergy rows (need COMPANION-AI 01E and AUTOPLAY-02a)".to_owned(),
             "fun, motivation and fairness (the owner's game-feel review)".to_owned(),
         ],
+        ai_synergy: None,
     })
 }
 
@@ -657,6 +699,9 @@ pub fn render_text(report: &Report) -> String {
     let _ = writeln!(t, "not measured:");
     for line in &report.not_measured {
         let _ = writeln!(t, "  - {line}");
+    }
+    if let Some(ai) = &report.ai_synergy {
+        t.push_str(&super::party::synergy::render_text(ai));
     }
     t
 }
