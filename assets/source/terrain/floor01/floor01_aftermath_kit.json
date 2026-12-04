@@ -7,7 +7,8 @@
  "palette_use": {
   "floor01_aft_wreck": 33,
   "floor01_aft_bag": 19,
-  "floor01_aft_grooves": 4
+  "floor01_aft_grooves": 4,
+  "floor01_ring_camp": 35
  },
  "atlases": {
   "floor01_aft_wreck": {
@@ -27,6 +28,12 @@
    "manifest": "assets/manifests/floor01_aft_grooves.json",
    "image": "generated/art/floor01_aft_grooves.png",
    "metadata": "generated/art/floor01_aft_grooves.json"
+  },
+  "floor01_ring_camp": {
+   "grid": "assets/source/props/floor01/ring_camp.grid.json",
+   "manifest": "assets/manifests/floor01_ring_camp.json",
+   "image": "generated/art/floor01_ring_camp.png",
+   "metadata": "generated/art/floor01_ring_camp.json"
   }
  },
  "tiles": [],
@@ -271,6 +278,28 @@
     "A"
    ],
    "decal": true
+  },
+  {
+   "id": "ring_crates_b",
+   "atlas": "floor01_ring_camp",
+   "rect": [
+    144,
+    0,
+    56,
+    28
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (room placement, spec section 5)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
   }
  ],
  "state_groups": {
@@ -398,6 +427,12 @@
      "piece": "gym_plate_tree",
      "x": 1000,
      "y": 524
+    },
+    {
+     "layer": "prop",
+     "piece": "ring_crates_b",
+     "x": 896,
+     "y": 532
     }
    ],
    "parallax": {}

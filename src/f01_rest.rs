@@ -6,9 +6,13 @@
 //! (`f01_safe_room_reward_found`, REST-AD3) happens in play before the Hoarder; the
 //! **camp** (REST-B, `rest_camp`, "The Survivors' Camp"), after the Ring; and the
 //! **aftermath** (REST-C, `rest_aftermath`, "After the Juicer"), between the Juicer and
-//! the mastery arena. The camp and the aftermath grant nothing: each runs under a room
-//! pin of the story table (the post-Hoarder pin and the mastery pin), like the Ring
-//! rooms, so a carried ledger never duplicates an unlock (REST-AD3).
+//! the mastery arena. The camp grants nothing, and the aftermath grants nothing by default: each
+//! runs under a room pin of the story table (the post-Hoarder pin and the mastery pin), like the
+//! Ring rooms, so a carried ledger never duplicates an unlock (REST-AD3). The one exception is
+//! the aftermath under the `campaign_rewards` gate (EXT-2b, EXT-AD-GATE: a live floor run with the
+//! rewards on and the save enabled): the crate's zone trigger `f01_aftermath_crate_found` grants
+//! the Counterweight strap (`fist_reinforced_launch`, REW-08) once, by the zone or by the exit
+//! fallback.
 //!
 //! They launch through `--scene f01_late --f01-room <id>` (and walk in `--f01-run`):
 //! no scene arm of their own, like the Ring rooms (KR22).
@@ -463,12 +467,16 @@ pub fn launch_with(root: &Path, room: RestRoom, dressed: bool) -> Result<RestRun
 /// [`SceneKind::RestRefuge`] one: it holds nothing and arms the reward trigger under
 /// the Donut program (REST-AD3), the corral's pattern. The camp and the aftermath
 /// are the Ring rooms' pattern: the room's pin by id on the CF02 scene kind, which
-/// arms nothing (REST-B and REST-C grant nothing).
+/// arms nothing (REST-B grants nothing). The aftermath (EXT-2b, EXT-AD-GATE) holds the same room
+/// pin but runs on [`SceneKind::RestAftermath`], which arms only the strap trigger
+/// `f01_aftermath_crate_found`, and only when `campaign` (the `campaign_rewards` gate: rewards on
+/// and the save enabled) is true; with it false the aftermath is the room it was.
 pub fn story_setup(
     room: RestRoom,
     pin: &str,
     carl: CarlProgFlags,
     donut: DonutProgFlags,
+    campaign: bool,
 ) -> Result<StorySetup, String> {
     match room {
         RestRoom::Refuge => Ok(crate::donut_prog::story_setup(
@@ -476,7 +484,19 @@ pub fn story_setup(
             donut,
             SceneKind::RestRefuge,
         )),
-        RestRoom::Camp | RestRoom::Aftermath => crate::f01_boiler::story_setup(pin, carl, donut),
+        RestRoom::Camp => crate::f01_boiler::story_setup(pin, carl, donut),
+        RestRoom::Aftermath => {
+            if !StoryTable::active().has_room_pin(pin) {
+                return Err(format!("unknown or non-room story pin {pin:?}"));
+            }
+            Ok(crate::donut_prog::story_setup_pin_gated(
+                carl,
+                donut,
+                SceneKind::RestAftermath,
+                pin,
+                campaign,
+            ))
+        }
     }
 }
 
@@ -492,6 +512,20 @@ pub fn combat_for(
     donut: DonutProgFlags,
     cf02_seed: Option<u64>,
 ) -> Result<CombatState, String> {
+    combat_for_gated(run, scene, carl, donut, cf02_seed, false)
+}
+
+/// [`combat_for`] under the `campaign_rewards` gate (EXT-AD-GATE): with `campaign` true the
+/// aftermath arms its strap trigger. The binary passes the run's resolved gate and the PLAYTRACE
+/// verifier the recorded one; every other caller is [`combat_for`] (gate off).
+pub fn combat_for_gated(
+    run: &RestRun,
+    scene: &mut SceneSim,
+    carl: CarlProgFlags,
+    donut: DonutProgFlags,
+    cf02_seed: Option<u64>,
+    campaign: bool,
+) -> Result<CombatState, String> {
     let mut combat = CombatState::new(run.fixture, &run.kit, scene)?
         .with_donut(DonutSetup::unlocked(8))
         .try_with_story(story_setup(
@@ -499,6 +533,7 @@ pub fn combat_for(
             &run.loaded.encounter.story_pin,
             carl,
             donut,
+            campaign,
         )?)
         .map_err(|e| e.to_string())?
         .with_demo(run.rules)

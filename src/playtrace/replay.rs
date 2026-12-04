@@ -255,6 +255,14 @@ fn live_tuning(manifest: &SessionManifest) -> Result<PartyTuning, VerifyFailure>
 }
 
 pub(super) fn rebuild(manifest: &SessionManifest, root: &Path) -> Result<Reset, VerifyFailure> {
+    // EXT-AD-GATE: the campaign gate is "rewards on and the save enabled", so it never stands
+    // without the rewards.
+    if manifest.reset.campaign_rewards && !manifest.reset.rewards {
+        return Err(VerifyFailure::new(
+            "rules_mismatch",
+            "campaign_rewards needs the rewards on".to_owned(),
+        ));
+    }
     let mut rebuilt = rebuild_scene(manifest, root)?;
     // DONUT-MOBILITY-01: the party steps with the motion the session recorded.
     // The descriptor's absent field is `legacy`, so a session made before DM-A
@@ -607,15 +615,19 @@ fn rebuild_f01_room(manifest: &SessionManifest, root: &Path) -> Result<Reset, Ve
             crate::f01_late::corral_start(root, reset.view_height, carl, donut, reset.cf02_seed)
                 .map(|(_, scene, combat)| (scene, combat))
         }
-        Some(id @ ("rest_refuge" | "rest_camp" | "rest_aftermath")) => crate::f01_late::rest_start(
-            root,
-            crate::f01_rest::RestRoom::from_id(id).expect("a quiet room id"),
-            reset.view_height,
-            carl,
-            donut,
-            reset.cf02_seed,
-        )
-        .map(|(_, scene, combat)| (scene, combat)),
+        // EXT-AD-GATE: the aftermath rebuilds with the recorded `campaign_rewards`.
+        Some(id @ ("rest_refuge" | "rest_camp" | "rest_aftermath")) => {
+            crate::f01_late::rest_start_gated(
+                root,
+                crate::f01_rest::RestRoom::from_id(id).expect("a quiet room id"),
+                reset.view_height,
+                carl,
+                donut,
+                reset.cf02_seed,
+                reset.campaign_rewards,
+            )
+            .map(|(_, scene, combat)| (scene, combat))
+        }
         Some("warren") => {
             crate::f01_late::warren_start(root, reset.view_height, carl, donut, reset.cf02_seed)
                 .map(|(_, scene, combat)| (scene, combat))

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "provenance": "CARL-PROG-01 CP-A (docs/03-tech/carl-prog-01-floor01-combat-progression.md section 3, CP-Q01..CP-Q11, CP-Q44..CP-Q46). Generic and IP-neutral: capability ids, slots and trigger ids are engine data; the display and notice fields are the fan-layer text. Adopted defaults, not approved balance. K1 (f01 integration plan #182, adopted over CP-Q01 Revision 2): the thrown charge is granted on the Hoarder's defeat, trigger `pile_boss_f01_defeated`. Until the Hoarder exists (HRD-A) it is a PLACEHOLDER zone trigger over a stub rectangle that no scene arms (the same stub the earlier find zone was), and it becomes an event trigger later through an additive event matcher (a generic `EnemyDefeated` match with a `target`) and a Hoarder scene kind, both owned by HRD-A2; the ledger mechanism does not change. DONUT-PROG-01 DP-A (docs/03-tech/donut-prog-01-floor01-ability-progression.md, DP-Q02, DP-Q03, DP-Q06, DP-Q07, DP-Q09, DP-Q10, DP-Q12): Donut's rows (jump_reach_boost, special_short_blink) carry hero 1 and a requires list (story order as data), the zone trigger f01_safe_room_reward_found is the refuge reward zone (the I-08 refuge reward, first a placeholder in the story corridor run 640 px past the guild zone, armed in the `rest_refuge` room since REST-WIRE), special_short_blink is the second entry of the single Juicer grants list (no second trigger), and a donut_prog story flag enables hero 1 only. A trigger is armed when any entry of its grants list belongs to an enabled program; each entry is granted only if its program is enabled and its requires are held. PT-SCENE (docs/07-agents/f01-playtest-integration-plan.md section 4.7, K1, K9, KR12): the room pins of `--scene f01_late` are pin rows with scene `f01_late`, chosen by id and carrying one row per story flag. `f01_pin_pre_pile_boss` (the Hoarder room: Light on Your Feet, provisional K9, the biscuit being a read-through) and `f01_pin_post_pile_boss` (every room after the Hoarder: dynamite, K1, and Light on Your Feet) are the pins the encounter sidecars name; `f01_late_mastery` (the mastery arena) holds every capability. A room pin never holds a capability whose grant point comes later in the static story order (the order test of src/f01_late.rs). HRD-A2 (docs/01-design/enemy-gameplay-hoarder.md section 10, K1): `pile_boss_f01_defeated` is now an EVENT trigger. Its event row matches `CombatEvent::EnemyDefeated` with target 20556 (0x504C, `PILE_BOSS_ID` in src/pile_boss.rs; a test ties the two), through the generic `EventMatch::EnemyDefeated {target}` matcher, and it is armed in the scene kind `pile_boss` (the Hoarder room, which only arms triggers; no pin row carries that scene and the room pin stays the f01_late row `f01_pin_pre_pile_boss`). Its grants list is unchanged, so the story-order trigger tie still places it at the `hoarder` room. The old placeholder zone moves to the fixture-only stub trigger `carl_prog_find_zone_stub` (a zone over the same stub rectangle, armed in no scene, kept so the CP-A zone fixtures stay byte-identical: a fixture arms it by id); the Boiler-hall Hoarder stand-in of PT-SCENE is retired. REST-WIRE (docs/01-design/floor-01-quiet-setpieces-and-transitions.md section G, REST-AD3, REST-AD4): the trigger `f01_safe_room_reward_found` is now armed in the refuge room `rest_refuge` (scene kind `rest_refuge`) instead of the legacy story corridor, which arms nothing under --donut-prog any more; the zone, grants, flag and cp_q are unchanged because the room is authored around that column.",
+  "provenance": "CARL-PROG-01 CP-A (docs/03-tech/carl-prog-01-floor01-combat-progression.md section 3, CP-Q01..CP-Q11, CP-Q44..CP-Q46). Generic and IP-neutral: capability ids, slots and trigger ids are engine data; the display and notice fields are the fan-layer text. Adopted defaults, not approved balance. K1 (f01 integration plan #182, adopted over CP-Q01 Revision 2): the thrown charge is granted on the Hoarder's defeat, trigger `pile_boss_f01_defeated`. Until the Hoarder exists (HRD-A) it is a PLACEHOLDER zone trigger over a stub rectangle that no scene arms (the same stub the earlier find zone was), and it becomes an event trigger later through an additive event matcher (a generic `EnemyDefeated` match with a `target`) and a Hoarder scene kind, both owned by HRD-A2; the ledger mechanism does not change. DONUT-PROG-01 DP-A (docs/03-tech/donut-prog-01-floor01-ability-progression.md, DP-Q02, DP-Q03, DP-Q06, DP-Q07, DP-Q09, DP-Q10, DP-Q12): Donut's rows (jump_reach_boost, special_short_blink) carry hero 1 and a requires list (story order as data), the zone trigger f01_safe_room_reward_found is the refuge reward zone (the I-08 refuge reward, first a placeholder in the story corridor run 640 px past the guild zone, armed in the `rest_refuge` room since REST-WIRE), special_short_blink is the second entry of the single Juicer grants list (no second trigger), and a donut_prog story flag enables hero 1 only. A trigger is armed when any entry of its grants list belongs to an enabled program; each entry is granted only if its program is enabled and its requires are held. PT-SCENE (docs/07-agents/f01-playtest-integration-plan.md section 4.7, K1, K9, KR12): the room pins of `--scene f01_late` are pin rows with scene `f01_late`, chosen by id and carrying one row per story flag. `f01_pin_pre_pile_boss` (the Hoarder room: Light on Your Feet, provisional K9, the biscuit being a read-through) and `f01_pin_post_pile_boss` (every room after the Hoarder: dynamite, K1, and Light on Your Feet) are the pins the encounter sidecars name; `f01_late_mastery` (the mastery arena) holds every capability. A room pin never holds a capability whose grant point comes later in the static story order (the order test of src/f01_late.rs). HRD-A2 (docs/01-design/enemy-gameplay-hoarder.md section 10, K1): `pile_boss_f01_defeated` is now an EVENT trigger. Its event row matches `CombatEvent::EnemyDefeated` with target 20556 (0x504C, `PILE_BOSS_ID` in src/pile_boss.rs; a test ties the two), through the generic `EventMatch::EnemyDefeated {target}` matcher, and it is armed in the scene kind `pile_boss` (the Hoarder room, which only arms triggers; no pin row carries that scene and the room pin stays the f01_late row `f01_pin_pre_pile_boss`). Its grants list is unchanged, so the story-order trigger tie still places it at the `hoarder` room. The old placeholder zone moves to the fixture-only stub trigger `carl_prog_find_zone_stub` (a zone over the same stub rectangle, armed in no scene, kept so the CP-A zone fixtures stay byte-identical: a fixture arms it by id); the Boiler-hall Hoarder stand-in of PT-SCENE is retired. REST-WIRE (docs/01-design/floor-01-quiet-setpieces-and-transitions.md section G, REST-AD3, REST-AD4): the trigger `f01_safe_room_reward_found` is now armed in the refuge room `rest_refuge` (scene kind `rest_refuge`) instead of the legacy story corridor, which arms nothing under --donut-prog any more; the zone, grants, flag and cp_q are unchanged because the room is authored around that column. EXT-2b (docs/07-agents/f01-extras-workorder.md section 4.2, EXT-Q19..Q21, EXT-AD-GATE): REW-08, the first enhancement record. `fist_reinforced_launch` is a ledger capability that `enhances` `fist_reinforced` (generic engine id; the display `Counterweight strap`, the notice and the blurb are fan-layer text under owner lore review, draft). It is granted by the zone trigger `f01_aftermath_crate_found` in the new scene kind `rest_aftermath`, which `requires_flag` the new gate flag `campaign_rewards` (a `gate_flags` row: rewards on and the save enabled), so no fixture, pilot, smoke or replay arms it. No room pin holds it; only a grant, the run carry or a save does, and `ext_enh_held` is the fixture-only pin of the enhancement fixtures.",
   "capabilities": [
     {
       "id": "special_thrown_charge",
@@ -46,6 +46,16 @@
       "requires": ["jump_reach_boost"],
       "display": "Puddle Jumper",
       "cp_q": "DP-Q07"
+    },
+    {
+      "id": "fist_reinforced_launch",
+      "hero": 0,
+      "slot": "primary_mod",
+      "storage": "ledger",
+      "requires": ["fist_reinforced"],
+      "enhances": "fist_reinforced",
+      "display": "Counterweight strap",
+      "cp_q": "EXT-Q19"
     }
   ],
   "story_flags": [
@@ -58,6 +68,12 @@
       "flag": "donut_prog",
       "heroes": [1],
       "cp_q": "DP-Q10"
+    }
+  ],
+  "gate_flags": [
+    {
+      "flag": "campaign_rewards",
+      "cp_q": "EXT-AD-GATE"
     }
   ],
   "events": [
@@ -124,6 +140,23 @@
       "flag": "carl_prog",
       "armed_in": [],
       "cp_q": "CP-Q01"
+    },
+    {
+      "id": "f01_aftermath_crate_found",
+      "kind": "zone",
+      "zone": {
+        "hero": 0,
+        "min_x": 900.0,
+        "max_x": 940.0,
+        "min_y": -100000.0,
+        "max_y": 100000.0
+      },
+      "event": null,
+      "grants": ["fist_reinforced_launch"],
+      "flag": "carl_prog",
+      "requires_flag": "campaign_rewards",
+      "armed_in": ["rest_aftermath"],
+      "cp_q": "EXT-Q21"
     }
   ],
   "pins": [
@@ -175,6 +208,13 @@
       "flag": "donut_prog",
       "holds": ["jump_reach_boost", "special_short_blink"],
       "cp_q": "PT-KR12"
+    },
+    {
+      "id": "ext_enh_held",
+      "scene": "f01_late",
+      "flag": "carl_prog",
+      "holds": ["fist_reinforced", "fist_reinforced_launch"],
+      "cp_q": "EXT-Q19"
     }
   ],
   "start_flags": [
@@ -219,6 +259,11 @@
       "capability": "special_short_blink",
       "text": "PUDDLE JUMPER",
       "cp_q": "DP-Q12"
+    },
+    {
+      "capability": "fist_reinforced_launch",
+      "text": "COUNTERWEIGHT",
+      "cp_q": "EXT-Q19"
     }
   ]
 }

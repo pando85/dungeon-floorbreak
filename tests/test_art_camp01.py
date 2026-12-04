@@ -15,6 +15,10 @@ import author_camp01 as camp  # noqa: E402
 
 PROPS = ROOT / "assets/source/props/floor01"
 CAMP_CONTRACT = camp.CAMP_CONTRACT
+# EXT-2b: the aftermath contract borrows one rings-kit piece (the strap's crate, no new art): its row is a copy of
+# the rings kit's, its pixels live in the rings atlas, so the camp authoring script does not draw it.
+BORROWED = {"ring_crates_b": "floor01_ring_camp"}
+RINGS_CONTRACT = ROOT / "assets/source/terrain/floor01/floor01_rings_kit.json"
 AFT_CONTRACT = camp.AFT_CONTRACT
 GATE = ROOT / "docs/evidence/area-camp-01/gate/measurements.txt"
 RUST = ROOT / "src/camp_kit.rs"
@@ -140,6 +144,8 @@ class CampKitTest(unittest.TestCase):
             contract = load(kitfile)
             for p in contract["pieces"]:
                 pid = p["id"]
+                if pid in BORROWED:
+                    continue
                 grid = load(ROOT / contract["atlases"][p["atlas"]]["grid"])
                 palette = {q["key"]: q["name"] for q in grid["palette"]}
                 rows = grid["frames"][0]["cels"]["main"]
@@ -157,7 +163,7 @@ class CampKitTest(unittest.TestCase):
     def test_native_sizes_colour_budget_and_alpha(self):
         got = {}
         for kitfile in (CAMP_CONTRACT, AFT_CONTRACT):
-            got.update({p["id"]: tuple(p["rect"][2:]) for p in load(kitfile)["pieces"]})
+            got.update({p["id"]: tuple(p["rect"][2:]) for p in load(kitfile)["pieces"] if p["id"] not in BORROWED})
         want = {k: v for k, v in SIZES.items() if k not in ("camp_fire_1", "camp_fire_2", "camp_fire_3")}
         want["camp_fire"] = want.pop("camp_fire_0")
         self.assertEqual(got, want)
@@ -187,13 +193,30 @@ class CampKitTest(unittest.TestCase):
             for inherited in camp_inherited():
                 self.assertNotIn(inherited, kit)
             for p in kit["pieces"]:
+                if p["id"] in BORROWED:
+                    continue
                 self.assertFalse(p["collidable"], p["id"])
                 self.assertEqual(p["anchor"], [0, 0] if p["id"] != "camp_fire" else [10, 22], p["id"])
                 self.assertRegex(p["id"], r"^(camp|aft)_[a-z_0-9]+$")
-            for a in kit["atlases"].values():
+            for name, a in kit["atlases"].items():
+                if name in BORROWED.values():
+                    continue
                 self.assertRegex(a["manifest"], r"floor01_(camp|aft)_")
         for p in load(AFT_CONTRACT)["pieces"]:
+            if p["id"] in BORROWED:
+                continue
             self.assertEqual(p["layer"] == "structure", p["id"] in ("aft_sand_spill", "aft_lane_chalk"), p["id"])
+        # EXT-2b: the borrowed crate is exactly the rings kit's piece (same id, atlas, rect, anchor, layer), static
+        # decor on the prop layer, and the dressing places it once, low in window B3 over the strap's grant zone.
+        rings = {p["id"]: p for p in load(RINGS_CONTRACT)["pieces"]}
+        aft = load(AFT_CONTRACT)
+        for pid, atlas in BORROWED.items():
+            row = next(p for p in aft["pieces"] if p["id"] == pid)
+            self.assertEqual(row, rings[pid])
+            self.assertEqual((row["atlas"], row["layer"], row["collidable"]), (atlas, "prop", False))
+            self.assertEqual(aft["atlases"][atlas], load(RINGS_CONTRACT)["atlases"][atlas])
+        placed = [t for t in aft["room_dressing"]["rest_aftermath"]["place"] if t["piece"] == "ring_crates_b"]
+        self.assertEqual(placed, [{"layer": "prop", "piece": "ring_crates_b", "x": 896, "y": 532}])
         self.assertEqual({p["id"]: p["layer"] for p in load(CAMP_CONTRACT)["pieces"]}["camp_chalk_floor"], "structure")
 
     def test_the_fire_is_animated_and_carries_the_two_lights_of_spec_section_8(self):

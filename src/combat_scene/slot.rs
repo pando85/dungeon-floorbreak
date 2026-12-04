@@ -340,6 +340,25 @@ impl CombatState {
                 enemy.hp(),
                 false,
             );
+            // EXT-Q20 (REW-08): with the strap held, a reinforced haymaker that pierces a Tuskling's
+            // lunge or strike (and does not defeat it) lands as the launching haymaker, which
+            // `TuskEnemy::apply_hit` builds into `TuskHit.launch` exactly as for a push kick, so
+            // BOSB-AD8 applies to the flier unchanged. A lethal hit keeps its own spec (and so
+            // today's death path); every other slot enemy keeps the move as it is.
+            let spec: &'static MoveSpec = match self.strap_now() {
+                Some(_)
+                    if move_tick.spec.id == crate::combat::MoveId::Haymaker
+                        && landed.pierces_commit
+                        && u16::from(landed.damage) < enemy.hp()
+                        && enemy
+                            .as_any()
+                            .and_then(|any| any.downcast_ref::<super::tuskling::TuskEnemy>())
+                            .is_some_and(super::tuskling::TuskEnemy::committed) =>
+                {
+                    crate::carl_prog::strap_haymaker_spec()
+                }
+                _ => move_tick.spec,
+            };
             let hit = SlotHit {
                 source: HitSource::CarlMelee(move_tick.spec.id),
                 instance: move_tick.instance,
@@ -348,7 +367,7 @@ impl CombatState {
                 player: attacker.player,
                 hit_stop: move_tick.spec.reaction.hit_stop,
                 facing: attacker.facing,
-                spec: move_tick.spec,
+                spec,
             };
             let (result, out) = self.slot_hit_one(index, &hit, tick);
             if let Some(result) = result {

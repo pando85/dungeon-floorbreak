@@ -471,6 +471,8 @@ fn u7_the_room_is_a_fixture_field_and_matches_the_retired_name_rule() {
                 "cf02_free_",
                 "donut_prog_arena_",
                 "carl_prog_pierce_engineer",
+                // EXT-2b: the strap's Engineer fixtures stand in the same room.
+                "ext_enh_pierce_engineer",
             ]
             .iter()
             .any(|p| name.starts_with(p))

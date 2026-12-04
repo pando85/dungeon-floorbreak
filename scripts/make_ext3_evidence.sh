@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# CAMPAIGN-SAVE-01: fail closed, no script or agent run writes a campaign save (ADR-0013).
+export FLOORBREAK_SAVE=off
 # EXT-3: the real Bevy evidence of the sponsors (REW-06 and REW-07).
 #
 # Starts from genuine reward carries (printed by the ignored unit test `print_the_sponsor_carries`, each one decodes
@@ -26,12 +28,12 @@ if [[ "$lock" != off ]]; then exec 9>"$lock"; flock -x 9; fi
 rm -rf "$caps"; mkdir -p "$caps" "$out"
 xv() { xvfb-run -a -s '-screen 0 1920x1080x24' "$@"; }
 state() { grep "^COMBAT_STATE " "$1" | tail -n 1 | sed -E 's/.* hash=([0-9a-f]+).*/\1/'; }
-smoke() { "$bin" --no-audio --headless-floor01-smoke --scene f01_late --f01-run "$@" 2>&1; }
+smoke() { "$bin" --no-save --no-audio --headless-floor01-smoke --scene f01_late --f01-run "$@" 2>&1; }
 capture() {
   local name="$1" seq="$2"; shift 2
   for attempt in 1 2 3; do
     rm -rf "$caps/$name"; mkdir -p "$caps/$name"
-    xv "$bin" --no-audio --no-record --scale 1 "$@" --capture-sequence "$seq" --capture-dir "$caps/$name" > "$caps/$name.log" 2>&1 || true
+    xv "$bin" --no-save --no-audio --no-record --scale 1 "$@" --capture-sequence "$seq" --capture-dir "$caps/$name" > "$caps/$name.log" 2>&1 || true
     grep -q '^FLOOR1_CAPTURE_SEQUENCE_DONE' "$caps/$name.log" && return 0
     [[ "$attempt" -lt 3 ]] || { echo "capture $name failed 3 times: see $caps/$name.log" >&2; exit 1; }
   done

@@ -2,9 +2,9 @@
   "schema": "floorbreak-campaign-save",
   "version": 1,
   "content": {
-    "story_table_hash": "0xf41af63ce01ba84f",
+    "story_table_hash": "0xe4357df1a2020495",
     "rewards_tuning_hash": "0x0a50f98522949411",
-    "manifest_hash": "0xee1ab3d5b32a19c6"
+    "manifest_hash": "0x5d73ab8438b3879c"
   },
   "position": {
     "floor": "f01",

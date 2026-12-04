@@ -875,9 +875,9 @@ mod tests {
     /// The committed examples are written by an earlier build: a fixed content block.
     fn fixed(mut save: CampaignSave) -> CampaignSave {
         save.content = Content {
-            story_table_hash: "0xf41af63ce01ba84f".to_owned(),
+            story_table_hash: "0xe4357df1a2020495".to_owned(),
             rewards_tuning_hash: "0x0a50f98522949411".to_owned(),
-            manifest_hash: "0xee1ab3d5b32a19c6".to_owned(),
+            manifest_hash: "0x5d73ab8438b3879c".to_owned(),
         };
         save
     }
@@ -1076,6 +1076,113 @@ mod tests {
         // Granting it again, after the resume, grants nothing.
         assert!(
             crate::rewards::sponsor::grant_story_capability(&mut resumed, &row.id, receipt, 9)
+                .is_none()
+        );
+    }
+
+    /// EXT-2b (REW-08): a ledger that holds the Counterweight strap (granted by the exit
+    /// fallback in `rest_aftermath`) round-trips through the save byte for byte, resolves against the
+    /// story table, survives the floor transition and a `--continue` from it keeps it: the
+    /// relaunch carries the ledger with its one receipt, and the resumed ledger holds the record.
+    #[test]
+    fn ext_enh_a_strap_ledger_round_trips_and_continue_keeps_it() {
+        use crate::story_unlock::{FIST_REINFORCED, FIST_REINFORCED_LAUNCH};
+        let m = manifest();
+        let table = StoryTable::active();
+        let mut live = UnlockLedger::new(table, &[FIST_REINFORCED]);
+        let receipt = live
+            .grant(
+                FIST_REINFORCED_LAUNCH,
+                1_234,
+                "trigger:f01_aftermath_crate_found:exit",
+            )
+            .expect("granted once");
+        assert_eq!(receipt.hero, 0);
+        assert!(
+            live.grant(FIST_REINFORCED_LAUNCH, 1_300, "f01_aftermath_crate_found")
+                .is_none(),
+            "a second grant is refused"
+        );
+        let mut b = boundary(&m, "mastery", BoundaryKind::RoomEntry);
+        b.ledger = Some(live.snapshot());
+        let mut flags = GameplayFlags::standard();
+        flags.campaign_rewards = true;
+        let save = CampaignSave::at_boundary(&b, flags);
+        let text = save.to_json();
+        let loaded = parse(&text).unwrap();
+        assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
+        assert_eq!(loaded.save, save);
+        assert_eq!(loaded.save.to_json(), text, "byte for byte");
+        loaded.save.check_against(&m).unwrap();
+        assert!(
+            loaded.save.gameplay_flags.campaign_rewards,
+            "the gate is stored"
+        );
+        let ledger = loaded.save.campaign.ledger.as_ref().unwrap();
+        let strap: Vec<_> = ledger
+            .receipts
+            .iter()
+            .filter(|r| r.capability == "fist_reinforced_launch")
+            .collect();
+        assert_eq!(strap.len(), 1, "exactly one receipt");
+        assert_eq!(strap[0].source, "trigger:f01_aftermath_crate_found:exit");
+        // The floor transition keeps the record and its receipt (`ext_enh_survives_floor`): the
+        // floor-complete save of the same ledger crosses with it.
+        let mut end = boundary(&m, "bos", BoundaryKind::FloorComplete);
+        end.ledger = Some(live.snapshot());
+        let end_save = CampaignSave::at_boundary(&end, GameplayFlags::standard());
+        let crossed = cross_floor(&end_save, "f02", "f02_first").unwrap();
+        assert_eq!(crossed.campaign.ledger, end_save.campaign.ledger);
+        let crossed_ledger = crossed.campaign.ledger.as_ref().unwrap();
+        assert!(
+            crossed_ledger
+                .held
+                .iter()
+                .any(|h| h.capability == "fist_reinforced_launch"),
+            "the record is held after cross_floor"
+        );
+        // Written to a slot and read back, the same.
+        let dir = TempDir::new("strap");
+        write_slot(dir.path(), &save, false).unwrap();
+        let read = read_slot(dir.path()).unwrap().expect("a slot");
+        assert_eq!(read.save, save);
+        // `--continue` from it: the relaunch carries the ledger (the record and its receipt) to the room.
+        let argv: Vec<String> = [
+            "floor01_scene",
+            "--scene",
+            "f01_late",
+            "--f01-run",
+            "--continue",
+        ]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+        let (next, _warnings) = launch_args(&read.save, &argv).unwrap();
+        let at = next
+            .iter()
+            .position(|a| a == "--f01-carry")
+            .expect("the relaunch carries the ledger");
+        let carried: LedgerSnapshot = serde_json::from_str(&next[at + 1]).unwrap();
+        let mut resumed = UnlockLedger::new(table, &[]);
+        resumed.restore(&carried).unwrap();
+        assert!(
+            resumed
+                .held()
+                .iter()
+                .any(|(hero, id)| *hero == 0 && *id == FIST_REINFORCED_LAUNCH)
+        );
+        assert_eq!(
+            carried
+                .receipts
+                .iter()
+                .filter(|r| r.capability == "fist_reinforced_launch")
+                .count(),
+            1
+        );
+        // And a re-grant after the resume grants nothing.
+        assert!(
+            resumed
+                .grant(FIST_REINFORCED_LAUNCH, 9, "f01_aftermath_crate_found")
                 .is_none()
         );
     }

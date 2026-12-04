@@ -1513,6 +1513,10 @@ CAMP_PLACE = [
     ("prop", "camp_toy_cart", CART_X, 548), ("prop", "camp_map_table", 1112, 530),
     ("prop", "camp_figure_map", MAP_FIGURE_AT[0], MAP_FIGURE_AT[1]),
 ]
+# EXT-2b (REW-08): the strap's crate, the existing `ring_crates_b` piece (no new art) standing low in window B3 over the
+# grant zone x 900..940 of `f01_aftermath_crate_found`. Static decor, always placed (with or without the campaign gate).
+AFT_CRATE = ("prop", "ring_crates_b", 896, 532)
+RINGS_CONTRACT = ROOT / "assets/source/terrain/floor01/floor01_rings_kit.json"
 AFT_REMOVE_AT = [("structure", "arch_chain", 560, 384), ("backwall_decal", "torch_pool_b_m", 1112, 348)]
 AFT_FILL = [{"x": 512, "y": 352, "w": 208, "h": 208}]
 # G1: a sixth girder at x 684, listed before the one at 676 so the fifth draws over it; only its columns 24..31
@@ -1524,6 +1528,7 @@ AFT_PLACE = [
     ("structure", "aft_sand_spill", 622, 562), ("structure", "aft_lane_chalk", 766, 561),
     ("prop", "gym_tyres", 236, 542), ("prop", "aft_bench_bent", 284, 540), ("prop", "aft_mirror_wreck", 368, 488),
     ("prop", "gym_plate_tree", 1000, 524),
+    AFT_CRATE,
 ]
 BAG_AT = (620, 450)                     # the bag's top-left (state group origin, drawn by the presenter)
 
@@ -1614,6 +1619,12 @@ def contract(kit: str, rects: dict, colours: dict) -> dict:
         "atlases": atlases, "tiles": [], "pieces": pieces,
     }
     if not camp:
+        # EXT-2b: the aftermath reuses the rings kit's `ring_camp` atlas for its crate: the atlas
+        # reference, its palette count and a copy of the `ring_crates_b` piece row (same id and rect).
+        rings = json.loads(RINGS_CONTRACT.read_text(encoding="utf-8"))
+        out["atlases"]["floor01_ring_camp"] = rings["atlases"]["floor01_ring_camp"]
+        out["palette_use"]["floor01_ring_camp"] = rings["palette_use"]["floor01_ring_camp"]
+        out["pieces"].append(next(p for p in rings["pieces"] if p["id"] == AFT_CRATE[1]))
         out["state_groups"] = {"aft_heavy_bag": {
             "states": list(BAG_FRAMES), "anchor": list(BAG_AT),
             "note": "the heavy bag (spec section 7), five 40 x 122 frames at (620, 450): rest, r1, r2, l1, l2. "

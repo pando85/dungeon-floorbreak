@@ -1,0 +1,10 @@
+EXT2B_TICKS grant=256 before=226 after=276
+EXT2B_STILL name=crate_before_grant_640x360 tick=226 scale=1 window_hash=481b19d023a14eb9 headless_hash=481b19d023a14eb9 match=yes
+EXT2B_STILL name=crate_after_grant_640x360 tick=276 scale=1 window_hash=4ac331ed4b2fd59d headless_hash=4ac331ed4b2fd59d match=yes
+EXT2B_STILL name=crate_gate_off_640x360 tick=276 scale=1 window_hash=88ade1ef0b47f936 headless_hash=88ade1ef0b47f936 match=yes
+EXT2B_STILL name=crate_before_grant_1920x1080 tick=226 scale=3 window_hash=481b19d023a14eb9 headless_hash=481b19d023a14eb9 match=yes
+EXT2B_STILL name=crate_after_grant_1920x1080 tick=276 scale=3 window_hash=4ac331ed4b2fd59d headless_hash=4ac331ed4b2fd59d match=yes
+EXT2B_STILL name=crate_gate_off_1920x1080 tick=276 scale=3 window_hash=88ade1ef0b47f936 headless_hash=88ade1ef0b47f936 match=yes
+EXT2B_GIF name=pierce_goblin_with_strap fixture=ext_enh_pierce_goblin first_tick=50 step=2 last_tick=104 window_hash=51fc77530097a89c headless_hash=51fc77530097a89c match=yes
+EXT2B_GIF name=pierce_goblin_without_strap fixture=carl_prog_pierce_goblin first_tick=50 step=2 last_tick=104 window_hash=9b0ebb49134d2268 headless_hash=9b0ebb49134d2268 match=yes
+EXT2B_GIF name=pierce_engineer_wall_with_strap fixture=ext_enh_pierce_engineer_wall first_tick=24 step=2 last_tick=70 window_hash=8fd65f21a3572915 headless_hash=8fd65f21a3572915 match=yes

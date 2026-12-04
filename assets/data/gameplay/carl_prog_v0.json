@@ -53,5 +53,7 @@
   "cpq41_jab_support_hits": 1,
   "cpq41_haymaker_support_hits": 2,
   "cpq42_haymaker_hit_stop_bonus_ticks": 1,
-  "cpq42_pierce_camera_kick_px": 2
+  "cpq42_pierce_camera_kick_px": 2,
+  "extq20_pierce_launch": true,
+  "extq20_pierce_launch_impulse_pct": 100
 }

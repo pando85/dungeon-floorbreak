@@ -7,6 +7,7 @@
     { "id": "sponsor_a", "name": "Gutterline Freight & Salvage", "crt_line": "GUTTERLINE FREIGHT: SIGN HERE. OR DON'T.", "review": "draft, owner lore review pending" },
     { "id": "sponsor_b", "name": "Rust Belt Fight Academy", "crt_line": "RUST BELT ACADEMY: LESSON TWO, DUCK.", "review": "draft, owner lore review pending" },
     { "id": "sponsor_c", "name": "Kettleby Rivet", "crt_line": "KETTLEBY RIVET: IT'LL HOLD. MOSTLY.", "review": "draft, owner lore review pending" },
+    { "id": "fist_reinforced_launch", "name": "Counterweight strap", "crt_line": "COUNTERWEIGHT STRAP FITTED", "blurb": "A crate turns up in the wrecked gym with the wrong name stencilled on the lid. Inside: a greasy leather strap sewn full of lead shot and three bent rivets. Bolted round the gauntlet's wrist, it makes a punch thrown into somebody's wind-up land like a slammed car door. Nobody signs for it. Somebody up there is counting on a highlight.", "review": "draft, owner lore review pending" },
     { "id": "sup_patch", "name": "Patch", "crt_line": "PATCHED UP", "review": "draft, owner lore review pending" },
     { "id": "sup_quick_fuse", "name": "Short fuse", "crt_line": "SHORT FUSE", "review": "draft, owner lore review pending" },
     { "id": "sup_spark", "name": "Free spark", "crt_line": "FREE SPARK", "review": "draft, owner lore review pending" },

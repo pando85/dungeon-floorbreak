@@ -1611,6 +1611,29 @@ impl Goblin {
         added
     }
 
+    /// EXT-Q20 (REW-08, the Counterweight strap): a reinforced haymaker has just pierced this
+    /// goblin's committed attack (it is `Hurt`, staggered by the hit) and the scene launches it
+    /// instead. The state this sets is exactly the kick's living launch of [`Self::take_hit_split`]
+    /// (D-02): the stagger is dropped and the body flies with `(vx, vy)`; the scene stamps the move
+    /// instance as the launch id afterwards, as for a kick. A goblin that is not `Hurt` (a lethal
+    /// hit, a swing the hit did not cancel) is left alone.
+    pub(crate) fn launch_from_pierce(&mut self, direction: i8, vx: f32, vy: f32) {
+        if self.health == 0 || self.mode != GoblinMode::Hurt {
+            return;
+        }
+        self.relaunched = false;
+        self.mode = GoblinMode::Launched;
+        self.attack_tick = 0;
+        self.stagger_left = 0;
+        self.swing_hit = false;
+        self.launch = None;
+        self.launch_by = None;
+        self.flight_ticks = 0;
+        self.contact_ticks = 0;
+        self.vx = (f32::from(direction) * vx).clamp(-KNOCK_VX_MAX, KNOCK_VX_MAX);
+        self.vy = vy;
+    }
+
     /// CF02-Q34: a non-lethal hit by move `id` on a lying goblin leaves it down
     /// (every hit but the two kicks, which relaunch it).
     fn keeps_down(&self, id: MoveId) -> bool {

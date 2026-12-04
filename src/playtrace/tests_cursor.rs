@@ -283,6 +283,7 @@ fn the_cursor_replays_the_story_route_without_combat() {
         f01_roster: None,
         f01_carry: None,
         f01_rewards: None,
+        campaign_rewards: false,
         kit_hash: super::live_tests::real_kit_hash(),
         start_hash: scene.state_hash(),
     };

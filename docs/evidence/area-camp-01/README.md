@@ -26,7 +26,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24' floor01_scene --no-audio --no-record --s
 | `aft_entry_swing` | aftermath, `walk`, 21 | 0 | the egress (tyres, bench, the wreck); the bag's cap at the right edge during the entry swing |
 | `aft_egress` | aftermath, `walk`, 41 | 0 | the same view after the swing |
 | `aft_wreck` | aftermath, `walk`, 161 | 262 | the torn mirror wreck, the bricked bay with the girder run, the bag at rest, the sand under it |
-| `aft_lane` | aftermath, `walk`, 281 | 632 | the plate tree and the blink lane: two chalk ticks in front of the plinths and chevrons and dashes on the visible floor between them (review R2) |
+| `aft_lane` | aftermath, `walk`, 281 | 632 | the plate tree, the two-crate stack of `ring_crates_b` (EXT-2b: static decor over the Counterweight strap's grant zone, x 896..952, always placed) and the blink lane: two chalk ticks in front of the plinths and chevrons and dashes on the visible floor between them (review R2) |
 | `aft_grooves` | aftermath, `walk`, 349 | 640 | the grooves round the exit portal |
 | `aft_punch_*` | aftermath, `punch`, 163 to 194 | 260 | Carl standing at the bag and jabbing it: `rest` at 163, then the hit sway (`r1` 166, `r2` 170, `r1` 176, `l1` 184, `r1` 194). Cropped in `bag_sway_window_x4.png` |
 
@@ -76,5 +76,7 @@ CAMP_LAYOUT_DIR=DIR cargo test --locked --lib -- --ignored dump_camp_layouts
 bash scripts/export_assets.sh
 CAMP_LAYOUT_DIR=DIR bash scripts/make_camp01_evidence.sh
 ```
+
+**EXT-2b re-render.** The aftermath contract gained the `floor01_ring_camp` atlas reference, a copy of the `ring_crates_b` piece row and one placement row at (896, 532) (the strap's crate, no new art), so the aftermath stills and the contact sheets and diagrams were re-rendered. The camp stills at ticks 241 and 281 (and `figures_lit.txt`, the sheets and diagrams that read them) moved too: the committed ones predated the figures' breath cycle of CAMP-IDLE-01 (#338), so this run brings them current. Every window hash is unchanged (the art is presentation only) and every capture is byte-identical across its two passes.
 
 Status: prototype art, independent art review pending, not owner-approved. [`SHA256SUMS`](SHA256SUMS) lists every file here.

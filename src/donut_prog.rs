@@ -82,7 +82,7 @@ impl DonutProgFlags {
 /// shared trigger, `--donut-prog` alone never grants Carl's, and both together
 /// grant both in list order). With no flag it is [`StorySetup::NONE`].
 pub fn story_setup(carl: CarlProgFlags, donut: DonutProgFlags, scene: SceneKind) -> StorySetup {
-    story_setup_for(carl, donut, scene, None)
+    story_setup_for(carl, donut, scene, None, false)
 }
 
 /// [`story_setup`] for a late-Floor-1 room (PT-SCENE): the pin rows held are
@@ -94,7 +94,20 @@ pub fn story_setup_pin(
     scene: SceneKind,
     pin: &str,
 ) -> StorySetup {
-    story_setup_for(carl, donut, scene, Some(pin))
+    story_setup_for(carl, donut, scene, Some(pin), false)
+}
+
+/// [`story_setup_pin`] with the `campaign_rewards` gate flag (EXT-AD-GATE) appended to the
+/// enabled flags when `campaign` is true: the one place the gate reaches the story table. The
+/// flag names no hero, so the per-hero grant filter is the program flags' alone.
+pub fn story_setup_pin_gated(
+    carl: CarlProgFlags,
+    donut: DonutProgFlags,
+    scene: SceneKind,
+    pin: &str,
+    campaign: bool,
+) -> StorySetup {
+    story_setup_for(carl, donut, scene, Some(pin), campaign)
 }
 
 fn story_setup_for(
@@ -102,6 +115,7 @@ fn story_setup_for(
     donut: DonutProgFlags,
     scene: SceneKind,
     pin: Option<&str>,
+    campaign: bool,
 ) -> StorySetup {
     if !carl.any() && !donut.any() {
         return StorySetup::NONE;
@@ -112,6 +126,9 @@ fn story_setup_for(
     }
     if donut.prog {
         flags.push(STORY_FLAG);
+    }
+    if campaign {
+        flags.push(crate::story_unlock::CAMPAIGN_REWARDS_FLAG);
     }
     let mut starts: Vec<&str> = Vec::new();
     if carl.dynamite {
