@@ -1,0 +1,445 @@
+#!/usr/bin/env python3
+"""JUI2-DESIGN mock-up: the Juicer arena v2 (revision 2) composed from real kit art at native scale.
+
+Builds the 1600 x 720 arena of ``docs/02-art/floor-01-location-guide.md`` section 5 as an in-memory
+``env-kit-layout-v2`` on the gym2 kit contract (which extends the gym, opening and ENV-01 kits), renders it
+with the kit lighting (``scripts/env_kit_light.py``) and adds the approved boss, hero and aftermath sprites
+at gameplay scale in the actor layer. Every element is kit or approved sprite art: no placeholder boxes.
+
+    python3 scripts/make_jui2_mockup.py [--out docs/evidence/jui2-design]
+
+Needs ``generated/art`` from ``scripts/export_assets.sh``. Presentation only: nothing here is game data; the
+sim numbers drawn on the diagram are the design values of the guide's section 5.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import hashlib
+import json
+import math
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import env_kit as ek  # noqa: E402
+import env_kit_light as ekl  # noqa: E402
+
+ART = ROOT / "generated/art"
+CONTRACT = "assets/source/terrain/floor01/floor01_gym2_kit.json"
+SAMPLE = ROOT / "assets/levels/floor01/corridor_abc_sample.json"
+
+W, H = 1600, 720
+COLS, ROWS = W // 16, H // 16
+WALK = 628                    # walking line (row 39 top + 4); feet stand on row 627
+BACK = 608                    # the floor back line: decor stands here
+ROOF = 276                    # underside of the roof girder: ceiling_px 352
+LEFT_WALL, RIGHT_WALL = 320, 1568
+
+# --- the sim geometry of section 5 (design values, layout px) ---------------------------------
+G = {
+    "strut": (480, 496), "rack_centre": 411, "rack_foot": (371, 451), "rack_under": 189, "pulley_h": 224,
+    "bench_a": (624, 668), "bench_b": (720, 764), "bench_h": 16,
+    "locker": (800, 848), "locker_h": 64,
+    "gallery": (848, 944), "gallery_h": 144,
+    "bags": (1000, 1080), "rail": (960, 1136), "rail_h": 140,
+    "tyres": (1136, 1176), "tyres_h": 32,
+    "catwalk": (1328, 1424), "catwalk_h": 104, "plate": (1376, 1424),
+    "hoist_foot": (1437, 1517), "hoist_centre": 1477, "pallet": (1445, 1508), "pallet_h": (132, 180),
+    "jib": (1440, 1568), "jib_h": 208,
+}
+
+
+def rnd(*key) -> float:
+    return hashlib.sha256("|".join(map(str, ("jui2mock",) + key)).encode()).digest()[0] / 255.0
+
+
+# ============================================================================================ tiles
+def tile_grid(kit: ek.Kit) -> tuple[list, list]:
+    have = set(kit.tiles)
+
+    def pick(family: str, variants: str, col: int, row_key) -> str:
+        group = (col - 1) // 4
+        v = variants[int(rnd(family, group, row_key) * len(variants)) % len(variants)]
+        tid = f"{family}_{v}_{(col - 1) % 4 + 1}"
+        return tid if tid in have else f"{family}_a_{(col - 1) % 4 + 1}"
+
+    back = [[None] * COLS for _ in range(ROWS)]
+    coll = [[None] * COLS for _ in range(ROWS)]
+    bands = {17: "brick_top", 18: "brick_top", 33: "brick_lower", 34: "brick_lower", 35: "brick_low",
+             36: "brick_low", 37: "base_course"}
+    for r in range(ROWS):
+        coll[r][0] = "wall_end_l" if r % 2 == 0 else "wall_end_l_b"
+        coll[r][COLS - 2] = "wall_end_r" if r % 2 == 0 else "wall_end_r_b"
+        coll[r][COLS - 1] = "wall_fill" if r % 2 == 0 else "wall_fill_b"
+    for c in range(1, COLS - 2):
+        for r in range(0, CORNICE):
+            coll[r][c] = pick("ceiling_fill", "a", c, r)
+        coll[CORNICE][c] = pick("cornice", "ab", c, CORNICE)
+        for r in range(CORNICE + 1, 38):
+            fam = bands.get(r, "brick_upper" if r < 23 else "brick_mid")
+            back[r][c] = pick(fam, "ab" if fam == "base_course" else "abcd", c, r)
+        lit = any(abs(c * 16 + 8 - tx) < 72 for tx in TORCH_X)
+        tone = "lit" if lit else ("mid" if rnd("tone", (c - 1) // 4) > 0.3 else "dim")
+        coll[38][c] = pick(f"deck_back_{tone}", "abc", c, 38)
+        coll[39][c] = pick(f"deck_front_{tone}", "abc", c, 39)
+        coll[40][c] = pick(f"face_a_{tone}", "ac", c, 40)
+        coll[41][c] = pick("face_b", "abc", c, 41)
+        coll[42][c] = pick("fill_1_j0", "ac", c, 42)
+        coll[43][c] = pick("fill_2_j16", "ac", c, 43)
+        coll[44][c] = pick("fill_2_j0", "ac", c, 44)
+    for r in range(0, CORNICE):
+        coll[r][1] = coll[r][COLS - 3] = "ceiling_fill_s"
+    coll[CORNICE][1], coll[CORNICE][COLS - 3] = "ceiling_corner_in_l", "ceiling_corner_in_r"
+    for r in range(CORNICE + 1, 38):
+        back[r][1] = back[r][1] or "brick_mid_a_1"
+    coll[38][1], coll[39][1] = "deck_back_wall_l", "deck_front_wall_l"
+    coll[40][1], coll[41][1] = "face_a_wall_l", "face_b_wall_l"
+    coll[42][1], coll[43][1], coll[44][1] = "fill_wall_l_1", "fill_wall_l_2", "fill_wall_l_2"
+    return back, coll
+
+
+TORCH_X = (304, 568, 1248)
+CORNICE = 16                  # the vault: ceiling mass rows 0..15, cornice row 16 (y 256..272) over the girder
+
+
+# =========================================================================================== pieces
+def pieces(late: bool = False) -> dict:
+    """``late``: the P3 state of every destructible (lockers toppled, mirrors shattered, bench B broken,
+    tyres scattered, the pallet landed, the left bag torn)."""
+    decal, struct, prop, fg = [], [], [], []
+    # grime on the brick, kept off the mural and the mirrors
+    for x, y, g in ((60, 420, "grime_a"), (420, 300, "grime_b"), (700, 360, "grime_a"), (1180, 300, "grime_b"),
+                    (1360, 380, "grime_a"), (200, 330, "grime_b"), (880, 340, "grime_a")):
+        decal.append({"piece": g, "x": x, "y": y})
+    # JI-5, the landmark: the mirror wall (approved gym bays) under the faded mural
+    for x in (944, 1040):
+        decal.append({"piece": "gym2_mirror_shattered" if late else "gym_mirror_bay", "x": x, "y": BACK - 74})
+    decal.append({"piece": "gym2_flex_mural", "x": 976, "y": 344})
+    decal.append({"piece": "gym_mirror_bay", "x": 512, "y": BACK - 74})     # the left bay (JI-1 side)
+    decal.append({"piece": "gym2_mirror_cracked" if late else "gym_mirror_bay", "x": 1200, "y": BACK - 74})
+    # the roof: rods hang from the brick vault, the roof girder runs the width (ceiling 352 over the lane)
+    for x in range(32, RIGHT_WALL, 32):
+        struct.append({"piece": "gym_girder", "x": x, "y": ROOF - 10})
+    # gate pier and lintel: reception (protected) | the lane
+    struct.append({"piece": "pilaster_plain", "x": 288, "y": BACK - 256})
+    struct.append({"piece": "gym_gate_lintel", "x": 280, "y": 388})
+    for px in (720, 1152):                                     # pilasters break the long lane wall
+        struct.append({"piece": "pilaster_plain", "x": px, "y": BACK - 256})
+    # JI-1: the low girder that carries the barbell pulley (decor; the pulley row is 224 px over the floor)
+    for rx in (336, 592):
+        for y in range(ROOF, 394, 32):
+            struct.append({"piece": "gym2_hanger_rod", "x": rx - 3, "y": y})
+    for x in range(320, 608, 32):
+        struct.append({"piece": "gym_girder", "x": x, "y": WALK - G["pulley_h"] - 10})
+    # fluorescent tubes on drop rods (cold, the magenta accent over the mural, one over the left bay)
+    tubes = ((520, "gym_fluoro_cold", 356), (660, "gym_fluoro_cold", 340), (820, "gym_fluoro_cold", 340),
+             (1040, "gym_fluoro_accent", 318), (1180, "gym_fluoro_cold", 340), (1300, "gym_fluoro_cold", 340),
+             (150, "gym_fluoro_cold", 356))
+    for cx, pid, y in tubes:
+        top = ROOF if cx != 520 else WALK - G["pulley_h"]
+        for ry in range(top, y - 4, 32):
+            struct.append({"piece": "gym2_hanger_rod", "x": cx - 3, "y": ry})
+        prop.append({"piece": pid, "x": cx - 20, "y": y})
+    # JI-8 the spotter's gallery (deck 144 over the walking line) and JI-3 the bag rail (140)
+    gx0 = G["gallery"][0]
+    struct.append({"piece": "gym2_gallery", "x": gx0, "y": WALK - G["gallery_h"] - 20})
+    struct.append({"piece": "gym2_bag_rail", "x": G["rail"][0], "y": WALK - G["rail_h"] - 2})
+    # JI-2 the hoist: catwalk (deck 104), the cable tower under its right end, the jib (208) with the pallet
+    struct.append({"piece": "gym2_catwalk", "x": G["catwalk"][0], "y": WALK - 128})
+    prop.append({"piece": "gym_cable_tower", "x": 1380, "y": WALK - 104})
+    struct.append({"piece": "gym2_jib", "x": G["jib"][0], "y": WALK - G["jib_h"]})
+    if not late:   # P3 draws the landed pallet over the pinned Juicer in actors()
+        prop.append({"piece": "gym2_pallet_hung", "x": G["hoist_centre"] - 32, "y": WALK - G["pallet_h"][1]})
+    # reception (protected): desk, two decor locker banks, dumbbell rack, turnstile
+    prop.append({"piece": "gym_reception_desk", "x": 52, "y": BACK - 32})
+    prop.append({"piece": "gym2_locker_bank", "x": 128, "y": BACK - 64})
+    prop.append({"piece": "gym2_locker_bank_dented", "x": 176, "y": BACK - 64})
+    prop.append({"piece": "gym_dumbbell_rack", "x": 226, "y": BACK - 28})
+    prop.append({"piece": "gym_turnstile", "x": 300, "y": BACK - 30 + 2})
+    # the lane: mats under the benches and the boss spawn, decor plate trees
+    for i, x in enumerate((608, 656, 704, 752, 1168, 1216, 1264)):
+        struct.append({"piece": "gym_mat_a" if i % 2 == 0 else "gym_mat_b", "x": x, "y": BACK + 1})
+    prop.append({"piece": "gym_plate_tree", "x": 900, "y": BACK - 36})
+    prop.append({"piece": "gym_dumbbell_rack", "x": 1272, "y": BACK - 28})
+    # JI-4 benches, JI-6 locker bank, JI-7 tyre stack: on the walking line (the sim surfaces)
+    prop.append({"piece": "gym_bench", "x": G["bench_a"][0], "y": WALK - 18})
+    if late:
+        prop.append({"piece": "gym2_bench_broken", "x": G["bench_b"][0] - 2, "y": WALK - 14})
+        prop.append({"piece": "gym2_locker_bank_toppled", "x": G["locker"][0], "y": WALK - 18})
+        prop.append({"piece": "gym2_tyres_scattered", "x": G["tyres"][0] - 8, "y": WALK - 16})
+        for gx in (944, 1040):
+            struct.append({"piece": "gym2_glass_floor", "x": gx, "y": BACK + 2})
+    else:
+        prop.append({"piece": "gym_bench", "x": G["bench_b"][0], "y": WALK - 18})
+        prop.append({"piece": "gym2_locker_bank", "x": G["locker"][0], "y": WALK - G["locker_h"]})
+        prop.append({"piece": "gym2_tyre_stack", "x": G["tyres"][0], "y": WALK - G["tyres_h"]})
+    # exit and torches
+    prop.append({"piece": "gym_exit_closed", "x": 1540, "y": BACK - 96})
+    for i, tx in enumerate(TORCH_X):
+        prop.append({"piece": "torch_wall", "x": tx - 8, "y": 452, "frame_offset": i % 4})
+    # foreground at the floor lip
+    fg.append({"piece": "gym_tyres", "x": 1290, "y": 686})
+    fg.append({"piece": "rubble_a", "x": 420, "y": 688})
+    fg.append({"piece": "rubble_b", "x": 980, "y": 694})
+    fg.append({"piece": "gym_plate_tree", "x": 700, "y": 672})
+    return {"backwall_decal": decal, "structure": struct, "prop": prop, "foreground": fg}
+
+
+def layout(kit: ek.Kit, late: bool = False) -> dict:
+    sample = json.loads(SAMPLE.read_text(encoding="utf-8"))
+    back, coll = tile_grid(kit)
+    light = copy.deepcopy(sample["lighting"])
+    for g in ("parallax_far", "parallax_mid"):
+        fog = light["groups"][g]["haze"].get("floor_fog")
+        if fog:
+            fog["from_y"], fog["to_y"] = WALK - 60, WALK - 20
+    return {
+        "format": "env-kit-layout-v2", "layout_id": "floor01_jui2_mockup", "kit": "floor01_gym2",
+        "kit_contract": CONTRACT, "tile_size": [16, 16], "grid_size": [COLS, ROWS], "pixel_size": [W, H],
+        "coordinate_system": sample["coordinate_system"], "base_walk_line_y": WALK,
+        "segments": [{"id": "A1", "grammar": "A", "x": [0, W]}], "markers": [],
+        "views": {}, "parallax_layers": {"parallax_far": {"piece": "gallery_far", "x_origin": 0, "y": 60},
+                                         "parallax_mid": {"piece": "gallery_mid", "x_origin": 0, "y": 60}},
+        "lighting": light, "tile_layers": {"backwall": back, "collision": coll}, "piece_layers": pieces(late),
+    }
+
+
+# =========================================================================================== actors
+def sheet(name: str):
+    meta = json.loads((ART / f"{name}.json").read_text(encoding="utf-8"))
+    return Image.open(ART / f"{name}.png").convert("RGBA"), meta
+
+
+def frame(name: str, tag: str, i: int = 0) -> Image.Image:
+    img, meta = sheet(name)
+    t = next(t for t in meta["meta"]["frameTags"] if t["name"] == tag)
+    f = meta["frames"][t["from"] + i]["frame"]
+    return img.crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"]))
+
+
+def put(canvas: Image.Image, spr: Image.Image, pivot: tuple[int, int], at: tuple[int, int], flip=False) -> None:
+    px, py = pivot
+    if flip:
+        spr = spr.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        px = spr.width - 1 - px
+    canvas.alpha_composite(spr, (at[0] - px, at[1] - py))
+
+
+def actors(late: bool = False) -> tuple[Image.Image, list]:
+    a = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    feet = WALK - 1
+    # JI-1 kept exactly: the hanging barbell and its pulley (boss rack art) and the timber strut
+    under = WALK - G["rack_under"]
+    put(a, frame("brute_boss_f01_rack", "rack_pulley"), (48, 71), (G["rack_centre"], under))
+    put(a, frame("brute_boss_f01_rack", "rack_hang"), (48, 71), (G["rack_centre"], under))
+    put(a, frame("brute_boss_f01_strut", "strut_sound"), (20, 195), (sum(G["strut"]) // 2, feet))
+    # JI-2 release plate on the catwalk: the boss ledge's plate rows only (the catwalk is the shelf)
+    plate = frame("brute_boss_f01_ledge", "plate_raised").crop((0, 0, 64, 13))
+    put(a, plate, (32, 12), (sum(G["plate"]) // 2, WALK - G["catwalk_h"]))
+    # JI-3 the heavy bags (aftermath kit art) on the rail swivels
+    aft = Image.open(ART / "floor01_aft_bag.png").convert("RGBA")
+    for cx, rect in zip(G["bags"], ([0, 0, 40, 122], [40, 0, 40, 122])):
+        if late and cx == G["bags"][0]:
+            con = json.loads((ROOT / CONTRACT).read_text(encoding="utf-8"))
+            sheet_img = Image.open(ROOT / con["atlases"]["floor01_gym2_props"]["image"]).convert("RGBA")
+            rects = {p["id"]: p["rect"] for p in con["pieces"]}
+            for pid, at in (("gym2_bag_chain_stub", (cx - 3, WALK - G["rail_h"] + 6)),
+                            ("gym2_bag_torn", (cx - 18, WALK - 14))):
+                x, y, w, h = rects[pid]
+                a.alpha_composite(sheet_img.crop((x, y, x + w, y + h)), at)
+            continue
+        x, y, w, h = rect
+        a.alpha_composite(aft.crop((x, y, x + w, y + h)), (cx - 20, WALK - G["rail_h"] + 2))
+    # the Juicer at the spawn, facing left; Carl on the locker bank; Donut on the catwalk
+    if late:   # P3: the pallet has landed on the stunned Juicer; Carl hits from the toppled lockers
+        put(a, frame("brute_boss_f01", "pinned"), (72, 135), (G["hoist_centre"] - 8, feet), flip=True)
+        con = json.loads((ROOT / CONTRACT).read_text(encoding="utf-8"))
+        sheet_img = Image.open(ROOT / con["atlases"]["floor01_gym2_props"]["image"]).convert("RGBA")
+        x, y, w, h = next(p["rect"] for p in con["pieces"] if p["id"] == "gym2_pallet_landed")
+        a.alpha_composite(sheet_img.crop((x, y, x + w, y + h)), (G["hoist_centre"] - 30, feet - 40))
+        put(a, frame("carl_book1_h52_locomotion", "idle"), (25, 55), (1380, feet), flip=True)
+        put(a, frame("donut_h40_locomotion", "idle"), (46, 43), (1400, WALK - G["catwalk_h"] - 1), flip=True)
+        return a, [(1420, feet - 100, 1500, feet), (1368, feet - 52, 1392, feet)]
+    put(a, frame("juice_01", "idle"), (72, 135), (1236, feet), flip=True)
+    put(a, frame("carl_book1_h52_locomotion", "idle"), (25, 55), (826, WALK - G["locker_h"] - 1))
+    put(a, frame("donut_h40_locomotion", "idle"), (46, 43), (1356, WALK - G["catwalk_h"] - 1), flip=True)
+    boxes = [(1236 - 44, feet - 100, 1236 + 24, feet), (814, WALK - 116, 838, WALK - 65),
+             (1340, WALK - 145, 1372, WALK - 105)]
+    return a, boxes
+
+
+# =========================================================================================== evidence
+VIEWS = {
+    "view640_x0": [0, 340, 640, 360], "view640_x320": [320, 340, 640, 360],
+    "view640_x640": [640, 340, 640, 360], "view640_x960": [960, 340, 640, 360],
+    "view960_x288": [288, 164, 960, 540], "view960_x640": [640, 164, 960, 540],
+}
+
+
+def font(size: int):
+    return ImageFont.load_default(size=size)
+
+
+def arc(d: ImageDraw.ImageDraw, k: int, x0, h0, x1, h1, apex, colour, width=2) -> None:
+    """A jump arc from (x0, h0) to (x1, h1) (heights over the walking line) peaking at ``apex`` over h0."""
+    top = h0 + apex
+    pts = []
+    for i in range(41):
+        t = i / 40
+        x = x0 + (x1 - x0) * t
+        # rise to the apex at t_a, fall to h1 (two parabola halves)
+        ta = math.sqrt(apex) / (math.sqrt(apex) + math.sqrt(max(0.0, top - h1)))
+        if t <= ta:
+            h = top - apex * ((ta - t) / ta) ** 2
+        else:
+            h = top - (top - h1) * ((t - ta) / (1 - ta)) ** 2
+        pts.append((x * k, (WALK - h) * k))
+    d.line(pts, fill=colour, width=width)
+    ex, ey = pts[-1]
+    d.polygon([(ex, ey), (ex - 5, ey - 9), (ex + 5, ey - 9)], fill=colour)
+
+
+def diagram(base: Image.Image, k: int = 2) -> Image.Image:
+    img = base.resize((W * k, H * k), Image.Resampling.NEAREST).convert("RGBA")
+    over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(over)
+    f, fb = font(15), font(18)
+    y = lambda h: (WALK - h) * k  # noqa: E731
+    CARL, DONUT, BOTH = (255, 170, 60, 255), (90, 220, 255, 255), (245, 245, 245, 255)
+    COVER, HIT, CAM = (120, 255, 140, 255), (255, 70, 70, 255), (255, 255, 120, 200)
+
+    # camera frames (dashed): one 640 x 360 rest and one 960 x 540 rest, both at the lane's centre
+    for (vx, vy, vw, vh), col, text in (([640, 340, 640, 360], CAM, "640 x 360 rest (x 640)"),
+                                        ([640, 164, 960, 540], (200, 160, 255, 220), "960 x 540 rest (x 640)")):
+        x0, y0, x1, y1 = vx * k, vy * k, (vx + vw) * k - 1, (vy + vh) * k - 1
+        for i in range(0, x1 - x0, 20):
+            d.line([(x0 + i, y0), (min(x0 + i + 10, x1), y0)], fill=col, width=2)
+            d.line([(x0 + i, y1), (min(x0 + i + 10, x1), y1)], fill=col, width=2)
+        for i in range(0, y1 - y0, 20):
+            d.line([(x0, y0 + i), (x0, min(y0 + i + 10, y1))], fill=col, width=2)
+            d.line([(x1, y0 + i), (x1, min(y0 + i + 10, y1))], fill=col, width=2)
+        d.text((x0 + 8, y0 + 6), text, font=f, fill=col)
+    # attack lanes: charge box (0..72) along the lane, pound boxes, shockwave band (10)
+    d.rectangle([LEFT_WALL * k, y(72), RIGHT_WALL * k, y(0)], outline=(255, 90, 90, 140), width=1)
+    d.text((340 * k, y(72) - 20), "charge lane: box 0..72 over the floor, cap 480 px + 24-tick skid", font=f,
+           fill=HIT)
+    d.rectangle([(1236 - 72) * k, y(22), (1236 - 30) * k, y(0)], fill=(255, 60, 60, 70), outline=HIT)
+    d.text(((1236 - 120) * k, y(22) - 18), "pound 30..72, h 22", font=f, fill=HIT)
+    d.rectangle([(1236 - 72 - 120) * k, y(10), (1236 - 72) * k, y(0)], fill=(255, 140, 60, 70))
+    d.text(((1236 - 200) * k, y(10) + 4), "shockwave h 10, reach 120", font=f, fill=(255, 160, 90, 255))
+    # the two falling-mass footprints
+    for (a, b), label in ((G["rack_foot"], "JI-1 hanging barbell footprint 371..451 (kept, both heroes)"),
+                          (G["hoist_foot"], "JI-2 hoist footprint 1437..1517 (Donut drops it)")):
+        d.rectangle([a * k, y(24), b * k, y(0)], fill=(255, 220, 0, 60), outline=(255, 220, 0, 255), width=2)
+        d.text((a * k, y(0) + 6), label, font=f, fill=(255, 220, 0, 255))
+    d.line([(G["rack_centre"] * k, y(G["rack_under"])), (G["rack_centre"] * k, y(24))], fill=(255, 220, 0, 200),
+           width=1)
+    d.line([(G["hoist_centre"] * k, y(G["pallet_h"][0])), (G["hoist_centre"] * k, y(24))],
+           fill=(255, 220, 0, 200), width=1)
+    # jump routes with apex arcs (Carl apex 88.5, lands on 80; Donut apex 114.9, lands on 112)
+    arc(d, k, 776, 0, 806, 64, 88, BOTH)                                   # floor -> lockers (both)
+    arc(d, k, 836, 64, 864, 144, 88, CARL)                                 # lockers -> gallery (Carl +80)
+    arc(d, k, 822, 64, 858, 144, 114, DONUT, 1)                            # (Donut too)
+    arc(d, k, 1290, 0, 1336, 104, 114, DONUT)                              # floor -> catwalk (Donut only)
+    arc(d, k, 1412, 104, 1452, 208, 114, DONUT)                            # catwalk -> jib (Donut only)
+    arc(d, k, 1100, 0, 1144, 32, 88, BOTH)                                 # floor -> tyres (both)
+    arc(d, k, 596, 0, 630, 16, 88, BOTH)                                   # floor -> bench (both)
+    d.text((700 * k, y(200)), "lockers 64 -> gallery 144: Carl (+80) and Donut", font=fb, fill=CARL)
+    d.text((1180 * k, y(262)), "catwalk 104, jib 208: Donut only (Carl apex 88.5)", font=fb, fill=DONUT)
+    # cover spots and their counters
+    notes = [
+        (G["bench_a"][0], 16, "JI-4 benches h16: beat the shockwave; pound hits; a charge breaks one; kick slides 64"),
+        (G["locker"][0], 64, "JI-6 lockers h64: stop the charge (stun), block the wave; 2 hits -> toppled 16"),
+        (G["gallery"][0], 144, "JI-8 gallery h144: unreachable; 150-tick flush (pound the post); closes once toppled"),
+        (G["tyres"][0], 32, "JI-7 tyres h32: over pound and wave; a charge scatters them"),
+        (G["catwalk"][0], 104, "JI-2 catwalk: plate drops the pallet (12 dwell, 24 warn, 3 dmg); flush at the leg"),
+        (G["jib"][0], 208, "JI-9 jib h208: Donut perch, ceiling bonk; flush at the wall post"),
+        (G["rail"][0], 140, "JI-3 bags: strike to swing; a swinging bag stops a charge (torn from P2)"),
+        (G["strut"][0], 196, "JI-1 strut: 3 hits drops the barbell (unchanged)"),
+    ]
+    ys = [180, 236, 300, 156, 380, 450, 212, 136]
+    for (x, h, text), ty in zip(notes, ys):
+        d.line([(x * k + 4, y(h)), (x * k + 4, ty * k + 18)], fill=COVER, width=1)
+        tw = d.textlength(text, font=f)
+        tx = min(x * k, W * k - tw - 8)
+        d.rectangle([tx - 3, ty * k - 2, tx + tw + 3, ty * k + 18], fill=(10, 10, 16, 210))
+        d.text((tx, ty * k), text, font=f, fill=COVER)
+    # bands
+    d.text((40 * k, 300 * k), "reception (protected)", font=fb, fill=BOTH)
+    d.line([(LEFT_WALL * k, 270 * k), (LEFT_WALL * k, WALK * k)], fill=(255, 255, 255, 120), width=1)
+    d.line([(RIGHT_WALL * k, 270 * k), (RIGHT_WALL * k, WALK * k)], fill=(255, 255, 255, 120), width=1)
+    d.text(((LEFT_WALL + 6) * k, 280 * k), "arena 320..1568 (1248 px), ceiling 352", font=f, fill=BOTH)
+    # legend
+    lx, ly = 16, 16
+    d.rectangle([lx, ly, lx + 640, ly + 150], fill=(10, 10, 16, 220))
+    for i, (col, text) in enumerate(((BOTH, "jump route: both heroes"), (CARL, "jump route: Carl"),
+                                     (DONUT, "jump route: Donut only"), (COVER, "cover / perch and its counter"),
+                                     (HIT, "Juicer attack lanes"), ((255, 220, 0, 255), "falling-mass footprints"),
+                                     (CAM, "camera rests (dashed): 640 x 360 yellow, 960 x 540 violet"))):
+        d.line([(lx + 10, ly + 14 + i * 20), (lx + 40, ly + 14 + i * 20)], fill=col, width=3)
+        d.text((lx + 50, ly + 5 + i * 20), text, font=f, fill=(236, 230, 220, 255))
+    img.alpha_composite(over)
+    return img.convert("RGB")
+
+
+def contacts(out: Path, written: list) -> None:
+    """Every new gym2 piece at 1x and 4x on a neutral ground, labelled by id."""
+    con = json.loads((ROOT / CONTRACT).read_text(encoding="utf-8"))
+    sheets = {n: Image.open(ROOT / a["image"]).convert("RGBA") for n, a in con["atlases"].items()}
+    tiles = [(p["id"], sheets[p["atlas"]].crop((p["rect"][0], p["rect"][1], p["rect"][0] + p["rect"][2],
+                                                p["rect"][1] + p["rect"][3]))) for p in con["pieces"]]
+    for k in (1, 4):
+        pad, cw = 8 * k, 1100 if k == 1 else 2400
+        rows, x, yy, rh = [], pad, pad, 0
+        place = []
+        for pid, im in tiles:
+            w, h = im.width * k, im.height * k + 14
+            if x + w > cw:
+                x, yy, rh = pad, yy + rh + pad, 0
+            place.append((pid, im, x, yy))
+            x += max(w, 8 * len(pid)) + pad
+            rh = max(rh, h)
+        out_img = Image.new("RGB", (cw, yy + rh + pad), (52, 48, 60))
+        d = ImageDraw.Draw(out_img)
+        for pid, im, px, py in place:
+            out_img.paste(im.resize((im.width * k, im.height * k), Image.Resampling.NEAREST), (px, py + 14),
+                          im.resize((im.width * k, im.height * k), Image.Resampling.NEAREST))
+            d.text((px, py), pid, font=font(11), fill=(236, 230, 220))
+        ekl.save(out_img, out / f"pieces_contact_{k}x.png", written)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", default="docs/evidence/jui2-design")
+    args = ap.parse_args()
+    out = ROOT / args.out
+    kit = ek.load_kit(ROOT / CONTRACT)
+    lay = layout(kit)
+    acts, boxes = actors()
+    written: list[Path] = []
+    full = ekl.render_lit(kit, lay, [0, 0, W, H], 1, actors=acts, boxes=boxes)
+    ekl.save(full, out / "room_full_1600x720.png", written)
+    ekl.save(full.resize((W * 2, H * 2), Image.Resampling.NEAREST), out / "room_full_1600x720_2x.png", written)
+    for name, view in VIEWS.items():
+        img = ekl.render_lit(kit, lay, view, 1, actors=acts, boxes=boxes)
+        ekl.save(img, out / f"{name}.png", written)
+        ekl.save(img.resize((img.width * 2, img.height * 2), Image.Resampling.NEAREST), out / f"{name}_2x.png",
+                 written)
+    ekl.save(diagram(full), out / "diagram_routes_cover_lanes_2x.png", written)
+    late_lay = layout(kit, late=True)
+    late_acts, late_boxes = actors(late=True)
+    late = ekl.render_lit(kit, late_lay, VIEWS["view960_x640"], 1, actors=late_acts, boxes=late_boxes)
+    ekl.save(late, out / "view960_x640_p3_states.png", written)
+    ekl.save(late.resize((late.width * 2, late.height * 2), Image.Resampling.NEAREST),
+             out / "view960_x640_p3_states_2x.png", written)
+    contacts(out, written)
+    for p in written:
+        print(p.relative_to(ROOT))
+
+
+if __name__ == "__main__":
+    main()
