@@ -79,7 +79,8 @@ fn walked(manifest: &Manifest, rooms: usize, ledger: &LedgerSnapshot) -> RewardS
         .collect();
     let mut snap = RewardSnapshot::fresh(FLOOR_F01);
     for (i, row) in manifest.rooms.iter().take(rooms).enumerate() {
-        let exit = stage_exit(&snap, &row.id, &held, HumanSlots::SOLO).unwrap();
+        let tick = 600 + 60 * i as u64;
+        let exit = stage_exit(&snap, &row.id, &held, HumanSlots::SOLO, tick).unwrap();
         snap = match exit.prompt {
             Some(prompt) if i + 1 < manifest.rooms.len() => {
                 prompt.resolve(&prompt.first_card()).unwrap()

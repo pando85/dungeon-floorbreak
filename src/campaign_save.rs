@@ -768,14 +768,16 @@ mod tests {
     use crate::f01_late::Loadout;
     use crate::f01_run::stage_exit;
     use crate::rewards::cards::HumanSlots;
+    use crate::rewards::notoriety::HeroNotoriety;
     use crate::rewards::stage::FLOOR_F01;
     use std::sync::OnceLock;
 
     const FIXTURE_DIR: &str = "assets/data/gameplay/campaign_save_fixtures";
-    const FIXTURES: [&str; 3] = [
+    const FIXTURES: [&str; 4] = [
         "v1_room_entry.json",
         "v1_floor_complete.json",
         "v1_unknown_rewards_version.json",
+        "v1_rewards_v2_migrates.json",
     ];
 
     fn root() -> &'static Path {
@@ -836,7 +838,9 @@ mod tests {
     fn walked(manifest: &Manifest, rooms: usize, ledger: &LedgerSnapshot) -> RewardSnapshot {
         let mut snap = RewardSnapshot::fresh(FLOOR_F01);
         for (i, row) in manifest.rooms.iter().take(rooms).enumerate() {
-            let exit = stage_exit(&snap, &row.id, &held(ledger), HumanSlots::SOLO).unwrap();
+            // The room's elapsed ticks stamp any sponsor receipt the clear mints.
+            let tick = 600 + 60 * i as u64;
+            let exit = stage_exit(&snap, &row.id, &held(ledger), HumanSlots::SOLO, tick).unwrap();
             snap = match exit.prompt {
                 Some(prompt) if i + 1 < manifest.rooms.len() => {
                     prompt.resolve(&prompt.first_card()).unwrap()
@@ -905,6 +909,20 @@ mod tests {
         save
     }
 
+    /// A save written before EXT-3: the room-entry example with its floor snapshot in the
+    /// rewards version 2 shape (no `sponsor` field, lifetime rules 2). It loads through the
+    /// carry migration, with the sponsor state filled empty.
+    fn fixture_rewards_v2() -> CampaignSave {
+        let mut save = fixture_room_entry();
+        let mut rewards = save.floor.rewards.take().expect("the example has rewards");
+        let object = rewards.as_object_mut().unwrap();
+        assert!(object.remove("sponsor").is_some());
+        object.insert("version".to_owned(), 2.into());
+        object.insert("rules".to_owned(), 2.into());
+        save.floor.rewards = Some(rewards);
+        save
+    }
+
     /// The committed example saves are exactly what this generator writes. With
     /// `CAMPAIGN_SAVE_WRITE_FIXTURES=1` the test rewrites them (the only way they change).
     #[test]
@@ -913,6 +931,7 @@ mod tests {
             (FIXTURES[0], fixture_room_entry()),
             (FIXTURES[1], fixture_floor_complete()),
             (FIXTURES[2], fixture_unknown_rewards_version()),
+            (FIXTURES[3], fixture_rewards_v2()),
         ];
         for (name, save) in generated {
             let path = root().join(FIXTURE_DIR).join(name);
@@ -958,6 +977,107 @@ mod tests {
         reset.save.check_against(&m).unwrap();
         let (argv, _) = launch_args(&reset.save, &["floor01_scene".to_owned()]).unwrap();
         assert!(argv.iter().any(|a| a == "rest_camp"));
+    }
+
+    /// A save written under rewards version 2 (before EXT-3) migrates through
+    /// `RewardSnapshot::decode_carry`: the floor modifiers, the offers and the stages are
+    /// kept, the sponsor state is empty, and nothing is reset or warned about.
+    #[test]
+    fn a_version_2_reward_snapshot_migrates_and_keeps_its_floor_modifiers() {
+        let m = manifest();
+        let v2 = committed("v1_rewards_v2_migrates.json");
+        // The only warning is the content block's (the example names an older rewards
+        // tuning); the floor reward state is not reset.
+        assert!(
+            v2.warnings.iter().all(|w| w.contains("rewards tuning")),
+            "{:?}",
+            v2.warnings
+        );
+        let text = v2.save.floor.rewards.as_ref().unwrap().to_string();
+        assert!(text.contains("\"version\":2") && !text.contains("sponsor"));
+        v2.save.check_against(&m).unwrap();
+        let migrated = v2.save.reward_snapshot().unwrap().unwrap();
+        assert_eq!(migrated.version, crate::rewards::snapshot::SNAPSHOT_VERSION);
+        assert!(migrated.sponsor.is_fresh());
+        assert!(
+            !migrated.modifiers.is_empty() && !migrated.offers.is_empty(),
+            "the example holds cards, so a reset would show"
+        );
+        // Exactly the version 3 example's floor state.
+        let current = committed("v1_room_entry.json")
+            .save
+            .reward_snapshot()
+            .unwrap()
+            .unwrap();
+        assert_eq!(migrated, current);
+        // The resumed launch carries the same floor snapshot a version 3 save carries.
+        assert_eq!(
+            launch_args(&v2.save, &["floor01_scene".to_owned()])
+                .unwrap()
+                .0,
+            launch_args(
+                &committed("v1_room_entry.json").save,
+                &["floor01_scene".to_owned()]
+            )
+            .unwrap()
+            .0
+        );
+    }
+
+    /// The `story_capability` path (REW-07, no live row on Floor 1): a capability a sponsor
+    /// granted carries the receipt source `sponsor:<receipt>`. A save holding it round-trips
+    /// byte for byte, resolves against the story table, survives the floor transition and
+    /// resumes with the capability held.
+    #[test]
+    fn a_sponsor_granted_capability_round_trips_through_the_save() {
+        use crate::story_unlock::Storage;
+        let m = manifest();
+        let table = StoryTable::active();
+        let row = table
+            .capabilities
+            .iter()
+            .find(|c| c.storage == Storage::Ledger)
+            .expect("the story table stores a ledger capability");
+        let mut live = UnlockLedger::new(table, &[]);
+        let receipt =
+            crate::rewards::stage::ClearReceipt::of_sponsor(FLOOR_F01, row.hero, "n3_fixture");
+        let granted =
+            crate::rewards::sponsor::grant_story_capability(&mut live, &row.id, receipt, 4_321)
+                .expect("granted once");
+        assert_eq!(granted.source, format!("sponsor:{}", receipt.hex()));
+        let mut b = boundary(&m, "bos", BoundaryKind::FloorComplete);
+        b.ledger = Some(live.snapshot());
+        let save = CampaignSave::at_boundary(&b, GameplayFlags::standard());
+        let text = save.to_json();
+        let loaded = parse(&text).unwrap();
+        assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
+        assert_eq!(loaded.save, save);
+        assert_eq!(loaded.save.to_json(), text, "byte for byte");
+        loaded.save.check_against(&m).unwrap();
+        let ledger = loaded.save.campaign.ledger.as_ref().unwrap();
+        assert!(
+            ledger
+                .receipts
+                .iter()
+                .any(|r| r.capability == row.id && r.source == granted.source && r.tick == 4_321)
+        );
+        // It crosses the floor with its receipt, and the next floor's save still loads.
+        let crossed = cross_floor(&loaded.save, "f02", "f02_first").unwrap();
+        assert_eq!(crossed.campaign.ledger, loaded.save.campaign.ledger);
+        // A restored ledger holds it (the resume path).
+        let mut resumed = UnlockLedger::new(table, &[]);
+        resumed.restore(ledger).unwrap();
+        assert!(
+            resumed
+                .held()
+                .iter()
+                .any(|(hero, id)| *hero == row.hero && id.as_str() == row.id)
+        );
+        // Granting it again, after the resume, grants nothing.
+        assert!(
+            crate::rewards::sponsor::grant_story_capability(&mut resumed, &row.id, receipt, 9)
+                .is_none()
+        );
     }
 
     #[test]
@@ -1162,6 +1282,20 @@ mod tests {
             // Random live momentum on top: a save could be written mid-buff by a later
             // writer; the transition drops it all the same.
             rewards.momentum[0].charges = (next(&mut state) % 3) as u8;
+            // A non-fresh sponsor state on top (the notoriety, and the receipts it has
+            // earned at the last cleared room): the floor transition drops it with the
+            // snapshot, like every other floor row (EXT-3 adds no row of its own).
+            rewards.sponsor.notoriety.heroes[(next(&mut state) % 2) as usize] = HeroNotoriety {
+                points: 20 + (next(&mut state) % 30) as u16,
+                categories: 0b0111110,
+                crossed: 0,
+            };
+            if let Some(last) = rewards.stages.last().map(|s| s.stage.clone()) {
+                rewards
+                    .sponsor
+                    .mint_receipts(FLOOR_F01, &last, next(&mut state) % 10_000);
+            }
+            assert!(!rewards.sponsor.is_fresh(), "case {case}");
             let rewards_on = !next(&mut state).is_multiple_of(4);
             let mut save = CampaignSave::at_boundary(
                 &RunBoundary {
@@ -1230,6 +1364,10 @@ mod tests {
                     assert!(rewards_on && snap.floor == "f02");
                     assert!(snap.modifiers.is_empty() && snap.offers.is_empty());
                     assert!(snap.stages.is_empty() && snap.momentum.iter().all(|b| b.is_idle()));
+                    assert!(
+                        snap.sponsor.is_fresh(),
+                        "case {case}: sponsor state survived"
+                    );
                 }
                 None => assert!(!rewards_on),
             }
