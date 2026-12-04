@@ -3,6 +3,7 @@ CONTINUE_PARITY 2/20 room=act1_shore hash=67585e5cca7b32f9 status=ok
 CONTINUE_PARITY 3/20 room=act1_guild hash=d4ad43ed718625e3 status=ok
 CONTINUE_PARITY 4/20 room=corral hash=a797addacdec017b status=ok
 CONTINUE_PARITY 5/20 room=rest_refuge hash=730c594296b94907 status=ok
+CONTINUE_PARITY_NO_CARRY 5/5 agree
 CONTINUE_PARITY 6/20 room=warren hash=5f68312e1f06d4a7 status=ok
 CONTINUE_PARITY 7/20 room=hoarder hash=a475f5aaad16f79b status=ok
 CONTINUE_PARITY 8/20 room=boiler hash=acef853295269f07 status=ok
