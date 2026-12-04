@@ -901,7 +901,7 @@ pub fn build(
     let mut notes = vec![
         "Seats and layouts: a policy drives the seat, the game's own companion AI (cf02_free: factual kills, cf02_free_never: never) drives the other hero; seat success and passivity pool the three play policies over the six layouts and the seeds; the farm bots are exploit probes and are read only by the anti-farm rows. The seats `carl>donut` and `donut>carl` are the swap configuration (below), rewards on only, outside the targets.".to_owned(),
         format!(
-            "Seeds (EXT-Q58, EXT-Q65): the env seed does not reach the sim, so the scripted policies (approach_and_attack, reactive_survivor, jab_farm, kick_farm) replay one trajectory per layout whatever the seed. `jittered_approach` (a seeded share of ticks replaced by random held actions) and the swap configuration (the swap tick comes from the seed) give the seeds an effect. The headline is therefore distinct trajectories: {distinct} distinct in {} episodes ({} seeds per cell; the traj column).",
+            "Seeds (EXT-Q58, EXT-Q65): the env seed does not reach the sim, so the scripted policies (approach_and_attack, reactive_survivor, jab_farm, kick_farm) replay one trajectory per layout whatever the seed. `jittered_approach` (a seeded share of ticks replaced by random held actions) and the swap configuration (the swap tick comes from the seed) give the seeds an effect. The headline is therefore distinct trajectories: {distinct} in {} episodes ({} seeds per cell; the traj column). {distinct} is the sum of the per-cell distinct counts, so the same play can count once per mode and per cell.",
             all.episodes, options.seeds
         ),
         "Swap configuration (EXT-Q65): the human swaps to the other hero at a seeded tick (30 + 25 * (seed % 8)), so the first hero becomes companion-driven in the middle of a chain. The human can start as either hero (`carl>donut`, `donut>carl`), so a companion can also finish a chain the human built, with a human helper. A chain that completes while its hero is companion-driven grants nothing (EXT-AD-DRIVER) and is counted in the drvRef column. It runs under standard and bold with the rewards on, all five seat policies, 6 layouts, both arms.".to_owned(),
@@ -938,7 +938,7 @@ pub fn build(
                 > u128::from(base.grants) * u128::from(grid.ticks)
             {
                 notes.push(format!(
-                    "OWNER NOTE (informational, not a target): {policy} at {mode} earns {} grants per minute in the party grid ({} grants, {} ticks per episode over {} episodes) against {} in the REW-09A arena ({} grants, {} ticks per episode over {} episodes). The party episodes are clears of about {} ticks on six small layouts with a companion, the arena episodes run {} ticks on another layout, so a per-minute rate rewards the shorter episode and is not like for like. Per reward scope the grid earns {} against {} in the arena. The like-for-like row is the anti_farm target (the farm bot against the best play policy of the same cell); {mode} is not retuned.",
+                    "OWNER NOTE (informational, not a target): {policy} at {mode} earns {} grants per minute in the party grid ({} grants, {} ticks per episode over {} episodes) against {} in the REW-09A arena ({} grants, {} ticks per episode over {} episodes). The two are different rooms: the party grid plays six small layouts with the cf02_free or cf02_free_never companion (its episodes are clears of about {} ticks), the arena is one other layout with the CF02 assistant ({} ticks per episode). The cause is the layouts and the companion, not the episode length: per reward scope the grid earns {} against {} in the arena, so the gap is there on a per-scope reading too. The like-for-like row is the anti_farm target (the farm bot against the best play policy of the same cell); {mode} is not retuned.",
                     milli(per_minute_milli(grid.grants, grid.ticks)),
                     grid.grants,
                     grid.ticks / u64::from(grid.episodes.max(1)),
@@ -1163,7 +1163,12 @@ pub fn render_text(report: &AiSynergyReport) -> String {
             x.episodes,
             x.successes,
             x.defeats,
-            pct(rate(x.idle_ticks, x.ticks)),
+            // The swap cells do not measure idle ticks: n/a, not 0.0.
+            if c.seat.contains('>') {
+                "n/a".to_owned()
+            } else {
+                pct(rate(x.idle_ticks, x.ticks))
+            },
             x.facts,
             x.grants,
             x.duplicate_payouts,
