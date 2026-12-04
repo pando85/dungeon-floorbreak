@@ -2814,6 +2814,7 @@ mod tests {
         }
         for headline in [
             LabelId::HeavyFist,
+            LabelId::Counterweight,
             LabelId::LightFeet,
             LabelId::Launched,
             LabelId::Flattened,
