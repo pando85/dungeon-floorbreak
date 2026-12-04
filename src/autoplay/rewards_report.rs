@@ -306,7 +306,7 @@ fn is_kick(move_id: MoveId) -> bool {
     )
 }
 
-fn all_enemies_down(combat: &CombatState) -> bool {
+pub(crate) fn all_enemies_down(combat: &CombatState) -> bool {
     combat.enemies.iter().all(|g| !g.alive()) && combat.llamas.iter().all(|l| l.health == 0)
 }
 

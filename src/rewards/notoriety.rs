@@ -207,6 +207,7 @@ mod tests {
             target,
             actor,
             helper: None,
+            helper_source: None,
             source,
             base_points: 100,
             awarded_points: points,

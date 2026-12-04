@@ -2,7 +2,8 @@
 # EXT-1B part 2: the evidence of the REW-09B AI-synergy rows (the `ai_synergy` section of the rewards report).
 #
 # 1. The full report (the REW-09A policies on 16 seeds, then the AI-synergy grid: 2 arms x 2 seats x 6 layouts x
-#    4 seat policies x seeds 0..15 x the rewards off and the two REW-D intensities = 4608 episodes) through
+#    5 seat policies x seeds 0..15 x the rewards off and the two REW-D intensities = 5760 episodes, plus the swap
+#    configuration of 2 arms x 2 starting heroes x 6 layouts x 5 policies x 2 intensities x 16 seeds = 3840: 9600) through
 #    `rewards_report --ai-synergy`, run TWICE: the text and JSON of the two runs must be byte-identical.
 # 2. The REW-09A part must not move: the same binary without --ai-synergy gives the same document once `ai_synergy` and
 #    the one `not_measured` line it answers are removed, and every policy row equals the committed REW-09A report
@@ -38,7 +39,7 @@ for f in rewards_report.txt rewards_report.json; do
 done
 grep -q 'HARD GATES (the PR fails if any is broken): ALL PASS' "$caps/run1/rewards_report.txt" \
   || { echo "an AI-synergy hard gate failed" >&2; exit 1; }
-grep -q 'episodes=4608 ' "$caps/run1/rewards_report.txt" || { echo "the grid did not run 4608 episodes" >&2; exit 1; }
+grep -q ' distinct_trajectories=[1-9][0-9]* episodes=9600 ' "$caps/run1/rewards_report.txt" || { echo "the grid did not run its 9600 episodes" >&2; exit 1; }
 
 "$bin/rewards_report" --out "$caps/plain" > "$caps/plain.log"
 python3 - "$caps/run1/rewards_report.json" "$caps/plain/rewards_report.json" docs/evidence/rew-02-momentum/report/rewards_report.json <<'PY'

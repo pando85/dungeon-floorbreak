@@ -16,118 +16,173 @@ not measured:
   - style category entropy over many encounters (one arena run per episode)
   - active modifier pick skew (REW-04 has no picks yet)
   - fun, motivation and fairness (the owner's game-feel review)
-AI_SYNERGY rewards-ai-synergy/1 arms=cf02_free,cf02_free_never seats=carl,donut layouts=6 policies=approach_and_attack,reactive_survivor,jab_farm,kick_farm modes=off,standard,bold seeds=0..15 max_ticks=1800 episodes=4608 ticks=1203376 tuning=e9ef2de681cb26a9
+AI_SYNERGY rewards-ai-synergy/1 arms=cf02_free,cf02_free_never seats=carl,donut layouts=6 policies=approach_and_attack,reactive_survivor,jittered_approach,jab_farm,kick_farm modes=off,standard,bold seeds=0..15 max_ticks=1800 distinct_trajectories=3442 episodes=9600 ticks=2587946 tuning=e9ef2de681cb26a9
 HARD GATES (the PR fails if any is broken): ALL PASS
   ai_only_momentum_grants                           0  (= 0)  PASS
   duplicate_payouts                                 0  (= 0)  PASS
   team_grants_per_defeated_target_max               1  (<= 1)  PASS
   momentum_grants_to_companion_driven_hero          0  (= 0)  PASS
   notoriety_points_for_companion_source             0  (= 0)  PASS
-TARGETS (reported; a miss is a finding for the orchestrator, not a retune): 38 of 40 met
+TARGETS (reported; a miss is a finding for the orchestrator, not a retune): 40 of 40 met
   target          arm              seat   policy              mode      reference     value  met
   seat_success    cf02_free        carl   play                standard      100.0     100.0  yes
-  seat_passivity  cf02_free        carl   play                standard       32.8      32.8  yes
-  companion_share cf02_free        carl   play                standard          -      25.6  yes
+  seat_passivity  cf02_free        carl   play                standard       27.5      27.5  yes
+  companion_share cf02_free        carl   play                standard          -      26.2  yes
   seat_success    cf02_free        carl   play                bold          100.0     100.0  yes
-  seat_passivity  cf02_free        carl   play                bold           32.8      32.8  yes
-  companion_share cf02_free        carl   play                bold              -      25.6  yes
-  anti_farm       cf02_free        carl   jab_farm            standard      0.000     0.000  yes
-  anti_farm       cf02_free        carl   jab_farm            bold          1.375     0.000  yes
-  anti_farm       cf02_free        carl   kick_farm           standard      0.000     0.000  yes
-  anti_farm       cf02_free        carl   kick_farm           bold          0.000     3.249  MISS
-  seat_success    cf02_free        donut  play                standard       41.6      41.6  yes
-  seat_passivity  cf02_free        donut  play                standard       45.4      45.4  yes
+  seat_passivity  cf02_free        carl   play                bold           27.5      27.5  yes
+  companion_share cf02_free        carl   play                bold              -      26.2  yes
+  anti_farm       cf02_free        carl   jab_farm            standard      0.031     0.000  yes
+  anti_farm       cf02_free        carl   jab_farm            bold          0.333     0.000  yes
+  anti_farm       cf02_free        carl   kick_farm           standard      0.031     0.000  yes
+  anti_farm       cf02_free        carl   kick_farm           bold          0.333     0.166  yes
+  seat_success    cf02_free        donut  play                standard       53.1      53.1  yes
+  seat_passivity  cf02_free        donut  play                standard       42.2      42.2  yes
   companion_share cf02_free        donut  play                standard          -       0.0  yes
-  seat_success    cf02_free        donut  play                bold           41.6      41.6  yes
-  seat_passivity  cf02_free        donut  play                bold           45.4      45.4  yes
+  seat_success    cf02_free        donut  play                bold           53.1      53.1  yes
+  seat_passivity  cf02_free        donut  play                bold           42.2      42.2  yes
   companion_share cf02_free        donut  play                bold              -       0.0  yes
   anti_farm       cf02_free        donut  jab_farm            standard      0.000     0.000  yes
-  anti_farm       cf02_free        donut  jab_farm            bold          1.375     0.000  yes
+  anti_farm       cf02_free        donut  jab_farm            bold          0.000     0.000  yes
   anti_farm       cf02_free        donut  kick_farm           standard      0.000     0.000  yes
   anti_farm       cf02_free        donut  kick_farm           bold          0.000     0.000  yes
   seat_success    cf02_free_never  carl   play                standard      100.0     100.0  yes
-  seat_passivity  cf02_free_never  carl   play                standard       33.0      33.0  yes
-  companion_share cf02_free_never  carl   play                standard          -      24.8  yes
+  seat_passivity  cf02_free_never  carl   play                standard       27.8      27.8  yes
+  companion_share cf02_free_never  carl   play                standard          -      23.5  yes
   seat_success    cf02_free_never  carl   play                bold          100.0     100.0  yes
-  seat_passivity  cf02_free_never  carl   play                bold           33.0      33.0  yes
-  companion_share cf02_free_never  carl   play                bold              -      24.8  yes
-  anti_farm       cf02_free_never  carl   jab_farm            standard      0.000     0.000  yes
-  anti_farm       cf02_free_never  carl   jab_farm            bold          1.375     0.000  yes
-  anti_farm       cf02_free_never  carl   kick_farm           standard      0.000     0.000  yes
-  anti_farm       cf02_free_never  carl   kick_farm           bold          0.000     3.135  MISS
-  seat_success    cf02_free_never  donut  play                standard       41.6      41.6  yes
-  seat_passivity  cf02_free_never  donut  play                standard       45.4      45.4  yes
+  seat_passivity  cf02_free_never  carl   play                bold           27.8      27.8  yes
+  companion_share cf02_free_never  carl   play                bold              -      23.5  yes
+  anti_farm       cf02_free_never  carl   jab_farm            standard      0.052     0.000  yes
+  anti_farm       cf02_free_never  carl   jab_farm            bold          0.333     0.000  yes
+  anti_farm       cf02_free_never  carl   kick_farm           standard      0.052     0.000  yes
+  anti_farm       cf02_free_never  carl   kick_farm           bold          0.333     0.166  yes
+  seat_success    cf02_free_never  donut  play                standard       53.1      53.1  yes
+  seat_passivity  cf02_free_never  donut  play                standard       42.2      42.2  yes
   companion_share cf02_free_never  donut  play                standard          -       0.0  yes
-  seat_success    cf02_free_never  donut  play                bold           41.6      41.6  yes
-  seat_passivity  cf02_free_never  donut  play                bold           45.4      45.4  yes
+  seat_success    cf02_free_never  donut  play                bold           53.1      53.1  yes
+  seat_passivity  cf02_free_never  donut  play                bold           42.2      42.2  yes
   companion_share cf02_free_never  donut  play                bold              -       0.0  yes
   anti_farm       cf02_free_never  donut  jab_farm            standard      0.000     0.000  yes
-  anti_farm       cf02_free_never  donut  jab_farm            bold          1.375     0.000  yes
+  anti_farm       cf02_free_never  donut  jab_farm            bold          0.000     0.000  yes
   anti_farm       cf02_free_never  donut  kick_farm           standard      0.000     0.000  yes
   anti_farm       cf02_free_never  donut  kick_farm           bold          0.000     0.000  yes
-  units: seat_success, seat_passivity and companion_share are percent; anti_farm is momentum grants per minute (reference: the REW-09A solo baseline of the bot at that intensity)
-REW-Q10 DATA (rewards on, all cells): 1120 facts were a human finish on a companion setup (what an AI setup would credit the human helper; it earns nothing until the owner answers) and 0 facts were scored by a companion-driven actor (no notoriety, no grant)
-SOLO BASELINE (REW-09A arena, grants per minute)
-  jab_farm   standard  episodes  16 ticks  28800 grants   0  0.000/min
-  kick_farm  standard  episodes  16 ticks  28800 grants   0  0.000/min
-  jab_farm   bold      episodes  16 ticks  28800 grants  11  1.375/min
-  kick_farm  bold      episodes  16 ticks  28800 grants   0  0.000/min
+  units: seat_success, seat_passivity and companion_share are percent; anti_farm is momentum grants per reward scope (reference: the best play policy of the same arm, seat and intensity; the REW-09A arena baseline is informational, below)
+REW-Q10 DATA (rewards on, all cells): 44 facts were a companion finish with a human helper (the case REW-Q10 asks about; the human helper earns no notoriety point from them until the owner answers), 152 facts were scored by a companion-driven actor, and the driver rule (EXT-AD-DRIVER) refused 0 eligibilities of a companion-driven hero (2798 episodes swapped heroes)
+SOLO BASELINE (REW-09A arena, informational: another layout set, 1800-tick episodes)
+  jab_farm   standard  episodes  16 ticks  28800 grants   0 scopes  16  0.000/min  0.000/scope
+  kick_farm  standard  episodes  16 ticks  28800 grants   0 scopes  16  0.000/min  0.000/scope
+  jab_farm   bold      episodes  16 ticks  28800 grants  11 scopes  16  1.375/min  0.687/scope
+  kick_farm  bold      episodes  16 ticks  28800 grants   0 scopes  16  0.000/min  0.000/scope
 CELLS (pooled over the layouts and seeds)
-  arm              seat   policy              mode       eps  win  def   idle%  facts grants dupes aiOnly toCmp   ptsH   ptsC  traj
-  cf02_free        carl   approach_and_attack off         96   96    0    27.4      0      0     0      0     0      0      0     6
-  cf02_free        carl   approach_and_attack standard    96   96    0    27.4    304      0     0      0     0  15760   3680     6
-  cf02_free        carl   approach_and_attack bold        96   96    0    27.4    304     32     0      0     0  15760   3680     6
-  cf02_free        carl   reactive_survivor   off         96   96    0    38.2      0      0     0      0     0      0      0     6
-  cf02_free        carl   reactive_survivor   standard    96   96    0    38.2    288      0     0      0     0  18560   8160     6
-  cf02_free        carl   reactive_survivor   bold        96   96    0    38.2    288      0     0      0     0  18560   8160     6
-  cf02_free        carl   jab_farm            off         96   96    0    13.6      0      0     0      0     0      0      0     6
-  cf02_free        carl   jab_farm            standard    96   96    0    13.6    288      0     0      0     0  13840   2800     6
-  cf02_free        carl   jab_farm            bold        96   96    0    13.6    288      0     0      0     0  13840   2800     6
-  cf02_free        carl   kick_farm           off         96   96    0    25.2      0      0     0      0     0      0      0     6
-  cf02_free        carl   kick_farm           standard    96   96    0    25.2    224      0     0      0     0  10560   2560     6
-  cf02_free        carl   kick_farm           bold        96   96    0    25.1    224     16     0      0     0  10560   2560     6
-  cf02_free        donut  approach_and_attack off         96   48   48    62.2      0      0     0      0     0      0      0     6
-  cf02_free        donut  approach_and_attack standard    96   48   48    62.2    176      0     0      0     0   5600      0     6
-  cf02_free        donut  approach_and_attack bold        96   48   48    62.2    176      0     0      0     0   5600      0     6
-  cf02_free        donut  reactive_survivor   off         96   32   64    37.5      0      0     0      0     0      0      0     6
-  cf02_free        donut  reactive_survivor   standard    96   32   64    37.5     64      0     0      0     0   1280      0     6
-  cf02_free        donut  reactive_survivor   bold        96   32   64    37.5     64      0     0      0     0   1280      0     6
-  cf02_free        donut  jab_farm            off         96   32   64    67.5      0      0     0      0     0      0      0     6
-  cf02_free        donut  jab_farm            standard    96   32   64    67.5     64      0     0      0     0   1280      0     6
-  cf02_free        donut  jab_farm            bold        96   32   64    67.5     64      0     0      0     0   1280      0     6
-  cf02_free        donut  kick_farm           off         96   96    0    34.0      0      0     0      0     0      0      0     6
-  cf02_free        donut  kick_farm           standard    96   96    0    34.0    160      0     0      0     0   3200      0     6
-  cf02_free        donut  kick_farm           bold        96   96    0    34.0    160      0     0      0     0   3200      0     6
-  cf02_free_never  carl   approach_and_attack off         96   96    0    27.9      0      0     0      0     0      0      0     6
-  cf02_free_never  carl   approach_and_attack standard    96   96    0    27.9    320      0     0      0     0  17200   3920     6
-  cf02_free_never  carl   approach_and_attack bold        96   96    0    27.9    320     32     0      0     0  17200   3920     6
-  cf02_free_never  carl   reactive_survivor   off         96   96    0    38.2      0      0     0      0     0      0      0     6
-  cf02_free_never  carl   reactive_survivor   standard    96   96    0    38.2    304      0     0      0     0  20000   8400     6
-  cf02_free_never  carl   reactive_survivor   bold        96   96    0    38.2    304      0     0      0     0  20000   8400     6
-  cf02_free_never  carl   jab_farm            off         96   96    0    13.5      0      0     0      0     0      0      0     6
-  cf02_free_never  carl   jab_farm            standard    96   96    0    13.5    288      0     0      0     0  13840   2800     6
-  cf02_free_never  carl   jab_farm            bold        96   96    0    13.5    288      0     0      0     0  13840   2800     6
-  cf02_free_never  carl   kick_farm           off         96   96    0    26.0      0      0     0      0     0      0      0     6
-  cf02_free_never  carl   kick_farm           standard    96   96    0    26.0    240      0     0      0     0  12000   2800     6
-  cf02_free_never  carl   kick_farm           bold        96   96    0    25.9    240     16     0      0     0  12000   2800     6
-  cf02_free_never  donut  approach_and_attack off         96   48   48    62.2      0      0     0      0     0      0      0     6
-  cf02_free_never  donut  approach_and_attack standard    96   48   48    62.2    176      0     0      0     0   5600      0     6
-  cf02_free_never  donut  approach_and_attack bold        96   48   48    62.2    176      0     0      0     0   5600      0     6
-  cf02_free_never  donut  reactive_survivor   off         96   32   64    37.5      0      0     0      0     0      0      0     6
-  cf02_free_never  donut  reactive_survivor   standard    96   32   64    37.5     64      0     0      0     0   1280      0     6
-  cf02_free_never  donut  reactive_survivor   bold        96   32   64    37.5     64      0     0      0     0   1280      0     6
-  cf02_free_never  donut  jab_farm            off         96   32   64    67.5      0      0     0      0     0      0      0     6
-  cf02_free_never  donut  jab_farm            standard    96   32   64    67.5     64      0     0      0     0   1280      0     6
-  cf02_free_never  donut  jab_farm            bold        96   32   64    67.5     64      0     0      0     0   1280      0     6
-  cf02_free_never  donut  kick_farm           off         96   96    0    34.0      0      0     0      0     0      0      0     6
-  cf02_free_never  donut  kick_farm           standard    96   96    0    34.0    160      0     0      0     0   3200      0     6
-  cf02_free_never  donut  kick_farm           bold        96   96    0    34.0    160      0     0      0     0   3200      0     6
+  arm              seat       policy              mode       eps  win  def   idle%  facts grants dupes aiOnly toCmp drvRef   ptsH   ptsC  traj
+  cf02_free        carl       approach_and_attack off         96   96    0    27.4      0      0     0      0     0      0      0      0     6
+  cf02_free        carl       approach_and_attack standard    96   96    0    27.4    304      0     0      0     0      0  15760   3680     6
+  cf02_free        carl       approach_and_attack bold        96   96    0    27.4    304     32     0      0     0      0  15760   3680     6
+  cf02_free        carl       reactive_survivor   off         96   96    0    38.2      0      0     0      0     0      0      0      0     6
+  cf02_free        carl       reactive_survivor   standard    96   96    0    38.2    288      0     0      0     0      0  18560   8160     6
+  cf02_free        carl       reactive_survivor   bold        96   96    0    38.2    288      0     0      0     0      0  18560   8160     6
+  cf02_free        carl       jittered_approach   off         96   96    0    19.6      0      0     0      0     0      0      0      0    96
+  cf02_free        carl       jittered_approach   standard    96   96    0    19.6    283      3     0      0     0      0  14310   5490    96
+  cf02_free        carl       jittered_approach   bold        96   96    0    19.6    283     17     0      0     0      0  14310   5490    96
+  cf02_free        carl       jab_farm            off         96   96    0    13.6      0      0     0      0     0      0      0      0     6
+  cf02_free        carl       jab_farm            standard    96   96    0    13.6    288      0     0      0     0      0  13840   2800     6
+  cf02_free        carl       jab_farm            bold        96   96    0    13.6    288      0     0      0     0      0  13840   2800     6
+  cf02_free        carl       kick_farm           off         96   96    0    25.2      0      0     0      0     0      0      0      0     6
+  cf02_free        carl       kick_farm           standard    96   96    0    25.2    224      0     0      0     0      0  10560   2560     6
+  cf02_free        carl       kick_farm           bold        96   96    0    25.1    224     16     0      0     0      0  10560   2560     6
+  cf02_free        donut      approach_and_attack off         96   48   48    62.2      0      0     0      0     0      0      0      0     6
+  cf02_free        donut      approach_and_attack standard    96   48   48    62.2    176      0     0      0     0      0   5600      0     6
+  cf02_free        donut      approach_and_attack bold        96   48   48    62.2    176      0     0      0     0      0   5600      0     6
+  cf02_free        donut      reactive_survivor   off         96   32   64    37.5      0      0     0      0     0      0      0      0     6
+  cf02_free        donut      reactive_survivor   standard    96   32   64    37.5     64      0     0      0     0      0   1280      0     6
+  cf02_free        donut      reactive_survivor   bold        96   32   64    37.5     64      0     0      0     0      0   1280      0     6
+  cf02_free        donut      jittered_approach   off         96   73   23    35.2      0      0     0      0     0      0      0      0    96
+  cf02_free        donut      jittered_approach   standard    96   73   23    35.2    165      0     0      0     0      0   4815      0    96
+  cf02_free        donut      jittered_approach   bold        96   73   23    35.2    165      0     0      0     0      0   4815      0    96
+  cf02_free        donut      jab_farm            off         96   32   64    67.5      0      0     0      0     0      0      0      0     6
+  cf02_free        donut      jab_farm            standard    96   32   64    67.5     64      0     0      0     0      0   1280      0     6
+  cf02_free        donut      jab_farm            bold        96   32   64    67.5     64      0     0      0     0      0   1280      0     6
+  cf02_free        donut      kick_farm           off         96   96    0    34.0      0      0     0      0     0      0      0      0     6
+  cf02_free        donut      kick_farm           standard    96   96    0    34.0    160      0     0      0     0      0   3200      0     6
+  cf02_free        donut      kick_farm           bold        96   96    0    34.0    160      0     0      0     0      0   3200      0     6
+  cf02_free        carl>donut approach_and_attack standard    96   88    8     n/a    268      0     0      0     0      0  14480   4310    32
+  cf02_free        carl>donut approach_and_attack bold        96   88    8     n/a    268     16     0      0     0      0  14480   4310    32
+  cf02_free        carl>donut reactive_survivor   standard    96   50   36     n/a    184      0     0      0     0      0  11860   5840    34
+  cf02_free        carl>donut reactive_survivor   bold        96   50   36     n/a    184      0     0      0     0      0  11860   5840    34
+  cf02_free        carl>donut jittered_approach   standard    96   88    8     n/a    231      3     0      0     0      0  11480   3595    96
+  cf02_free        carl>donut jittered_approach   bold        96   88    8     n/a    230      9     0      0     0      0  11460   3595    96
+  cf02_free        carl>donut jab_farm            standard    96   70   26     n/a    228      0     0      0     0      0  11450   2490    26
+  cf02_free        carl>donut jab_farm            bold        96   70   26     n/a    228      0     0      0     0      0  11450   2490    26
+  cf02_free        carl>donut kick_farm           standard    96   96    0     n/a    246      0     0      0     0      0  14820   3520    42
+  cf02_free        carl>donut kick_farm           bold        96   96    0     n/a    236     12     0      0     0      0  15040   3480    42
+  cf02_free        donut>carl approach_and_attack standard    96   90    6     n/a    288      2     0      0     0      0  14360    890    45
+  cf02_free        donut>carl approach_and_attack bold        96   90    6     n/a    288      4     0      0     0      0  14360    890    45
+  cf02_free        donut>carl reactive_survivor   standard    96   96    0     n/a    304      0     0      0     0      0  18660   6520    48
+  cf02_free        donut>carl reactive_survivor   bold        96   96    0     n/a    304      6     0      0     0      0  18660   6520    48
+  cf02_free        donut>carl jittered_approach   standard    96   96    0     n/a    265      0     0      0     0      0  12625   3590    96
+  cf02_free        donut>carl jittered_approach   bold        96   96    0     n/a    264      4     0      0     0      0  12605   3590    96
+  cf02_free        donut>carl jab_farm            standard    96   86   10     n/a    224      0     0      0     0      0   8630    580    39
+  cf02_free        donut>carl jab_farm            bold        96   86   10     n/a    224      0     0      0     0      0   8630    580    39
+  cf02_free        donut>carl kick_farm           standard    96   96    0     n/a    210      2     0      0     0      0  11180   1650    43
+  cf02_free        donut>carl kick_farm           bold        96   96    0     n/a    210      6     0      0     0      0  11180   1650    43
+  cf02_free_never  carl       approach_and_attack off         96   96    0    27.9      0      0     0      0     0      0      0      0     6
+  cf02_free_never  carl       approach_and_attack standard    96   96    0    27.9    320      0     0      0     0      0  17200   3920     6
+  cf02_free_never  carl       approach_and_attack bold        96   96    0    27.9    320     32     0      0     0      0  17200   3920     6
+  cf02_free_never  carl       reactive_survivor   off         96   96    0    38.2      0      0     0      0     0      0      0      0     6
+  cf02_free_never  carl       reactive_survivor   standard    96   96    0    38.2    304      0     0      0     0      0  20000   8400     6
+  cf02_free_never  carl       reactive_survivor   bold        96   96    0    38.2    304      0     0      0     0      0  20000   8400     6
+  cf02_free_never  carl       jittered_approach   off         96   96    0    20.8      0      0     0      0     0      0      0      0    96
+  cf02_free_never  carl       jittered_approach   standard    96   96    0    20.8    306      5     0      0     0      0  17580   4550    96
+  cf02_free_never  carl       jittered_approach   bold        96   96    0    20.8    306     24     0      0     0      0  17580   4550    96
+  cf02_free_never  carl       jab_farm            off         96   96    0    13.5      0      0     0      0     0      0      0      0     6
+  cf02_free_never  carl       jab_farm            standard    96   96    0    13.5    288      0     0      0     0      0  13840   2800     6
+  cf02_free_never  carl       jab_farm            bold        96   96    0    13.5    288      0     0      0     0      0  13840   2800     6
+  cf02_free_never  carl       kick_farm           off         96   96    0    26.0      0      0     0      0     0      0      0      0     6
+  cf02_free_never  carl       kick_farm           standard    96   96    0    26.0    240      0     0      0     0      0  12000   2800     6
+  cf02_free_never  carl       kick_farm           bold        96   96    0    25.9    240     16     0      0     0      0  12000   2800     6
+  cf02_free_never  donut      approach_and_attack off         96   48   48    62.2      0      0     0      0     0      0      0      0     6
+  cf02_free_never  donut      approach_and_attack standard    96   48   48    62.2    176      0     0      0     0      0   5600      0     6
+  cf02_free_never  donut      approach_and_attack bold        96   48   48    62.2    176      0     0      0     0      0   5600      0     6
+  cf02_free_never  donut      reactive_survivor   off         96   32   64    37.5      0      0     0      0     0      0      0      0     6
+  cf02_free_never  donut      reactive_survivor   standard    96   32   64    37.5     64      0     0      0     0      0   1280      0     6
+  cf02_free_never  donut      reactive_survivor   bold        96   32   64    37.5     64      0     0      0     0      0   1280      0     6
+  cf02_free_never  donut      jittered_approach   off         96   73   23    35.2      0      0     0      0     0      0      0      0    96
+  cf02_free_never  donut      jittered_approach   standard    96   73   23    35.2    165      0     0      0     0      0   4815      0    96
+  cf02_free_never  donut      jittered_approach   bold        96   73   23    35.2    165      0     0      0     0      0   4815      0    96
+  cf02_free_never  donut      jab_farm            off         96   32   64    67.5      0      0     0      0     0      0      0      0     6
+  cf02_free_never  donut      jab_farm            standard    96   32   64    67.5     64      0     0      0     0      0   1280      0     6
+  cf02_free_never  donut      jab_farm            bold        96   32   64    67.5     64      0     0      0     0      0   1280      0     6
+  cf02_free_never  donut      kick_farm           off         96   96    0    34.0      0      0     0      0     0      0      0      0     6
+  cf02_free_never  donut      kick_farm           standard    96   96    0    34.0    160      0     0      0     0      0   3200      0     6
+  cf02_free_never  donut      kick_farm           bold        96   96    0    34.0    160      0     0      0     0      0   3200      0     6
+  cf02_free_never  carl>donut approach_and_attack standard    96   88    8     n/a    274      0     0      0     0      0  15060   4360    33
+  cf02_free_never  carl>donut approach_and_attack bold        96   88    8     n/a    274     16     0      0     0      0  15060   4360    33
+  cf02_free_never  carl>donut reactive_survivor   standard    96   50   36     n/a    192      0     0      0     0      0  12580   5960    34
+  cf02_free_never  carl>donut reactive_survivor   bold        96   50   36     n/a    192      0     0      0     0      0  12580   5960    34
+  cf02_free_never  carl>donut jittered_approach   standard    96   88    8     n/a    249      4     0      0     0      0  13875   3495    96
+  cf02_free_never  carl>donut jittered_approach   bold        96   88    8     n/a    246     12     0      0     0      0  13815   3495    96
+  cf02_free_never  carl>donut jab_farm            standard    96   70   26     n/a    230      0     0      0     0      0  11410   2740    26
+  cf02_free_never  carl>donut jab_farm            bold        96   70   26     n/a    230      0     0      0     0      0  11410   2740    26
+  cf02_free_never  carl>donut kick_farm           standard    96   96    0     n/a    266      8     0      0     0      0  15860   3810    40
+  cf02_free_never  carl>donut kick_farm           bold        96   96    0     n/a    260     12     0      0     0      0  15740   3810    40
+  cf02_free_never  donut>carl approach_and_attack standard    96   90    6     n/a    294      2     0      0     0      0  15320   1190    45
+  cf02_free_never  donut>carl approach_and_attack bold        96   90    6     n/a    294      8     0      0     0      0  15320   1190    45
+  cf02_free_never  donut>carl reactive_survivor   standard    96   96    0     n/a    308      0     0      0     0      0  19300   6720    48
+  cf02_free_never  donut>carl reactive_survivor   bold        96   96    0     n/a    308     10     0      0     0      0  19300   6720    48
+  cf02_free_never  donut>carl jittered_approach   standard    96   96    0     n/a    269      0     0      0     0      0  13850   1945    96
+  cf02_free_never  donut>carl jittered_approach   bold        96   96    0     n/a    268      5     0      0     0      0  13830   1945    96
+  cf02_free_never  donut>carl jab_farm            standard    96   86   10     n/a    230      0     0      0     0      0   9450    810    39
+  cf02_free_never  donut>carl jab_farm            bold        96   86   10     n/a    230      0     0      0     0      0   9450    810    39
+  cf02_free_never  donut>carl kick_farm           standard    96   96    0     n/a    218      2     0      0     0      0  12180   1910    43
+  cf02_free_never  donut>carl kick_farm           bold        96   96    0     n/a    218      6     0      0     0      0  12180   1910    43
 notes:
-  - Seats and layouts: a policy drives the seat, the game's own companion AI (cf02_free: factual kills, cf02_free_never: never) drives the other hero; seat success and passivity pool the two play policies over the six layouts and the seeds; the farm bots are exploit probes and are read only by the anti-farm rows.
-  - Seeds: the env seed does not reach the sim and no policy of this grid samples, so the 4608 episodes (16 seeds per layout, policy, mode and seat) play only 288 distinct trajectories: the grid is the specified one, its effective sample is the distinct count (the traj column).
-  - Grants: an eligibility is a grant attempt (one per hero per scope), so the grant gates read the stricter count. A grant to a hero the companion drives and a grant from a chain with no human points are both gated at 0.
-  - team_grants_per_defeated_target_max: the most eligibilities (both heroes) set off by the facts of one target in one scope; the rule is at most 1 (rwd_ai_assist_no_double_pay).
-  - Notoriety: the real REW-06 counter (EXT-3, the EXT-Q24 rule) runs on every fact with the broadcast set live (the env tells the runtime it is, or the gate would hold by silence); notoriety_points_for_companion_source is the number of points it counted for a fact whose source was Companion. Whether an AI setup may credit the human helper waits on REW-Q10: human_finish_on_companion_setup counts the facts that question is about.
+  - Seats and layouts: a policy drives the seat, the game's own companion AI (cf02_free: factual kills, cf02_free_never: never) drives the other hero; seat success and passivity pool the three play policies over the six layouts and the seeds; the farm bots are exploit probes and are read only by the anti-farm rows. The seats `carl>donut` and `donut>carl` are the swap configuration (below), rewards on only, outside the targets.
+  - Seeds (EXT-Q58, EXT-Q65): the env seed does not reach the sim, so the scripted policies (approach_and_attack, reactive_survivor, jab_farm, kick_farm) replay one trajectory per layout whatever the seed. `jittered_approach` (a seeded share of ticks replaced by random held actions) and the swap configuration (the swap tick comes from the seed) give the seeds an effect. The headline is therefore distinct trajectories: 3442 in 9600 episodes (16 seeds per cell; the traj column). 3442 is the sum of the per-cell distinct counts, so the same play can count once per mode and per cell.
+  - Swap configuration (EXT-Q65): the human swaps to the other hero at a seeded tick (30 + 25 * (seed % 8)), so the first hero becomes companion-driven in the middle of a chain. The human can start as either hero (`carl>donut`, `donut>carl`), so a companion can also finish a chain the human built, with a human helper. A chain that completes while its hero is companion-driven grants nothing (EXT-AD-DRIVER) and is counted in the drvRef column. It runs under standard and bold with the rewards on, all five seat policies, 6 layouts, both arms.
+  - Grants: the grant counters count grants that went through. An eligibility of a hero the companion drove is refused by the driver rule (EXT-AD-DRIVER) and counted as a refusal, so the gates on a companion-driven hero and on an AI-only chain can fire only if that rule is bypassed (the runtime tests plant exactly that: a companion-only chain with min_human_points 0, a mid-chain swap under bold, an actor and a helper crossing on one fact).
+  - team_grants_per_defeated_target_max: the most grants (both heroes) set off by the facts of one target in one scope; the rule is at most 1 (rwd_ai_assist_no_double_pay).
+  - Notoriety: the real REW-06 counter (EXT-3, the EXT-Q24 rule) runs on every fact with the broadcast set live; notoriety_points_for_companion_source is the number of points it counted for a fact whose source was Companion. It cannot fire without bypassing that counter's own source test, so it is a regression guard, not evidence of an exercised path. REW-Q10 (does an AI finisher credit its human helper?): companion_finish_with_human_helper counts the facts that question is about; the helper earns no notoriety point from them (EXT-Q24) until the owner answers.
   - Companion share: awarded style points (the actor's points by the actor's source, the helper's share by the helper hero's source), unweighted, pooled over the play policies.
-  - Anti-farm baseline: REW-09A's own run of the same bot on the CF02 arena (Carl seated, 16 default seeds, 1800 ticks) at the same intensity; the grid's farm bots play the six layouts with a companion, so a different layout set is part of the comparison.
+  - Anti-farm (EXT-Q64): like for like. A farm bot is read against the best play policy of the same cell (arm, seat, intensity: the same layouts, companion and episode length), in momentum grants per reward scope; the REW-09A arena baseline is informational (it is another layout set with 1800-tick episodes).
   - Throughput: the grid's wall time is in rewards_ai_synergy_timing.txt (not reproducible); the EXT-Q44 gates run with the rewards on through autoplay benchmark --mode party_solo --rewards on.
+  - Finding (EXT-Q65): the swap configuration swapped heroes in 2798 episodes and the companion finished with a human helper in some, but the evaluator never made a companion-driven hero eligible, so the driver rule (EXT-AD-DRIVER) refused 0 eligibilities in this grid: the scripted seat policies do not build chains worth finishing in the short swap window. The refusal path is exercised by the runtime tests (a mid-chain swap under bold, a companion-only chain), not by this grid.
+  - OWNER NOTE (informational, not a target): kick_farm at bold earns 1.643 grants per minute in the party grid (32 grants, 182 ticks per episode over 384 episodes) against 0.000 in the REW-09A arena (0 grants, 1800 ticks per episode over 16 episodes). The two are different rooms: the party grid plays six small layouts with the cf02_free or cf02_free_never companion (its episodes are clears of about 182 ticks), the arena is one other layout with the CF02 assistant (1800 ticks per episode). The cause is the layouts and the companion, not the episode length: per reward scope the grid earns 0.083 against 0.000 in the arena, so the gap is there on a per-scope reading too. The like-for-like row is the anti_farm target (the farm bot against the best play policy of the same cell); bold is not retuned.

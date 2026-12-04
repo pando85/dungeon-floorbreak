@@ -1,8 +1,9 @@
 //! REW-09B AI-synergy rows (EXT-1B part 2, EXT-Q11): does a companion farm, dominate or
 //! double-pay the rewards?
 //!
-//! The grid is 2 arms (`cf02_free`, `cf02_free_never`) x 2 seats x the 6 combat layouts x 4 seat
-//! policies (`approach_and_attack`, `reactive_survivor`, and REW-09A's `jab_farm` and `kick_farm`)
+//! The grid is 2 arms (`cf02_free`, `cf02_free_never`) x 2 seats x the 6 combat layouts x 5 seat
+//! policies (`approach_and_attack`, `reactive_survivor`, the seeded `jittered_approach`, and
+//! REW-09A's `jab_farm` and `kick_farm`)
 //! x the seeds, each under the rewards `off` and under both REW-D intensities (`standard`, `bold`),
 //! all under `cf02_rules = true`. The env reads the privileged reward diagnostics after the
 //! episode for this report only; the policies play the same observation and the same party reward
@@ -25,7 +26,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 
 use super::super::action::ActionV1;
-use super::super::bots::{Bot, make_bot};
+use super::super::bots::{Bot, SplitMix64, make_bot};
 use super::super::config::{AutoplayConfig, RewardsMode};
 use super::super::eval::{RunIdentity, run_party_episode, split_name};
 use super::super::metrics::EpisodeContext;
@@ -43,7 +44,32 @@ pub const AI_SYNERGY_SCHEMA: &str = "rewards-ai-synergy/1";
 pub const AI_ARMS: [&str; 2] = ["cf02_free", "cf02_free_never"];
 
 /// The seat policies that play the layouts (the success, passivity and share rows read these).
-pub const PLAY_POLICIES: [&str; 2] = ["approach_and_attack", "reactive_survivor"];
+/// `jittered_approach` is EXT-Q65's seeded perturbation: the scripted approach bot with a seeded
+/// share of ticks replaced by random held actions, so the seeds give distinct trajectories.
+pub const PLAY_POLICIES: [&str; 3] = [
+    "approach_and_attack",
+    "reactive_survivor",
+    "jittered_approach",
+];
+
+/// The seat labels of the swap configuration (EXT-Q65): the human starts as one hero and swaps to
+/// the other mid-episode at a seeded tick, so the first hero becomes companion-driven in the middle
+/// of a chain (and a companion can finish a chain a human built, with a human helper).
+pub const SWAP_SEATS: [&str; 2] = ["carl>donut", "donut>carl"];
+/// The first swap tick and the step between swap ticks (the tick is `FIRST + STEP * (seed % 8)`).
+const SWAP_FIRST_TICK: u64 = 30;
+const SWAP_STEP_TICKS: u64 = 25;
+/// The seat policies of the swap configuration: the play policies and the farm bots (a kick loop
+/// is the policy most likely to build a chain worth finishing).
+const SWAP_POLICIES: [&str; 5] = [
+    "approach_and_attack",
+    "reactive_survivor",
+    "jittered_approach",
+    "jab_farm",
+    "kick_farm",
+];
+/// The intensities the swap configuration runs under (rewards on only).
+const SWAP_MODES: [&str; 2] = ["standard", "bold"];
 
 /// The rewards modes of the grid, in report order: the control and the two REW-D intensities.
 pub const AI_MODES: [&str; 3] = ["off", "standard", "bold"];
@@ -104,10 +130,70 @@ impl Bot for FarmBot {
     }
 }
 
-/// A seat policy of the grid by id: a shipped bot or a farm loop.
+/// EXT-Q65: the seeded perturbation of the seat. The scripted approach bot plays every tick (so
+/// its own state stays in step), and with a seeded 6 percent chance per tick a random legal action
+/// is held for up to 12 ticks instead. A pure function of the seed: the same seed replays, other
+/// seeds play other trajectories.
+pub struct JitterBot {
+    inner: Box<dyn Bot>,
+    rng: SplitMix64,
+    hold: u64,
+    held: ActionV1,
+}
+
+impl JitterBot {
+    pub fn new() -> Result<Self, String> {
+        Ok(Self {
+            inner: make_bot("approach_and_attack").map_err(|e| e.to_string())?,
+            rng: SplitMix64::new(0),
+            hold: 0,
+            held: ActionV1::NOOP,
+        })
+    }
+}
+
+impl Bot for JitterBot {
+    fn id(&self) -> &'static str {
+        "jittered_approach"
+    }
+
+    fn reset(&mut self, seed: u64) {
+        self.inner.reset(seed);
+        self.rng = SplitMix64::new(seed ^ 0x6a17_7e55_0b07_0001);
+        self.hold = 0;
+        self.held = ActionV1::NOOP;
+    }
+
+    fn act(&mut self, obs: &ObservationV1) -> ActionV1 {
+        let planned = self.inner.act(obs);
+        if self.hold > 0 {
+            self.hold -= 1;
+            return self.held;
+        }
+        if self.rng.below(100) < 6 {
+            self.held = ActionV1::new([
+                self.rng.below(3) as u8,
+                self.rng.below(2) as u8,
+                self.rng.below(2) as u8,
+                self.rng.below(2) as u8,
+                0,
+                0,
+            ])
+            .expect("in range");
+            self.hold = self.rng.below(12);
+            return self.held;
+        }
+        planned
+    }
+}
+
+/// A seat policy of the grid by id: a shipped bot, the seeded perturbation or a farm loop.
 pub fn make_policy(id: &str) -> Result<Box<dyn Bot>, String> {
     if let Some(farm) = FarmBot::new(id) {
         return Ok(Box::new(farm));
+    }
+    if id == "jittered_approach" {
+        return Ok(Box::new(JitterBot::new()?));
     }
     make_bot(id).map_err(|e| e.to_string())
 }
@@ -173,7 +259,12 @@ pub struct Cell {
     pub companion_scoring_facts: u32,
     pub notoriety_counted_human: u32,
     pub notoriety_counted_companion: u32,
-    pub human_finish_on_companion_setup: u32,
+    /// Facts a companion finished with a human helper (the REW-Q10 data).
+    pub companion_finish_with_human_helper: u32,
+    /// EXT-AD-DRIVER: eligibilities refused because the hero was companion-driven at completion.
+    pub driver_refused: u32,
+    /// Episodes in which the human swapped heroes (the swap configuration).
+    pub swaps: u32,
 }
 
 impl Cell {
@@ -200,7 +291,9 @@ impl Cell {
         self.companion_scoring_facts += other.companion_scoring_facts;
         self.notoriety_counted_human += other.notoriety_counted_human;
         self.notoriety_counted_companion += other.notoriety_counted_companion;
-        self.human_finish_on_companion_setup += other.human_finish_on_companion_setup;
+        self.companion_finish_with_human_helper += other.companion_finish_with_human_helper;
+        self.driver_refused += other.driver_refused;
+        self.swaps += other.swaps;
     }
 }
 
@@ -250,6 +343,8 @@ pub struct BaselineRow {
     pub episodes: u32,
     pub ticks: u64,
     pub grants: u32,
+    /// Reward scopes the episodes opened (grants per scope is the like-for-like unit).
+    pub scopes: u32,
 }
 
 /// The `ai_synergy` section of the rewards report.
@@ -265,6 +360,8 @@ pub struct AiSynergyReport {
     pub seeds: u32,
     pub max_ticks: u64,
     pub episodes: u32,
+    /// The effective sample: the distinct trajectories over all the episodes.
+    pub distinct_trajectories: u32,
     pub ticks: u64,
     pub tuning_hash: String,
     pub gates: Vec<GateRow>,
@@ -278,12 +375,159 @@ fn rate(part: u64, whole: u64) -> u32 {
     (part * 1000).checked_div(whole).unwrap_or(0) as u32
 }
 
+/// Grants per reward scope times 1000.
+fn per_scope_milli(grants: u32, scopes: u32) -> u32 {
+    (u64::from(grants) * 1000)
+        .checked_div(u64::from(scopes))
+        .unwrap_or(0) as u32
+}
+
 /// Grants per minute times 1000.
 fn per_minute_milli(grants: u32, ticks: u64) -> u32 {
     if ticks == 0 {
         0
     } else {
         (u128::from(grants) * u128::from(MINUTE_TICKS) * 1000 / u128::from(ticks)) as u32
+    }
+}
+
+/// The reward counters of one finished episode.
+fn fill_rewards(
+    one: &mut Cell,
+    diag: &crate::autoplay::rewards::RewardDiagnostics,
+    syn: &crate::rewards::runtime::SynergyStats,
+) {
+    one.facts = diag.style.facts;
+    one.eligible = diag.style.eligible;
+    one.scopes = diag.style.scopes;
+    one.grants = diag.momentum.grants;
+    one.duplicate_payouts = diag.style.duplicate_payouts;
+    one.ai_only_grants = syn.ai_only_grants;
+    one.grants_to_human_hero = syn.grants[0];
+    one.grants_to_companion_hero = syn.grants[1];
+    one.max_grants_per_target = syn.max_grants_per_target;
+    one.facts_human = syn.facts[0];
+    one.facts_companion = syn.facts[1];
+    one.points_human = syn.points[0];
+    one.points_companion = syn.points[1];
+    one.companion_scoring_facts = syn.companion_scoring_facts;
+    one.notoriety_counted_human = syn.notoriety_counted[0];
+    one.notoriety_counted_companion = syn.notoriety_counted[1];
+    one.companion_finish_with_human_helper = syn.companion_finish_with_human_helper;
+    one.driver_refused = syn.driver_refused;
+}
+
+/// The swap configuration of one arm (EXT-Q65): the human starts as Carl and presses swap at a
+/// seeded tick (`SWAP_FIRST_TICK + SWAP_STEP_TICKS * (seed % 8)`), so Carl becomes companion-driven
+/// mid-episode, in the middle of whatever chain the human had built. The party sim is stepped
+/// directly (the env strips the reserved swap index, AP-Q23), with the rewards on only. A chain
+/// that completes while its hero is companion-driven is where the driver rule (EXT-AD-DRIVER)
+/// acts, and the report counts those refusals.
+fn run_swap_arm(options: &SynergyOptions, arm: &'static str, start: HeroId) -> PairResult {
+    use crate::autoplay::env::CORRIDOR_LAYOUT;
+    use crate::input::RawInput;
+    let kit = crate::env_kit::EnvKit::load(&options.assets_root, CORRIDOR_LAYOUT)
+        .map_err(|e| e.to_string())?;
+    let mut cells: BTreeMap<(String, String), Cell> = BTreeMap::new();
+    for entry in pscenario::roster(arm).map_err(|e| e.to_string())? {
+        for mode in SWAP_MODES {
+            let rewards = RewardsMode::parse(mode).map_err(|e| e.to_string())?;
+            for policy in SWAP_POLICIES {
+                let mut trajectories = BTreeSet::new();
+                let mut cell = Cell::default();
+                for index in 0..options.seeds {
+                    let seed = options.first_seed.wrapping_add(u64::from(index));
+                    let swap_tick = SWAP_FIRST_TICK + SWAP_STEP_TICKS * (seed % 8);
+                    let mut sim = super::env::build_sim_with(&kit, entry.fixture, true, &rewards)
+                        .map_err(|e| e.to_string())?;
+                    let mut bot = make_policy(policy)?;
+                    bot.reset(seed);
+                    let mut one = Cell {
+                        episodes: 1,
+                        ..Cell::default()
+                    };
+                    let mut human = HeroId::Carl;
+                    for tick in 1..=options.max_ticks {
+                        // A Donut start is the env's own seat entry: a swap press on tick 1 with an
+                        // idle policy; the swap back comes at the seeded tick.
+                        let entry = start == HeroId::Donut && tick == 1;
+                        let obs = super::observation::observe_v2(
+                            &sim.scene,
+                            &sim.combat,
+                            &sim.party,
+                            human,
+                        )
+                        .0
+                        .as_v1();
+                        let mut raw = RawInput {
+                            swap: false,
+                            ..bot.act(&obs).to_raw_input()
+                        };
+                        if entry {
+                            raw = RawInput::NONE;
+                        }
+                        raw.swap = entry || tick == swap_tick;
+                        // A named profile is installed per thread while the sim steps.
+                        match rewards.tuning() {
+                            Some(t) => crate::rewards::profiles::with_tuning(t, || {
+                                sim.step_slots([raw, RawInput::NONE]);
+                            }),
+                            None => sim.step_slots([raw, RawInput::NONE]),
+                        }
+                        let now = sim.party.controlled_hero();
+                        if now != human {
+                            one.swaps += u32::from(tick > 1);
+                            human = now;
+                        }
+                        one.ticks = tick;
+                        if sim.combat.hero_defeated {
+                            one.defeats = 1;
+                            break;
+                        }
+                        if rewards_report::all_enemies_down(&sim.combat) {
+                            one.successes = 1;
+                            break;
+                        }
+                    }
+                    trajectories.insert(sim.state_hash());
+                    if let (Some(diag), Some(syn)) = (
+                        crate::autoplay::rewards::reward_diagnostics(&sim.combat),
+                        sim.combat
+                            .rewards()
+                            .map(crate::rewards::runtime::RewardsRuntime::synergy_stats),
+                    ) {
+                        fill_rewards(&mut one, &diag, &syn);
+                    }
+                    cell.add(&one);
+                }
+                cell.distinct_trajectories += trajectories.len() as u32;
+                cells
+                    .entry((policy.to_owned(), mode.to_owned()))
+                    .or_default()
+                    .add(&cell);
+            }
+        }
+    }
+    Ok(cells
+        .into_iter()
+        .map(|((policy, mode), cell)| (policy, mode, cell))
+        .collect())
+}
+
+/// One unit of the grid: a seat run, or the swap configuration from a starting hero.
+#[derive(Clone, Copy)]
+enum Task {
+    Seat(HeroId),
+    Swap(HeroId),
+}
+
+impl Task {
+    fn label(self) -> String {
+        match self {
+            Self::Seat(seat) => seat_name(seat).to_owned(),
+            Self::Swap(HeroId::Carl) => SWAP_SEATS[0].to_owned(),
+            Self::Swap(HeroId::Donut) => SWAP_SEATS[1].to_owned(),
+        }
     }
 }
 
@@ -349,23 +593,7 @@ fn run_pair(
                     };
                     if let (Some(diag), Some(syn)) = (env.reward_diagnostics(), env.synergy_stats())
                     {
-                        one.facts = diag.style.facts;
-                        one.eligible = diag.style.eligible;
-                        one.scopes = diag.style.scopes;
-                        one.grants = diag.momentum.grants;
-                        one.duplicate_payouts = diag.style.duplicate_payouts;
-                        one.ai_only_grants = syn.ai_only_grants;
-                        one.grants_to_human_hero = syn.grants[0];
-                        one.grants_to_companion_hero = syn.grants[1];
-                        one.max_grants_per_target = syn.max_grants_per_target;
-                        one.facts_human = syn.facts[0];
-                        one.facts_companion = syn.facts[1];
-                        one.points_human = syn.points[0];
-                        one.points_companion = syn.points[1];
-                        one.companion_scoring_facts = syn.companion_scoring_facts;
-                        one.notoriety_counted_human = syn.notoriety_counted[0];
-                        one.notoriety_counted_companion = syn.notoriety_counted[1];
-                        one.human_finish_on_companion_setup = syn.human_finish_on_companion_setup;
+                        fill_rewards(&mut one, &diag, &syn);
                     }
                     cell.add(&one);
                 }
@@ -392,6 +620,7 @@ fn solo_baseline(options: &SynergyOptions, mode: &str) -> Result<Vec<BaselineRow
                 episodes: 0,
                 ticks: 0,
                 grants: 0,
+                scopes: 0,
             };
             for seed in DEFAULT_SEEDS {
                 let e = rewards_report::run_episode(
@@ -404,6 +633,7 @@ fn solo_baseline(options: &SynergyOptions, mode: &str) -> Result<Vec<BaselineRow
                 row.episodes += 1;
                 row.ticks += e.ticks;
                 row.grants += e.reward.as_ref().map_or(0, |r| r.grants);
+                row.scopes += e.reward.as_ref().map_or(0, |r| r.scopes);
             }
             rows.push(row);
         }
@@ -427,12 +657,25 @@ pub fn run_ai_synergy(options: &SynergyOptions) -> Result<AiSynergyReport, Strin
         .iter()
         .flat_map(|arm| HeroId::ALL.into_iter().map(move |seat| (*arm, seat)))
         .collect();
+    // The swap configuration is one more task per arm (EXT-Q65).
+    let mut tasks: Vec<(&'static str, Task)> = pairs
+        .iter()
+        .map(|(arm, seat)| (*arm, Task::Seat(*seat)))
+        .collect();
+    for arm in AI_ARMS {
+        for start in HeroId::ALL {
+            tasks.push((arm, Task::Swap(start)));
+        }
+    }
     let results: Vec<PairResult> = std::thread::scope(|scope| {
-        let handles: Vec<_> = pairs
+        let handles: Vec<_> = tasks
             .iter()
             .map(|(arm, seat)| {
                 let (identity, arm, seat) = (&identity, *arm, *seat);
-                scope.spawn(move || run_pair(options, identity, arm, seat))
+                scope.spawn(move || match seat {
+                    Task::Seat(seat) => run_pair(options, identity, arm, seat),
+                    Task::Swap(start) => run_swap_arm(options, arm, start),
+                })
             })
             .collect();
         handles
@@ -441,11 +684,11 @@ pub fn run_ai_synergy(options: &SynergyOptions) -> Result<AiSynergyReport, Strin
             .collect()
     });
     let mut cells = Vec::new();
-    for ((arm, seat), result) in pairs.iter().zip(results) {
+    for ((arm, seat), result) in tasks.iter().zip(results) {
         for (policy, mode, cell) in result? {
             cells.push(CellRow {
                 arm: (*arm).to_owned(),
-                seat: seat_name(*seat).to_owned(),
+                seat: seat.label(),
                 policy,
                 mode,
                 cell,
@@ -463,7 +706,7 @@ pub fn run_ai_synergy(options: &SynergyOptions) -> Result<AiSynergyReport, Strin
     cells.sort_by_key(|c| {
         (
             position(&AI_ARMS, &c.arm),
-            position(&["carl", "donut"], &c.seat),
+            position(&["carl", "donut", SWAP_SEATS[0], SWAP_SEATS[1]], &c.seat),
             position(&policies, &c.policy),
             position(&AI_MODES, &c.mode),
         )
@@ -472,7 +715,7 @@ pub fn run_ai_synergy(options: &SynergyOptions) -> Result<AiSynergyReport, Strin
     for mode in &AI_MODES[1..] {
         baseline.extend(solo_baseline(options, mode)?);
     }
-    Ok(build(options, cells, baseline))
+    build(options, cells, baseline)
 }
 
 fn pool<'a>(
@@ -495,7 +738,20 @@ pub fn build(
     options: &SynergyOptions,
     cells: Vec<CellRow>,
     baseline: Vec<BaselineRow>,
-) -> AiSynergyReport {
+) -> Result<AiSynergyReport, String> {
+    // A missing baseline row must fail the report, not pass as (0, 0).
+    for policy in FARM_POLICIES {
+        for mode in &AI_MODES[1..] {
+            if !baseline
+                .iter()
+                .any(|b| b.policy == policy && b.mode == *mode)
+            {
+                return Err(format!(
+                    "the solo baseline has no row for {policy} at {mode}: the anti-farm context is missing"
+                ));
+            }
+        }
+    }
     let on = |c: &CellRow| c.mode != "off";
     let all_on = sum(&cells, on);
     let gate = |id: &str, value: u32, rule: &str, pass: bool| GateRow {
@@ -603,25 +859,35 @@ pub fn build(
             }
             for policy in FARM_POLICIES {
                 for mode in &AI_MODES[1..] {
-                    let now = sum(&cells, |c| {
-                        c.arm == arm && c.seat == seat && c.mode == *mode && c.policy == policy
-                    });
-                    let base = baseline
+                    let pooled = |policy: &str| {
+                        sum(&cells, |c| {
+                            c.arm == arm && c.seat == seat && c.mode == *mode && c.policy == policy
+                        })
+                    };
+                    let farm = pooled(policy);
+                    // EXT-Q64: like for like. The farm bot is read against the best play policy of
+                    // the same cell (arm, seat, intensity: the same layouts, companion and
+                    // episode length), in momentum grants per reward scope.
+                    let best = PLAY_POLICIES
                         .iter()
-                        .find(|b| b.policy == policy && b.mode == *mode);
-                    let (b_grants, b_ticks) = base.map_or((0, 0), |b| (b.grants, b.ticks));
-                    // grants / ticks <= b_grants / b_ticks, exactly, by cross-multiplication.
-                    let met = u128::from(now.grants) * u128::from(b_ticks)
-                        <= u128::from(b_grants) * u128::from(now.ticks);
+                        .map(|p| pooled(p))
+                        .max_by(|a, b| {
+                            (u128::from(a.grants) * u128::from(b.scopes.max(1)))
+                                .cmp(&(u128::from(b.grants) * u128::from(a.scopes.max(1))))
+                        })
+                        .unwrap_or_default();
+                    // farm grants / farm scopes <= best grants / best scopes, by cross-multiplication.
+                    let met = u128::from(farm.grants) * u128::from(best.scopes.max(1))
+                        <= u128::from(best.grants) * u128::from(farm.scopes.max(1));
                     targets.push(TargetRow {
                         id: "anti_farm".to_owned(),
                         arm: arm.to_owned(),
                         seat: seat.to_owned(),
                         policy: policy.to_owned(),
                         mode: (*mode).to_owned(),
-                        reference: per_minute_milli(b_grants, b_ticks),
-                        value: per_minute_milli(now.grants, now.ticks),
-                        rule: "grants per minute <= the REW-09A solo baseline of the bot"
+                        reference: per_scope_milli(best.grants, best.scopes),
+                        value: per_scope_milli(farm.grants, farm.scopes),
+                        rule: "grants per scope <= the best play policy of the same cell"
                             .to_owned(),
                         met,
                     });
@@ -632,20 +898,64 @@ pub fn build(
 
     let all = sum(&cells, |_| true);
     let distinct = all.distinct_trajectories;
-    let notes = vec![
-        "Seats and layouts: a policy drives the seat, the game's own companion AI (cf02_free: factual kills, cf02_free_never: never) drives the other hero; seat success and passivity pool the two play policies over the six layouts and the seeds; the farm bots are exploit probes and are read only by the anti-farm rows.".to_owned(),
+    let mut notes = vec![
+        "Seats and layouts: a policy drives the seat, the game's own companion AI (cf02_free: factual kills, cf02_free_never: never) drives the other hero; seat success and passivity pool the three play policies over the six layouts and the seeds; the farm bots are exploit probes and are read only by the anti-farm rows. The seats `carl>donut` and `donut>carl` are the swap configuration (below), rewards on only, outside the targets.".to_owned(),
         format!(
-            "Seeds: the env seed does not reach the sim and no policy of this grid samples, so the {} episodes ({} seeds per layout, policy, mode and seat) play only {distinct} distinct trajectories: the grid is the specified one, its effective sample is the distinct count (the traj column).",
+            "Seeds (EXT-Q58, EXT-Q65): the env seed does not reach the sim, so the scripted policies (approach_and_attack, reactive_survivor, jab_farm, kick_farm) replay one trajectory per layout whatever the seed. `jittered_approach` (a seeded share of ticks replaced by random held actions) and the swap configuration (the swap tick comes from the seed) give the seeds an effect. The headline is therefore distinct trajectories: {distinct} in {} episodes ({} seeds per cell; the traj column). {distinct} is the sum of the per-cell distinct counts, so the same play can count once per mode and per cell.",
             all.episodes, options.seeds
         ),
-        "Grants: an eligibility is a grant attempt (one per hero per scope), so the grant gates read the stricter count. A grant to a hero the companion drives and a grant from a chain with no human points are both gated at 0.".to_owned(),
-        "team_grants_per_defeated_target_max: the most eligibilities (both heroes) set off by the facts of one target in one scope; the rule is at most 1 (rwd_ai_assist_no_double_pay).".to_owned(),
-        "Notoriety: the real REW-06 counter (EXT-3, the EXT-Q24 rule) runs on every fact with the broadcast set live (the env tells the runtime it is, or the gate would hold by silence); notoriety_points_for_companion_source is the number of points it counted for a fact whose source was Companion. Whether an AI setup may credit the human helper waits on REW-Q10: human_finish_on_companion_setup counts the facts that question is about.".to_owned(),
+        "Swap configuration (EXT-Q65): the human swaps to the other hero at a seeded tick (30 + 25 * (seed % 8)), so the first hero becomes companion-driven in the middle of a chain. The human can start as either hero (`carl>donut`, `donut>carl`), so a companion can also finish a chain the human built, with a human helper. A chain that completes while its hero is companion-driven grants nothing (EXT-AD-DRIVER) and is counted in the drvRef column. It runs under standard and bold with the rewards on, all five seat policies, 6 layouts, both arms.".to_owned(),
+        "Grants: the grant counters count grants that went through. An eligibility of a hero the companion drove is refused by the driver rule (EXT-AD-DRIVER) and counted as a refusal, so the gates on a companion-driven hero and on an AI-only chain can fire only if that rule is bypassed (the runtime tests plant exactly that: a companion-only chain with min_human_points 0, a mid-chain swap under bold, an actor and a helper crossing on one fact).".to_owned(),
+        "team_grants_per_defeated_target_max: the most grants (both heroes) set off by the facts of one target in one scope; the rule is at most 1 (rwd_ai_assist_no_double_pay).".to_owned(),
+        "Notoriety: the real REW-06 counter (EXT-3, the EXT-Q24 rule) runs on every fact with the broadcast set live; notoriety_points_for_companion_source is the number of points it counted for a fact whose source was Companion. It cannot fire without bypassing that counter's own source test, so it is a regression guard, not evidence of an exercised path. REW-Q10 (does an AI finisher credit its human helper?): companion_finish_with_human_helper counts the facts that question is about; the helper earns no notoriety point from them (EXT-Q24) until the owner answers.".to_owned(),
         "Companion share: awarded style points (the actor's points by the actor's source, the helper's share by the helper hero's source), unweighted, pooled over the play policies.".to_owned(),
-        "Anti-farm baseline: REW-09A's own run of the same bot on the CF02 arena (Carl seated, 16 default seeds, 1800 ticks) at the same intensity; the grid's farm bots play the six layouts with a companion, so a different layout set is part of the comparison.".to_owned(),
+        "Anti-farm (EXT-Q64): like for like. A farm bot is read against the best play policy of the same cell (arm, seat, intensity: the same layouts, companion and episode length), in momentum grants per reward scope; the REW-09A arena baseline is informational (it is another layout set with 1800-tick episodes).".to_owned(),
         "Throughput: the grid's wall time is in rewards_ai_synergy_timing.txt (not reproducible); the EXT-Q44 gates run with the rewards on through autoplay benchmark --mode party_solo --rewards on.".to_owned(),
     ];
-    AiSynergyReport {
+    let refused: u32 = cells.iter().map(|c| c.cell.driver_refused).sum();
+    let swapped: u32 = cells.iter().map(|c| c.cell.swaps).sum();
+    notes.push(if refused == 0 {
+        format!(
+            "Finding (EXT-Q65): the swap configuration swapped heroes in {swapped} episodes and the companion finished with a human helper in some, but the evaluator never made a companion-driven hero eligible, so the driver rule (EXT-AD-DRIVER) refused 0 eligibilities in this grid: the scripted seat policies do not build chains worth finishing in the short swap window. The refusal path is exercised by the runtime tests (a mid-chain swap under bold, a companion-only chain), not by this grid."
+        )
+    } else {
+        format!("The driver rule (EXT-AD-DRIVER) refused {refused} eligibilities of a companion-driven hero in the swap configuration ({swapped} swapped episodes).")
+    });
+    // The owner note (informational): where the grid's per-minute farm rate exceeds the arena
+    // baseline, say why that comparison is not like for like. Pooled over the arms and the two seats.
+    for policy in FARM_POLICIES {
+        for mode in &AI_MODES[1..] {
+            let grid = sum(&cells, |c| {
+                c.policy == policy && c.mode == *mode && (c.seat == "carl" || c.seat == "donut")
+            });
+            let Some(base) = baseline
+                .iter()
+                .find(|b| b.policy == policy && b.mode == *mode)
+            else {
+                continue;
+            };
+            if u128::from(grid.grants) * u128::from(base.ticks)
+                > u128::from(base.grants) * u128::from(grid.ticks)
+            {
+                notes.push(format!(
+                    "OWNER NOTE (informational, not a target): {policy} at {mode} earns {} grants per minute in the party grid ({} grants, {} ticks per episode over {} episodes) against {} in the REW-09A arena ({} grants, {} ticks per episode over {} episodes). The two are different rooms: the party grid plays six small layouts with the cf02_free or cf02_free_never companion (its episodes are clears of about {} ticks), the arena is one other layout with the CF02 assistant ({} ticks per episode). The cause is the layouts and the companion, not the episode length: per reward scope the grid earns {} against {} in the arena, so the gap is there on a per-scope reading too. The like-for-like row is the anti_farm target (the farm bot against the best play policy of the same cell); {mode} is not retuned.",
+                    milli(per_minute_milli(grid.grants, grid.ticks)),
+                    grid.grants,
+                    grid.ticks / u64::from(grid.episodes.max(1)),
+                    grid.episodes,
+                    milli(per_minute_milli(base.grants, base.ticks)),
+                    base.grants,
+                    base.ticks / u64::from(base.episodes.max(1)),
+                    base.episodes,
+                    grid.ticks / u64::from(grid.episodes.max(1)),
+                    base.ticks / u64::from(base.episodes.max(1)),
+                    milli(per_scope_milli(grid.grants, grid.scopes)),
+                    milli(per_scope_milli(base.grants, base.scopes)),
+                ));
+            }
+        }
+    }
+    Ok(AiSynergyReport {
         schema: AI_SYNERGY_SCHEMA.to_owned(),
         arms: AI_ARMS.iter().map(|s| (*s).to_owned()).collect(),
         seats: HeroId::ALL
@@ -666,6 +976,7 @@ pub fn build(
         seeds: options.seeds,
         max_ticks: options.max_ticks,
         episodes: all.episodes,
+        distinct_trajectories: distinct,
         ticks: all.ticks,
         tuning_hash: format!("{:016x}", crate::rewards::TUNING_HASH),
         gates,
@@ -673,7 +984,12 @@ pub fn build(
         baseline,
         cells,
         notes,
-    }
+    })
+}
+
+/// A per-minute or per-scope value times 1000 as `a.bbb`.
+fn milli(value: u32) -> String {
+    format!("{}.{:03}", value / 1000, value % 1000)
 }
 
 impl AiSynergyReport {
@@ -697,7 +1013,7 @@ pub fn render_text(report: &AiSynergyReport) -> String {
     let mut t = String::new();
     let _ = writeln!(
         t,
-        "AI_SYNERGY {} arms={} seats={} layouts={} policies={} modes={} seeds={}..{} max_ticks={} episodes={} ticks={} tuning={}",
+        "AI_SYNERGY {} arms={} seats={} layouts={} policies={} modes={} seeds={}..{} max_ticks={} distinct_trajectories={} episodes={} ticks={} tuning={}",
         report.schema,
         report.arms.join(","),
         report.seats.join(","),
@@ -707,6 +1023,7 @@ pub fn render_text(report: &AiSynergyReport) -> String {
         report.first_seed,
         report.first_seed + u64::from(report.seeds) - 1,
         report.max_ticks,
+        report.distinct_trajectories,
         report.episodes,
         report.ticks,
         report.tuning_hash
@@ -768,43 +1085,54 @@ pub fn render_text(report: &AiSynergyReport) -> String {
     }
     let _ = writeln!(
         t,
-        "  units: seat_success, seat_passivity and companion_share are percent; anti_farm is momentum grants per minute (reference: the REW-09A solo baseline of the bot at that intensity)"
+        "  units: seat_success, seat_passivity and companion_share are percent; anti_farm is momentum grants per reward scope (reference: the best play policy of the same arm, seat and intensity; the REW-09A arena baseline is informational, below)"
     );
     let on = |c: &&CellRow| c.mode != "off";
     let _ = writeln!(
         t,
-        "REW-Q10 DATA (rewards on, all cells): {} facts were a human finish on a companion setup (what an AI setup would credit the human helper; it earns nothing until the owner answers) and {} facts were scored by a companion-driven actor (no notoriety, no grant)",
+        "REW-Q10 DATA (rewards on, all cells): {} facts were a companion finish with a human helper (the case REW-Q10 asks about; the human helper earns no notoriety point from them until the owner answers), {} facts were scored by a companion-driven actor, and the driver rule (EXT-AD-DRIVER) refused {} eligibilities of a companion-driven hero ({} episodes swapped heroes)",
         report
             .cells
             .iter()
             .filter(on)
-            .map(|c| c.cell.human_finish_on_companion_setup)
+            .map(|c| c.cell.companion_finish_with_human_helper)
             .sum::<u32>(),
         report
             .cells
             .iter()
             .filter(on)
             .map(|c| c.cell.companion_scoring_facts)
-            .sum::<u32>()
+            .sum::<u32>(),
+        report
+            .cells
+            .iter()
+            .filter(on)
+            .map(|c| c.cell.driver_refused)
+            .sum::<u32>(),
+        report.cells.iter().map(|c| c.cell.swaps).sum::<u32>()
     );
-    let _ = writeln!(t, "SOLO BASELINE (REW-09A arena, grants per minute)");
+    let _ = writeln!(
+        t,
+        "SOLO BASELINE (REW-09A arena, informational: another layout set, 1800-tick episodes)"
+    );
     for b in &report.baseline {
         let _ = writeln!(
             t,
-            "  {:<10} {:<9} episodes {:>3} ticks {:>6} grants {:>3}  {}.{:03}/min",
+            "  {:<10} {:<9} episodes {:>3} ticks {:>6} grants {:>3} scopes {:>3}  {}/min  {}/scope",
             b.policy,
             b.mode,
             b.episodes,
             b.ticks,
             b.grants,
-            per_minute_milli(b.grants, b.ticks) / 1000,
-            per_minute_milli(b.grants, b.ticks) % 1000
+            b.scopes,
+            milli(per_minute_milli(b.grants, b.ticks)),
+            milli(per_scope_milli(b.grants, b.scopes))
         );
     }
     let _ = writeln!(t, "CELLS (pooled over the layouts and seeds)");
     let _ = writeln!(
         t,
-        "  {:<16} {:<6} {:<19} {:<9} {:>4} {:>4} {:>4} {:>7} {:>6} {:>6} {:>5} {:>5} {:>5} {:>6} {:>6} {:>5}",
+        "  {:<16} {:<10} {:<19} {:<9} {:>4} {:>4} {:>4} {:>7} {:>6} {:>6} {:>5} {:>5} {:>5} {:>6} {:>6} {:>6} {:>5}",
         "arm",
         "seat",
         "policy",
@@ -818,6 +1146,7 @@ pub fn render_text(report: &AiSynergyReport) -> String {
         "dupes",
         "aiOnly",
         "toCmp",
+        "drvRef",
         "ptsH",
         "ptsC",
         "traj"
@@ -826,7 +1155,7 @@ pub fn render_text(report: &AiSynergyReport) -> String {
         let x = &c.cell;
         let _ = writeln!(
             t,
-            "  {:<16} {:<6} {:<19} {:<9} {:>4} {:>4} {:>4} {:>7} {:>6} {:>6} {:>5} {:>6} {:>5} {:>6} {:>6} {:>5}",
+            "  {:<16} {:<10} {:<19} {:<9} {:>4} {:>4} {:>4} {:>7} {:>6} {:>6} {:>5} {:>6} {:>5} {:>6} {:>6} {:>6} {:>5}",
             c.arm,
             c.seat,
             c.policy,
@@ -834,12 +1163,18 @@ pub fn render_text(report: &AiSynergyReport) -> String {
             x.episodes,
             x.successes,
             x.defeats,
-            pct(rate(x.idle_ticks, x.ticks)),
+            // The swap cells do not measure idle ticks: n/a, not 0.0.
+            if c.seat.contains('>') {
+                "n/a".to_owned()
+            } else {
+                pct(rate(x.idle_ticks, x.ticks))
+            },
             x.facts,
             x.grants,
             x.duplicate_payouts,
             x.ai_only_grants,
             x.grants_to_companion_hero,
+            x.driver_refused,
             x.points_human,
             x.points_companion,
             x.distinct_trajectories

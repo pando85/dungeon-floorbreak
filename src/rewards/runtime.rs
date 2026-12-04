@@ -64,19 +64,22 @@ pub struct StyleStats {
 /// never an input, never in the digest, never printed by the `REWARD_DIAG` line, so every existing
 /// output is unchanged. Source indices are `[human, companion]`.
 ///
-/// An eligibility is a grant attempt (the evaluator makes one per hero per scope; the momentum
-/// state's own cap can only refuse a second one), so the grant gates below are the stricter reading.
+/// The grant counters below count **grants that went through**: an eligibility of a hero the
+/// companion drove is refused by the driver rule (EXT-AD-DRIVER) and counted in
+/// [`Self::driver_refused`] instead, so the gate counters can fire only if that rule is bypassed
+/// (the runtime tests plant exactly that).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SynergyStats {
     /// Scored facts by the source that drove the actor.
     pub facts: [u32; 2],
     /// Awarded style points by source: the actor's points by the actor's source, the helper's
-    /// share by the helper hero's source at the time the fact was scored (the party env never swaps,
-    /// so that is who drove the helper when its setup hit landed).
+    /// share by who drove the helper hero **when its setup hit landed** (EXT-AD-DRIVER-ATTRIB: the
+    /// evaluator records it on the fact; a swap may fall between the setup hit and the finish).
     pub points: [u32; 2],
-    /// Facts a human finished on a companion's setup (the REW-Q10 data: what an AI setup would
-    /// credit the human helper, which earns nothing until the owner answers).
-    pub human_finish_on_companion_setup: u32,
+    /// Facts a **companion finished with a human helper** (the REW-Q10 data: the human's setup
+    /// hit was the helper of an AI-driven finish; EXT-Q24 credits that helper no notoriety point
+    /// until the owner answers REW-Q10).
+    pub companion_finish_with_human_helper: u32,
     /// Facts by a companion-driven actor that are not `PlainDefeat` and awarded points (what a
     /// notoriety rule keyed on `source` must exclude).
     pub companion_scoring_facts: u32,
@@ -84,8 +87,13 @@ pub struct SynergyStats {
     /// counted a point for, by the source that drove the actor. The second is the gate and must
     /// stay 0. Counted only while the broadcast is live in the room.
     pub notoriety_counted: [u32; 2],
-    /// Eligibilities (grant attempts) of a hero by the source driving it at that moment.
+    /// Momentum grants by the source driving the hero at that moment (`[1]` is a gate: the driver
+    /// rule keeps it 0).
     pub grants: [u32; 2],
+    /// EXT-AD-DRIVER: eligibilities refused because the hero was companion-driven when its chain
+    /// completed (the chain grants nothing). Diagnostics only; the evaluator's own state is not
+    /// touched, so the hero's scope eligibility is spent.
+    pub driver_refused: u32,
     /// Gate: a grant from a chain whose every link was `SourceAuthority::Companion` (the hero had
     /// no human points when it became eligible).
     pub ai_only_grants: u32,
@@ -208,6 +216,9 @@ pub struct RewardsRuntime {
     synergy: SynergyStats,
     /// Grants set off by each target of a scope, for [`SynergyStats::max_grants_per_target`].
     grants_by_target: BTreeMap<(ScopeId, u32), u32>,
+    /// EXT-AD-DRIVER: a chain that completes while its hero is companion-driven grants nothing.
+    /// Always on; only a test can switch it off to plant a violation.
+    driver_check: bool,
 }
 
 impl Default for RewardsRuntime {
@@ -238,6 +249,7 @@ impl RewardsRuntime {
             },
             synergy: SynergyStats::default(),
             grants_by_target: BTreeMap::new(),
+            driver_check: true,
         };
         runtime.room_relaunch(0, HeroSources::BOTH_HUMAN);
         runtime
@@ -306,8 +318,16 @@ impl RewardsRuntime {
     fn feed(&mut self, input: RewardInput, sources: HeroSources) {
         let tick = input.tick();
         let records = self.eval.observe_input(input, sources);
-        self.note_synergy(&records, sources);
-        for record in &records {
+        self.apply_records(tick, &records, sources);
+    }
+
+    /// Everything the runtime does with the evaluator's records: the report-only tallies, the
+    /// counters, the scope boundaries, the notoriety and the momentum grants. Split from
+    /// [`Self::feed`] so a test can hand it records the evaluator itself would never produce (a
+    /// planted violation of a gate).
+    fn apply_records(&mut self, tick: u64, records: &[RewardRecord], sources: HeroSources) {
+        self.note_synergy(records, sources);
+        for record in records {
             match *record {
                 RewardRecord::Fact(fact) => {
                     self.stats.facts += 1;
@@ -366,7 +386,35 @@ impl RewardsRuntime {
                 }
             }
         }
-        self.momentum.on_records(tick, &records);
+        self.grant_momentum(tick, records, sources);
+    }
+
+    /// Whether the driver rule (EXT-AD-DRIVER) refuses a grant to `hero`: the hero is driven by the
+    /// companion at the tick its chain completed.
+    fn driver_refuses(&self, hero: HeroId, sources: HeroSources) -> bool {
+        self.driver_check && sources.get(hero) == SourceAuthority::Companion
+    }
+
+    /// EXT-AD-DRIVER: hand the records to the momentum state, minus the eligibilities of a hero the
+    /// companion drives (they grant nothing and are counted).
+    fn grant_momentum(&mut self, tick: u64, records: &[RewardRecord], sources: HeroSources) {
+        let refused = |rt: &Self, r: &RewardRecord| matches!(r, RewardRecord::Eligible(e) if rt.driver_refuses(e.hero, sources));
+        if records.iter().any(|r| refused(self, r)) {
+            let granting: Vec<RewardRecord> = records
+                .iter()
+                .copied()
+                .filter(|r| !refused(self, r))
+                .collect();
+            self.momentum.on_records(tick, &granting);
+        } else {
+            self.momentum.on_records(tick, records);
+        }
+    }
+
+    /// Test only: switch the driver rule off, to plant the violation each gate counter must catch.
+    #[cfg(test)]
+    pub(crate) fn plant_no_driver_check(&mut self) {
+        self.driver_check = false;
     }
 
     /// EXT-1B part 2: tally the records of one input by source (diagnostics only; reads nothing the
@@ -380,13 +428,14 @@ impl RewardsRuntime {
                     let s = index(fact.source);
                     self.synergy.facts[s] += 1;
                     self.synergy.points[s] += u32::from(fact.awarded_points);
-                    if let Some(helper) = fact.helper {
-                        self.synergy.points[index(sources.get(helper))] +=
-                            u32::from(fact.helper_points);
-                        if fact.source == SourceAuthority::Human
-                            && sources.get(helper) == SourceAuthority::Companion
+                    if let Some(helper_source) = fact.helper_source {
+                        self.synergy.points[index(helper_source)] += u32::from(fact.helper_points);
+                        // REW-Q10: a companion finisher whose helper (its setup hit) was driven by
+                        // the human. Not the reverse (a human finisher on a companion's setup).
+                        if fact.source == SourceAuthority::Companion
+                            && helper_source == SourceAuthority::Human
                         {
-                            self.synergy.human_finish_on_companion_setup += 1;
+                            self.synergy.companion_finish_with_human_helper += 1;
                         }
                     }
                     if fact.category != crate::rewards::StyleCategory::PlainDefeat
@@ -398,6 +447,10 @@ impl RewardsRuntime {
                     trigger = Some(fact.target);
                 }
                 RewardRecord::Eligible(e) => {
+                    if self.driver_refuses(e.hero, sources) {
+                        self.synergy.driver_refused += 1;
+                        continue;
+                    }
                     self.synergy.grants[index(sources.get(e.hero))] += 1;
                     if self.eval.human_points(e.hero) == 0 {
                         self.synergy.ai_only_grants += 1;
@@ -1035,26 +1088,38 @@ mod tests {
         }
         assert_eq!(rt.momentum_stats().grants, 0);
         assert_eq!(rt.style_stats().eligible, 0);
-        // The human opens the chain, the companion finishes it: eligible, and
-        // the buff is still just Carl's, granted once.
+        // The human opens the chain, the companion finishes it: the evaluator makes Carl
+        // eligible (his own human points are in the chain), but he is companion-driven at the
+        // moment the chain completes, so EXT-AD-DRIVER grants nothing and counts the refusal.
         let mut mixed = RewardsRuntime::new();
         mixed.observe(&hit(100, MoveId::Jab, 1), BOTH);
         mixed.observe(&hit(110, MoveId::PushKick, 1), BOTH);
         mixed.observe(&slam(120, 7, 1), BOTH);
         mixed.observe(&contact(130, 7, 1, 2), BOTH);
         // The companion's terrain finish counts at its weight (half).
-        mixed.observe(
-            &CombatEvent::EnemyDefeated {
-                tick: 140,
-                target: 3,
-                cause: DefeatCause::ShoreBlock { player: 0 },
-                force: ForceTier::Catastrophic,
-                instigator: None,
-            },
-            ai,
-        );
-        assert_eq!(mixed.momentum_stats().grants, 1);
-        assert!(mixed.momentum().live(HeroId::Carl, 160));
+        let finish = CombatEvent::EnemyDefeated {
+            tick: 140,
+            target: 3,
+            cause: DefeatCause::ShoreBlock { player: 0 },
+            force: ForceTier::Catastrophic,
+            instigator: None,
+        };
+        mixed.observe(&finish, ai);
+        assert_eq!(mixed.style_stats().eligible, 1, "the chain completed");
+        assert_eq!(mixed.momentum_stats().grants, 0);
+        assert!(!mixed.momentum().live(HeroId::Carl, 160));
+        assert_eq!(mixed.synergy_stats().driver_refused, 1);
+        assert_eq!(mixed.synergy_stats().grants, [0, 0]);
+        // The same chain completed while the human drives Carl is paid, once.
+        let mut human = RewardsRuntime::new();
+        human.observe(&hit(100, MoveId::Jab, 1), BOTH);
+        human.observe(&hit(110, MoveId::PushKick, 1), BOTH);
+        human.observe(&slam(120, 7, 1), BOTH);
+        human.observe(&contact(130, 7, 1, 2), BOTH);
+        human.observe(&finish, BOTH);
+        assert_eq!(human.momentum_stats().grants, 1);
+        assert!(human.momentum().live(HeroId::Carl, 160));
+        assert_eq!(human.synergy_stats().driver_refused, 0);
     }
 
     #[test]
@@ -1529,5 +1594,337 @@ mod tests {
             carl_chain(&mut other, 100);
             other.digest()
         });
+    }
+
+    // ---- EXT-AD-DRIVER and the planted violations (EXT-1B follow-up) -------------------------
+    //
+    // Each gate counter of the AI-synergy report must be able to fire in the runtime, not only in
+    // the report layer. The driver rule (a chain that completes while its hero is companion-driven
+    // grants nothing) keeps `grants[1]` and `ai_only_grants` at 0, so these tests plant the
+    // violation the rule normally prevents (`plant_no_driver_check`) and show the counter move;
+    // the same stream with the rule on shows the refusal instead.
+
+    fn terrain_finish(tick: u64, target: u32) -> CombatEvent {
+        CombatEvent::EnemyDefeated {
+            tick,
+            target,
+            cause: DefeatCause::ShoreBlock { player: 0 },
+            force: ForceTier::Catastrophic,
+            instigator: None,
+        }
+    }
+
+    fn donut_contact(tick: u64, launch: u32, source: u32, target: u32) -> CombatEvent {
+        CombatEvent::BodyContact {
+            tick,
+            launch,
+            source,
+            target,
+            instigator: Some(1),
+        }
+    }
+
+    /// A tuning like `bold` but with no human-points floor: the planted knob.
+    fn no_floor_tuning() -> &'static crate::rewards::RewardsTuning {
+        crate::rewards::profiles::tuning_with(&[
+            ("scoring.min_human_points", 0.into()),
+            ("scoring.threshold_points", 250.into()),
+            ("scoring.per_target_cap_points", 240.into()),
+        ])
+        .expect("a valid tuning")
+    }
+
+    fn companion_only_chain(rt: &mut RewardsRuntime, sources: HeroSources) {
+        rt.observe(&hit(100, MoveId::Jab, 1), sources);
+        rt.observe(&hit(110, MoveId::PushKick, 1), sources);
+        rt.observe(&slam(120, 7, 1), sources);
+        rt.observe(&contact(130, 7, 1, 2), sources);
+        rt.observe(&slam(140, 8, 3), sources);
+        rt.observe(&contact(150, 8, 3, 4), sources);
+        rt.observe(&terrain_finish(160, 5), sources);
+    }
+
+    /// Planted 1: a companion-only chain with `min_human_points` 0. The evaluator now makes the
+    /// companion-driven hero eligible from companion points alone.
+    #[test]
+    fn a_planted_companion_only_chain_fires_the_ai_only_and_companion_hero_counters() {
+        use crate::rewards::events::SourceAuthority::{Companion, Human};
+        let ai_carl = HeroSources::new(Companion, Human);
+        crate::rewards::profiles::with_tuning(no_floor_tuning(), || {
+            let mut planted = RewardsRuntime::new();
+            planted.plant_no_driver_check();
+            companion_only_chain(&mut planted, ai_carl);
+            let syn = planted.synergy_stats();
+            assert_eq!(syn.ai_only_grants, 1, "{syn:?} {:?}", planted.style_stats());
+            assert_eq!(
+                syn.grants,
+                [0, 1],
+                "the grant went to the companion-driven hero"
+            );
+            assert_eq!(planted.momentum_stats().grants, 1);
+            // The driver rule on (the shipped behaviour): the chain completes and grants nothing.
+            let mut real = RewardsRuntime::new();
+            companion_only_chain(&mut real, ai_carl);
+            assert_eq!(
+                real.style_stats().eligible,
+                1,
+                "the evaluator still sees a chain"
+            );
+            assert_eq!(real.synergy_stats().driver_refused, 1);
+            assert_eq!(real.synergy_stats().ai_only_grants, 0);
+            assert_eq!(real.synergy_stats().grants, [0, 0]);
+            assert_eq!(real.momentum_stats().grants, 0);
+            assert!(!real.momentum().live(HeroId::Carl, 170));
+        });
+    }
+
+    fn mid_chain_swap(rt: &mut RewardsRuntime) {
+        use crate::rewards::events::SourceAuthority::{Companion, Human};
+        let ai_carl = HeroSources::new(Companion, Human);
+        // The human opens Carl's chain ...
+        rt.observe(&hit(100, MoveId::Jab, 1), BOTH);
+        rt.observe(&hit(110, MoveId::PushKick, 1), BOTH);
+        rt.observe(&slam(120, 7, 1), BOTH);
+        assert_eq!(
+            rt.style_stats().eligible,
+            0,
+            "not yet over the bold threshold"
+        );
+        // ... swaps to Donut, and Carl's terrain finish completes it as a companion.
+        rt.observe(&terrain_finish(140, 3), ai_carl);
+    }
+
+    /// Planted 2: a mid-chain swap under `bold`. The chain was built by the human and completes
+    /// while Carl is companion-driven.
+    #[test]
+    fn a_planted_mid_chain_swap_under_bold_fires_the_companion_hero_counter() {
+        crate::rewards::profiles::with_profile("bold", || {
+            let mut planted = RewardsRuntime::new();
+            planted.plant_no_driver_check();
+            mid_chain_swap(&mut planted);
+            let syn = planted.synergy_stats();
+            assert_eq!(syn.grants, [0, 1], "{syn:?}");
+            assert_eq!(syn.ai_only_grants, 0, "the chain had human points");
+            // The shipped behaviour: refused, counted, no buff.
+            let mut real = RewardsRuntime::new();
+            mid_chain_swap(&mut real);
+            assert_eq!(real.style_stats().eligible, 1);
+            assert_eq!(real.synergy_stats().driver_refused, 1);
+            assert_eq!(real.synergy_stats().grants, [0, 0]);
+            assert_eq!(real.momentum_stats().grants, 0);
+            assert!(!real.momentum().live(HeroId::Carl, 150));
+        })
+        .unwrap();
+    }
+
+    /// Planted 3: two human heroes (2P) whose actor and helper both cross the threshold on one
+    /// fact. The per-target counter reads 2 (a 2P pair is paid per hero by design; the AI grid's
+    /// gate is at most 1 because one hero is always the companion).
+    #[test]
+    fn a_planted_actor_and_helper_crossing_on_one_fact_fires_the_team_grants_per_target_counter() {
+        crate::rewards::profiles::with_profile("bold", || {
+            let mut rt = RewardsRuntime::new();
+            // Carl: a chained impact on goblin 1, a body contact and a plain defeat (190).
+            rt.observe(&hit(100, MoveId::Jab, 1), BOTH);
+            rt.observe(&hit(110, MoveId::PushKick, 1), BOTH);
+            rt.observe(&contact(115, 7, 1, 2), BOTH);
+            rt.observe(&hit(118, MoveId::Jab, 9), BOTH);
+            rt.observe(&defeat(120, 9), BOTH);
+            // Donut: a chained impact on goblin 5 and a body contact (170).
+            rt.observe(&hit(125, MoveId::Swat, 5), BOTH);
+            rt.observe(&hit(130, MoveId::Pounce, 5), BOTH);
+            rt.observe(&donut_contact(135, 11, 5, 6), BOTH);
+            assert_eq!(rt.style_stats().eligible, 0, "neither is over 250 yet");
+            // One fact: Donut pounces on goblin 1, which Carl set up. Donut gets 140, Carl's helper
+            // share is 70, and both cross.
+            rt.observe(&hit(140, MoveId::Pounce, 1), BOTH);
+            let syn = rt.synergy_stats();
+            assert_eq!(syn.grants, [2, 0], "{syn:?} {:?}", rt.style_stats());
+            assert_eq!(syn.max_grants_per_target, 2, "{syn:?}");
+            assert_eq!(
+                rt.style_stats().duplicate_payouts,
+                0,
+                "each hero is paid once"
+            );
+        })
+        .unwrap();
+    }
+
+    // ---- the two counters a test cannot plant through the evaluator, and the REW-Q10 direction ----
+    //
+    // `duplicate_payouts` is planted through `apply_records` with a double eligibility the evaluator
+    // itself would never produce. `notoriety_points_for_companion_source` **cannot be planted at the
+    // runtime level**: the runtime increments it only when `Notoriety::count_fact` returns true, and
+    // `count_fact` rejects a non-Human source before anything else, so a planted violation would
+    // mean editing the rule under test. The guard test below feeds a Companion-source fact through
+    // the whole runtime path and shows nothing counts, and the same fact with a Human source counts
+    // (so the guard is not an artefact of a dark broadcast); the rule's own test is
+    // `notoriety::tests::a_companion_fact_counts_for_nobody_not_even_the_human_helper`.
+
+    fn eligibility(tick: u64, hero: HeroId) -> RewardRecord {
+        use crate::rewards::events::{EventId, MomentumEligibility};
+        RewardRecord::Eligible(MomentumEligibility {
+            id: EventId {
+                attempt: 1,
+                tick,
+                ordinal: 0,
+            },
+            scope: ScopeId {
+                attempt: 1,
+                segment: 0,
+            },
+            hero,
+            points: 350,
+            categories: 2,
+        })
+    }
+
+    /// Planted: one hero made eligible twice in one scope. The evaluator's once-per-scope flag
+    /// prevents it; the runtime's own paid-set counter must see it.
+    #[test]
+    fn a_planted_double_eligibility_fires_the_duplicate_payouts_counter() {
+        let mut rt = RewardsRuntime::new();
+        rt.apply_records(100, &[eligibility(100, HeroId::Carl)], BOTH);
+        assert_eq!(
+            rt.style_stats().duplicate_payouts,
+            0,
+            "the first payout is fine"
+        );
+        rt.apply_records(101, &[eligibility(101, HeroId::Carl)], BOTH);
+        assert_eq!(
+            rt.style_stats().duplicate_payouts,
+            1,
+            "{:?}",
+            rt.style_stats()
+        );
+        // The other hero in the same scope is its own payout.
+        rt.apply_records(102, &[eligibility(102, HeroId::Donut)], BOTH);
+        assert_eq!(rt.style_stats().duplicate_payouts, 1);
+    }
+
+    fn scored_fact(source: crate::rewards::events::SourceAuthority) -> RewardRecord {
+        use crate::rewards::events::{EventId, SpectacleFact};
+        RewardRecord::Fact(SpectacleFact {
+            id: EventId {
+                attempt: 1,
+                tick: 100,
+                ordinal: 0,
+            },
+            scope: ScopeId {
+                attempt: 1,
+                segment: 0,
+            },
+            category: crate::rewards::StyleCategory::WallImpact,
+            target: 5,
+            actor: HeroId::Carl,
+            helper: None,
+            helper_source: None,
+            source,
+            base_points: 100,
+            awarded_points: 100,
+            helper_points: 0,
+        })
+    }
+
+    /// The guard (see the section note): a Companion-source fact through the whole runtime path
+    /// counts for nobody; the same fact with a Human source counts one point for the actor.
+    #[test]
+    fn a_companion_source_fact_through_the_runtime_counts_no_notoriety_and_a_human_one_does() {
+        use crate::rewards::events::SourceAuthority::{Companion, Human};
+        let mut rt = RewardsRuntime::new();
+        rt.enter_room("test_room", true);
+        rt.apply_records(100, &[scored_fact(Companion)], BOTH);
+        assert_eq!(rt.synergy_stats().notoriety_counted, [0, 0]);
+        assert_eq!(rt.sponsor_state().notoriety.total_points(), 0);
+        assert_eq!(
+            rt.synergy_stats().companion_scoring_facts,
+            1,
+            "the fact was seen"
+        );
+        rt.apply_records(101, &[scored_fact(Human)], BOTH);
+        assert_eq!(rt.synergy_stats().notoriety_counted, [1, 0]);
+        assert_eq!(rt.sponsor_state().notoriety.total_points(), 1);
+    }
+
+    /// REW-Q10 direction pin: the metric counts a **companion finisher with a human helper**, and
+    /// not the reverse (a human finisher on a companion's setup). Flip it and this fails.
+    #[test]
+    fn the_rew_q10_metric_is_a_companion_finish_with_a_human_helper_and_not_the_reverse() {
+        use crate::rewards::events::SourceAuthority::{Companion, Human};
+        // Carl (human) sets goblin 1 up, the companion Donut finishes it: the REW-Q10 case.
+        let ai_donut = HeroSources::new(Human, Companion);
+        let mut case = RewardsRuntime::new();
+        case.observe(&hit(100, MoveId::Jab, 1), ai_donut);
+        case.observe(&hit(130, MoveId::Pounce, 1), ai_donut);
+        assert_eq!(case.synergy_stats().companion_finish_with_human_helper, 1);
+        assert_eq!(
+            case.synergy_stats().facts,
+            [0, 1],
+            "the finisher is the companion"
+        );
+        // The reverse: the companion Carl sets it up and the human Donut finishes.
+        let ai_carl = HeroSources::new(Companion, Human);
+        let mut reverse = RewardsRuntime::new();
+        reverse.observe(&hit(100, MoveId::Jab, 1), ai_carl);
+        reverse.observe(&hit(130, MoveId::Pounce, 1), ai_carl);
+        assert_eq!(
+            reverse.synergy_stats().facts,
+            [1, 0],
+            "the finisher is the human"
+        );
+        assert_eq!(
+            reverse.synergy_stats().companion_finish_with_human_helper,
+            0
+        );
+        // Two humans, or two companions: no REW-Q10 case either.
+        for sources in [BOTH, HeroSources::new(Companion, Companion)] {
+            let mut rt = RewardsRuntime::new();
+            rt.observe(&hit(100, MoveId::Jab, 1), sources);
+            rt.observe(&hit(130, MoveId::Pounce, 1), sources);
+            assert_eq!(rt.synergy_stats().companion_finish_with_human_helper, 0);
+        }
+    }
+
+    /// EXT-AD-DRIVER-ATTRIB: the helper is labelled by who drove it when its setup hit landed, not
+    /// by who drives it now. A swap falls between the setup hit and the finish. Diagnostics only:
+    /// the evaluator's own points and grants are what they were.
+    #[test]
+    fn a_swap_between_the_setup_hit_and_the_finish_labels_the_helper_by_its_setup_driver() {
+        use crate::rewards::events::SourceAuthority::{Companion, Human};
+        // Carl is the companion when he sets goblin 1 up (the human plays Donut) ...
+        let ai_carl = HeroSources::new(Companion, Human);
+        // ... then the human swaps to Carl, and Donut, now the companion, finishes it.
+        let ai_donut = HeroSources::new(Human, Companion);
+        let mut rt = RewardsRuntime::new();
+        rt.observe(&hit(100, MoveId::Jab, 1), ai_carl);
+        rt.observe(&hit(130, MoveId::Pounce, 1), ai_donut);
+        let syn = rt.synergy_stats();
+        // Donut's 140 and Carl's helper share of 70 are both companion points: Carl was the
+        // companion when he set it up, although the human drives him at the finish.
+        assert_eq!(syn.points, [0, 210], "{syn:?}");
+        // So this is a companion finish with a *companion* helper: not a REW-Q10 case.
+        assert_eq!(syn.companion_finish_with_human_helper, 0, "{syn:?}");
+        // The other way round: the human sets Carl's hit up as Carl, swaps to Donut, and Donut
+        // (human now) finishes while Carl is the companion: both are human points, and it is not
+        // a companion finish.
+        let mut other = RewardsRuntime::new();
+        other.observe(
+            &hit(100, MoveId::Jab, 1),
+            HeroSources::new(Human, Companion),
+        );
+        other.observe(
+            &hit(130, MoveId::Pounce, 1),
+            HeroSources::new(Companion, Human),
+        );
+        assert_eq!(
+            other.synergy_stats().points,
+            [210, 0],
+            "{:?}",
+            other.synergy_stats()
+        );
+        assert_eq!(other.synergy_stats().companion_finish_with_human_helper, 0);
+        // The evaluator's own accounting is untouched by the attribution: Donut's 140 points are
+        // companion points, weighted at half.
+        assert_eq!(rt.evaluator().weighted_points(HeroId::Donut), 70);
     }
 }

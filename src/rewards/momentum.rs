@@ -17,6 +17,11 @@
 //! - The buff belongs to a [`HeroId`], never to a pad slot or to whoever
 //!   currently drives the hero, so a swap, a 2P pad permutation or a companion
 //!   takeover cannot move it, clone it or pay it twice.
+//! - **EXT-AD-DRIVER:** a hero the companion drives when its chain completes is not granted (the
+//!   runtime drops that eligibility before it reaches this state and counts it in its diagnostics).
+//!   The chain's credit stays factual (the evaluator keeps its points and its once-per-scope
+//!   eligibility), but the buff is for a human-driven hero: it enforces the "an AI-only chain never
+//!   satisfies the momentum threshold" rule for a mid-chain swap too.
 //! - A grant never stacks: a second grant while a buff is live only refreshes
 //!   the charges and the window, and a scope grants at most
 //!   `grants_per_scope_per_hero` times per hero (the evaluator already allows
