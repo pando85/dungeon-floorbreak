@@ -6,6 +6,8 @@
 
 **For every slice:** a medium-tier agent executes (AGENTS.md, model routing), an independent top-tier review follows, and art goes through the [routing by difficulty](pixel-art-pipeline.md#routing-by-difficulty). Speed mode applies: the PR body carries the status, the orchestrator updates the backlog. Headless and silent runs only. **Presentation-only slices** (everything except JUI2-SIM) must keep every golden, eval log, recording, `COMBAT_STATE` hash, room hash, sidecar hash and `MANIFEST_HASH` (`0x5d73_ab84_38b3_879c` at the time of writing) byte-identical and print the proof in the PR body. A slice that needs a geometry change stops and asks for a sim slice instead.
 
+**Paused for concept-first art (owner, 2026-12-04):** the owner found the rooms still "not 100% human taste" (the same backdrop, empty rooms, the wrong mood, scale and composition) and chose painted concepts first. ENVR-02, the zone kits, the re-layouts and JUI2-ART wait until the owner has picked the room concepts of [the room concepts v2 prompts](../02-art/floor-01-room-concepts-v2-prompts.md) (`assets/concept/floor-01/rooms-v2/`). Each kit and re-layout then follows its room's picked concept (or the existing concept that the prompts doc lists for that room), and the zone data of the location guide is revised where a concept changes it. ENVR-01 stays as the safety net. JUI2-SIM is gameplay and is not paused.
+
 **Order:** ENVR-01, then ENVR-02, then the kits and re-layouts in the order below (a re-layout batch waits for the kits it names). JUI2-SIM may run in parallel with the re-layouts after ENVR-01; JUI2-ART waits for JUI2-SIM.
 
 ## ENVR-01: the room layout validator
