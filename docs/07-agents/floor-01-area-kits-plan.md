@@ -24,6 +24,8 @@
 | **AREA-TROG-01** | Troglodyte territory decals (knuckle marks, the fist-shaped hole, the bell), a stone-to-gym-tile threshold and the 3-state `gym_bench_stack` for `trog_run` and `trog_strength`, reusing ENV-01 and AREA-GYM-01 ([troglodyte plan section 16](../01-design/floor-01-troglodyte-integration.md#16-environment-art-companion-stub-for-the-art-queue-area-trog-01)) | Editable sources on `floor01-catacomb-v2`, 1×/2× contacts, real Bevy capture of both rooms | A new reception or turnstile (zone A of the arena has them); sprites that change collision |
 | **AREA-ARENA-01** | First make a mechanical geometry concept with movable walls/grooves, then lighting phases | Readable unlit plan; deterministic reachability under wall changes; special ultraviolet VFX afterward | Magenta lights substituting for collision and arena design |
 
+**Next step (2026-12-04):** the [Floor 01 location guide](../02-art/floor-01-location-guide.md) groups the 20 rooms into zones with their own backdrop types and kits, adds checkable room layout rules and designs the Juicer arena v2; its execution slices (validator, zone kits, re-layouts, Juicer v2) are in the [ENV-ROOMS-02 work order](env-rooms-02-workorder.md).
+
 Each source file has one art-agent owner. No concurrent edits to the shared palette, collision schema, generated atlas manifest contract or canonical character masters without integrator coordination. Every PR follows [workorder protocol](workorders.md).
 
 ## Scene acceptance

@@ -77,6 +77,21 @@ Everything merged in #262 to #267 is "merged, game-feel review pending" (mechani
 - **Goblin Workshop (#264):** the hanging weight is redrawn as three iron slabs (a frozen-key change under the reviewer's authority). The denser plume (about 52 % coverage at alpha 0x90) washes out Carl's head and torso in the lane: owner note, alpha 0x80 is an easy fix. The torch stands under the weight (a level-composition call); boiler brightness stays the owner's call; landing dust still needs a sim change (`FallingMass` keeps no landing tick).
 - **Evidence gap:** unchanged; the 9 `room=hoarder` lines of `render_replay_lines.txt` are still stale and `scripts/make_f01_gate_d_replay.sh` was NOT RUN in #262 to #267.
 
+## Floor 1 rooms and art (ENV, 2026-12-04)
+
+**Source, the owner after playing (2026-12-04):** "The game has a really good feeling." "The art of the scenarios feels weird and random... we have to fix the background but also there are scenarios that are not well defined." "The juicer scenario looks cool but we need a bigger one with more interaction with the room." "Let's start with those related to the rooms and the art." Nothing below is accepted.
+
+| Work order | Scope | Status |
+| --- | --- | --- |
+| **ENV-FIX-01** | bricks drawn inside the arch windows and doubled torches (`fix/env-aperture-mask`) | in progress |
+| **ENV-GUIDE-01** | [Floor 01 location guide](../02-art/floor-01-location-guide.md): 10 zones in run order, 8 backdrop types, a per-room identity, landmark and kit table, the layout rules LR-1 to LR-12, the Juicer arena v2 (JUI2-Q1..Q13); evidence `docs/evidence/env-guide-01/` (the current 20-room contact sheet and three mock-ups) | design adopted (orchestrator defaults); owner art review pending (mock-ups); owner lore review pending |
+| **ENVR-01** | the room layout validator over the composed layouts, report mode with a shrinking baseline ([work order](../07-agents/env-rooms-02-workorder.md#envr-01-the-room-layout-validator)) | scheduled |
+| **ENVR-02** | backdrop types in the composer; the fixed gallery parallax and fixed-x pipes go away | scheduled |
+| **K-OSSUARY, K-PENS, K-UNDERCROFT, K-WORKS, K-BATHS, K-GYMBACK, K-BALL** | the zone kits, routed by difficulty | scheduled |
+| **ENVR-R1..R5** | room re-layouts in five batches (19 rooms; the juicer is in JUI2) | scheduled |
+| **JUI2-SIM** | the Juicer arena v2: 1280 x 600, camera `auto`, four room interactions plus the mirror phase readout, the AI rules; re-pins the Juicer hashes and goldens on purpose; `--juicer-v1` kept | scheduled |
+| **JUI2-ART** | the Juicer arena v2 art (route B plus the silhouette gate) | scheduled |
+
 ## Floor 1 follow-ups bundle (batch 22, 2026-12-04)
 
 Seven PRs merged after batch 21 (#359 to #363, #365 and #366; #364 is still open). Nothing is accepted. Statuses below use only "merged, game-feel review pending", "merged, owner art review pending", "design adopted (orchestrator defaults)" and "owner lore review pending"; a PR can carry more than one. The run is still **20 rooms** (`--scene f01_late --f01-run`). Every rewards-off golden, eval log and recording stayed byte-identical in each PR (each PR body carries its proof); the exceptions are the deliberate hash changes below.
