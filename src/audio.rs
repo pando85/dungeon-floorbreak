@@ -18,7 +18,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::bomb_lobber::YardAct;
-use crate::boss::BossMove;
+use crate::boss::{BossMove, GateState, SupportState};
 use crate::cf02::Cf02Tuning;
 use crate::combat::{CombatEvent, ForceTier, MoveId, PropPhase};
 use crate::dozer::DozerEvent;
@@ -53,6 +53,10 @@ pub enum CueId {
     /// A warning siren: a boss or enemy tell, the dozer's rumble and charge, a
     /// prop's pressure tell (AUDIO-02 hooks all of them).
     Warning,
+    /// AUDIO-03: the room-clear panel's card offer appearing (the pack's
+    /// owner-supplied pickup chirp). A presentation-layer cue
+    /// ([`cues_from_card_offer`]); no combat event emits it.
+    UiPickup,
     // CF02-AUDIO (COMBAT-FUN-02 Q24): the cf02 cue overlay. These five ids are
     // only ever emitted by [`cues_from_combat_event_cf02`] (so only under
     // `cf02_rules`) and are not in [`CueId::ALL`], whose global map is unchanged.
@@ -69,7 +73,7 @@ pub enum CueId {
 }
 
 impl CueId {
-    pub const ALL: [CueId; 7] = [
+    pub const ALL: [CueId; 8] = [
         CueId::PlayerKickSwing,
         CueId::PlayerKickHitConfirmed,
         CueId::EnemyHitReaction,
@@ -77,6 +81,7 @@ impl CueId {
         CueId::WallBreak,
         CueId::HeavyPropCrash,
         CueId::Warning,
+        CueId::UiPickup,
     ];
 
     /// The five cf02 overlay cues (key in `cf02/cue_map_cf02.json`).
@@ -103,6 +108,7 @@ impl CueId {
             Self::WallBreak => "WallBreak",
             Self::HeavyPropCrash => "HeavyPropCrash",
             Self::Warning => "Warning",
+            Self::UiPickup => "UiPickup",
             Self::PlayerPunchHitConfirmed => "PlayerPunchHitConfirmed",
             Self::PlayerStomp => "PlayerStomp",
             Self::EnemyWallSlam => "EnemyWallSlam",
@@ -286,6 +292,20 @@ pub fn cues_from_combat_event(event: &CombatEvent) -> Vec<CueId> {
         }
         // AUDIO-02: the Rot sticker's provoke is a tell.
         CombatEvent::RotProvoked { .. } => vec![CueId::Warning],
+        // AUDIO-03 (cue reuse, no new sound): the BOS-C arena's drop gate. Its warning state
+        // (the panel shaking before it falls) is the siren, the gate meeting the floor and
+        // its swept hit on the rolling Ball are the heavy crash, and the outer support giving
+        // way is the wall break. The support's damaged state (a creak in the design) stays
+        // silent (AUD3-Q1), and so do the gate's other states and the lever trigger.
+        CombatEvent::GateState { state, .. } => match *state {
+            GATE_WARNING => vec![CueId::Warning],
+            GATE_DOWN => vec![CueId::HeavyPropCrash],
+            _ => Vec::new(),
+        },
+        CombatEvent::GateHit { .. } => vec![CueId::HeavyPropCrash],
+        CombatEvent::SupportState { state, .. } if *state == SUPPORT_BROKEN => {
+            vec![CueId::WallBreak]
+        }
         CombatEvent::Dozer { event, .. } => cues_from_dozer_event(event),
         CombatEvent::PileBoss { event, .. } => match event {
             PileEvent::Tell { .. } => vec![CueId::Warning],
@@ -341,6 +361,19 @@ pub fn cues_from_combat_event(event: &CombatEvent) -> Vec<CueId> {
         },
         _ => Vec::new(),
     }
+}
+
+/// The wide-arena codes the gate and support hooks read (the sim's own enums).
+const GATE_WARNING: u8 = GateState::Warning.code();
+const GATE_DOWN: u8 = GateState::Down.code();
+const SUPPORT_BROKEN: u8 = SupportState::Broken.code();
+
+/// AUDIO-03: the cue of the card offer appearing on the room-clear panel (a
+/// presentation event, not a combat event). The choice has no cue: the room
+/// relaunches on confirm, so a cue queued then would never be heard (AUD3-Q4).
+/// Moving the focus is silent too (no file fits).
+pub fn cues_from_card_offer() -> Vec<CueId> {
+    vec![CueId::UiPickup]
 }
 
 /// AUDIO-02 (AUD2-AD3): the Murder Dozer. The rumble at the rear gate and the
@@ -2069,6 +2102,224 @@ mod tests {
         assert!(limiter.try_acquire(CueId::PlayerKickSwing, 0.1, 0.5));
     }
 
+    // ------------------------------------------------------------ AUDIO-03 --
+
+    /// AUD3-AD5: the BOS-C gate and support hooks, from synthetic events, under the
+    /// global map and the cf02 overlay alike; the codes they read are the sim's own enums.
+    #[test]
+    fn audio_03_the_gate_and_support_hooks_emit_their_cues() {
+        let on = cf02();
+        let all = |event: CombatEvent, want: &[CueId]| {
+            assert_eq!(cues_from_combat_event(&event), want, "global {event:?}");
+            assert_eq!(
+                cues_from_combat_event_cf02(&event, on),
+                want,
+                "overlay {event:?}"
+            );
+        };
+        let gate = |state: GateState| CombatEvent::GateState {
+            tick: 1,
+            state: state.code(),
+        };
+        let support = |state: SupportState| CombatEvent::SupportState {
+            tick: 1,
+            state: state.code(),
+        };
+        all(gate(GateState::Warning), &[CueId::Warning]);
+        all(gate(GateState::Down), &[CueId::HeavyPropCrash]);
+        all(
+            CombatEvent::GateHit { tick: 1, by: 0 },
+            &[CueId::HeavyPropCrash],
+        );
+        all(support(SupportState::Broken), &[CueId::WallBreak]);
+        // Silent on purpose: the gate's moving states, the support's damage (AUD3-Q1)
+        // and the lever or latch trigger.
+        for silent in [
+            gate(GateState::Raised),
+            gate(GateState::Descending),
+            gate(GateState::Ascending),
+            support(SupportState::Intact),
+            support(SupportState::Damaged),
+            CombatEvent::GateTriggered {
+                tick: 1,
+                by: 0,
+                device: 0,
+            },
+        ] {
+            all(silent, &[]);
+        }
+    }
+
+    /// AUD3-AD5: the warren and yard events (rats, swarm, guard, clutch, the Bard's
+    /// fuse and burst, the Chopper's engine and crash) sound as the inventory says,
+    /// under the global map and the overlay (the yard and the warren are overlay
+    /// rooms; the Blast, the heavy defeat and the clutch's break are the overlay's).
+    #[test]
+    fn audio_03_the_warren_and_yard_events_sound_as_the_inventory_says() {
+        use crate::bomb_lobber::{CHOPPER_ID_BASE, YardAct};
+        use crate::party::HeroId;
+        use crate::swarmer::{CLUTCH_ID_BASE, GUARD_ID_BASE, RAT_ID_BASE, SWARMER_ID_BASE};
+        let on = cf02();
+        let swarm = |act| CombatEvent::Swarm {
+            tick: 1,
+            enemy: RAT_ID_BASE,
+            act,
+        };
+        let yard = |act| CombatEvent::Yard {
+            tick: 1,
+            enemy: CHOPPER_ID_BASE,
+            act,
+        };
+        let both = |event: CombatEvent, want: &[CueId]| {
+            assert_eq!(cues_from_combat_event(&event), want, "global {event:?}");
+            assert_eq!(
+                cues_from_combat_event_cf02(&event, on),
+                want,
+                "overlay {event:?}"
+            );
+        };
+        // Rats, swarmers, the guard and the clutch (one `Swarm` event family).
+        both(
+            swarm(SwarmAct::Tell {
+                target: HeroId::Carl,
+            }),
+            &[CueId::Warning],
+        );
+        both(swarm(SwarmAct::Strike), &[CueId::EnemyBodyCollision]);
+        both(
+            swarm(SwarmAct::Hit { hp_left: 1 }),
+            &[CueId::EnemyHitReaction],
+        );
+        both(
+            swarm(SwarmAct::GuardWallImpact { x: 0 }),
+            &[CueId::EnemyWallSlam],
+        );
+        for silent in [
+            SwarmAct::Scatter { from_x: 0 },
+            SwarmAct::Regroup,
+            SwarmAct::Stun,
+            SwarmAct::ClutchSpawn { ordinal: 1 },
+        ] {
+            both(swarm(silent), &[]);
+        }
+        // The Bard (tell, wall impact, hit) and the Chopper (tell, ram, crash).
+        both(
+            yard(YardAct::Tell {
+                target: HeroId::Carl,
+            }),
+            &[CueId::Warning],
+        );
+        both(
+            yard(YardAct::RamHit {
+                target: HeroId::Carl,
+            }),
+            &[CueId::EnemyBodyCollision],
+        );
+        both(
+            yard(YardAct::Hit { hp_left: 1 }),
+            &[CueId::EnemyHitReaction],
+        );
+        both(
+            yard(YardAct::BardWallImpact { x: 0 }),
+            &[CueId::EnemyWallSlam],
+        );
+        both(
+            yard(YardAct::Crash { x: 0, solid: 1 }),
+            &[CueId::HeavyPropCrash],
+        );
+        // The Bard's fuse (the throw) and the Chopper's engine (the charge, the creep)
+        // have no fitting file: silent (AUD3-Q2, AUD3-Q3).
+        for silent in [
+            YardAct::Throw { ordinal: 1 },
+            YardAct::Charge { target_x: 0 },
+            YardAct::Creep,
+            YardAct::BombReturned { player: 0 },
+        ] {
+            both(yard(silent), &[]);
+        }
+        // The bomb's burst is the `Blast` of the overlay (the yard runs under it).
+        assert_eq!(
+            cues_from_combat_event_cf02(&CombatEvent::Blast { tick: 1, charge: 0 }, on),
+            [CueId::BlastDetonation]
+        );
+        // Defeats: the guard and the Chopper are heavy, the clutch's break is the wall break
+        // and a swarmer or rat falls through the ordinary rule (routine force: silent).
+        let defeat = |target, force| CombatEvent::EnemyDefeated {
+            tick: 1,
+            target,
+            cause: crate::combat::DefeatCause::Melee,
+            force,
+            instigator: Some(0),
+        };
+        for (target, want) in [
+            (GUARD_ID_BASE, &[CueId::EnemyDefeatHeavy][..]),
+            (CHOPPER_ID_BASE, &[CueId::EnemyDefeatHeavy][..]),
+            (CLUTCH_ID_BASE, &[CueId::WallBreak][..]),
+            (SWARMER_ID_BASE, &[][..]),
+            (RAT_ID_BASE, &[][..]),
+        ] {
+            assert_eq!(
+                cues_from_combat_event_cf02(&defeat(target, ForceTier::Routine), on),
+                want,
+                "defeat of {target}"
+            );
+        }
+    }
+
+    /// AUD3-AD5: the card offer plays the pickup chirp (a presentation event, not a
+    /// combat event), which resolves to the owner-supplied file, sits on the sfx bus,
+    /// takes no transient voice and never ducks the music. The choice has no cue
+    /// (the room relaunches on confirm, AUD3-AD6).
+    #[test]
+    fn audio_03_the_card_offer_plays_the_pickup_chirp() {
+        assert_eq!(cues_from_card_offer(), [CueId::UiPickup]);
+        assert!(!CueId::UiPickup.is_major_contact());
+        assert!(!CueId::UiPickup.ducks_music());
+        assert!(!CueId::UiPickup.is_cf02());
+        let bank = bank();
+        for style in [StyleBank::Arcade, StyleBank::Cinematic, StyleBank::Hybrid] {
+            assert_eq!(
+                bank.cue_assets(CueId::UiPickup, style),
+                ["sfx/ui_pickup_synth.ogg"]
+            );
+        }
+        // No combat event ever emits it.
+        let sample = sample_events();
+        assert!(
+            sample
+                .iter()
+                .all(|e| !cues_from_combat_event(e).contains(&CueId::UiPickup))
+        );
+        // A chirp plays with two hit transients sounding and takes none of their voices.
+        let mut limiter = CueLimiter::new(2);
+        assert!(limiter.try_acquire(CueId::PlayerKickHitConfirmed, 0.0, 0.5));
+        assert!(limiter.try_acquire(CueId::HeavyPropCrash, 0.0, 0.5));
+        assert!(limiter.try_acquire(CueId::UiPickup, 0.1, 0.4));
+        assert!(!limiter.try_acquire(CueId::WallBreak, 0.1, 0.5));
+    }
+
+    /// AUD3-AD5: the two-transient cap and the siren's own limiter still hold for the
+    /// new gate cues: a gate landing and a support break on top of a hit confirm are
+    /// capped at two, and a gate warning arriving with a boss tell is one siren.
+    #[test]
+    fn audio_03_the_caps_still_limit_the_new_cues() {
+        let mut limiter = CueLimiter::new(2);
+        assert!(limiter.try_acquire(CueId::PlayerKickHitConfirmed, 0.0, 0.5));
+        assert!(limiter.try_acquire(CueId::HeavyPropCrash, 0.0, 0.5), "gate");
+        assert!(
+            !limiter.try_acquire(CueId::WallBreak, 0.0, 0.5),
+            "a support break over two transients is dropped"
+        );
+        assert!(
+            limiter.try_acquire(CueId::Warning, 0.0, 0.5),
+            "the gate warning is not a transient"
+        );
+        assert!(
+            !limiter.try_acquire(CueId::Warning, 0.1, 0.5),
+            "a boss tell while the gate warning plays is dropped"
+        );
+    }
+
     fn table() -> RoomAudioTable {
         RoomAudioTable::load(&resolve_pack()).expect("the committed room table loads")
     }
@@ -2133,6 +2384,12 @@ mod tests {
         }
         for room in ["hoarder", "juicer", "bos"] {
             assert_eq!(t.room(room).unwrap().music, Some(MusicState::Gym), "{room}");
+        }
+        // AUDIO-03: the warren and the yard (ENEMY-1, ENEMY-2) are Combat rooms with the bed.
+        for room in ["warren", "yard"] {
+            let row = t.room(room).unwrap();
+            assert_eq!(row.music, Some(MusicState::Combat), "{room}");
+            assert_eq!(row.ambience, Some(AmbienceState::Ventilation), "{room}");
         }
         for room in ["rest_refuge", "rest_camp", "rest_aftermath"] {
             let row = t.room(room).unwrap();
