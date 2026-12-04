@@ -671,12 +671,6 @@
     {
      "layer": "prop",
      "piece": "torch_wall",
-     "x": 824,
-     "y": 432
-    },
-    {
-     "layer": "prop",
-     "piece": "torch_wall",
      "x": 864,
      "y": 448
     },
@@ -685,12 +679,6 @@
      "piece": "torch_pool_b",
      "x": 664,
      "y": 364
-    },
-    {
-     "layer": "backwall_decal",
-     "piece": "torch_pool_b",
-     "x": 720,
-     "y": 348
     },
     {
      "layer": "backwall_decal",
@@ -707,20 +695,8 @@
     {
      "layer": "prop",
      "piece": "torch_wall",
-     "x": 1160,
-     "y": 432
-    },
-    {
-     "layer": "prop",
-     "piece": "torch_wall",
      "x": 1440,
      "y": 448
-    },
-    {
-     "layer": "prop",
-     "piece": "torch_wall",
-     "x": 1496,
-     "y": 432
     },
     {
      "layer": "backwall_decal",
@@ -730,21 +706,9 @@
     },
     {
      "layer": "backwall_decal",
-     "piece": "torch_pool_b_m",
-     "x": 1056,
-     "y": 348
-    },
-    {
-     "layer": "backwall_decal",
      "piece": "torch_pool_b",
      "x": 1336,
      "y": 364
-    },
-    {
-     "layer": "backwall_decal",
-     "piece": "torch_pool_a_m",
-     "x": 1392,
-     "y": 348
     },
     {
      "layer": "prop",

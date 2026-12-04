@@ -1500,7 +1500,7 @@ FIRE_LIGHTS = [
 # -- the dressing (spec sections 4 and 5, with the gate notes G1, G3, G4) --------------------------------------
 CAMP_REMOVE_AT = [("prop", "torch_wall", 368, 448), ("backwall_decal", "torch_pool_b", 264, 364),
                   ("prop", "torch_wall", 704, 448), ("backwall_decal", "torch_pool_a_m", 600, 364),
-                  ("prop", "torch_wall", 760, 432), ("backwall_decal", "torch_pool_a_m", 656, 348),
+                  # ENV-FIX-01: the free torch at 760 (pool 656) is no longer composed, so it is not removed here
                   ("prop", "torch_wall", 800, 448), ("backwall_decal", "torch_pool_a_m", 696, 364)]
 CART_X = 1048                           # gate note G4: the opaque gap to the seated figure is 4..8 px (measured below)
 MAP_FIGURE_AT = (1152, 514)             # gate note G3: its reaching hand draws over the table's top (x 1152..1157)

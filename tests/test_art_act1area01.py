@@ -306,13 +306,13 @@ class Act1KitTest(unittest.TestCase):
         self.assertEqual({key(r) for r in chase["remove_at"]}, set(act1.CHASE_REMOVE_AT))
         self.assertEqual({key(r) for r in chase["remove_at"]}, {
             ("structure", "arch_threshold", 576, 544), ("structure", "arch_chain", 592, 384),
-            ("prop", "torch_wall", 768, 448), ("prop", "torch_wall", 824, 432), ("prop", "torch_wall", 864, 448),
-            ("backwall_decal", "torch_pool_b", 664, 364), ("backwall_decal", "torch_pool_b", 720, 348),
+            # ENV-FIX-01: the free torches at 824, 1160 and 1496 (pools 720, 1056, 1392) are not composed
+            ("prop", "torch_wall", 768, 448), ("prop", "torch_wall", 864, 448),
+            ("backwall_decal", "torch_pool_b", 664, 364),
             ("backwall_decal", "torch_pool_a", 760, 364),
-            ("prop", "torch_wall", 1104, 448), ("prop", "torch_wall", 1160, 432), ("prop", "torch_wall", 1440, 448),
-            ("prop", "torch_wall", 1496, 432),
-            ("backwall_decal", "torch_pool_a", 1000, 364), ("backwall_decal", "torch_pool_b_m", 1056, 348),
-            ("backwall_decal", "torch_pool_b", 1336, 364), ("backwall_decal", "torch_pool_a_m", 1392, 348),
+            ("prop", "torch_wall", 1104, 448), ("prop", "torch_wall", 1440, 448),
+            ("backwall_decal", "torch_pool_a", 1000, 364),
+            ("backwall_decal", "torch_pool_b", 1336, 364),
             ("prop", "torch_wall", 2112, 448), ("backwall_decal", "torch_pool_a", 2008, 364)})
         self.assertEqual(chase["backwall_fill"], [{"x": 584, "y": 352, "w": 152, "h": 208}])
         at = [(p["layer"], p["piece"], p["x"], p["y"]) for p in chase["place"]]

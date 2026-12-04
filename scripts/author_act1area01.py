@@ -557,13 +557,14 @@ def _step_run(x0: int, width: int) -> list:
 # -- the dressing of `act1_chase` (spec section 3.1) ---------------------------------------------------------------
 CHASE_REMOVE_AT = [
     ("structure", "arch_threshold", 576, 544), ("structure", "arch_chain", 592, 384),                 # S2: bricked bay
-    ("prop", "torch_wall", 768, 448), ("prop", "torch_wall", 824, 432), ("prop", "torch_wall", 864, 448),
-    ("backwall_decal", "torch_pool_b", 664, 364), ("backwall_decal", "torch_pool_b", 720, 348),
+    # ENV-FIX-01: the composer no longer places a free torch within 120 px of a pier torch (the torches at 824,
+    # 1160 and 1496 and their pools at 720, 1056 and 1392), so those three pairs are not removed here.
+    ("prop", "torch_wall", 768, 448), ("prop", "torch_wall", 864, 448),
+    ("backwall_decal", "torch_pool_b", 664, 364),
     ("backwall_decal", "torch_pool_a", 760, 364),                                                     # S2: pier_r torches
-    ("prop", "torch_wall", 1104, 448), ("prop", "torch_wall", 1160, 432), ("prop", "torch_wall", 1440, 448),
-    ("prop", "torch_wall", 1496, 432),                                                                # S3: inside a set
-    ("backwall_decal", "torch_pool_a", 1000, 364), ("backwall_decal", "torch_pool_b_m", 1056, 348),
-    ("backwall_decal", "torch_pool_b", 1336, 364), ("backwall_decal", "torch_pool_a_m", 1392, 348),
+    ("prop", "torch_wall", 1104, 448), ("prop", "torch_wall", 1440, 448),                             # S3: inside a set
+    ("backwall_decal", "torch_pool_a", 1000, 364),
+    ("backwall_decal", "torch_pool_b", 1336, 364),
     ("prop", "torch_wall", 2112, 448), ("backwall_decal", "torch_pool_a", 2008, 364),                 # S4: over the ledge
 ]
 CHASE_FILL = [{"x": 584, "y": 352, "w": 152, "h": 208}]
