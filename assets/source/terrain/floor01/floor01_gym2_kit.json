@@ -7,8 +7,8 @@
  "palette_use": {
   "floor01_gym2_struct": 22,
   "floor01_gym2_props": 44,
-  "floor01_gym2_wall": 40,
-  "floor01_gym2_upper": 30
+  "floor01_gym2_wall": 43,
+  "floor01_gym2_upper": 37
  },
  "atlases": {
   "floor01_gym2_struct": {
@@ -319,7 +319,7 @@
     136,
     64,
     72,
-    16
+    24
    ],
    "role": "prop",
    "layer": "prop",
@@ -387,10 +387,36 @@
    }
   },
   {
-   "id": "gym2_bag_torn",
+   "id": "gym2_bench_upended",
    "atlas": "floor01_gym2_props",
    "rect": [
     144,
+    88,
+    18,
+    44
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_bench",
+    "state": "parked"
+   }
+  },
+  {
+   "id": "gym2_bag_torn",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    162,
     88,
     44,
     14
@@ -416,8 +442,8 @@
    "id": "gym2_bag_chain_stub",
    "atlas": "floor01_gym2_props",
    "rect": [
-    188,
-    88,
+    0,
+    132,
     6,
     24
    ],
@@ -442,8 +468,8 @@
    "id": "gym2_bench_dust_0",
    "atlas": "floor01_gym2_props",
    "rect": [
-    0,
-    112,
+    6,
+    132,
     40,
     12
    ],
@@ -469,8 +495,8 @@
    "id": "gym2_bench_dust_1",
    "atlas": "floor01_gym2_props",
    "rect": [
-    40,
-    112,
+    46,
+    132,
     40,
     12
    ],
@@ -496,8 +522,8 @@
    "id": "gym2_bench_dust_2",
    "atlas": "floor01_gym2_props",
    "rect": [
-    80,
-    112,
+    86,
+    132,
     40,
     12
    ],
@@ -642,13 +668,35 @@
    ]
   },
   {
-   "id": "gym2_vent_hood",
+   "id": "gym2_roof_truss_patched",
    "atlas": "floor01_gym2_upper",
    "rect": [
     128,
     48,
+    128,
+    80
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "gym2_mat_stack",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    0,
+    128,
     56,
-    72
+    40
    ],
    "role": "prop",
    "layer": "prop",
@@ -663,18 +711,18 @@
     "A"
    ],
    "state_of": {
-    "group": "gym2_vent",
-    "state": "intact"
+    "group": "gym2_mats",
+    "state": "stacked"
    }
   },
   {
-   "id": "gym2_vent_hood_torn",
+   "id": "gym2_mats_fallen",
    "atlas": "floor01_gym2_upper",
    "rect": [
-    184,
-    48,
     56,
-    72
+    128,
+    72,
+    14
    ],
    "role": "prop",
    "layer": "prop",
@@ -689,15 +737,15 @@
     "A"
    ],
    "state_of": {
-    "group": "gym2_vent",
-    "state": "torn"
+    "group": "gym2_mats",
+    "state": "fallen"
    }
   },
   {
    "id": "gym2_wall_louvre",
    "atlas": "floor01_gym2_upper",
    "rect": [
-    0,
+    128,
     128,
     48,
     32
@@ -717,10 +765,33 @@
    "decal": true
   },
   {
+   "id": "gym2_sign_blank",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    176,
+    128,
+    48,
+    24
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true
+  },
+  {
    "id": "gym2_duct_elbow",
    "atlas": "floor01_gym2_upper",
    "rect": [
-    48,
+    224,
     128,
     32,
     32
@@ -742,8 +813,8 @@
    "id": "gym2_duct_run",
    "atlas": "floor01_gym2_upper",
    "rect": [
-    80,
-    128,
+    0,
+    168,
     32,
     24
    ],
@@ -765,9 +836,32 @@
    "id": "gym2_duct_drop",
    "atlas": "floor01_gym2_upper",
    "rect": [
-    112,
-    128,
+    32,
+    168,
     24,
+    32
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "opaque": true
+  },
+  {
+   "id": "gym2_stanchion",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    56,
+    168,
+    16,
     32
    ],
    "role": "structure",
@@ -788,8 +882,8 @@
    "id": "gym2_post",
    "atlas": "floor01_gym2_upper",
    "rect": [
-    136,
-    128,
+    72,
+    168,
     8,
     32
    ],
@@ -806,6 +900,28 @@
     "A"
    ],
    "opaque": true
+  },
+  {
+   "id": "gym2_hang_chain",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    80,
+    168,
+    8,
+    56
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
   }
  ],
  "state_groups": {
@@ -815,7 +931,7 @@
     "dented",
     "toppled"
    ],
-   "note": "JI-6: one state per charge stop or pound; toppled after two (presentation reads the sim state)"
+   "note": "JI-6 (back plane, one-way top): one state per flush pound at the bank; toppled after two (presentation reads the sim state)"
   },
   "gym2_tyres": {
    "states": [
@@ -829,7 +945,7 @@
     "hung",
     "landed"
    ],
-   "note": "JI-2: re-hung during each phase roar"
+   "note": "JI-2: re-hung during each phase roar; landed is floor decor, not solid"
   },
   "gym2_mirror": {
    "states": [
@@ -841,10 +957,11 @@
   },
   "gym2_bench": {
    "states": [
+    "parked",
     "intact",
     "broken"
    ],
-   "note": "JI-4: intact is the gym kit's gym_bench"
+   "note": "JI-4: parked (stood on end against the wall, out of the lane, not a surface) until Carl's push kick knocks it flat into the lane; intact is the gym kit's gym_bench (a stand-on solid that stops one charge); broken after that stop"
   },
   "gym2_bag": {
    "states": [
@@ -853,16 +970,16 @@
    ],
    "note": "JI-3: hanging and swinging are the aftermath kit's aft_heavy_bag frames"
   },
-  "gym2_vent": {
+  "gym2_mats": {
    "states": [
-    "intact",
-    "torn"
+    "stacked",
+    "fallen"
    ],
-   "note": "JI-11: intact holds a hero through one flush; that flush tears it (no re-arm)"
+   "note": "JI-11: stacked (on the track) holds the hero behind it through one flush, which tumbles the pile to the floor (fallen, floor decor, not solid; no re-arm)"
   }
  },
  "usage_rules": {
-  "R1_gym2_arena": "the zone 9 boss arena v2 only: gameplay pieces stand on the walking line with their surface_row on the sim surface height (locker 64, tyre stack 32, catwalk 104, gallery 144, jib 208, running track 224); decor stands on the floor back line; the mural, the mirror states and the louvres are backwall decals; no piece emits light (the magenta tube stays the gym kit's accent fluoro).",
-  "R2_gym2_upper": "the wall above the roof girder line is brick up to the cornice under the roof slab (two rows of ceiling fill); the roof truss spans wall to wall under the cornice; the duct hangs from the truss on hanger rods and ends on the left wall; the post rises from the gallery deck to the roof girder and carries the track's right end; the track also hangs on rods from the roof girder."
+  "R1_gym2_arena": "the zone 9 boss arena v2 only: gameplay pieces stand on the walking line with their surface_row on the sim surface height (locker 64, a one-way top the boss passes in front of; tyre stack 32, catwalk 104, gallery 144, jib 208, running track 224; the mat stack stands on the track's surface row); decor, the parked benches, the landed pallet and the fallen mats are not surfaces and stand on the floor back line or the walking line; the mural, the mirror states, the louvres and the signs are backwall decals; no piece emits light (the magenta tube stays the gym kit's accent fluoro).",
+  "R2_gym2_upper": "the wall above the roof girder line is brick up to the cornice under the roof slab (two rows of ceiling fill); the roof truss spans wall to wall under the cornice; the duct hangs from the truss on hanger rods, runs from the left wall and drops into a wall louvre; stanchions carry the truss at the bay lines (over the pilasters), with patched bays, hanging chains and blank signs to break the run; the post rises from the gallery deck to the roof girder and carries the track's right end; the track also hangs on rods from the roof girder."
  }
 }

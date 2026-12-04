@@ -16,15 +16,20 @@ CONTRACT = ROOT / "assets/source/terrain/floor01/floor01_gym2_kit.json"
 SIZES = {  # docs/02-art/floor-01-gym2-arena-art-spec.md section 2
     "gym2_jib": (128, 96), "gym2_catwalk": (96, 128), "gym2_gallery": (96, 48), "gym2_bag_rail": (176, 10),
     "gym2_hanger_rod": (6, 32), "gym2_locker_bank": (48, 64), "gym2_locker_bank_dented": (48, 64),
-    "gym2_locker_bank_toppled": (64, 18), "gym2_tyre_stack": (40, 32), "gym2_tyres_scattered": (72, 16),
+    "gym2_locker_bank_toppled": (64, 18), "gym2_tyre_stack": (40, 32), "gym2_tyres_scattered": (72, 24),
     "gym2_pallet_hung": (64, 48), "gym2_pallet_landed": (72, 24), "gym2_bench_broken": (48, 14),
     "gym2_bag_torn": (44, 14), "gym2_bag_chain_stub": (6, 24), "gym2_glass_floor": (96, 6),
     "gym2_bench_dust_0": (40, 12), "gym2_bench_dust_1": (40, 12), "gym2_bench_dust_2": (40, 12),
     "gym2_mirror_cracked": (96, 74), "gym2_mirror_shattered": (96, 74), "gym2_flex_mural": (128, 112),
     "gym2_track": (264, 48), "gym2_post": (8, 32), "gym2_roof_truss": (128, 80), "gym2_duct_run": (32, 24),
-    "gym2_duct_elbow": (32, 32), "gym2_duct_drop": (24, 32), "gym2_vent_hood": (56, 72),
-    "gym2_vent_hood_torn": (56, 72), "gym2_wall_louvre": (48, 32),
+    "gym2_duct_elbow": (32, 32), "gym2_duct_drop": (24, 32), "gym2_mat_stack": (56, 40),
+    "gym2_mats_fallen": (72, 14), "gym2_wall_louvre": (48, 32), "gym2_roof_truss_patched": (128, 80),
+    "gym2_stanchion": (16, 32), "gym2_hang_chain": (8, 56), "gym2_sign_blank": (48, 24),
+    "gym2_bench_upended": (18, 44),
 }
+# floor decor that must never be a stand-on surface (round 2: the landed pallet is no Carl step to the catwalk;
+# the fallen mats and the parked benches are not surfaces)
+NOT_SURFACES = ("gym2_pallet_landed", "gym2_mats_fallen", "gym2_bench_upended")
 # floor-standing pieces: with the bottom on the walking line, the surface row sits at the sim height of the
 # guide's section 5.2; wall-mounted decks (gallery, jib) are placed so their surface row lands on 144 and 208
 FLOOR_SURFACES = {"gym2_catwalk": (24, 104), "gym2_locker_bank": (0, 64), "gym2_locker_bank_dented": (0, 64),
@@ -82,10 +87,12 @@ class Gym2KitTest(unittest.TestCase):
         for p in kit["pieces"]:
             if "state_of" in p:
                 self.assertIn(p["state_of"]["state"], groups[p["state_of"]["group"]]["states"], p["id"])
-        self.assertEqual(groups["gym2_vent"]["states"], ["intact", "torn"])
+        self.assertEqual(groups["gym2_mats"]["states"], ["stacked", "fallen"])
+        self.assertEqual(groups["gym2_bench"]["states"], ["parked", "intact", "broken"])
+        self.assertNotIn("gym2_vent", groups)
         for pid in ("gym2_locker_bank", "gym2_locker_bank_dented", "gym2_locker_bank_toppled",
                     "gym2_tyre_stack", "gym2_tyres_scattered", "gym2_pallet_hung", "gym2_pallet_landed",
-                    "gym2_vent_hood", "gym2_vent_hood_torn"):
+                    "gym2_mat_stack", "gym2_mats_fallen", "gym2_bench_upended"):
             self.assertIn(pid, ids)
 
     def test_upper_tier_chain_fits_carls_jump(self):
@@ -108,6 +115,8 @@ class Gym2KitTest(unittest.TestCase):
             self.assertEqual(kit[pid]["rect"][3] - row, height, pid)
         for pid, row in WALL_SURFACES.items():
             self.assertEqual(kit[pid]["surface_row"], row, pid)
+        for pid in NOT_SURFACES:
+            self.assertNotIn("surface_row", kit[pid], pid)
 
     def test_no_isolated_pixels(self):
         for spec in gym2.ATLASES.values():

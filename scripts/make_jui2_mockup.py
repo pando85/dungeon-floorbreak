@@ -52,7 +52,7 @@ G = {
     "catwalk": (1328, 1424), "catwalk_h": 104, "plate": (1376, 1424),
     "hoist_foot": (1437, 1517), "hoist_centre": 1477, "pallet": (1445, 1508), "pallet_h": (132, 180),
     "jib": (1440, 1568), "jib_h": 208,
-    "track": (640, 904), "track_h": 224, "hood": (640, 696), "post": (892, 900),
+    "track": (640, 904), "track_h": 224, "mats": (644, 700), "mats_h": 40, "post": (892, 900),
 }
 
 
@@ -111,17 +111,22 @@ CORNICE = 2                   # the roof slab: ceiling rows 0..1, cornice row 2 
 
 # =========================================================================================== pieces
 def pieces(late: bool = False) -> dict:
-    """``late``: the P3 state of every destructible (lockers toppled, mirrors shattered, bench B broken,
-    tyres scattered, the pallet landed, the left bag torn)."""
+    """``late``: the P3 state of every destructible (lockers toppled, mirrors shattered, a kicked bench broken,
+    tyres scattered, the pallet landed, the crash mats tumbled to the floor, the left bag torn)."""
     decal, struct, prop, fg = [], [], [], []
     # grime on the brick, kept off the mural and the mirrors
     for x, y, g in ((60, 420, "grime_a"), (420, 300, "grime_b"), (700, 360, "grime_a"), (1180, 300, "grime_b"),
                     (1360, 380, "grime_a"), (200, 330, "grime_b"), (880, 340, "grime_a"),
                     (300, 90, "grime_b"), (760, 180, "grime_a"), (1240, 100, "grime_b"), (1480, 230, "grime_a")):
         decal.append({"piece": g, "x": x, "y": y})
-    # the high wall above the roof truss: three louvres (backwall decals)
+    # the high wall above the roof truss: three louvres and two blank sign boards (backwall decals); the duct's
+    # own louvre and a second one sit low enough to read inside the camera rests
     for x in (456, 1048, 1384):
         decal.append({"piece": "gym2_wall_louvre", "x": x, "y": 72})
+    decal.append({"piece": "gym2_wall_louvre", "x": 644, "y": 292})          # the duct drops into it
+    decal.append({"piece": "gym2_wall_louvre", "x": 1336, "y": 380})
+    for x, y in ((600, 76), (1240, 76), (1236, 292)):
+        decal.append({"piece": "gym2_sign_blank", "x": x, "y": y})
     # JI-5, the landmark: the mirror wall (approved gym bays) under the faded mural
     for x in (944, 1040):
         decal.append({"piece": "gym2_mirror_shattered" if late else "gym_mirror_bay", "x": x, "y": BACK - 74})
@@ -130,8 +135,15 @@ def pieces(late: bool = False) -> dict:
     decal.append({"piece": "gym2_mirror_cracked" if late else "gym_mirror_bay", "x": 1200, "y": BACK - 74})
     # the roof: a truss spans wall to wall under the cornice; rods tie the roof girder line to it; the girder
     # line runs the width (the ceiling collider 352 over the lane); the duct hangs under the truss
+    # the truss bays: two patched panels break the run; stanchions over the pilasters mark the bay lines
     for x in range(32, RIGHT_WALL, 128):
-        struct.append({"piece": "gym2_roof_truss", "x": x, "y": TRUSS_Y})
+        struct.append({"piece": "gym2_roof_truss_patched" if x in (544, 1184) else "gym2_roof_truss", "x": x,
+                       "y": TRUSS_Y})
+    for sx in (288 + 8, 720 + 8, 1152 + 8):
+        for y in (216, 248, 280, 312, 320):
+            struct.append({"piece": "gym2_stanchion", "x": sx, "y": y})
+    for cx in (470, 1004):                                     # hanging chains with empty hooks
+        struct.append({"piece": "gym2_hang_chain", "x": cx, "y": TRUSS_Y + 80})
     for x in range(32 + 62, RIGHT_WALL, 256):
         for y in (TRUSS_Y + 80, ROOF - 32):
             struct.append({"piece": "gym2_hanger_rod", "x": x, "y": y})
@@ -140,9 +152,7 @@ def pieces(late: bool = False) -> dict:
     for x in range(16, 652, 32):
         struct.append({"piece": "gym2_duct_run", "x": x, "y": DUCT_Y})
     struct.append({"piece": "gym2_duct_elbow", "x": 652, "y": DUCT_Y})
-    hood_top = WALK - G["track_h"] - 72
-    for y in (DUCT_Y + 32, DUCT_Y + 64, hood_top - 32):
-        struct.append({"piece": "gym2_duct_drop", "x": 656, "y": y})
+    struct.append({"piece": "gym2_duct_drop", "x": 656, "y": DUCT_Y + 32})    # ends in the louvre at y 292
     for x in range(32, RIGHT_WALL, 32):
         struct.append({"piece": "gym_girder", "x": x, "y": ROOF - 10})
     # gate pier and lintel: reception (protected) | the lane
@@ -170,12 +180,15 @@ def pieces(late: bool = False) -> dict:
     for y in range(ROOF, WALK - G["gallery_h"] - 20, 32):      # the shared post: gallery deck to roof girder
         struct.append({"piece": "gym2_post", "x": G["post"][0], "y": y})
     struct.append({"piece": "gym2_gallery", "x": gx0, "y": WALK - G["gallery_h"] - 20})
-    # JI-10 the running track (deck 224) on two rods and the shared post; JI-11 the vent hood at its left end
+    # JI-10 the running track (deck 224) on two rods and the shared post; JI-11 the crash mats on its left end
     for rx in (712, 800):
         for y in range(ROOF, WALK - G["track_h"] - 20, 32):
             struct.append({"piece": "gym2_hanger_rod", "x": rx - 3, "y": y})
     struct.append({"piece": "gym2_track", "x": G["track"][0], "y": WALK - G["track_h"] - 20})
-    prop.append({"piece": "gym2_vent_hood_torn" if late else "gym2_vent_hood", "x": G["hood"][0], "y": hood_top})
+    if late:   # the flush tumbled them to the floor under the track end (decor, not a surface)
+        prop.append({"piece": "gym2_mats_fallen", "x": 652, "y": WALK - 14})
+    else:      # stacked on the track: the bottom row sits on the deck surface (y 404)
+        prop.append({"piece": "gym2_mat_stack", "x": G["mats"][0], "y": WALK - G["track_h"] - G["mats_h"]})
     struct.append({"piece": "gym2_bag_rail", "x": G["rail"][0], "y": WALK - G["rail_h"] - 2})
     # JI-2 the hoist: catwalk (deck 104), the cable tower under its right end, the jib (208) with the pallet
     struct.append({"piece": "gym2_catwalk", "x": G["catwalk"][0], "y": WALK - 128})
@@ -194,27 +207,29 @@ def pieces(late: bool = False) -> dict:
         struct.append({"piece": "gym_mat_a" if i % 2 == 0 else "gym_mat_b", "x": x, "y": BACK + 1})
     prop.append({"piece": "gym_plate_tree", "x": 900, "y": BACK - 36})
     prop.append({"piece": "gym_dumbbell_rack", "x": 1272, "y": BACK - 28})
-    # JI-4 benches, JI-6 locker bank, JI-7 tyre stack: on the walking line (the sim surfaces)
-    prop.append({"piece": "gym_bench", "x": G["bench_a"][0], "y": WALK - 18})
-    if late:
-        prop.append({"piece": "gym2_bench_broken", "x": G["bench_b"][0] - 2, "y": WALK - 14})
+    # JI-4 benches parked on end against the wall (not surfaces; the left lane is open from tick 0); JI-6 the
+    # locker bank (back plane, one-way top) and JI-7 the tyre stack on the walking line
+    prop.append({"piece": "gym2_bench_upended", "x": G["bench_a"][0], "y": BACK - 44})
+    if late:   # bench B was kicked into the lane, stopped a charge and broke
+        prop.append({"piece": "gym2_bench_broken", "x": G["bench_b"][0] + 24, "y": WALK - 14})
         prop.append({"piece": "gym2_locker_bank_toppled", "x": G["locker"][0], "y": WALK - 18})
         prop.append({"piece": "gym2_tyres_scattered", "x": G["tyres"][0] - 8, "y": WALK - 16})
         for gx in (944, 1040):
             struct.append({"piece": "gym2_glass_floor", "x": gx, "y": BACK + 2})
     else:
-        prop.append({"piece": "gym_bench", "x": G["bench_b"][0], "y": WALK - 18})
+        prop.append({"piece": "gym2_bench_upended", "x": G["bench_b"][0], "y": BACK - 44})
         prop.append({"piece": "gym2_locker_bank", "x": G["locker"][0], "y": WALK - G["locker_h"]})
         prop.append({"piece": "gym2_tyre_stack", "x": G["tyres"][0], "y": WALK - G["tyres_h"]})
     # exit and torches
     prop.append({"piece": "gym_exit_closed", "x": 1540, "y": BACK - 96})
     for i, tx in enumerate(TORCH_X):
         prop.append({"piece": "torch_wall", "x": tx - 8, "y": 452, "frame_offset": i % 4})
-    # foreground at the floor lip
-    fg.append({"piece": "gym_tyres", "x": 1290, "y": 686})
-    fg.append({"piece": "rubble_a", "x": 420, "y": 688})
-    fg.append({"piece": "rubble_b", "x": 980, "y": 694})
-    fg.append({"piece": "gym_plate_tree", "x": 700, "y": 672})
+    # foreground: every piece stands on the floor lip (bottom edge y 640, the deck front row), kept to the
+    # reception and the arena corners so nothing hides a fight
+    fg.append({"piece": "gym_plate_tree", "x": 240, "y": 640 - 36})
+    fg.append({"piece": "rubble_a", "x": 108, "y": 640 - 32})
+    fg.append({"piece": "gym_tyres", "x": 324, "y": 640 - 18})
+    fg.append({"piece": "rubble_b", "x": 1520, "y": 640 - 24})
     return {"backwall_decal": decal, "structure": struct, "prop": prop, "foreground": fg}
 
 
@@ -283,7 +298,7 @@ def actors(late: bool = False) -> tuple[Image.Image, list]:
             continue
         x, y, w, h = rect
         a.alpha_composite(aft.crop((x, y, x + w, y + h)), (cx - 20, WALK - G["rail_h"] + 2))
-    # the Juicer at the spawn, facing left; Carl tucked in the vent hood on the track; Donut on the catwalk
+    # the Juicer at the spawn, facing left; Carl ducked behind the crash mats on the track; Donut on the catwalk
     if late:   # P3: the pallet has landed on the stunned Juicer; Carl hits from the toppled lockers
         put(a, frame("brute_boss_f01", "pinned"), (72, 135), (G["hoist_centre"] - 8, feet), flip=True)
         con = json.loads((ROOT / CONTRACT).read_text(encoding="utf-8"))
@@ -296,11 +311,11 @@ def actors(late: bool = False) -> tuple[Image.Image, list]:
     put(a, frame("juice_01", "idle"), (72, 135), (1236, feet), flip=True)
     deck = WALK - G["track_h"] - 1
     put(a, frame("carl_book1_h52_locomotion", "idle"), (25, 55), (670, deck))
-    # the hood's front skirt is drawn over him: the partial cover (the presenter draws it in front of a hero)
+    # the mat stack is drawn over him: the partial cover (the presenter draws it in front of a hero behind it)
     con = json.loads((ROOT / CONTRACT).read_text(encoding="utf-8"))
     up = Image.open(ROOT / con["atlases"]["floor01_gym2_upper"]["image"]).convert("RGBA")
-    x, y, w, h = next(p["rect"] for p in con["pieces"] if p["id"] == "gym2_vent_hood")
-    a.alpha_composite(up.crop((x, y + 56, x + w, y + h)), (G["hood"][0], deck + 1 - 16))
+    x, y, w, h = next(p["rect"] for p in con["pieces"] if p["id"] == "gym2_mat_stack")
+    a.alpha_composite(up.crop((x, y, x + w, y + h)), (G["mats"][0], deck + 1 - G["mats_h"]))
     put(a, frame("donut_h40_locomotion", "idle"), (46, 43), (1356, WALK - G["catwalk_h"] - 1), flip=True)
     boxes = [(1236 - 44, feet - 100, 1236 + 24, feet), (658, deck - 52, 682, deck),
              (1340, WALK - 145, 1372, WALK - 105)]
@@ -375,14 +390,14 @@ def diagram(base: Image.Image, k: int = 2) -> Image.Image:
            width=1)
     d.line([(G["hoist_centre"] * k, y(G["pallet_h"][0])), (G["hoist_centre"] * k, y(24))],
            fill=(255, 220, 0, 200), width=1)
-    # jump routes with apex arcs (Carl apex 88.5, lands on 80; Donut apex 114.9, lands on 112)
+    # jump routes with apex arcs (Carl apex 88.5, step +80; Donut apex 114.9, base step 104)
     arc(d, k, 776, 0, 806, 64, 88, BOTH)                                   # floor -> lockers (both)
     arc(d, k, 836, 64, 864, 144, 88, CARL)                                 # lockers -> gallery (Carl +80)
     arc(d, k, 822, 64, 858, 144, 114, DONUT, 1)                            # (Donut too)
     arc(d, k, 1290, 0, 1336, 104, 114, DONUT)                              # floor -> catwalk (Donut only)
     arc(d, k, 1412, 104, 1452, 208, 114, DONUT)                            # catwalk -> jib (Donut only)
     arc(d, k, 1100, 0, 1144, 32, 88, BOTH)                                 # floor -> tyres (both)
-    arc(d, k, 596, 0, 630, 16, 88, BOTH)                                   # floor -> bench (both)
+    arc(d, k, 744, 0, 770, 16, 88, BOTH)                                   # floor -> kicked bench (both)
     arc(d, k, 928, 144, 884, 224, 88, BOTH)                                # gallery -> track (both, +80)
     d.text((660 * k, y(318)), "upper tier: gallery 144 -> track 224, both heroes (+80; Carl at his limit)", font=fb,
            fill=BOTH)
@@ -390,17 +405,19 @@ def diagram(base: Image.Image, k: int = 2) -> Image.Image:
     d.text((1180 * k, y(262)), "catwalk 104, jib 208: Donut only (Carl apex 88.5)", font=fb, fill=DONUT)
     # cover spots and their counters
     notes = [
-        (G["bench_a"][0], 16, "JI-4 benches h16: beat the shockwave; pound hits; a charge breaks one; kick slides 64"),
-        (G["locker"][0], 64, "JI-6 lockers h64: stop the charge (stun), block the wave; 2 hits -> toppled 16"),
-        (G["gallery"][0], 144, "JI-8 gallery h144: unreachable; 150-tick flush (pound the post); closes once toppled"),
+        (G["bench_a"][0], 16, "JI-4 benches parked on end; Carl's kick lays one in the lane: h16, stops one charge,"
+                              " breaks"),
+        (G["locker"][0], 64, "JI-6 lockers: one-way top h64; a charge passes in front and hits a hero on top (8 px);"
+                             " 2 flushes -> toppled 16"),
+        (G["gallery"][0], 144, "JI-8 gallery h144: unreachable; per-hero 150-tick flush (pound the post)"),
         (G["tyres"][0], 32, "JI-7 tyres h32: over pound and wave; a charge scatters them"),
         (G["catwalk"][0], 104, "JI-2 catwalk: plate drops the pallet (12 dwell, 24 warn, 3 dmg); flush at the leg"),
         (G["jib"][0], 208, "JI-9 jib h208: Donut perch, ceiling bonk; flush at the wall post"),
         (G["rail"][0], 140, "JI-3 bags: strike to swing; a swinging bag stops a charge (torn from P2)"),
-        (G["strut"][0], 196, "JI-1 strut: 3 hits drops the barbell (unchanged)"),
-        (G["track"][0] + 120, 224, "JI-10 running track h224 (upper tier): unreachable; flush at the shared post x 896"),
-        (G["hood"][0] + 8, 296, "JI-11 vent hood: holds a hero through one flush, which tears it; the next flush shakes"
-                                " him off"),
+        (G["strut"][0], 196, "JI-1 strut: 3 hits drops the barbell (unchanged; left lane open from tick 0)"),
+        (G["track"][0] + 120, 224, "JI-10 running track h224 (upper tier): unreachable; per-hero flush at the post x 896"),
+        (G["mats"][0] + 8, 264, "JI-11 crash mats: hold a hero through one flush, which tumbles them to the floor;"
+                                " the next flush shakes him off"),
     ]
     ys = [180, 236, 300, 156, 380, 450, 212, 136, 108, 84]
     for (x, h, text), ty in zip(notes, ys):
