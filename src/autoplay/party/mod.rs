@@ -17,6 +17,8 @@
 //!
 //! - [`report_01e`]: the COMPANION-AI-01 01E report, the `never` against
 //!   `factual` comparison and the D-KILL recommendation (EXT-1B part 1).
+//! - [`synergy`]: the REW-09B AI-synergy rows (EXT-1B part 2): the rewards on the party env, the
+//!   farm bots and the `ai_synergy` section of the rewards report.
 //! - [`reward`]: the party reward profiles (AP-Q32, 02a-C).
 //! - [`metrics`]: the party episode metrics, assists, kill attribution and the
 //!   `CompanionEvent` counts (AP-Q30, AP-Q31, 02a-C and 02a-D).
@@ -33,6 +35,7 @@ pub mod observation;
 pub mod report_01e;
 pub mod reward;
 pub mod scenario;
+pub mod synergy;
 
 #[cfg(test)]
 mod tests;
@@ -42,6 +45,8 @@ mod tests_ext;
 mod tests_obs;
 #[cfg(test)]
 mod tests_report;
+#[cfg(test)]
+mod tests_synergy;
 
 pub use env::{PartyAutoplayEnv, PartyStepOutcome};
 pub use observation::{

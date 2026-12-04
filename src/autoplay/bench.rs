@@ -308,6 +308,9 @@ pub struct PartyBenchOptions {
     pub repeat: u32,
     pub seat: crate::party::HeroId,
     pub cf02_rules: bool,
+    /// EXT-1B part 2: run the party arms with the rewards on (`off` is the EXT-Q44 setting). Both
+    /// sides of the raw-ratio comparison get it, like with like.
+    pub rewards: super::config::RewardsMode,
     pub assets_root: PathBuf,
 }
 
@@ -347,6 +350,9 @@ pub struct PartyBenchReport {
     pub party_scenario: &'static str,
     pub seat: &'static str,
     pub cf02_rules: bool,
+    /// The rewards switch of the party arms; absent while it is `off`.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub rewards: String,
     pub episodes: u32,
     pub repeat: u32,
     pub solo_env_step: ModeResult,
@@ -396,6 +402,7 @@ pub fn run_party(options: &PartyBenchOptions) -> Result<PartyBenchReport, String
     for companion in pscenario::COMPANION_IDS {
         let mut config = AutoplayConfig::party_solo(PARTY, options.seat, companion);
         config.cf02_rules = options.cf02_rules;
+        config.rewards = options.rewards.clone();
         let mut env = PartyAutoplayEnv::new(config, &options.assets_root).map_err(err)?;
         let mut rates = Vec::new();
         let mut work = 0;
@@ -428,8 +435,13 @@ pub fn run_party(options: &PartyBenchOptions) -> Result<PartyBenchReport, String
             let start = Instant::now();
             let mut hash = 0;
             for ticks in &episode_ticks {
-                let mut sim = super::party::env::build_sim(&kit, entry.fixture, options.cf02_rules)
-                    .map_err(err)?;
+                let mut sim = super::party::env::build_sim_with(
+                    &kit,
+                    entry.fixture,
+                    options.cf02_rules,
+                    &options.rewards,
+                )
+                .map_err(err)?;
                 sim.step_slots([
                     pscenario::entry_slot(options.seat),
                     crate::input::RawInput::NONE,
@@ -473,6 +485,10 @@ pub fn run_party(options: &PartyBenchOptions) -> Result<PartyBenchReport, String
         party_scenario: PARTY,
         seat: seat_name(options.seat),
         cf02_rules: options.cf02_rules,
+        rewards: match &options.rewards {
+            super::config::RewardsMode::Off => String::new(),
+            mode => mode.name().to_owned(),
+        },
         episodes: options.episodes,
         repeat: options.repeat,
         solo_env_step: solo_result,
@@ -490,11 +506,16 @@ pub fn run_party(options: &PartyBenchOptions) -> Result<PartyBenchReport, String
 impl PartyBenchReport {
     pub fn to_text(&self) -> String {
         let mut text = format!(
-            "AUTOPLAY-02a party throughput: {} (party) against {} (solo), seat {}, cf02_rules {}, {} episodes x {} repeats\n  build: {}\n  cpu: {} ({} {})\n",
+            "AUTOPLAY-02a party throughput: {} (party) against {} (solo), seat {}, cf02_rules {}{}, {} episodes x {} repeats\n  build: {}\n  cpu: {} ({} {})\n",
             self.party_scenario,
             self.solo_scenario,
             self.seat,
             self.cf02_rules,
+            if self.rewards.is_empty() {
+                String::new()
+            } else {
+                format!(", rewards {}", self.rewards)
+            },
             self.episodes,
             self.repeat,
             self.build_profile,
@@ -546,6 +567,7 @@ mod tests {
             repeat: 1,
             seat: crate::party::HeroId::Donut,
             cf02_rules: true,
+            rewards: super::super::config::RewardsMode::Off,
             assets_root: std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")),
         })
         .unwrap();
@@ -571,6 +593,7 @@ mod tests {
                 repeat: 1,
                 seat: crate::party::HeroId::Carl,
                 cf02_rules: false,
+                rewards: super::super::config::RewardsMode::Off,
                 assets_root: std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")),
             })
             .is_err()

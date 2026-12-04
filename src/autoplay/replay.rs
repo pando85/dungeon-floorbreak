@@ -851,6 +851,10 @@ pub struct HeaderV2 {
     pub party_tuning_hash: String,
     pub donut_setup: String,
     pub assist_window_ticks: u64,
+    /// EXT-1B part 2: the rewards switch (`on` or a profile id). Absent from the header while the
+    /// rewards are off, so every existing artifact keeps its exact bytes.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub rewards: String,
 }
 
 /// A parsed or freshly recorded `autoplay-episode/2` artifact. The first action
@@ -1055,6 +1059,10 @@ pub fn make_header_v2(
         party_tuning_hash: hex(party::party_tuning_hash(&entry.fixture.tuning)),
         donut_setup: pscenario::donut_setup_label(&entry.fixture.donut),
         assist_window_ticks: party::metrics::ASSIST_WINDOW_TICKS,
+        rewards: match &config.rewards {
+            super::config::RewardsMode::Off => String::new(),
+            mode => mode.name().to_owned(),
+        },
     })
 }
 
@@ -1142,6 +1150,9 @@ pub fn verify_v2(
     config.max_ticks = h.max_ticks;
     config.reward_id = h.reward_id.clone();
     config.cf02_rules = h.cf02_rules;
+    if !h.rewards.is_empty() {
+        config.rewards = super::config::RewardsMode::parse(&h.rewards)?;
+    }
     let mut env = PartyAutoplayEnv::new(config, assets_root)?;
     let reset = env.reset(h.requested_seed)?;
     check("sim_seed", h.sim_seed.clone(), hex(reset.sim_seed))?;
@@ -1300,6 +1311,13 @@ pub fn viewer_fixture(
             recorded: "true".into(),
             current: "false (the viewer renders the pinned cf02_rules = false construction only)"
                 .into(),
+        });
+    }
+    if !h.rewards.is_empty() {
+        return Err(ReplayError::VersionMismatch {
+            field: "rewards",
+            recorded: h.rewards.clone(),
+            current: "off (the viewer renders the rewards-off construction only)".into(),
         });
     }
     let entry = pscenario::lookup(&h.scenario, &h.companion_profile)?;

@@ -60,6 +60,39 @@ pub struct StyleStats {
     pub duplicate_payouts: u32,
 }
 
+/// EXT-1B part 2 (REW-09B AI-synergy rows): who earned what, read by the report only. Diagnostics:
+/// never an input, never in the digest, never printed by the `REWARD_DIAG` line, so every existing
+/// output is unchanged. Source indices are `[human, companion]`.
+///
+/// An eligibility is a grant attempt (the evaluator makes one per hero per scope; the momentum
+/// state's own cap can only refuse a second one), so the grant gates below are the stricter reading.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SynergyStats {
+    /// Scored facts by the source that drove the actor.
+    pub facts: [u32; 2],
+    /// Awarded style points by source: the actor's points by the actor's source, the helper's
+    /// share by the helper hero's source at the time the fact was scored (the party env never swaps,
+    /// so that is who drove the helper when its setup hit landed).
+    pub points: [u32; 2],
+    /// Facts a human finished on a companion's setup (the REW-Q10 data: what an AI setup would
+    /// credit the human helper, which earns nothing until the owner answers).
+    pub human_finish_on_companion_setup: u32,
+    /// Facts by a companion-driven actor that are not `PlainDefeat` and awarded points (what a
+    /// notoriety rule keyed on `source` must exclude).
+    pub companion_scoring_facts: u32,
+    /// Facts the real notoriety counter (EXT-3, REW-06; `Notoriety::count_fact`, the EXT-Q24 rule)
+    /// counted a point for, by the source that drove the actor. The second is the gate and must
+    /// stay 0. Counted only while the broadcast is live in the room.
+    pub notoriety_counted: [u32; 2],
+    /// Eligibilities (grant attempts) of a hero by the source driving it at that moment.
+    pub grants: [u32; 2],
+    /// Gate: a grant from a chain whose every link was `SourceAuthority::Companion` (the hero had
+    /// no human points when it became eligible).
+    pub ai_only_grants: u32,
+    /// Gate: the most grants (both heroes) one defeated or hit target set off in one scope.
+    pub max_grants_per_target: u32,
+}
+
 /// What became of the kicks Carl landed on a living goblin, split by whether
 /// the buff was on that kick (REW-09A: extra slams and contacts per buffed
 /// kick).
@@ -171,6 +204,10 @@ pub struct RewardsRuntime {
     cards: CardStats,
     /// EXT-3: the sponsors' room-side state.
     sp: SponsorRt,
+    /// EXT-1B part 2: report-only counters (not in the digest).
+    synergy: SynergyStats,
+    /// Grants set off by each target of a scope, for [`SynergyStats::max_grants_per_target`].
+    grants_by_target: BTreeMap<(ScopeId, u32), u32>,
 }
 
 impl Default for RewardsRuntime {
@@ -199,6 +236,8 @@ impl RewardsRuntime {
                 entry: Some(SponsorState::fresh()),
                 ..SponsorRt::default()
             },
+            synergy: SynergyStats::default(),
+            grants_by_target: BTreeMap::new(),
         };
         runtime.room_relaunch(0, HeroSources::BOTH_HUMAN);
         runtime
@@ -214,6 +253,11 @@ impl RewardsRuntime {
 
     pub fn style_stats(&self) -> StyleStats {
         self.stats
+    }
+
+    /// EXT-1B part 2: the report-only AI-synergy counters.
+    pub const fn synergy_stats(&self) -> SynergyStats {
+        self.synergy
     }
 
     pub fn momentum_stats(&self) -> MomentumStats {
@@ -262,6 +306,7 @@ impl RewardsRuntime {
     fn feed(&mut self, input: RewardInput, sources: HeroSources) {
         let tick = input.tick();
         let records = self.eval.observe_input(input, sources);
+        self.note_synergy(&records, sources);
         for record in &records {
             match *record {
                 RewardRecord::Fact(fact) => {
@@ -275,6 +320,8 @@ impl RewardsRuntime {
                         &mut self.sp.targets,
                     ) {
                         self.sp.stats.counted_facts += 1;
+                        self.synergy.notoriety_counted
+                            [usize::from(fact.source == SourceAuthority::Companion)] += 1;
                     }
                 }
                 RewardRecord::Eligible(e) => {
@@ -320,6 +367,51 @@ impl RewardsRuntime {
             }
         }
         self.momentum.on_records(tick, &records);
+    }
+
+    /// EXT-1B part 2: tally the records of one input by source (diagnostics only; reads nothing the
+    /// rules do not already expose and writes nothing back).
+    fn note_synergy(&mut self, records: &[RewardRecord], sources: HeroSources) {
+        let index = |source: SourceAuthority| usize::from(source == SourceAuthority::Companion);
+        let mut trigger: Option<u32> = None;
+        for record in records {
+            match *record {
+                RewardRecord::Fact(fact) => {
+                    let s = index(fact.source);
+                    self.synergy.facts[s] += 1;
+                    self.synergy.points[s] += u32::from(fact.awarded_points);
+                    if let Some(helper) = fact.helper {
+                        self.synergy.points[index(sources.get(helper))] +=
+                            u32::from(fact.helper_points);
+                        if fact.source == SourceAuthority::Human
+                            && sources.get(helper) == SourceAuthority::Companion
+                        {
+                            self.synergy.human_finish_on_companion_setup += 1;
+                        }
+                    }
+                    if fact.category != crate::rewards::StyleCategory::PlainDefeat
+                        && fact.awarded_points > 0
+                        && fact.source == SourceAuthority::Companion
+                    {
+                        self.synergy.companion_scoring_facts += 1;
+                    }
+                    trigger = Some(fact.target);
+                }
+                RewardRecord::Eligible(e) => {
+                    self.synergy.grants[index(sources.get(e.hero))] += 1;
+                    if self.eval.human_points(e.hero) == 0 {
+                        self.synergy.ai_only_grants += 1;
+                    }
+                    if let Some(target) = trigger {
+                        let n = self.grants_by_target.entry((e.scope, target)).or_insert(0);
+                        *n += 1;
+                        self.synergy.max_grants_per_target =
+                            self.synergy.max_grants_per_target.max(*n);
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 
     /// Count what became of a tracked kick launch.
@@ -1360,5 +1452,82 @@ mod tests {
         assert!(!line.contains('\n'));
         // The state line is the one rewards-on goldens know.
         assert_eq!(plain.state_line(), RewardsRuntime::new().state_line());
+    }
+    /// EXT-1B part 2 (`rwd_ai_assist_no_double_pay`): a companion's setup and a human's finish on one
+    /// target pay the human hero once and the companion's hero never, and a replay of the same
+    /// events pays nothing again; the report-only counters see the split by source.
+    #[test]
+    fn rwd_ai_assist_no_double_pay() {
+        use crate::rewards::events::SourceAuthority;
+        let ai_donut = HeroSources::new(SourceAuthority::Human, SourceAuthority::Companion);
+        let mut rt = RewardsRuntime::new();
+        // The companion Donut sets goblin 1 up, the human Carl finishes the chain on it.
+        rt.observe(&hit(90, MoveId::Pounce, 1), ai_donut);
+        carl_chain(&mut rt, 100);
+        let syn = rt.synergy_stats();
+        assert_eq!(
+            rt.momentum_stats().grants,
+            1,
+            "{:?} {syn:?}",
+            rt.style_stats()
+        );
+        assert_eq!(syn.grants, [1, 0], "one grant, for the human hero");
+        assert_eq!(syn.ai_only_grants, 0, "the chain had human points");
+        assert!(syn.max_grants_per_target <= 1, "{syn:?}");
+        assert_eq!(rt.style_stats().duplicate_payouts, 0);
+        assert!(rt.momentum().live(HeroId::Carl, 160));
+        assert!(
+            !rt.momentum().live(HeroId::Donut, 160),
+            "no buff for the AI hero"
+        );
+        // The same events again are duplicates: no second fact, no second grant.
+        let (facts, grants) = (rt.style_stats().facts, rt.momentum_stats().grants);
+        carl_chain(&mut rt, 100);
+        assert_eq!(rt.style_stats().facts, facts);
+        assert_eq!(rt.momentum_stats().grants, grants);
+        assert_eq!(rt.style_stats().duplicate_payouts, 0);
+    }
+
+    /// The tally by source: a companion-driven Carl scores facts and points but earns no grant, no
+    /// AI-only grant and no notoriety point under the real EXT-Q24 counter (broadcast live).
+    #[test]
+    fn the_synergy_tally_splits_points_by_source_and_counts_no_ai_grant() {
+        use crate::rewards::events::SourceAuthority;
+        let ai_carl = HeroSources::new(SourceAuthority::Companion, SourceAuthority::Human);
+        let mut rt = RewardsRuntime::new();
+        rt.enter_room("test_room", true);
+        carl_chain(&mut rt, 100);
+        let human_only = rt.synergy_stats();
+        assert_eq!(human_only.facts[1], 0);
+        assert!(human_only.points[0] > 0 && human_only.points[1] == 0);
+        assert!(human_only.notoriety_counted[0] > 0 && human_only.notoriety_counted[1] == 0);
+        let mut companion = RewardsRuntime::new();
+        companion.enter_room("test_room", true);
+        for t in [100_u64, 800] {
+            companion.observe(&hit(t, MoveId::Jab, 1), ai_carl);
+            companion.observe(&hit(t + 10, MoveId::PushKick, 1), ai_carl);
+            companion.observe(&slam(t + 20, 7, 1), ai_carl);
+            companion.observe(&contact(t + 30, 7, 1, 2), ai_carl);
+        }
+        let syn = companion.synergy_stats();
+        assert!(syn.facts[1] > 0 && syn.facts[0] == 0, "{syn:?}");
+        assert!(syn.points[1] > 0 && syn.points[0] == 0, "{syn:?}");
+        assert!(syn.companion_scoring_facts > 0);
+        assert_eq!(
+            syn.notoriety_counted,
+            [0, 0],
+            "a Companion source counts for nobody"
+        );
+        assert_eq!(syn.grants, [0, 0]);
+        assert_eq!(syn.ai_only_grants, 0);
+        assert_eq!(companion.momentum_stats().grants, 0);
+        // The counters are not part of the digest: the same stream with the tally unread digests alike.
+        let mut again = RewardsRuntime::new();
+        carl_chain(&mut again, 100);
+        assert_eq!(again.digest(), {
+            let mut other = RewardsRuntime::new();
+            carl_chain(&mut other, 100);
+            other.digest()
+        });
     }
 }

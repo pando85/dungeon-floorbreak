@@ -1,0 +1,2 @@
+REWARDS_AI_SYNERGY timing (wall clock, not reproducible)
+  episodes 4608 ticks 1203376 wall 1.7 s  2711 episodes/s  707849 ticks/s (4 grid threads, the farm baseline included)
