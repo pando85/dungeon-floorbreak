@@ -91,7 +91,7 @@
     },
     {
       "id": "standard_primed",
-      "summary": "The shipped numbers with both heroes primed with a live buff at the start of every room (the most a player can bring to a fight: a stress probe, not a play result).",
+      "summary": "The shipped numbers with both heroes given a momentum buff at tick 0 of every room, lasting its 480-tick window (a stress probe, not a play result; it ends at BossEngaged).",
       "rewards": true,
       "profile": "standard",
       "pick": "first",
@@ -99,7 +99,7 @@
     },
     {
       "id": "bold_primed",
-      "summary": "The bold profile, primed the same way: the worst case of the pass.",
+      "summary": "The bold profile, primed the same way (a 480-tick buff at tick 0): the strongest case of the pass.",
       "rewards": true,
       "profile": "bold",
       "pick": "first",
@@ -6540,7 +6540,7 @@
     },
     {
       "id": "AC2",
-      "rule": "a farm loop (jab loop, kick loop, idle) earns at most 0 grants per episode at standard and 2 at bold",
+      "rule": "a farm loop (jab loop, kick loop, idle) earns at most 0 grants per episode (the mean over the seeds, rounded up, not the worst episode) at standard and 2 at bold",
       "standard": {
         "pass": true,
         "measured": "worst 0 per episode (jab_farm)"
@@ -6604,7 +6604,7 @@
     "a reward-chasing player: the scripted pilots never read a reward cue, only the arena bots do",
     "AI-synergy rows (COMPANION-AI 01E and AUTOPLAY-02a: EXT-1B part 2)",
     "real two-pad play (no two-pad run has ever been made); duo_2p is a script",
-    "boss overpower is not exercised: with both heroes primed, no scripted pilot spends a buff in a boss fight (the buff spends only on a living goblin, never on a boss), so the boss time to kill cannot move",
+    "boss overpower is structurally excluded, not exercised: a buff ends at BossEngaged (REW-AD-BOSS) and a kick on a boss costs no charge, the Juicer's fight has no goblins and the Ball's only Tusklings, so the boss time to kill cannot move",
     "the buff is spent in only 0 of 20 rooms by the scripted 1P pilot even when primed (see BUFF USE): the pilots rarely kick a living goblin or pounce, and no other species takes the buff"
   ]
 }

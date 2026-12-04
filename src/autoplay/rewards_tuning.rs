@@ -111,8 +111,8 @@ pub struct Condition {
     pub rewards: bool,
     pub profile: Option<String>,
     pub pick: Option<String>,
-    /// A **primed** condition (`--rewards-probe`): both heroes start every room with a live
-    /// momentum buff, the most a player can ever bring to a fight. A stress probe, not a play
+    /// A **primed** condition (`--rewards-probe`): both heroes are given a momentum buff at tick 0
+    /// of every room, lasting its 480-tick window (it ends at `BossEngaged`). A stress probe, not a play
     /// result (a natural grant needs a chain the scripted pilots rarely make).
     #[serde(default)]
     pub primed: bool,
@@ -1180,7 +1180,7 @@ pub fn build_report(
     };
     if boss_spent == 0 {
         report.not_measured.push(
-            "boss overpower is not exercised: with both heroes primed, no scripted pilot spends a buff in a boss fight (the buff spends only on a living goblin, never on a boss), so the boss time to kill cannot move".into(),
+            "boss overpower is structurally excluded, not exercised: a buff ends at BossEngaged (REW-AD-BOSS) and a kick on a boss costs no charge, the Juicer's fight has no goblins and the Ball's only Tusklings, so the boss time to kill cannot move".into(),
         );
     }
     if spent_rooms < report.rooms.len() / 2 {
@@ -1240,7 +1240,7 @@ fn judge(plan: &Plan, report: &Report) -> Vec<AcceptanceRow> {
         row(
             "AC2",
             &format!(
-                "a farm loop (jab loop, kick loop, idle) earns at most {} grants per episode at standard and {} at bold",
+                "a farm loop (jab loop, kick loop, idle) earns at most {} grants per episode (the mean over the seeds, rounded up, not the worst episode) at standard and {} at bold",
                 a.ac2_farm_grants_per_episode_max_standard, a.ac2_farm_grants_per_episode_max_bold
             ),
             &|profile| {
@@ -2216,6 +2216,35 @@ REWARD_DIAG v1 facts=0 eligible=0 scopes=1 duplicate_payouts=0 grants=0
         assert!(
             loop_grants_below > 0,
             "the jab loop earns just below the window"
+        );
+        // The edge is re-measured live, not only read from the file: the jab loop over the 16
+        // arena seeds earns nothing at the shipped threshold and something just below it.
+        let grants_at = |value: u64| {
+            let points = [("scoring.threshold_points", Value::from(value))];
+            let tuning = if value == threshold {
+                crate::rewards::RewardsTuning::active()
+            } else {
+                profiles::tuning_with(&points).unwrap()
+            };
+            let report = profiles::with_tuning(tuning, || {
+                rewards_report::run_report(
+                    &root,
+                    &["jab_farm"],
+                    &DEFAULT_SEEDS,
+                    plan.arena.max_ticks,
+                )
+            })
+            .unwrap();
+            report.policies[0].rewards.grants
+        };
+        assert_eq!(
+            grants_at(threshold),
+            0,
+            "the jab loop earns nothing at the shipped threshold"
+        );
+        assert!(
+            grants_at(340) > 0,
+            "the jab loop still earns at 340: the edge is real"
         );
         // The condition that matters most: the shipped run never earned a duplicate payout.
         assert!(

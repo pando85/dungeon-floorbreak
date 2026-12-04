@@ -12,14 +12,14 @@ CONDITIONS
   standard_rf03  The shipped numbers, RF-03 FELINE FOLLOW-UP taken when offered.
   standard_rf05  The shipped numbers, RF-05 LAST SECOND PATCH taken when offered.
   bold           The bold profile (the strongest the validators allow), first-card choice.
-  standard_primed The shipped numbers with both heroes primed with a live buff at the start of every room (the most a player can bring to a fight: a stress probe, not a play result).
-  bold_primed    The bold profile, primed the same way: the worst case of the pass.
+  standard_primed The shipped numbers with both heroes given a momentum buff at tick 0 of every room, lasting its 480-tick window (a stress probe, not a play result; it ends at BossEngaged).
+  bold_primed    The bold profile, primed the same way (a 480-tick buff at tick 0): the strongest case of the pass.
 
 ACCEPTANCE (REW-AD-PASS)
   AC1: duplicate payouts at most 0 in every room run and every arena episode
       standard PASS (rooms 0, arena 0)
       bold     PASS (rooms 0, arena 0)
-  AC2: a farm loop (jab loop, kick loop, idle) earns at most 0 grants per episode at standard and 2 at bold
+  AC2: a farm loop (jab loop, kick loop, idle) earns at most 0 grants per episode (the mean over the seeds, rounded up, not the worst episode) at standard and 2 at bold
       standard PASS (worst 0 per episode (jab_farm))
       bold     PASS (worst 1 per episode (jab_farm))
   AC3: a reward changes the summed room time of a run by 90..110 percent of the disabled control, and no room slows by more than 25 percent and 90 ticks (mean over seeds)
@@ -251,5 +251,5 @@ NOT MEASURED
   - a reward-chasing player: the scripted pilots never read a reward cue, only the arena bots do
   - AI-synergy rows (COMPANION-AI 01E and AUTOPLAY-02a: EXT-1B part 2)
   - real two-pad play (no two-pad run has ever been made); duo_2p is a script
-  - boss overpower is not exercised: with both heroes primed, no scripted pilot spends a buff in a boss fight (the buff spends only on a living goblin, never on a boss), so the boss time to kill cannot move
+  - boss overpower is structurally excluded, not exercised: a buff ends at BossEngaged (REW-AD-BOSS) and a kick on a boss costs no charge, the Juicer's fight has no goblins and the Ball's only Tusklings, so the boss time to kill cannot move
   - the buff is spent in only 0 of 20 rooms by the scripted 1P pilot even when primed (see BUFF USE): the pilots rarely kick a living goblin or pounce, and no other species takes the buff

@@ -40,8 +40,8 @@
     { "id": "standard_rf03", "summary": "The shipped numbers, RF-03 FELINE FOLLOW-UP taken when offered.", "rewards": true, "profile": "standard", "pick": "RF-03" },
     { "id": "standard_rf05", "summary": "The shipped numbers, RF-05 LAST SECOND PATCH taken when offered.", "rewards": true, "profile": "standard", "pick": "RF-05" },
     { "id": "bold", "summary": "The bold profile (the strongest the validators allow), first-card choice.", "rewards": true, "profile": "bold", "pick": "first" },
-    { "id": "standard_primed", "summary": "The shipped numbers with both heroes primed with a live buff at the start of every room (the most a player can bring to a fight: a stress probe, not a play result).", "rewards": true, "profile": "standard", "pick": "first", "primed": true },
-    { "id": "bold_primed", "summary": "The bold profile, primed the same way: the worst case of the pass.", "rewards": true, "profile": "bold", "pick": "first", "primed": true }
+    { "id": "standard_primed", "summary": "The shipped numbers with both heroes given a momentum buff at tick 0 of every room, lasting its 480-tick window (a stress probe, not a play result; it ends at BossEngaged).", "rewards": true, "profile": "standard", "pick": "first", "primed": true },
+    { "id": "bold_primed", "summary": "The bold profile, primed the same way (a 480-tick buff at tick 0): the strongest case of the pass.", "rewards": true, "profile": "bold", "pick": "first", "primed": true }
   ],
   "rooms": [
     { "id": "act1_chase", "kind": "set_piece", "seed": "cf02", "carl_1p": "--act1-pilot hide", "duo_2p": "--act1-pilot hide" },
