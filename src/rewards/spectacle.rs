@@ -597,6 +597,7 @@ impl SpectacleEvaluator {
             target,
             actor,
             helper: helper.map(|(h, _)| h),
+            helper_source: helper.map(|(_, source)| source),
             source: sources.get(actor),
             base_points: rule.points,
             awarded_points: awarded as u16,
@@ -2014,6 +2015,9 @@ mod tests {
         assert!(eligible > 0, "the synthetic runs exercise the threshold");
     }
 
+    // `records=` in the fixture hashes the Debug text of every record, so a new field on a record
+    // (`helper_source`, EXT-AD-DRIVER-ATTRIB) moves it; the `REWARD_STYLE_STATE` lines (state and
+    // digest) are unchanged.
     const FIXTURE: &str = include_str!("fixtures/reward_style_state_v1.txt");
 
     fn fixture_text() -> String {

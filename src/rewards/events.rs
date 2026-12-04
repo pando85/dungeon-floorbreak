@@ -259,6 +259,9 @@ pub struct SpectacleFact {
     pub actor: HeroId,
     /// The hero whose earlier hit set it up, for a duo fact.
     pub helper: Option<HeroId>,
+    /// Who drove the helper when its setup hit landed (not who drives it now, a swap may fall
+    /// between the setup hit and the finish); `None` without a helper.
+    pub helper_source: Option<SourceAuthority>,
     /// Who drove the actor.
     pub source: SourceAuthority,
     /// The candidate points before damping.

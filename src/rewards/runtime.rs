@@ -73,8 +73,8 @@ pub struct SynergyStats {
     /// Scored facts by the source that drove the actor.
     pub facts: [u32; 2],
     /// Awarded style points by source: the actor's points by the actor's source, the helper's
-    /// share by the helper hero's source at the time the fact was scored (the party env never swaps,
-    /// so that is who drove the helper when its setup hit landed).
+    /// share by who drove the helper hero **when its setup hit landed** (EXT-AD-DRIVER-ATTRIB: the
+    /// evaluator records it on the fact; a swap may fall between the setup hit and the finish).
     pub points: [u32; 2],
     /// Facts a **companion finished with a human helper** (the REW-Q10 data: the human's setup
     /// hit was the helper of an AI-driven finish; EXT-Q24 credits that helper no notoriety point
@@ -318,8 +318,16 @@ impl RewardsRuntime {
     fn feed(&mut self, input: RewardInput, sources: HeroSources) {
         let tick = input.tick();
         let records = self.eval.observe_input(input, sources);
-        self.note_synergy(&records, sources);
-        for record in &records {
+        self.apply_records(tick, &records, sources);
+    }
+
+    /// Everything the runtime does with the evaluator's records: the report-only tallies, the
+    /// counters, the scope boundaries, the notoriety and the momentum grants. Split from
+    /// [`Self::feed`] so a test can hand it records the evaluator itself would never produce (a
+    /// planted violation of a gate).
+    fn apply_records(&mut self, tick: u64, records: &[RewardRecord], sources: HeroSources) {
+        self.note_synergy(records, sources);
+        for record in records {
             match *record {
                 RewardRecord::Fact(fact) => {
                     self.stats.facts += 1;
@@ -378,7 +386,7 @@ impl RewardsRuntime {
                 }
             }
         }
-        self.grant_momentum(tick, &records, sources);
+        self.grant_momentum(tick, records, sources);
     }
 
     /// Whether the driver rule (EXT-AD-DRIVER) refuses a grant to `hero`: the hero is driven by the
@@ -420,11 +428,12 @@ impl RewardsRuntime {
                     let s = index(fact.source);
                     self.synergy.facts[s] += 1;
                     self.synergy.points[s] += u32::from(fact.awarded_points);
-                    if let Some(helper) = fact.helper {
-                        self.synergy.points[index(sources.get(helper))] +=
-                            u32::from(fact.helper_points);
+                    if let Some(helper_source) = fact.helper_source {
+                        self.synergy.points[index(helper_source)] += u32::from(fact.helper_points);
+                        // REW-Q10: a companion finisher whose helper (its setup hit) was driven by
+                        // the human. Not the reverse (a human finisher on a companion's setup).
                         if fact.source == SourceAuthority::Companion
-                            && sources.get(helper) == SourceAuthority::Human
+                            && helper_source == SourceAuthority::Human
                         {
                             self.synergy.companion_finish_with_human_helper += 1;
                         }
@@ -1739,5 +1748,183 @@ mod tests {
             );
         })
         .unwrap();
+    }
+
+    // ---- the two counters a test cannot plant through the evaluator, and the REW-Q10 direction ----
+    //
+    // `duplicate_payouts` is planted through `apply_records` with a double eligibility the evaluator
+    // itself would never produce. `notoriety_points_for_companion_source` **cannot be planted at the
+    // runtime level**: the runtime increments it only when `Notoriety::count_fact` returns true, and
+    // `count_fact` rejects a non-Human source before anything else, so a planted violation would
+    // mean editing the rule under test. The guard test below feeds a Companion-source fact through
+    // the whole runtime path and shows nothing counts, and the same fact with a Human source counts
+    // (so the guard is not an artefact of a dark broadcast); the rule's own test is
+    // `notoriety::tests::a_companion_fact_counts_for_nobody_not_even_the_human_helper`.
+
+    fn eligibility(tick: u64, hero: HeroId) -> RewardRecord {
+        use crate::rewards::events::{EventId, MomentumEligibility};
+        RewardRecord::Eligible(MomentumEligibility {
+            id: EventId {
+                attempt: 1,
+                tick,
+                ordinal: 0,
+            },
+            scope: ScopeId {
+                attempt: 1,
+                segment: 0,
+            },
+            hero,
+            points: 350,
+            categories: 2,
+        })
+    }
+
+    /// Planted: one hero made eligible twice in one scope. The evaluator's once-per-scope flag
+    /// prevents it; the runtime's own paid-set counter must see it.
+    #[test]
+    fn a_planted_double_eligibility_fires_the_duplicate_payouts_counter() {
+        let mut rt = RewardsRuntime::new();
+        rt.apply_records(100, &[eligibility(100, HeroId::Carl)], BOTH);
+        assert_eq!(
+            rt.style_stats().duplicate_payouts,
+            0,
+            "the first payout is fine"
+        );
+        rt.apply_records(101, &[eligibility(101, HeroId::Carl)], BOTH);
+        assert_eq!(
+            rt.style_stats().duplicate_payouts,
+            1,
+            "{:?}",
+            rt.style_stats()
+        );
+        // The other hero in the same scope is its own payout.
+        rt.apply_records(102, &[eligibility(102, HeroId::Donut)], BOTH);
+        assert_eq!(rt.style_stats().duplicate_payouts, 1);
+    }
+
+    fn scored_fact(source: crate::rewards::events::SourceAuthority) -> RewardRecord {
+        use crate::rewards::events::{EventId, SpectacleFact};
+        RewardRecord::Fact(SpectacleFact {
+            id: EventId {
+                attempt: 1,
+                tick: 100,
+                ordinal: 0,
+            },
+            scope: ScopeId {
+                attempt: 1,
+                segment: 0,
+            },
+            category: crate::rewards::StyleCategory::WallImpact,
+            target: 5,
+            actor: HeroId::Carl,
+            helper: None,
+            helper_source: None,
+            source,
+            base_points: 100,
+            awarded_points: 100,
+            helper_points: 0,
+        })
+    }
+
+    /// The guard (see the section note): a Companion-source fact through the whole runtime path
+    /// counts for nobody; the same fact with a Human source counts one point for the actor.
+    #[test]
+    fn a_companion_source_fact_through_the_runtime_counts_no_notoriety_and_a_human_one_does() {
+        use crate::rewards::events::SourceAuthority::{Companion, Human};
+        let mut rt = RewardsRuntime::new();
+        rt.enter_room("test_room", true);
+        rt.apply_records(100, &[scored_fact(Companion)], BOTH);
+        assert_eq!(rt.synergy_stats().notoriety_counted, [0, 0]);
+        assert_eq!(rt.sponsor_state().notoriety.total_points(), 0);
+        assert_eq!(
+            rt.synergy_stats().companion_scoring_facts,
+            1,
+            "the fact was seen"
+        );
+        rt.apply_records(101, &[scored_fact(Human)], BOTH);
+        assert_eq!(rt.synergy_stats().notoriety_counted, [1, 0]);
+        assert_eq!(rt.sponsor_state().notoriety.total_points(), 1);
+    }
+
+    /// REW-Q10 direction pin: the metric counts a **companion finisher with a human helper**, and
+    /// not the reverse (a human finisher on a companion's setup). Flip it and this fails.
+    #[test]
+    fn the_rew_q10_metric_is_a_companion_finish_with_a_human_helper_and_not_the_reverse() {
+        use crate::rewards::events::SourceAuthority::{Companion, Human};
+        // Carl (human) sets goblin 1 up, the companion Donut finishes it: the REW-Q10 case.
+        let ai_donut = HeroSources::new(Human, Companion);
+        let mut case = RewardsRuntime::new();
+        case.observe(&hit(100, MoveId::Jab, 1), ai_donut);
+        case.observe(&hit(130, MoveId::Pounce, 1), ai_donut);
+        assert_eq!(case.synergy_stats().companion_finish_with_human_helper, 1);
+        assert_eq!(
+            case.synergy_stats().facts,
+            [0, 1],
+            "the finisher is the companion"
+        );
+        // The reverse: the companion Carl sets it up and the human Donut finishes.
+        let ai_carl = HeroSources::new(Companion, Human);
+        let mut reverse = RewardsRuntime::new();
+        reverse.observe(&hit(100, MoveId::Jab, 1), ai_carl);
+        reverse.observe(&hit(130, MoveId::Pounce, 1), ai_carl);
+        assert_eq!(
+            reverse.synergy_stats().facts,
+            [1, 0],
+            "the finisher is the human"
+        );
+        assert_eq!(
+            reverse.synergy_stats().companion_finish_with_human_helper,
+            0
+        );
+        // Two humans, or two companions: no REW-Q10 case either.
+        for sources in [BOTH, HeroSources::new(Companion, Companion)] {
+            let mut rt = RewardsRuntime::new();
+            rt.observe(&hit(100, MoveId::Jab, 1), sources);
+            rt.observe(&hit(130, MoveId::Pounce, 1), sources);
+            assert_eq!(rt.synergy_stats().companion_finish_with_human_helper, 0);
+        }
+    }
+
+    /// EXT-AD-DRIVER-ATTRIB: the helper is labelled by who drove it when its setup hit landed, not
+    /// by who drives it now. A swap falls between the setup hit and the finish. Diagnostics only:
+    /// the evaluator's own points and grants are what they were.
+    #[test]
+    fn a_swap_between_the_setup_hit_and_the_finish_labels_the_helper_by_its_setup_driver() {
+        use crate::rewards::events::SourceAuthority::{Companion, Human};
+        // Carl is the companion when he sets goblin 1 up (the human plays Donut) ...
+        let ai_carl = HeroSources::new(Companion, Human);
+        // ... then the human swaps to Carl, and Donut, now the companion, finishes it.
+        let ai_donut = HeroSources::new(Human, Companion);
+        let mut rt = RewardsRuntime::new();
+        rt.observe(&hit(100, MoveId::Jab, 1), ai_carl);
+        rt.observe(&hit(130, MoveId::Pounce, 1), ai_donut);
+        let syn = rt.synergy_stats();
+        // Donut's 140 and Carl's helper share of 70 are both companion points: Carl was the
+        // companion when he set it up, although the human drives him at the finish.
+        assert_eq!(syn.points, [0, 210], "{syn:?}");
+        // So this is a companion finish with a *companion* helper: not a REW-Q10 case.
+        assert_eq!(syn.companion_finish_with_human_helper, 0, "{syn:?}");
+        // The other way round: the human sets Carl's hit up as Carl, swaps to Donut, and Donut
+        // (human now) finishes while Carl is the companion: both are human points, and it is not
+        // a companion finish.
+        let mut other = RewardsRuntime::new();
+        other.observe(
+            &hit(100, MoveId::Jab, 1),
+            HeroSources::new(Human, Companion),
+        );
+        other.observe(
+            &hit(130, MoveId::Pounce, 1),
+            HeroSources::new(Companion, Human),
+        );
+        assert_eq!(
+            other.synergy_stats().points,
+            [210, 0],
+            "{:?}",
+            other.synergy_stats()
+        );
+        assert_eq!(other.synergy_stats().companion_finish_with_human_helper, 0);
+        // The evaluator's own accounting is untouched by the attribution: Donut's 140 points are
+        // companion points, weighted at half.
+        assert_eq!(rt.evaluator().weighted_points(HeroId::Donut), 70);
     }
 }
