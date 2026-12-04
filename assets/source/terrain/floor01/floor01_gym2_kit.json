@@ -1,0 +1,985 @@
+{
+ "format": "env-kit-v2",
+ "kit_id": "floor01_gym2",
+ "extends": "assets/source/terrain/floor01/floor01_gym_kit.json",
+ "status": "proposed - JUI2-DESIGN design art (docs/02-art/floor-01-gym2-arena-art-spec.md); owner art review pending; independent top-tier review pending; not owner-approved; not placed in any room yet",
+ "extension_note": "Inherits palette, layers, draw order, coordinates, walking-line rule and lighting schema from the ENV-01 contract through the opening and gym kits. Adds four decor atlases for the zone 9 boss arena v2; no tiles, nothing collidable (the sim owns every solid and state), no light emitter and no new palette colour.",
+ "palette_use": {
+  "floor01_gym2_struct": 22,
+  "floor01_gym2_props": 44,
+  "floor01_gym2_wall": 42,
+  "floor01_gym2_upper": 37
+ },
+ "atlases": {
+  "floor01_gym2_struct": {
+   "grid": "assets/source/props/floor01/gym2_struct.grid.json",
+   "manifest": "assets/manifests/floor01_gym2_struct.json",
+   "image": "generated/art/floor01_gym2_struct.png",
+   "metadata": "generated/art/floor01_gym2_struct.json"
+  },
+  "floor01_gym2_props": {
+   "grid": "assets/source/props/floor01/gym2_props.grid.json",
+   "manifest": "assets/manifests/floor01_gym2_props.json",
+   "image": "generated/art/floor01_gym2_props.png",
+   "metadata": "generated/art/floor01_gym2_props.json"
+  },
+  "floor01_gym2_wall": {
+   "grid": "assets/source/props/floor01/gym2_wall.grid.json",
+   "manifest": "assets/manifests/floor01_gym2_wall.json",
+   "image": "generated/art/floor01_gym2_wall.png",
+   "metadata": "generated/art/floor01_gym2_wall.json"
+  },
+  "floor01_gym2_upper": {
+   "grid": "assets/source/props/floor01/gym2_upper.grid.json",
+   "manifest": "assets/manifests/floor01_gym2_upper.json",
+   "image": "generated/art/floor01_gym2_upper.png",
+   "metadata": "generated/art/floor01_gym2_upper.json"
+  }
+ },
+ "tiles": [],
+ "pieces": [
+  {
+   "id": "gym2_jib",
+   "atlas": "floor01_gym2_struct",
+   "rect": [
+    0,
+    0,
+    128,
+    96
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "surface_row": 0
+  },
+  {
+   "id": "gym2_catwalk",
+   "atlas": "floor01_gym2_struct",
+   "rect": [
+    128,
+    0,
+    96,
+    128
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "surface_row": 24
+  },
+  {
+   "id": "gym2_gallery",
+   "atlas": "floor01_gym2_struct",
+   "rect": [
+    0,
+    128,
+    96,
+    48
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "surface_row": 20
+  },
+  {
+   "id": "gym2_bag_rail",
+   "atlas": "floor01_gym2_struct",
+   "rect": [
+    0,
+    176,
+    176,
+    10
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "gym2_hanger_rod",
+   "atlas": "floor01_gym2_struct",
+   "rect": [
+    176,
+    176,
+    6,
+    32
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "gym2_locker_bank",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    0,
+    0,
+    48,
+    64
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_locker",
+    "state": "intact"
+   },
+   "surface_row": 0,
+   "opaque": true
+  },
+  {
+   "id": "gym2_locker_bank_dented",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    48,
+    0,
+    48,
+    64
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_locker",
+    "state": "dented"
+   },
+   "surface_row": 0
+  },
+  {
+   "id": "gym2_pallet_hung",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    96,
+    0,
+    64,
+    48
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_hoist",
+    "state": "hung"
+   }
+  },
+  {
+   "id": "gym2_tyre_stack",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    160,
+    0,
+    40,
+    32
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_tyres",
+    "state": "stacked"
+   },
+   "surface_row": 0
+  },
+  {
+   "id": "gym2_locker_bank_toppled",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    0,
+    64,
+    64,
+    18
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_locker",
+    "state": "toppled"
+   },
+   "surface_row": 2
+  },
+  {
+   "id": "gym2_pallet_landed",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    64,
+    64,
+    72,
+    24
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_hoist",
+    "state": "landed"
+   }
+  },
+  {
+   "id": "gym2_tyres_scattered",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    136,
+    64,
+    72,
+    24
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_tyres",
+    "state": "scattered"
+   }
+  },
+  {
+   "id": "gym2_glass_floor",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    0,
+    88,
+    96,
+    6
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "gym2_bench_broken",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    96,
+    88,
+    48,
+    14
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_bench",
+    "state": "broken"
+   }
+  },
+  {
+   "id": "gym2_bench_upended",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    144,
+    88,
+    18,
+    44
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_bench",
+    "state": "parked"
+   }
+  },
+  {
+   "id": "gym2_bag_torn",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    162,
+    88,
+    44,
+    14
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_bag",
+    "state": "torn"
+   }
+  },
+  {
+   "id": "gym2_bag_chain_stub",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    0,
+    132,
+    6,
+    24
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_bag",
+    "state": "torn"
+   }
+  },
+  {
+   "id": "gym2_bench_dust_0",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    6,
+    132,
+    40,
+    12
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "frame_sequence": {
+    "of": "gym2_bench_dust",
+    "index": 0,
+    "duration_ms": 67
+   }
+  },
+  {
+   "id": "gym2_bench_dust_1",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    46,
+    132,
+    40,
+    12
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "frame_sequence": {
+    "of": "gym2_bench_dust",
+    "index": 1,
+    "duration_ms": 67
+   }
+  },
+  {
+   "id": "gym2_bench_dust_2",
+   "atlas": "floor01_gym2_props",
+   "rect": [
+    86,
+    132,
+    40,
+    12
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "frame_sequence": {
+    "of": "gym2_bench_dust",
+    "index": 2,
+    "duration_ms": 67
+   }
+  },
+  {
+   "id": "gym2_mirror_cracked",
+   "atlas": "floor01_gym2_wall",
+   "rect": [
+    0,
+    0,
+    96,
+    74
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true,
+   "state_of": {
+    "group": "gym2_mirror",
+    "state": "cracked"
+   }
+  },
+  {
+   "id": "gym2_mirror_shattered",
+   "atlas": "floor01_gym2_wall",
+   "rect": [
+    96,
+    0,
+    96,
+    74
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true,
+   "state_of": {
+    "group": "gym2_mirror",
+    "state": "shattered"
+   }
+  },
+  {
+   "id": "gym2_flex_mural",
+   "atlas": "floor01_gym2_wall",
+   "rect": [
+    0,
+    74,
+    128,
+    112
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true
+  },
+  {
+   "id": "gym2_track",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    0,
+    0,
+    264,
+    48
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "surface_row": 20
+  },
+  {
+   "id": "gym2_roof_truss",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    0,
+    48,
+    128,
+    80
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "gym2_roof_truss_patched",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    128,
+    48,
+    128,
+    80
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "gym2_mat_stack",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    0,
+    128,
+    56,
+    20
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_mats",
+    "state": "stacked"
+   }
+  },
+  {
+   "id": "gym2_mats_fallen",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    56,
+    128,
+    72,
+    14
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_mats",
+    "state": "fallen"
+   }
+  },
+  {
+   "id": "gym2_wall_louvre",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    128,
+    128,
+    48,
+    32
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true
+  },
+  {
+   "id": "gym2_sign_blank",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    176,
+    128,
+    48,
+    24
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true
+  },
+  {
+   "id": "gym2_duct_elbow",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    224,
+    128,
+    32,
+    32
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "gym2_duct_run",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    0,
+    160,
+    32,
+    24
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "opaque": true
+  },
+  {
+   "id": "gym2_duct_drop",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    32,
+    160,
+    24,
+    32
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "opaque": true
+  },
+  {
+   "id": "gym2_stanchion",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    56,
+    160,
+    16,
+    32
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "opaque": true
+  },
+  {
+   "id": "gym2_post",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    72,
+    160,
+    8,
+    32
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "opaque": true
+  },
+  {
+   "id": "gym2_hang_chain",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    80,
+    160,
+    8,
+    56
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  }
+ ],
+ "state_groups": {
+  "gym2_locker": {
+   "states": [
+    "intact",
+    "dented",
+    "toppled"
+   ],
+   "note": "JI-6 (back plane, one-way top): one state per flush pound at the bank; toppled after two (presentation reads the sim state)"
+  },
+  "gym2_tyres": {
+   "states": [
+    "stacked",
+    "scattered"
+   ],
+   "note": "JI-7: scattered by a charge"
+  },
+  "gym2_hoist": {
+   "states": [
+    "hung",
+    "landed"
+   ],
+   "note": "JI-2: re-hung during each phase roar; landed is floor decor, not solid"
+  },
+  "gym2_mirror": {
+   "states": [
+    "intact",
+    "cracked",
+    "shattered"
+   ],
+   "note": "JI-5: intact is the gym kit's gym_mirror_bay; P2 cracked, P3 shattered"
+  },
+  "gym2_bench": {
+   "states": [
+    "parked",
+    "intact",
+    "broken"
+   ],
+   "note": "JI-4: parked (stood on end against the wall, out of the lane, not a surface) until Carl's push kick knocks it flat into the lane; intact is the gym kit's gym_bench (a stand-on solid that stops one charge); broken after that stop"
+  },
+  "gym2_bag": {
+   "states": [
+    "hanging",
+    "torn"
+   ],
+   "note": "JI-3: hanging and swinging are the aftermath kit's aft_heavy_bag frames"
+  },
+  "gym2_mats": {
+   "states": [
+    "stacked",
+    "fallen"
+   ],
+   "note": "JI-11: stacked (on the track) holds the hero behind it through one flush, which tumbles the pile to the floor (fallen, floor decor, not solid; no re-arm)"
+  }
+ },
+ "usage_rules": {
+  "R1_gym2_arena": "the zone 9 boss arena v2 only: gameplay pieces stand on the walking line with their surface_row on the sim surface height (locker 64, a one-way top the boss passes in front of; tyre stack 32, catwalk 104, gallery 144, jib 208, running track 224; the mat stack stands on the track's surface row); decor, the parked benches, the landed pallet and the fallen mats are not surfaces and stand on the floor back line or the walking line; the mural, the mirror states, the louvres and the signs are backwall decals; no piece emits light (the magenta tube stays the gym kit's accent fluoro).",
+  "R2_gym2_upper": "the wall above the roof girder line is brick up to the cornice under the roof slab (two rows of ceiling fill); the roof truss spans wall to wall under the cornice; the duct hangs from the truss on hanger rods, runs from the left wall and drops into a wall louvre; stanchions carry the truss at the bay lines (over the pilasters), with patched bays, hanging chains and blank signs to break the run; the post rises from the gallery deck to the roof girder and carries the track's right end; the track also hangs on rods from the roof girder."
+ }
+}
