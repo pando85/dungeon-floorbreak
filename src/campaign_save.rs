@@ -39,7 +39,7 @@ use crate::f01_run::{
     AudienceCarry, BoundaryKind, FLAG_REWARDS, RunBoundary, RunTally, check_rewards_carry,
     relaunch_argv,
 };
-use crate::rewards::snapshot::{RewardSnapshot, SNAPSHOT_VERSION as REWARDS_SNAPSHOT_VERSION};
+use crate::rewards::snapshot::{RewardSnapshot, SnapshotError};
 use crate::story_unlock::{LedgerSnapshot, StoryTable, UnlockLedger};
 
 /// The `schema` field of a save.
@@ -199,7 +199,12 @@ pub struct CompletedFloor {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Campaign {
-    pub ledger: LedgerSnapshot,
+    /// The ledger a relaunch carries (`--f01-carry`), exactly as `f01_run::carry_for` hands it
+    /// on: `null` when the relaunch carries none (the TEST LOADOUT, or a room with no story
+    /// runtime). A resume passes `--f01-carry` only when this is present. Defaults to `null`
+    /// when absent.
+    #[serde(default)]
+    pub ledger: Option<LedgerSnapshot>,
     pub floors_completed: Vec<CompletedFloor>,
 }
 
@@ -319,14 +324,6 @@ fn fresh_rewards(floor: &str) -> Value {
     serde_json::to_value(RewardSnapshot::fresh(floor)).expect("a reward snapshot serializes")
 }
 
-fn empty_ledger() -> LedgerSnapshot {
-    LedgerSnapshot {
-        version: crate::story_unlock::SNAPSHOT_VERSION,
-        held: Vec::new(),
-        receipts: Vec::new(),
-    }
-}
-
 impl CampaignSave {
     /// The save of a run boundary (what the relaunch chain hands on), with the run's
     /// gameplay flags. The floor id is Floor 1's (the only floor).
@@ -344,7 +341,7 @@ impl CampaignSave {
                 room: boundary.room.clone(),
             },
             campaign: Campaign {
-                ledger: boundary.ledger.clone().unwrap_or_else(empty_ledger),
+                ledger: boundary.ledger.clone(),
                 floors_completed: Vec::new(),
             },
             floor: FloorSection {
@@ -486,9 +483,16 @@ pub fn parse(text: &str) -> Result<Loaded, SaveError> {
     let mut warnings = save.content.warnings();
     // The ledger: every id must resolve and belong to its hero.
     let table = StoryTable::active();
-    UnlockLedger::new(table, &[])
-        .restore(&save.campaign.ledger)
-        .map_err(|e| SaveError::Ledger(one_line(e)))?;
+    if let Some(ledger) = &save.campaign.ledger {
+        UnlockLedger::new(table, &[])
+            .restore(ledger)
+            .map_err(|e| SaveError::Ledger(one_line(e)))?;
+        if save.gameplay_flags.loadout != "story" {
+            return Err(SaveError::Corrupt(
+                "campaign.ledger is set but the TEST LOADOUT carries no ledger".to_owned(),
+            ));
+        }
+    }
     for floor in &save.campaign.floors_completed {
         RunTally::parse(&floor.tally).map_err(|e| SaveError::Corrupt(one_line(e)))?;
     }
@@ -500,19 +504,22 @@ pub fn parse(text: &str) -> Result<Loaded, SaveError> {
             save.position.floor
         )));
     }
-    // The floor snapshot: an unknown version resets only this field (the player
-    // resumes at the saved room with an empty floor reward state; the campaign
-    // ledger is kept). Any other fault is an error.
+    // The floor snapshot is decoded by `RewardSnapshot::decode_carry`, which owns the format
+    // version, its migration and the offer replay. Only its unknown-version error resets this
+    // field (the player resumes at the saved room with an empty floor reward state; the
+    // campaign ledger, the tally and the audience carry are kept). Any other decode error is a
+    // damaged save and refuses.
     if let Some(rewards) = &save.floor.rewards {
-        let seen = rewards.get("version").and_then(Value::as_u64);
-        if seen.is_some_and(|v| v != u64::from(REWARDS_SNAPSHOT_VERSION)) {
-            warnings.push(format!(
-                "the floor reward state is version {} (this build reads version {}); \
-                 resuming with an empty floor reward state",
-                seen.unwrap_or_default(),
-                REWARDS_SNAPSHOT_VERSION
-            ));
-            save.floor.rewards = Some(fresh_rewards(&save.position.floor));
+        match RewardSnapshot::decode_carry(&rewards.to_string()) {
+            Ok(_) => {}
+            Err(SnapshotError::Version { found, expected }) => {
+                warnings.push(format!(
+                    "the floor reward state is version {found} (this build reads version \
+                     {expected}); resuming with an empty floor reward state"
+                ));
+                save.floor.rewards = Some(fresh_rewards(&save.position.floor));
+            }
+            Err(error) => return Err(SaveError::Rewards(one_line(error))),
         }
     }
     if save.gameplay_flags.rewards != save.floor.rewards.is_some() {
@@ -520,7 +527,6 @@ pub fn parse(text: &str) -> Result<Loaded, SaveError> {
             "gameplay_flags.rewards and floor.rewards disagree".to_owned(),
         ));
     }
-    save.reward_snapshot()?;
     Ok(Loaded { save, warnings })
 }
 
@@ -530,7 +536,7 @@ pub fn parse(text: &str) -> Result<Loaded, SaveError> {
 /// - **Kept:** the whole campaign ledger, and `floors_completed` with the finished floor
 ///   appended (its tally archived).
 /// - **Dropped:** every row of [`FLOOR_FIELDS`] (the floor modifiers, the momentum, the
-///   offers, the audience carry and the tally; the sponsor state joins as it lands).
+///   offers, the audience carry and the tally; EXT-3 keeps the sponsor state inside the reward snapshot, so it is dropped with it).
 ///
 /// Pure: the save that came in is not modified.
 pub fn cross_floor(
@@ -609,7 +615,7 @@ pub fn launch_args(
     let mut out = relaunch_argv(
         &kept,
         &save.position.room,
-        story.then_some(&save.campaign.ledger),
+        save.campaign.ledger.as_ref(),
         tally,
         audience,
     );
@@ -653,8 +659,8 @@ pub fn floor_complete_lines(
         let caps: Vec<&str> = save
             .campaign
             .ledger
-            .held
             .iter()
+            .flat_map(|ledger| ledger.held.iter())
             .filter(|h| h.hero == hero)
             .map(|h| h.capability.as_str())
             .collect();
@@ -1187,7 +1193,11 @@ mod tests {
             // The input is untouched.
             assert_eq!(save, before);
             // Everything campaign-scoped is kept, byte for byte.
-            assert_eq!(crossed.campaign.ledger, ledger, "case {case}");
+            assert_eq!(
+                crossed.campaign.ledger.as_ref(),
+                Some(&ledger),
+                "case {case}"
+            );
             assert_eq!(
                 crossed.campaign.floors_completed[..1],
                 before.campaign.floors_completed[..]
@@ -1319,7 +1329,10 @@ mod tests {
         // The test loadout carries no ledger and is passed back as it was.
         let mut all = GameplayFlags::standard();
         all.loadout = "all".to_owned();
-        let save = CampaignSave::at_boundary(&boundary(&m, "juicer", BoundaryKind::RoomEntry), all);
+        // `carry_for` hands on nothing under the TEST LOADOUT.
+        let mut none = boundary(&m, "juicer", BoundaryKind::RoomEntry);
+        none.ledger = None;
+        let save = CampaignSave::at_boundary(&none, all);
         let (argv, _) = launch_args(&save, &["floor01_scene".to_owned()]).unwrap();
         assert!(argv.windows(2).any(|w| w == ["--f01-loadout", "all"]));
         assert!(!argv.iter().any(|a| a == "--f01-carry"));
@@ -1359,6 +1372,128 @@ mod tests {
         assert!(lines[1].contains("20 of 20 listed rooms"), "{}", lines[1]);
         assert!(lines.iter().any(|l| l.starts_with("Carl holds:")));
         assert!(lines.iter().all(|l| !l.contains('\n')));
+    }
+
+    /// A save holding a current-version snapshot round-trips untouched (no reset, no warning
+    /// about it); an unknown future version resets only `floor.rewards`; a damaged snapshot of
+    /// the current version is an error, never a silent reset.
+    #[test]
+    fn the_floor_snapshot_is_decoded_by_its_owner_and_only_a_new_version_resets() {
+        let current = fixture_room_entry();
+        let loaded = parse(&current.to_json()).unwrap();
+        assert_eq!(loaded.save, current);
+        assert!(
+            loaded
+                .warnings
+                .iter()
+                .all(|w| !w.contains("floor reward state")),
+            "{:?}",
+            loaded.warnings
+        );
+        assert!(
+            !loaded
+                .save
+                .reward_snapshot()
+                .unwrap()
+                .unwrap()
+                .stages
+                .is_empty()
+        );
+        // An unknown version (newer, or the retired version 1) resets only floor.rewards.
+        for version in [99u64, 1] {
+            let mut other = current.clone();
+            other.floor.rewards.as_mut().unwrap()["version"] = Value::from(version);
+            let reset = parse(&other.to_json()).unwrap();
+            assert!(
+                reset
+                    .warnings
+                    .iter()
+                    .any(|w| w.contains(&format!("version {version}")))
+            );
+            assert_eq!(reset.save.campaign, current.campaign);
+            assert_eq!(reset.save.floor.tally, current.floor.tally);
+            assert_eq!(reset.save.floor.audience, current.floor.audience);
+            assert!(
+                reset
+                    .save
+                    .reward_snapshot()
+                    .unwrap()
+                    .unwrap()
+                    .stages
+                    .is_empty()
+            );
+        }
+        // Damage under the current version refuses: an unknown field, a broken offer chain,
+        // a missing version.
+        let damaged = |edit: &dyn Fn(&mut Value)| {
+            let mut save = current.clone();
+            edit(save.floor.rewards.as_mut().unwrap());
+            let error = parse(&save.to_json()).expect_err("a damaged snapshot refuses");
+            assert!(matches!(error, SaveError::Rewards(_)), "{error:?}");
+            assert!(!error.to_string().contains('\n'));
+        };
+        damaged(&|v| v["a_field_of_nobody"] = Value::from(1));
+        damaged(&|v| v["offers"] = Value::Array(Vec::new()));
+        damaged(&|v| {
+            v.as_object_mut().unwrap().remove("version");
+        });
+        damaged(&|v| v["floor"] = Value::from("f02"));
+    }
+
+    /// The ledger mirrors `carry_for`: absent means the relaunch carries none, and `--continue`
+    /// then passes no `--f01-carry`.
+    #[test]
+    fn the_ledger_is_optional_and_a_missing_one_passes_no_carry() {
+        let m = manifest();
+        let mut b = boundary(&m, "juicer", BoundaryKind::RoomEntry);
+        let with = CampaignSave::at_boundary(&b, GameplayFlags::standard());
+        let (argv, _) = launch_args(&with, &["floor01_scene".to_owned()]).unwrap();
+        assert!(argv.iter().any(|a| a == "--f01-carry"));
+        b.ledger = None;
+        let without = parse(&CampaignSave::at_boundary(&b, GameplayFlags::standard()).to_json())
+            .unwrap()
+            .save;
+        assert_eq!(without.campaign.ledger, None);
+        let (argv, _) = launch_args(&without, &["floor01_scene".to_owned()]).unwrap();
+        assert!(!argv.iter().any(|a| a == "--f01-carry"));
+        let mut want = relaunch_argv(
+            &["floor01_scene".to_owned()],
+            "juicer",
+            None,
+            b.tally,
+            b.audience,
+        );
+        want.extend([
+            FLAG_REWARDS.to_owned(),
+            b.rewards.as_ref().unwrap().encode_carry(),
+        ]);
+        want.push("--rewards=on".to_owned());
+        assert_eq!(argv, want);
+        // A field absent in the file defaults to none (older files of version 1 had it present).
+        let mut value: Value = serde_json::from_str(&without.to_json()).unwrap();
+        value["campaign"].as_object_mut().unwrap().remove("ledger");
+        assert_eq!(
+            parse(&value.to_string()).unwrap().save.campaign.ledger,
+            None
+        );
+        // The TEST LOADOUT carries no ledger: a ledger beside it is a damaged save.
+        let mut all = GameplayFlags::standard();
+        all.loadout = "all".to_owned();
+        let mut hand_edited = CampaignSave::at_boundary(&b, all);
+        hand_edited.campaign.ledger = Some(ledger().clone());
+        assert!(matches!(
+            parse(&hand_edited.to_json()),
+            Err(SaveError::Corrupt(_))
+        ));
+        // The facts of a finished floor read a missing ledger as nothing held.
+        let mut done = fixture_floor_complete();
+        done.campaign.ledger = None;
+        assert!(
+            floor_complete_lines(&done, &m)
+                .unwrap()
+                .iter()
+                .any(|l| l.contains("nothing stored"))
+        );
     }
 
     #[test]
