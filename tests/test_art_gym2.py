@@ -22,7 +22,7 @@ SIZES = {  # docs/02-art/floor-01-gym2-arena-art-spec.md section 2
     "gym2_bench_dust_0": (40, 12), "gym2_bench_dust_1": (40, 12), "gym2_bench_dust_2": (40, 12),
     "gym2_mirror_cracked": (96, 74), "gym2_mirror_shattered": (96, 74), "gym2_flex_mural": (128, 112),
     "gym2_track": (264, 48), "gym2_post": (8, 32), "gym2_roof_truss": (128, 80), "gym2_duct_run": (32, 24),
-    "gym2_duct_elbow": (32, 32), "gym2_duct_drop": (24, 32), "gym2_mat_stack": (56, 40),
+    "gym2_duct_elbow": (32, 32), "gym2_duct_drop": (24, 32), "gym2_mat_stack": (56, 20),
     "gym2_mats_fallen": (72, 14), "gym2_wall_louvre": (48, 32), "gym2_roof_truss_patched": (128, 80),
     "gym2_stanchion": (16, 32), "gym2_hang_chain": (8, 56), "gym2_sign_blank": (48, 24),
     "gym2_bench_upended": (18, 44),

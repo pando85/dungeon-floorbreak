@@ -773,20 +773,15 @@ def mirror_shattered() -> Pix:
                     if y == 46 + panel * 2:
                         v = 1.2                                  # the butt joint of two plywood sheets
                     c.put(x, y, "wood", v)
-        # the adhesive dabs: grey lumps on the board, a sliver of silver backing still stuck on each
+        # the adhesive dabs: pale, flat smears of dried mirror glue on the board (lighter than the wood, with
+        # no dark rim, no shadow and no centre dot, so they read as glue and not as screw heads); each smear
+        # trails a pixel down-right, the way the glue was dragged
         for gx, gy in ((10, 14), (30, 12), (21, 26), (8, 38), (34, 36), (20, 52), (12, 60), (32, 58)):
             px, py = x0 + gx, gy
-            for dy in range(3):
-                for dx in range(4):
-                    if dy in (0, 2) and dx in (0, 3):
-                        continue
+            for dy, xs in ((0, range(1, 4)), (1, range(0, 5)), (2, range(2, 6))):
+                for dx in xs:
                     if 0 <= py + dy < 74 and hole[py + dy][px + dx]:
-                        c.put(px + dx, py + dy, "stone", 5 if dy == 0 else (4 if dy == 1 else 2))
-            if hole[py][px + 1] and rnd("ms", panel, gx) > 0.4:
-                c.put(px + 1, py, "gal", 9)
-            if 0 <= py + 3 < 74 and hole[py + 3][px + 1]:
-                c.put(px + 1, py + 3, "wood", 1)                 # the dab's shadow
-                c.put(px + 2, py + 3, "wood", 1)
+                        c.put(px + dx, py + dy, "stone", 9 if dy == 0 else 8)
         # the cut edges: the glass edge facing the hole catches the light; the board under the top and
         # left edges takes the glass's 1 px shadow
         for y in range(2, 69):
@@ -1123,29 +1118,29 @@ def duct_drop() -> Pix:
     return c
 
 
-MATS_W, MATS_H = 56, 40
+MATS_W, MATS_H = 56, 20
 
 
 def folded_mat(c: Pix, x0: int, y0: int, w: int, ramp: str, base: float, key: str, first_fold: str = "l",
-               sag: int = 0) -> None:
-    """One folded crash mat seen side-on: four 3 px vinyl panels stacked accordion-wise (rows y0..y0+11),
+               sag: int = 0, panels: int = 4) -> None:
+    """One folded crash mat seen side-on: ``panels`` 3 px vinyl panels stacked accordion-wise (four: rows y0..y0+11),
     each with a lit top, a dark crease under it and a stitched seam; the folds alternate ends and are drawn
     as rounded loops one pixel proud of the stack; the free ends are square. ``sag`` drops the left end of the
     top panel by that many rows (a soft mat settles)."""
     lit, mid, dark, crease = base + 2.2, base + 0.8, base - 0.6, base - 2.6
-    for layer in range(4):
+    for layer in range(panels):
         ly = y0 + layer * 3
         for x in range(x0 + 1, x0 + w - 1):
             dy = sag if layer == 0 and x < x0 + 10 else 0
             c.put(x, ly + dy, ramp, lit if layer == 0 else mid + 0.6)
             c.put(x, ly + 1 + dy, ramp, mid)
-            c.put(x, ly + 2 + dy, ramp, crease if layer < 3 else dark - 1.2)
+            c.put(x, ly + 2 + dy, ramp, crease if layer < panels - 1 else dark - 1.2)
             if (x - x0) % 4 == 1 and x0 + 3 < x < x0 + w - 4:
                 c.put(x, ly + 1 + dy, ramp, mid + 0.9)          # the stitched seam along each panel
         for k in range(3):                                      # square free ends get a lit edge
             c.put(x0 + 1, ly + k, ramp, lit - 0.6)
             c.put(x0 + w - 2, ly + k, ramp, dark)
-    for fold in range(3):                                       # the folds: rounded loops, alternating ends
+    for fold in range(panels - 1):                              # the folds: rounded loops, alternating ends
         left = (fold % 2 == 0) == (first_fold == "l")
         fy = y0 + fold * 3 + 1
         fx = x0 if left else x0 + w - 1
@@ -1156,21 +1151,23 @@ def folded_mat(c: Pix, x0: int, y0: int, w: int, ramp: str, base: float, key: st
 
 
 def mat_stack() -> Pix:
-    """56 x 40 (JI-11 stacked): three folded crash mats piled off-true on the running track's left end (bottom
-    row on the track's surface row): a navy one at the bottom, a faded maroon one, a navy one on top whose
-    left end sags; a carry handle and a loose velcro strap; chalk scuffs. A hero standing behind it shows from
-    the shoulders up: the partial cover is read from the pile's height."""
+    """56 x 20 (JI-11 stacked): three crash mats, each folded once (two panels), piled off-true on the running
+    track's left end (bottom row on the track's surface row): a navy one at the bottom, a faded maroon one, a
+    navy one on top whose left end sags; a carry handle and a loose velcro strap; chalk scuffs. The pile is
+    20 px tall, measured against the approved idle frames, so a hero standing behind it shows over it: Carl
+    (52 px) from the chest up, Donut (39 px) her head, eyes, ears and collar (her eyes sit 21..27 px up). The
+    partial cover is read from the pile's height."""
     c = Pix(MATS_W, MATS_H)
-    folded_mat(c, 0, 28, 56, "gal", 5.4, "m1", "l")
-    folded_mat(c, 3, 16, 52, "brick", 4.6, "m2", "r")
-    folded_mat(c, 1, 3, 50, "gal", 5.8, "m3", "l", sag=1)
-    for x in range(20, 30):                                     # carry handle on the top mat
-        c.put(x, 1 if 21 < x < 28 else 2, "iron", 2)
-    c.put(20, 3, "iron", 1)
-    c.put(29, 3, "iron", 1)
-    for i in range(9):                                          # the loose velcro strap hanging off the right
-        c.put(51 + (i // 4), 7 + i, "iron", 3 if i % 3 else 1)
-    for (x, y) in ((8, 29), (9, 29), (33, 17), (34, 17), (14, 4), (15, 4), (40, 30), (41, 31)):
+    folded_mat(c, 0, 14, 56, "gal", 5.4, "m1", "l", panels=2)
+    folded_mat(c, 3, 8, 52, "brick", 4.6, "m2", "r", panels=2)
+    folded_mat(c, 1, 2, 50, "gal", 5.8, "m3", "l", sag=1, panels=2)
+    for x in range(21, 29):                                     # carry handle on the top mat
+        c.put(x, 0 if 21 < x < 28 else 1, "iron", 2)
+    c.put(21, 2, "iron", 1)
+    c.put(28, 2, "iron", 1)
+    for i in range(8):                                          # the loose velcro strap hanging off the right
+        c.put(51 + (i // 4), 4 + i, "iron", 3 if i % 3 else 1)
+    for (x, y) in ((8, 15), (9, 15), (33, 9), (34, 9), (14, 3), (15, 3), (40, 16), (41, 17)):
         c.put(x, y, "stone", 9)                                 # chalk scuffs
     return c
 
@@ -1275,7 +1272,8 @@ def hang_chain() -> Pix:
 
 def sign_blank() -> Pix:
     """48 x 24 a blank enamel sign on the wall (backwall decal): a cream field gone yellow, a dark rim, two
-    screws, chipped corners showing rust; the lettering was scraped off long ago, leaving only a faint smudge.
+    screws, chipped corners showing rust; two plain stains (a round grease mark and a water run from the top
+    screw), soft blobs with no letter-like strokes.
     No text, no logo, no banner."""
     c = Pix(48, 24)
     for y in range(24):
@@ -1285,9 +1283,18 @@ def sign_blank() -> Pix:
             if x < 2 or x > 45 or y < 2 or y > 21:
                 c.put(x, y, "iron", 1 if (x > 45 or y > 21) else 2)
                 continue
-            v = 8.6 - (y / 21) * 1.2 + (rnd("sg", x // 6, y // 5) - 0.5) * 0.6
-            if 8 <= x <= 39 and 9 <= y <= 14 and rnd("sm", x // 3, y) > 0.55:
-                v -= 0.9                                        # the ghost of scraped-off lettering: a smudge
+            v = 8.6 - (y / 21) * 1.2
+            # the stains: soft elliptical blobs (no strokes): a grease mark left of centre and a water run
+            # down from under the right screw. The blotchy field noise stays outside them, so no noise
+            # block inside a stain quantizes into a darker, letter-like mark.
+            inside = False
+            for (sx, sy, rx, ry, depth) in ((17, 13, 7.5, 4.5, 1.3), (35, 9, 3.2, 6.5, 1.0)):
+                e = ((x - sx) / rx) ** 2 + ((y - sy) / ry) ** 2
+                if e < 1:
+                    v -= depth * (1 - e * 0.6)
+                    inside = True
+            if not inside:
+                v += (rnd("sg", x // 6, y // 5) - 0.5) * 0.6
             c.put(x, y, "stone", v)
     for (sx, sy) in ((4, 4), (43, 4)):
         c.put(sx, sy, "iron", 1)

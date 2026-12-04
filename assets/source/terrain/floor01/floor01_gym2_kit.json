@@ -7,7 +7,7 @@
  "palette_use": {
   "floor01_gym2_struct": 22,
   "floor01_gym2_props": 44,
-  "floor01_gym2_wall": 43,
+  "floor01_gym2_wall": 42,
   "floor01_gym2_upper": 37
  },
  "atlases": {
@@ -696,7 +696,7 @@
     0,
     128,
     56,
-    40
+    20
    ],
    "role": "prop",
    "layer": "prop",
@@ -814,7 +814,7 @@
    "atlas": "floor01_gym2_upper",
    "rect": [
     0,
-    168,
+    160,
     32,
     24
    ],
@@ -837,7 +837,7 @@
    "atlas": "floor01_gym2_upper",
    "rect": [
     32,
-    168,
+    160,
     24,
     32
    ],
@@ -860,7 +860,7 @@
    "atlas": "floor01_gym2_upper",
    "rect": [
     56,
-    168,
+    160,
     16,
     32
    ],
@@ -883,7 +883,7 @@
    "atlas": "floor01_gym2_upper",
    "rect": [
     72,
-    168,
+    160,
     8,
     32
    ],
@@ -906,7 +906,7 @@
    "atlas": "floor01_gym2_upper",
    "rect": [
     80,
-    168,
+    160,
     8,
     56
    ],

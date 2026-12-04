@@ -40,6 +40,7 @@ ROOF = 276                    # underside of the roof girder line: ceiling_px 35
 TRUSS_Y = 136                 # the roof truss under the cornice (rows 136..215); the duct hangs under it
 DUCT_Y = 228                  # the duct run (rows 228..251)
 LEFT_WALL, RIGHT_WALL = 320, 1568
+BACK_SHADE = 0.72             # the back-plane shade of the JI-6 locker bank (mock-up presentation, JUI2-Q31)
 
 # --- the sim geometry of section 5 (design values, layout px) ---------------------------------
 G = {
@@ -52,7 +53,7 @@ G = {
     "catwalk": (1328, 1424), "catwalk_h": 104, "plate": (1376, 1424),
     "hoist_foot": (1437, 1517), "hoist_centre": 1477, "pallet": (1445, 1508), "pallet_h": (132, 180),
     "jib": (1440, 1568), "jib_h": 208,
-    "track": (640, 904), "track_h": 224, "mats": (644, 700), "mats_h": 40, "post": (892, 900),
+    "track": (640, 904), "track_h": 224, "mats": (644, 700), "mats_h": 20, "post": (892, 900),
 }
 
 
@@ -208,7 +209,8 @@ def pieces(late: bool = False) -> dict:
     prop.append({"piece": "gym_plate_tree", "x": 900, "y": BACK - 36})
     prop.append({"piece": "gym_dumbbell_rack", "x": 1272, "y": BACK - 28})
     # JI-4 benches parked on end against the wall (not surfaces; the left lane is open from tick 0); JI-6 the
-    # locker bank (back plane, one-way top) and JI-7 the tyre stack on the walking line
+    # locker bank on the back plane (its base on the back line, darker: the lane runs in front of it; it topples
+    # forward into the lane as the wreck); JI-7 the tyre stack on the walking line
     prop.append({"piece": "gym2_bench_upended", "x": G["bench_a"][0], "y": BACK - 44})
     if late:   # bench B was kicked into the lane, stopped a charge and broke
         prop.append({"piece": "gym2_bench_broken", "x": G["bench_b"][0] + 24, "y": WALK - 14})
@@ -218,7 +220,7 @@ def pieces(late: bool = False) -> dict:
             struct.append({"piece": "gym2_glass_floor", "x": gx, "y": BACK + 2})
     else:
         prop.append({"piece": "gym2_bench_upended", "x": G["bench_b"][0], "y": BACK - 44})
-        prop.append({"piece": "gym2_locker_bank", "x": G["locker"][0], "y": WALK - G["locker_h"]})
+        struct.append({"piece": "mock_locker_bank_back", "x": G["locker"][0], "y": BACK - G["locker_h"]})
         prop.append({"piece": "gym2_tyre_stack", "x": G["tyres"][0], "y": WALK - G["tyres_h"]})
     # exit and torches
     prop.append({"piece": "gym_exit_closed", "x": 1540, "y": BACK - 96})
@@ -233,7 +235,23 @@ def pieces(late: bool = False) -> dict:
     return {"backwall_decal": decal, "structure": struct, "prop": prop, "foreground": fg}
 
 
+def back_plane(kit: ek.Kit) -> None:
+    """Register, in memory, a back-plane copy of the JI-6 locker bank: the kit piece at ``BACK_SHADE`` value, so
+    the bank reads as standing behind the lane (JUI2-Q31). Presentation only; the kit and its atlases are not
+    changed."""
+    if "mock_back_plane" in kit.atlases:
+        return
+    src = kit.pieces["gym2_locker_bank"]
+    img = kit.crop(src["atlas"], src["rect"])
+    r, g, b, a = img.split()
+    dark = Image.merge("RGBA", [ch.point(lambda v: int(v * BACK_SHADE)) for ch in (r, g, b)] + [a])
+    kit.atlases["mock_back_plane"] = {**kit.atlases[src["atlas"]], "image": dark}
+    kit.pieces["mock_locker_bank_back"] = {**src, "id": "mock_locker_bank_back", "atlas": "mock_back_plane",
+                                           "rect": [0, 0, img.width, img.height]}
+
+
 def layout(kit: ek.Kit, late: bool = False) -> dict:
+    back_plane(kit)
     sample = json.loads(SAMPLE.read_text(encoding="utf-8"))
     back, coll = tile_grid(kit)
     light = copy.deepcopy(sample["lighting"])
@@ -407,17 +425,18 @@ def diagram(base: Image.Image, k: int = 2) -> Image.Image:
     notes = [
         (G["bench_a"][0], 16, "JI-4 benches parked on end; Carl's kick lays one in the lane: h16, stops one charge,"
                               " breaks"),
-        (G["locker"][0], 64, "JI-6 lockers: one-way top h64; a charge passes in front and hits a hero on top (8 px);"
-                             " 2 flushes -> toppled 16"),
-        (G["gallery"][0], 144, "JI-8 gallery h144: unreachable; per-hero 150-tick flush (pound the post)"),
+        (G["locker"][0], 64, "JI-6 lockers (back plane): one-way top h64; a charge passes in front and hits a hero"
+                             " on top; 2 left-frame flushes -> toppled 16"),
+        (G["gallery"][0], 144, "left frame = lockers + gallery + track: a pound at the bank or post x896 shakes all"
+                               " three; per-hero counter 150, -1 per reachable tick"),
         (G["tyres"][0], 32, "JI-7 tyres h32: over pound and wave; a charge scatters them"),
-        (G["catwalk"][0], 104, "JI-2 catwalk: plate drops the pallet (12 dwell, 24 warn, 3 dmg); flush at the leg"),
-        (G["jib"][0], 208, "JI-9 jib h208: Donut perch, ceiling bonk; flush at the wall post"),
+        (G["catwalk"][0], 104, "JI-2 catwalk: plate drops the pallet (12 dwell, 24 warn, 3 dmg)"),
+        (G["jib"][0], 208, "right frame = catwalk + jib: a pound at the leg x1328 or wall post x1560 shakes both"),
         (G["rail"][0], 140, "JI-3 bags: strike to swing; a swinging bag stops a charge (torn from P2)"),
         (G["strut"][0], 196, "JI-1 strut: 3 hits drops the barbell (unchanged; left lane open from tick 0)"),
-        (G["track"][0] + 120, 224, "JI-10 running track h224 (upper tier): unreachable; per-hero flush at the post x 896"),
-        (G["mats"][0] + 8, 264, "JI-11 crash mats: hold a hero through one flush, which tumbles them to the floor;"
-                                " the next flush shakes him off"),
+        (G["track"][0] + 120, 224, "JI-10 running track h224 (upper tier): unreachable; flushed with the left frame"),
+        (G["mats"][0] + 8, 252, "JI-11 crash mats (20 px): hold a hero through one flush, which tumbles them to the"
+                                " floor; the next flush shakes him off"),
     ]
     ys = [180, 236, 300, 156, 380, 450, 212, 136, 108, 84]
     for (x, h, text), ty in zip(notes, ys):
@@ -444,6 +463,33 @@ def diagram(base: Image.Image, k: int = 2) -> Image.Image:
         d.text((lx + 50, ly + 5 + i * 20), text, font=f, fill=(236, 230, 220, 255))
     img.alpha_composite(over)
     return img.convert("RGB")
+
+
+MATS_VIEW = [612, 336, 120, 80]   # the track's left end: the crash mats and a hero behind them
+
+
+def mats_cover(kit: ek.Kit, lay: dict, out: Path, written: list) -> None:
+    """JI-11 read check: Carl, then Donut, standing behind the crash mats on the track (body centre x 672), each
+    in the lit scene at 1x, side by side; saved at 1x and 2x. The mats are drawn in front of the hero, as the
+    presenter does for a hero behind them."""
+    con = json.loads((ROOT / CONTRACT).read_text(encoding="utf-8"))
+    up = Image.open(ROOT / con["atlases"]["floor01_gym2_upper"]["image"]).convert("RGBA")
+    x, y, w, h = next(p["rect"] for p in con["pieces"] if p["id"] == "gym2_mat_stack")
+    mats = up.crop((x, y, x + w, y + h))
+    deck = WALK - G["track_h"] - 1
+    panels = []
+    for name, pivot in (("carl_book1_h52_locomotion", (25, 55)), ("donut_h40_locomotion", (46, 43))):
+        a = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        put(a, frame(name, "idle"), pivot, (672, deck))
+        a.alpha_composite(mats, (G["mats"][0], deck + 1 - G["mats_h"]))
+        panels.append(ekl.render_lit(kit, lay, MATS_VIEW, 1, actors=a, boxes=[(660, deck - 52, 684, deck)]))
+    vw, vh = MATS_VIEW[2], MATS_VIEW[3]
+    both = Image.new("RGB", (vw * 2 + 4, vh), (20, 18, 26))
+    both.paste(panels[0], (0, 0))
+    both.paste(panels[1], (vw + 4, 0))
+    ekl.save(both, out / "mats_cover_carl_donut.png", written)
+    ekl.save(both.resize((both.width * 2, both.height * 2), Image.Resampling.NEAREST),
+             out / "mats_cover_carl_donut_2x.png", written)
 
 
 def contacts(out: Path, written: list) -> None:
@@ -523,6 +569,7 @@ def main() -> None:
     ekl.save(late, out / "view960_x640_p3_states.png", written)
     ekl.save(late.resize((late.width * 2, late.height * 2), Image.Resampling.NEAREST),
              out / "view960_x640_p3_states_2x.png", written)
+    mats_cover(kit, lay, out, written)
     contacts(out, written)
     for p in written:
         print(p.relative_to(ROOT))
