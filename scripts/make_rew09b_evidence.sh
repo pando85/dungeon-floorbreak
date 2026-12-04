@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+export FLOORBREAK_AUDIO=off
+export FLOORBREAK_SAVE=off
 # REW-09B: regenerate docs/evidence/rew-09b from the automated tuning pass.
 #
 #   bash scripts/make_rew09b_evidence.sh
@@ -11,7 +13,6 @@
 # changes the result. SUMS_ONLY=1 only rewrites SHA256SUMS.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-export FLOORBREAK_AUDIO=off FLOORBREAK_SAVE=off
 unset DISPLAY WAYLAND_DISPLAY
 out=docs/evidence/rew-09b
 target="${CARGO_TARGET_DIR:-target}"
