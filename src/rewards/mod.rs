@@ -28,6 +28,12 @@
 //!   two with explicit replacement and the 2P chooser.
 //! - [`menu`] (REW-05): the pure state machine and text of the floor-card menu
 //!   on the room-clear panel (focus, confirm, back, replacement).
+//! - [`notoriety`] and [`sponsor`] (EXT-3, REW-06 and REW-07): the domain-owned
+//!   notoriety (no numeric audience), the eligibility receipts of the two
+//!   milestones, and the resolution of a receipt at a rest-room opportunity into
+//!   one curated result (a supply, a floor boon or a story capability).
+//! - [`lore`] (EXT-3): the replaceable fan-concept layer of the sponsors (names
+//!   and CRT lines, all "draft, owner lore review pending"); presentation only.
 //! - [`profiles`] (REW-09B): the named reward intensity profiles of the tuning
 //!   pass (`standard`, the shipped numbers, and `bold`, the strongest the
 //!   validators allow), as data overrides of the tuning; a headless harness
@@ -43,12 +49,15 @@
 
 pub mod cards;
 pub mod events;
+pub mod lore;
 pub mod menu;
 pub mod momentum;
+pub mod notoriety;
 pub mod profiles;
 pub mod runtime;
 pub mod snapshot;
 pub mod spectacle;
+pub mod sponsor;
 pub mod stage;
 
 use serde::Deserialize;
@@ -61,7 +70,7 @@ pub const TUNING_JSON: &str = include_str!("../../assets/data/gameplay/rewards_v
 /// The committed FNV-1a 64 content hash of [`TUNING_JSON`]. Editing the file
 /// without updating this value fails [`RewardsTuning::pinned`] and the pin
 /// test, so a knob edit never changes a recorded reward outcome silently.
-pub const TUNING_HASH: u64 = 0x0a50_f985_2294_9411;
+pub const TUNING_HASH: u64 = 0xe9ef_2de6_81cb_26a9;
 
 /// The schema version [`RewardsTuning`] accepts.
 pub const SCHEMA_VERSION: u32 = 3;
@@ -200,6 +209,8 @@ pub struct RewardsTuning {
     pub momentum: momentum::MomentumTuning,
     /// REW-04 (schema version 3): the floor modifier catalogue and the offer.
     pub catalogue: cards::CatalogueTuning,
+    /// EXT-3 (REW-06, REW-07; inside schema version 3): the sponsors.
+    pub sponsors: sponsor::SponsorsTuning,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -369,6 +380,15 @@ impl RewardsTuning {
             return bad(field, reason);
         }
         if let Err((field, reason)) = self.catalogue.validate(&self.momentum) {
+            return bad(field, reason);
+        }
+        let meaningful = self
+            .scoring
+            .categories
+            .iter()
+            .filter(|c| c.meaningful)
+            .count();
+        if let Err((field, reason)) = self.sponsors.validate(&self.catalogue, meaningful) {
             return bad(field, reason);
         }
         Ok(())
@@ -617,3 +637,6 @@ mod tests {
         assert!(s.per_target_cap_points < s.threshold_points);
     }
 }
+
+#[cfg(test)]
+mod sponsor_tests;

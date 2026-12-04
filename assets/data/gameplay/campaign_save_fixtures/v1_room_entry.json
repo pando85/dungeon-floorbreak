@@ -166,7 +166,28 @@
         }
       ],
       "rng": "a043cda1a24947ec",
-      "rules": 2,
+      "rules": 3,
+      "sponsor": {
+        "boon": null,
+        "grants": [],
+        "notoriety": {
+          "feats": 0,
+          "heroes": [
+            {
+              "categories": 0,
+              "crossed": 0,
+              "points": 0
+            },
+            {
+              "categories": 0,
+              "crossed": 0,
+              "points": 0
+            }
+          ]
+        },
+        "receipts": [],
+        "supply": null
+      },
       "stages": [
         {
           "receipt": "8af612c8019030e0",
@@ -221,7 +242,7 @@
           "stage": "ring_split"
         }
       ],
-      "version": 2
+      "version": 3
     },
     "tally": "13:46817:1:2",
     "audience": "4200:5100:3900:4400"

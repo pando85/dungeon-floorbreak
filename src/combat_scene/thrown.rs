@@ -285,7 +285,12 @@ impl CombatState {
     /// The thrown charge blew: its recharge starts on this tick.
     pub(super) fn thrower_detonated(&mut self, charge_index: usize, tick: u64) {
         if charge_index == self.dynamite_slot() {
-            self.thrower.detonated(tick);
+            // EXT-3 `sup_quick_fuse`: a sponsor's short fuse cuts the first recharge
+            // of the room (a no-op without the supply, and while the rewards are off).
+            match self.supply_quick_fuse() {
+                Some(recharge) => self.thrower.detonated_with_recharge(tick, recharge),
+                None => self.thrower.detonated(tick),
+            }
         }
     }
 

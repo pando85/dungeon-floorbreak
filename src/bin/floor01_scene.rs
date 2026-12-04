@@ -38,7 +38,6 @@ use bevy::{
 };
 use dungeon_floorbreak::combat_lab::flow::MenuKey;
 use dungeon_floorbreak::rewards::cards::{ChooserSlot, HumanSlots};
-use dungeon_floorbreak::rewards::menu::CardMenu;
 use dungeon_floorbreak::rewards::snapshot::RewardSnapshot;
 use dungeon_floorbreak::{
     actor_sprite::{
@@ -1556,6 +1555,9 @@ enum RunNext {
     Failed,
 }
 
+/// EXT-3: ticks a sponsor's System notice stays up.
+const SPONSOR_NOTICE_TICKS: u64 = 240;
+
 /// F01-RUN: frames the room-clear and floor-end panels ignore a confirmation
 /// for after they open, so a jump press carried through the exit (either pad's
 /// South is also Confirm) does not skip the facts.
@@ -1799,6 +1801,16 @@ fn f01_run_step(
     let (Some(combat), Some(room)) = (combat.0.as_ref(), setup.args.f01_room.as_deref()) else {
         return;
     };
+    // EXT-3: the sponsor's two-line System notice for a few seconds after its
+    // delivery (presentation only; the lines come from the fan-concept layer).
+    overlay.notice = combat
+        .rewards()
+        .and_then(|rewards| rewards.sponsor_notice())
+        .filter(|notice| sim.0.world.tick.saturating_sub(notice.tick) < SPONSOR_NOTICE_TICKS)
+        .map(|notice| {
+            dungeon_floorbreak::rewards::lore::SponsorLore::active()
+                .notice(&notice.sponsor, &notice.result)
+        });
     // REW-05 evidence script: press the scripted keys on the open card menu.
     if !setup.args.f01_card_keys.is_empty()
         && !setup.args.manual
@@ -1823,7 +1835,7 @@ fn f01_run_step(
         } else if done && !script.2 {
             script.2 = true;
             if let Some(choice) = overlay.cards.as_ref().and_then(|m| m.choice().cloned()) {
-                println!("{}", choice.line(&prompt.offer));
+                println!("{}", prompt.choice_line(&choice));
                 match prompt.resolve(&choice) {
                     Ok(after) => println!(
                         "REWARD_CHOICE_CARRY stage={} carry={}",
@@ -1882,8 +1894,8 @@ fn f01_run_step(
                 overlay.end = Some(EndPanel { lines: panel.lines });
                 // REW-05: the floor-card menu of the room's offer, chosen by its chooser.
                 if let Some(prompt) = &facts.offer {
-                    println!("{}", prompt.offer.line());
-                    let menu = CardMenu::new(prompt.offer.clone(), &prompt.base);
+                    println!("{}", prompt.offer_line());
+                    let menu = prompt.menu();
                     overlay.card_input = card_input_for(pads.0.party(), menu.chooser());
                     overlay.frame = 0;
                     overlay.cards = Some(menu);
@@ -1917,7 +1929,7 @@ fn f01_run_step(
                             );
                             return;
                         };
-                        println!("{}", choice.line(&prompt.offer));
+                        println!("{}", prompt.choice_line(&choice));
                         match prompt.relaunch_argv(&argv, &choice) {
                             Ok(argv) => {
                                 if let Some(boundary) = &boundary {
@@ -3774,6 +3786,11 @@ fn build_scene(
                     .restore_rewards(snapshot, 0)
                     .map_err(|e| format!("--f01-rewards: {e}"))?;
             }
+            // EXT-3: the room the sponsors run in and the story gate (the broadcast
+            // is live after the corral). The verifier does the same.
+            if let Some(room) = args.f01_room.as_deref() {
+                combat.rewards_enter_room(room, run_room_has_broadcast(args));
+            }
             if !args.rewards_probe_cards.is_empty() {
                 // The QA card probe: the cards are active from tick 0 (REW-04).
                 let mut snapshot = RewardSnapshot::fresh(f01_rewards_floor());
@@ -4170,6 +4187,10 @@ fn print_combat_state(sim: &SceneSim, anim: &SceneAnimators, combat: &CombatStat
         if let Some(line) = rewards.cards_line() {
             println!("{line}");
         }
+        // EXT-3: the sponsors' notoriety, receipts and supply, only when there is some.
+        if let Some(line) = rewards.sponsor_line() {
+            println!("{line}");
+        }
     }
     if let Some(art) = anim.art.as_ref() {
         println!("{}", art.state_line(sim.world.tick));
@@ -4214,19 +4235,26 @@ fn print_reward_stage(args: &Args, combat: &CombatState) {
         return;
     };
     let held = f01_run::held_of(combat);
-    match f01_run::stage_exit(&ledger, room, &held, HumanSlots::SOLO) {
+    match f01_run::stage_exit(&ledger, room, &held, HumanSlots::SOLO, combat.elapsed) {
         Ok(exit) => {
             // REW-Q9: the headless and smoke policy is the first card. The carry
             // printed is the state after that choice, which the next room starts from.
             let mut carry = exit.after.clone();
+            for receipt in &exit.minted {
+                println!(
+                    "{}",
+                    dungeon_floorbreak::rewards::stage::RunEvent::SponsorReceipt(receipt.clone())
+                        .line()
+                );
+            }
             if let Some(prompt) = &exit.prompt {
-                println!("{}", prompt.offer.line());
+                println!("{}", prompt.offer_line());
                 let choice = match args.rewards_pick.as_deref() {
                     None | Some("first") => prompt.first_card(),
                     Some("skip") => dungeon_floorbreak::rewards::cards::Choice::Skip,
                     Some(id) => prompt.pick_card(id),
                 };
-                println!("{}", choice.line(&prompt.offer));
+                println!("{}", prompt.choice_line(&choice));
                 match prompt.resolve(&choice) {
                     Ok(after) => carry = after,
                     Err(error) => {
@@ -16173,7 +16201,7 @@ mod tests {
         assert_eq!(ok.f01_rewards.as_ref(), Some(&good));
         // Without the flag nothing is carried (a run's first room).
         assert!(run(&[]).unwrap().f01_rewards.is_none());
-        let wrong_version = text.replacen("\"version\":2", "\"version\":3", 1);
+        let wrong_version = text.replacen("\"version\":3", "\"version\":4", 1);
         let other_floor = RewardSnapshot::fresh("f02").encode_carry();
         let unlisted = RewardSnapshot::fresh(FLOOR_F01)
             .at_stage_clear("not_a_room")
@@ -16218,7 +16246,7 @@ mod tests {
             (vec!["--f01-rewards"], "--f01-rewards needs"),
             (
                 vec!["--f01-rewards", wrong_version.as_str()],
-                "version 3 is not supported",
+                "version 4 is not supported",
             ),
             (vec!["--f01-rewards", other_floor.as_str()], "is for floor"),
             (

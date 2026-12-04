@@ -42,7 +42,7 @@ use crate::combat_scene::CombatState;
 use crate::f01_late::{Loadout, Manifest, RoomRow, RoomScene};
 #[cfg(test)]
 use crate::rewards::cards::ChooserSlot;
-use crate::rewards::cards::{CardError, Choice, HumanSlots, OfferContext, StageOffer};
+use crate::rewards::cards::{Choice, HumanSlots, OfferContext, StageOffer};
 use crate::rewards::snapshot::{RewardSnapshot, SnapshotError};
 use crate::rewards::stage::{FLOOR_F01, RunEvent, StageCleared};
 use crate::story_unlock::LedgerSnapshot;
@@ -378,24 +378,100 @@ pub struct ExitInput<'a> {
 }
 
 /// REW-05: a floor-card offer waiting for its chooser, with the reward state it
-/// applies to.
+/// applies to. EXT-3: the same prompt carries a **sponsor boon** (the rest room's
+/// exit panel offers the one card the sponsor's priority list chose; `sponsor` is
+/// then true, a skip keeps the current cards and resolves the receipt as
+/// `declined`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfferPrompt {
     pub offer: StageOffer,
     /// The reward state after the stage clear, before the choice.
     pub base: RewardSnapshot,
+    /// EXT-3: this is a sponsor boon, not a stage offer.
+    pub sponsor: bool,
 }
 
 impl OfferPrompt {
     /// The reward state after `choice`.
-    pub fn resolve(&self, choice: &Choice) -> Result<RewardSnapshot, CardError> {
-        self.base.resolve_offer(&self.offer, choice)
+    pub fn resolve(&self, choice: &Choice) -> Result<RewardSnapshot, String> {
+        if self.sponsor {
+            self.base
+                .resolve_boon(&self.offer.stage, choice)
+                .map_err(|e| e.to_string())
+        } else {
+            self.base
+                .resolve_offer(&self.offer, choice)
+                .map_err(|e| e.to_string())
+        }
     }
 
     /// The scripted choice of REW-Q9: the first card (at the cap it replaces the
-    /// oldest card).
+    /// oldest card). A sponsor boon (EXT-Q31): taken under the cap, kept-current
+    /// (declined) at the cap.
     pub fn first_card(&self) -> Choice {
-        Choice::first_card(&self.offer, &self.base)
+        if self.sponsor {
+            self.base.scripted_boon_choice()
+        } else {
+            Choice::first_card(&self.offer, &self.base)
+        }
+    }
+
+    /// The stdout line of the offer.
+    pub fn offer_line(&self) -> String {
+        if self.sponsor {
+            let card = self
+                .offer
+                .cards
+                .first()
+                .map_or("-", crate::rewards::stage::FloorModifierId::as_str);
+            format!(
+                "REWARD_SPONSOR_BOON room={} receipt={} chooser={} card={card}",
+                self.offer.stage,
+                self.offer.receipt.hex(),
+                self.offer.chooser.label()
+            )
+        } else {
+            self.offer.line()
+        }
+    }
+
+    /// The stdout line of a resolved choice.
+    pub fn choice_line(&self, choice: &Choice) -> String {
+        if self.sponsor {
+            let what = match choice {
+                Choice::Skip => format!(
+                    "declined line={:?}",
+                    crate::rewards::lore::SponsorLore::active()
+                        .crt_line(crate::rewards::lore::DECLINED)
+                ),
+                Choice::Take(id) => format!("take={}", id.as_str()),
+                Choice::Replace { take, drop } => {
+                    format!("take={} drop={}", take.as_str(), drop.as_str())
+                }
+            };
+            format!(
+                "REWARD_SPONSOR_CHOICE room={} receipt={} {what}",
+                self.offer.stage,
+                self.offer.receipt.hex()
+            )
+        } else {
+            choice.line(&self.offer)
+        }
+    }
+
+    /// The card menu of the prompt (a sponsor boon has its own header and row).
+    pub fn menu(&self) -> crate::rewards::menu::CardMenu {
+        if self.sponsor {
+            let lore = crate::rewards::lore::SponsorLore::active();
+            let sponsor = self.base.sponsor_of_pending_boon().unwrap_or_default();
+            crate::rewards::menu::CardMenu::sponsor(
+                self.offer.clone(),
+                &self.base,
+                lore.crt_line(&sponsor).to_owned(),
+            )
+        } else {
+            crate::rewards::menu::CardMenu::new(self.offer.clone(), &self.base)
+        }
     }
 
     /// REW-09B (the tuning harness): the player who **keeps** card `id`. Take it when it is offered
@@ -426,7 +502,7 @@ impl OfferPrompt {
     /// state **before** the choice) with the carry replaced by the state after
     /// `choice`.
     pub fn relaunch_argv(&self, argv: &[String], choice: &Choice) -> Result<Vec<String>, String> {
-        let after = self.resolve(choice).map_err(|e| e.to_string())?;
+        let after = self.resolve(choice)?;
         let mut out = Vec::with_capacity(argv.len());
         let mut iter = argv.iter();
         let mut replaced = false;
@@ -448,11 +524,15 @@ impl OfferPrompt {
 
 /// What a stage clear of one room hands on (REW-03, REW-04): the `StageCleared`
 /// fact, the reward state after it and the floor-card offer it made, if any.
+/// EXT-3: the sponsor receipts the clear minted, and the sponsor boon the exit
+/// panel offers when this is the rest room that delivered one (it replaces the
+/// card offer: a rest room never offers cards).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StageExit {
     pub cleared: StageCleared,
     pub after: RewardSnapshot,
     pub prompt: Option<OfferPrompt>,
+    pub minted: Vec<crate::rewards::sponsor::SponsorReceipt>,
 }
 
 /// REW-03, REW-04: clear `room` on `ledger`. A **first** clear of a combat room
@@ -461,27 +541,46 @@ pub struct StageExit {
 /// `held` is the story capabilities the heroes hold (a card that needs one is
 /// never offered before it is unlocked). Pure: the same inputs give the same
 /// offer, so a retry of the stage cannot reroll it.
+///
+/// EXT-3 (REW-06): the sponsor milestones are checked **here and only here** (a
+/// stage clear, never mid-fight): on a first clear every hero that crossed one
+/// gets its receipt, stamped with `tick` (the room's elapsed ticks).
 pub fn stage_exit(
     ledger: &RewardSnapshot,
     room: &str,
     held: &[(u8, String)],
     humans: HumanSlots,
+    tick: u64,
 ) -> Result<StageExit, SnapshotError> {
-    let (cleared, after) = ledger.at_stage_clear(room)?;
-    let prompt = if cleared.first {
+    let (cleared, mut after) = ledger.at_stage_clear(room)?;
+    let minted = if cleared.first {
+        after.sponsor.mint_receipts(&cleared.floor, room, tick)
+    } else {
+        Vec::new()
+    };
+    let mut prompt = if cleared.first {
         after
             .offer_for(room, &OfferContext { held, humans })
             .map(|offer| OfferPrompt {
                 offer,
                 base: after.clone(),
+                sponsor: false,
             })
     } else {
         None
     };
+    if prompt.is_none() {
+        prompt = after.boon_offer(room, humans).map(|offer| OfferPrompt {
+            offer,
+            base: after.clone(),
+            sponsor: true,
+        });
+    }
     Ok(StageExit {
         cleared,
         after,
         prompt,
+        minted,
     })
 }
 
@@ -499,9 +598,18 @@ pub fn on_exit(input: &ExitInput<'_>) -> Result<(RoomFacts, PanelText, Decision)
     let step = next_room(input.manifest, input.room)?;
     let after_stage = match &ledger {
         Some(base) => {
-            let exit = stage_exit(base, &row.id, &held_of(input.combat), input.humans)
-                .map_err(|e| format!("stage clear of {}: {e}", row.id))?;
+            let exit = stage_exit(
+                base,
+                &row.id,
+                &held_of(input.combat),
+                input.humans,
+                input.combat.elapsed,
+            )
+            .map_err(|e| format!("stage clear of {}: {e}", row.id))?;
             facts.run_events.push(RunEvent::StageCleared(exit.cleared));
+            facts
+                .run_events
+                .extend(exit.minted.into_iter().map(RunEvent::SponsorReceipt));
             // REW-Q7: no card at the floor end (nothing follows to carry it into).
             if matches!(step, NextStep::Room(_)) {
                 facts.offer = exit.prompt;
@@ -594,6 +702,26 @@ pub fn check_rewards_carry(
     }
     let listed = |id: &str| manifest.rooms.iter().position(|r| r.id == id);
     let at = listed(room).ok_or_else(|| SnapshotError::NotAListedRoom(room.to_owned()))?;
+    // EXT-3: the sponsors' story gate. A receipt can only have been minted in a room
+    // the broadcast is live in (after the corral), and a grant is delivered in a
+    // listed rest room the run actually cleared (the shape checks of the carry
+    // already tied it to a receipt, the cooldown and the floor cap).
+    for receipt in &carry.sponsor.receipts {
+        if !audience_live_in(manifest, &receipt.room) {
+            return Err(SnapshotError::BadSponsor(format!(
+                "the receipt of {:?} was minted in {:?}, where the broadcast is not live",
+                receipt.milestone, receipt.room
+            )));
+        }
+    }
+    for grant in &carry.sponsor.grants {
+        if listed(&grant.room).is_none() || !audience_live_in(manifest, &grant.room) {
+            return Err(SnapshotError::BadSponsor(format!(
+                "a grant was delivered in {:?}, which is not a live listed room",
+                grant.room
+            )));
+        }
+    }
     for clear in &carry.stages {
         match listed(&clear.stage) {
             None => return Err(SnapshotError::NotAListedRoom(clear.stage.clone())),

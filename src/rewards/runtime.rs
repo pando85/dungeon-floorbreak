@@ -30,8 +30,10 @@ use crate::rewards::events::{
     HeroSources, RejectReason, RewardInput, RewardRecord, ScopeCause, ScopeId, SuppressReason,
 };
 use crate::rewards::momentum::{HoldBoost, KickBoost, MomentumState, MomentumStats};
+use crate::rewards::notoriety::TargetCounts;
 use crate::rewards::snapshot::{ModifierSlot, RewardSnapshot, SnapshotError};
 use crate::rewards::spectacle::SpectacleEvaluator;
+use crate::rewards::sponsor::{self, Delivery, DeliveryResult, SponsorState};
 use crate::rewards::stage::{FLOOR_F01, FloorModifierId};
 use crate::rewards::{REWARD_RULES_VERSION, RewardsTuning, TUNING_HASH, momentum};
 
@@ -86,6 +88,67 @@ pub struct CardStats {
     pub patch: u32,
 }
 
+/// EXT-3: a sponsor supply live in this room (carried in by the rest room's
+/// grant): which hero it is for, which row, and whether it was spent. A restart
+/// of the room is a fresh attempt: it hands the supply back unspent, as the same
+/// room relaunched from its carry does (EXT-Q26).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveSupply {
+    pub hero: HeroId,
+    pub row: String,
+    pub spent: bool,
+}
+
+/// The supply a room is entered with, live and unspent (`None` when the sponsor
+/// state holds none, or one for a hero that does not exist).
+fn live_supply_of(state: &SponsorState) -> Option<LiveSupply> {
+    let s = state.supply.as_ref()?;
+    Some(LiveSupply {
+        hero: crate::rewards::events::hero_from_index(u32::from(s.hero))?,
+        row: s.row.clone(),
+        spent: false,
+    })
+}
+
+/// EXT-3: the CRT notice a delivery raised, as ids: the presentation looks the
+/// lines up in the fan-concept layer ([`crate::rewards::lore`]); the simulation
+/// never reads the text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SponsorNotice {
+    /// The sponsor id (`sponsor_a`).
+    pub sponsor: String,
+    /// A supply id, or the floor boon card's name.
+    pub result: String,
+    /// The room tick it was raised on.
+    pub tick: u64,
+}
+
+/// EXT-3: what the sponsors did in this run (diagnostics; never an input).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SponsorStats {
+    pub counted_facts: u32,
+    pub counted_feats: u32,
+    pub deliveries: u32,
+    pub supplies_used: u32,
+}
+
+/// EXT-3: the room-side state of the sponsors: the room, the story gate, the
+/// entry state a restart rolls back to, the per-target counts of the scope and
+/// the live supply.
+#[derive(Debug, Clone, Default)]
+struct SponsorRt {
+    room: Option<String>,
+    /// The broadcast is live in this room (the story gate: after the corral).
+    live: bool,
+    /// The sponsor state the room was entered with.
+    entry: Option<SponsorState>,
+    targets: TargetCounts,
+    delivered: bool,
+    supply: Option<LiveSupply>,
+    notice: Option<SponsorNotice>,
+    stats: SponsorStats,
+}
+
 /// The rewards of one run.
 #[derive(Debug, Clone)]
 pub struct RewardsRuntime {
@@ -106,6 +169,8 @@ pub struct RewardsRuntime {
     /// start of the next tick by the scene adapter (it holds the hero bodies).
     pending_patch: Option<HeroId>,
     cards: CardStats,
+    /// EXT-3: the sponsors' room-side state.
+    sp: SponsorRt,
 }
 
 impl Default for RewardsRuntime {
@@ -130,6 +195,10 @@ impl RewardsRuntime {
             floor: RewardSnapshot::fresh(FLOOR_F01),
             pending_patch: None,
             cards: CardStats::default(),
+            sp: SponsorRt {
+                entry: Some(SponsorState::fresh()),
+                ..SponsorRt::default()
+            },
         };
         runtime.room_relaunch(0, HeroSources::BOTH_HUMAN);
         runtime
@@ -176,6 +245,7 @@ impl RewardsRuntime {
         {
             self.note_hero_hurt(hero, health_left, sources.get(hero));
         }
+        self.observe_feat(event, sources);
         let Some(input) = RewardInput::from_combat(event) else {
             return;
         };
@@ -194,7 +264,19 @@ impl RewardsRuntime {
         let records = self.eval.observe_input(input, sources);
         for record in &records {
             match *record {
-                RewardRecord::Fact(_) => self.stats.facts += 1,
+                RewardRecord::Fact(fact) => {
+                    self.stats.facts += 1;
+                    // EXT-3 (REW-06): the domain-owned notoriety counts the same
+                    // normalized fact (never a viewer number).
+                    if self.floor.sponsor.notoriety.count_fact(
+                        &fact,
+                        self.sp.live,
+                        &sponsor::tuning().notoriety,
+                        &mut self.sp.targets,
+                    ) {
+                        self.sp.stats.counted_facts += 1;
+                    }
+                }
                 RewardRecord::Eligible(e) => {
                     self.stats.eligible += 1;
                     if !self.paid.insert((e.scope, e.hero.index())) {
@@ -213,6 +295,19 @@ impl RewardsRuntime {
                 }
                 RewardRecord::ScopeStarted { cause, .. } => {
                     self.stats.scopes += 1;
+                    // EXT-3: the per-target counts are scope-local, and a restart
+                    // (or a relaunch) rolls the sponsor state back to the state the
+                    // room was entered with (EXT-Q26); the supply it was entered
+                    // with comes back unspent, as a relaunch from the carry has it.
+                    self.sp.targets.clear();
+                    if matches!(cause, ScopeCause::Restart | ScopeCause::RoomRelaunch) {
+                        if let Some(entry) = &self.sp.entry {
+                            self.floor.sponsor = entry.clone();
+                            self.sp.supply = live_supply_of(entry);
+                        }
+                        self.sp.delivered = false;
+                        self.sp.notice = None;
+                    }
                     // REW-04: every scope boundary ends an encounter, so the
                     // encounter-scoped cards come back; a stage-scoped card
                     // (RF-05) stays spent, so a retry cannot pay it twice.
@@ -323,6 +418,13 @@ impl RewardsRuntime {
         self.floor.momentum = [Default::default(); 2];
         self.pending_patch = None;
         self.momentum.restore(&snapshot.momentum, tick);
+        // EXT-3: the sponsor state the room starts from, and the supply the rest
+        // room handed on to it (live for this room only).
+        self.sp.entry = Some(snapshot.sponsor.clone());
+        self.sp.supply = live_supply_of(&snapshot.sponsor);
+        self.sp.targets.clear();
+        self.sp.delivered = false;
+        self.sp.notice = None;
         Ok(())
     }
 
@@ -412,6 +514,206 @@ impl RewardsRuntime {
         self.floor.add_floor_modifier(id)
     }
 
+    // ---- EXT-3: the sponsors ----------------------------------------------
+
+    /// EXT-3: tell the runtime which room it runs in and whether the broadcast is
+    /// live there (the story gate: after the corral). Call it after
+    /// [`Self::restore`]. Without it the sponsors count and deliver nothing.
+    pub fn enter_room(&mut self, room: &str, broadcast_live: bool) {
+        self.sp.room = Some(room.to_owned());
+        self.sp.live = broadcast_live;
+    }
+
+    /// The broadcast is live in this room (the sponsors' story gate).
+    pub fn broadcast_live(&self) -> bool {
+        self.sp.live
+    }
+
+    /// The sponsor state of the floor so far.
+    pub fn sponsor_state(&self) -> &SponsorState {
+        &self.floor.sponsor
+    }
+
+    pub const fn sponsor_stats(&self) -> SponsorStats {
+        self.sp.stats
+    }
+
+    /// EXT-3 (REW-06): an authored feat. A defeat the story data names
+    /// (`pile_boss_f01_defeated`, `brute_boss_f01_defeated`) counts the feat
+    /// weight for the credited hero, once per floor, when a human drove it and the
+    /// broadcast is live.
+    fn observe_feat(&mut self, event: &CombatEvent, sources: HeroSources) {
+        use crate::story_unlock::EventMatch;
+        let CombatEvent::EnemyDefeated {
+            target,
+            cause,
+            instigator,
+            ..
+        } = *event
+        else {
+            return;
+        };
+        if !self.sp.live {
+            return;
+        }
+        let Some(hero) = crate::rewards::events::credited_hero(cause, instigator) else {
+            return;
+        };
+        let t = &sponsor::tuning().notoriety;
+        let story = crate::story_unlock::StoryTable::active();
+        for (k, feat) in t.feats.iter().enumerate() {
+            let hit = story.events.iter().any(|row| {
+                row.id == feat.id
+                    && match row.matcher {
+                        EventMatch::EnemyDefeatedBoss => target == crate::boss::BOSS_ENEMY_ID,
+                        EventMatch::EnemyDefeated { target: want } => target == want,
+                    }
+            });
+            if hit
+                && self.floor.sponsor.notoriety.count_feat(
+                    k,
+                    hero,
+                    sources.get(hero),
+                    self.sp.live,
+                    t,
+                )
+            {
+                self.sp.stats.counted_feats += 1;
+            }
+        }
+    }
+
+    /// EXT-3 (REW-07): whether the delivery moment of this attempt has come: an
+    /// opportunity room, the broadcast live, the delay passed, a receipt waiting
+    /// and nothing delivered yet. The adapter reads the heroes' story only when
+    /// it is.
+    pub fn sponsor_due(&self, tick: u64) -> bool {
+        let t = sponsor::tuning();
+        !self.sp.delivered
+            && self.sp.live
+            && tick >= u64::from(t.delivery.delay_ticks)
+            && self.sp.room.as_deref().is_some_and(|r| t.is_opportunity(r))
+            && self.floor.sponsor.pending().next().is_some()
+    }
+
+    /// EXT-3 (REW-07): the delivery moment. In an authored opportunity room, once
+    /// the delay after the room's entry has passed, the earliest pending receipt
+    /// (if the cooldown and the floor cap allow) gets its one result: a supply
+    /// for the next combat room, a boon the exit panel offers, or a capability.
+    /// The story gate is never bypassed (a dark broadcast delivers nothing). It
+    /// runs at most once per attempt.
+    pub fn sponsor_tick(&mut self, tick: u64, held: &[(u8, String)]) -> Option<Delivery> {
+        if !self.sponsor_due(tick) {
+            return None;
+        }
+        let room = self.sp.room.clone()?;
+        self.sp.delivered = true;
+        let delivery = self.floor.plan_delivery(&room, held)?;
+        self.floor.apply_delivery(&room, &delivery);
+        self.sp.stats.deliveries += 1;
+        let result = match &delivery.result {
+            DeliveryResult::Supply { row } => row.clone(),
+            DeliveryResult::BoonOffer { card } => cards::catalogue()
+                .card(card.as_str())
+                .map_or_else(|| card.as_str().to_owned(), |c| c.name.clone()),
+            DeliveryResult::StoryCapability { row } => row.clone(),
+        };
+        self.sp.notice = Some(SponsorNotice {
+            sponsor: delivery.sponsor.clone(),
+            result,
+            tick,
+        });
+        Some(delivery)
+    }
+
+    /// The notice the last delivery raised (presentation reads it once per room).
+    pub fn sponsor_notice(&self) -> Option<&SponsorNotice> {
+        self.sp.notice.as_ref()
+    }
+
+    /// EXT-3 `sup_patch`: the hero's first damaging hit of this room (while the
+    /// supply is live and unspent) deals 0 damage but keeps its hurt reaction
+    /// and knockback. Returns whether this hit is absorbed; one use.
+    pub fn supply_absorbs_hit(&mut self, hero: HeroId) -> bool {
+        self.take_supply("sup_patch", hero)
+    }
+
+    /// EXT-3 `sup_quick_fuse`: Carl's first thrown-charge recharge of this room
+    /// takes the shortened recharge. Returns it (one use).
+    pub fn supply_quick_fuse(&mut self) -> Option<u16> {
+        self.take_supply("sup_quick_fuse", HeroId::Carl)
+            .then(|| sponsor::tuning().quick_fuse_recharge_ticks)
+    }
+
+    /// EXT-3 `sup_spark`: whether Donut's first Magic Missile of this room is
+    /// free (live, unspent). Reading it spends nothing.
+    pub fn supply_spark_ready(&self) -> bool {
+        self.supply_ready("sup_spark", HeroId::Donut)
+    }
+
+    /// EXT-3 `sup_spark`: Donut's free missile was cast (one use).
+    pub fn supply_spark_cast(&mut self) -> bool {
+        self.take_supply("sup_spark", HeroId::Donut)
+    }
+
+    fn supply_ready(&self, row: &str, hero: HeroId) -> bool {
+        self.sp
+            .supply
+            .as_ref()
+            .is_some_and(|s| s.row == row && s.hero == hero && !s.spent)
+    }
+
+    fn take_supply(&mut self, row: &str, hero: HeroId) -> bool {
+        if !self.supply_ready(row, hero) {
+            return false;
+        }
+        if let Some(live) = self.sp.supply.as_mut() {
+            live.spent = true;
+        }
+        self.sp.stats.supplies_used += 1;
+        true
+    }
+
+    /// The supply live in this room, if any.
+    pub fn live_supply(&self) -> Option<&LiveSupply> {
+        self.sp.supply.as_ref()
+    }
+
+    /// EXT-3: the sponsors' state, printed next to `REWARD_STATE` **only when
+    /// there is some** (`REWARD_SPONSOR v1 rules=1 carl=P/C/X dnt=P/C/X feats=..
+    /// receipts=.. grants=.. pending=.. live_supply=..`): `P` points, `C`
+    /// categories, `X` the crossed milestones mask.
+    pub fn sponsor_line(&self) -> Option<String> {
+        let sp = &self.floor.sponsor;
+        if sp.is_fresh() && self.sp.supply.is_none() {
+            return None;
+        }
+        let n = &sp.notoriety;
+        let hero = |h: usize| {
+            format!(
+                "{}/{}/{}",
+                n.heroes[h].points,
+                n.heroes[h].category_count(),
+                n.heroes[h].crossed
+            )
+        };
+        let supply = self.sp.supply.as_ref().map_or_else(
+            || "none".to_owned(),
+            |s| format!("{}:{}", s.row, if s.spent { "spent" } else { "live" }),
+        );
+        Some(format!(
+            "REWARD_SPONSOR v1 rules={} carl={} donut={} feats={} receipts={} grants={} pending={} live_supply={}",
+            sponsor::SPONSOR_RULES_VERSION,
+            hero(0),
+            hero(1),
+            n.feats,
+            sp.receipts.len(),
+            sp.grants.len(),
+            sp.pending().count(),
+            supply
+        ))
+    }
+
     /// A full-state FNV-1a digest: the evaluator's and the momentum's. The
     /// counters are diagnostics and are not part of it. The floor modifiers join
     /// it **only when one is active** (REW-03), so a run without one keeps the
@@ -441,6 +743,30 @@ impl RewardsRuntime {
         if let Some(hero) = self.pending_patch {
             mix(0x5245_5750_4154_0001); // "REWPAT"
             mix(hero.index() as u64);
+        }
+        // EXT-3: the sponsor state joins the digest only when there is any (a run
+        // without a counted fact keeps the digest it always had).
+        let sponsor = &self.floor.sponsor;
+        if !sponsor.is_fresh() {
+            mix(0x5245_5753_504e_0001); // "REWSPN", format 1
+            sponsor.notoriety.mix_into(&mut mix);
+            mix(sponsor.receipts.len() as u64);
+            for r in &sponsor.receipts {
+                mix(r.id.0);
+                mix(r.tick);
+            }
+            mix(sponsor.grants.len() as u64);
+            for g in &sponsor.grants {
+                mix(g.receipt.0);
+            }
+            mix(u64::from(sponsor.supply.is_some()));
+            mix(u64::from(sponsor.boon.is_some()));
+        }
+        if let Some(live) = &self.sp.supply {
+            mix(0x5245_5753_5550_0001); // "REWSUP"
+            mix(live.hero.index() as u64);
+            mix(crate::donut_mana::content_hash(&live.row));
+            mix(u64::from(live.spent));
         }
         h
     }

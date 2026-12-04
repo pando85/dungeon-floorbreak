@@ -115,7 +115,7 @@ if [[ "$rewards_mode" == on ]]; then
     if (( held > 2 )); then echo "RUN_SMOKE reward carry holds $held cards, the team cap is 2" >&2; fail=1; fi
     echo "RUN_SMOKE_CARDS offers=$offers cards_held=$held policy=first_card"
   fi
-  bad="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room "${rooms[0]}" --f01-run --f01-rewards '{"version":2}' 2>&1)"
+  bad="$("$bin" --no-save --headless-floor01-smoke --scene f01_late --f01-room "${rooms[0]}" --f01-run --f01-rewards '{"version":3}' 2>&1)"
   if [[ $? == 0 || "$bad" != *"bad --f01-rewards"* ]]; then
     echo "RUN_SMOKE a malformed reward carry was not rejected" >&2; fail=1
   else

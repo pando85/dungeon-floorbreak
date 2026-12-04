@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "rules_version": 2,
-  "provenance": "REW-01 (docs/07-agents/rewards-01-workorder.md, docs/01-design/combat-rewards-and-no-inventory-v1.md section 4). The scoring block of the spectacle evaluator: candidate points, the 180-tick chain window, the 100/50/20 repeat damping, the 350-point and 2-category threshold and the 1800-tick cooldown. Separate from party_tuning (REW-Q2) so that hash stays. Rules version 2 (decision REW-AD-CHAIN): eligibility is per chain, so a chain that ends resets the hero's points, categories and human tally. Adopted defaults, not approved balance; ticks are 60 Hz. Schema version 2 adds the momentum block (REW-02, RM-CARL-01 and RM-DONUT-01, REW-Q4): the 8 s window (480 ticks), the +12 percent kick impulse on the next 2 landed eligible kicks with a launch-impulse cap, and the +6 pounce hold ticks with a hold cap. Every momentum number is an adopted default for the owner's game-feel review, not approved balance. Schema version 3 adds the catalogue block (REW-04, REW-05): the six floor modifier cards RF-01..RF-06 of the design doc section 5, of which RF-01, RF-03 and RF-05 are supported at runtime (the rest are listed with the reason they are not offered), the 3-card offer, the team cap of 2, the rooms that offer cards (REW-Q7) and the knobs of the three supported effects (RF-01 has the stagger cap the spec asks for). Every catalogue number and room list is an adopted default for the owner's game-feel review, not approved balance.",
+  "provenance": "REW-01 (docs/07-agents/rewards-01-workorder.md, docs/01-design/combat-rewards-and-no-inventory-v1.md section 4). The scoring block of the spectacle evaluator: candidate points, the 180-tick chain window, the 100/50/20 repeat damping, the 350-point and 2-category threshold and the 1800-tick cooldown. Separate from party_tuning (REW-Q2) so that hash stays. Rules version 2 (decision REW-AD-CHAIN): eligibility is per chain, so a chain that ends resets the hero's points, categories and human tally. Adopted defaults, not approved balance; ticks are 60 Hz. Schema version 2 adds the momentum block (REW-02, RM-CARL-01 and RM-DONUT-01, REW-Q4): the 8 s window (480 ticks), the +12 percent kick impulse on the next 2 landed eligible kicks with a launch-impulse cap, and the +6 pounce hold ticks with a hold cap. Every momentum number is an adopted default for the owner's game-feel review, not approved balance. Schema version 3 adds the catalogue block (REW-04, REW-05): the six floor modifier cards RF-01..RF-06 of the design doc section 5, of which RF-01, RF-03 and RF-05 are supported at runtime (the rest are listed with the reason they are not offered), the 3-card offer, the team cap of 2, the rooms that offer cards (REW-Q7) and the knobs of the three supported effects (RF-01 has the stagger cap the spec asks for). Every catalogue number and room list is an adopted default for the owner's game-feel review, not approved balance. EXT-3 (docs/07-agents/f01-extras-workorder.md sections 5 and 7, EXT-Q23..EXT-Q35) adds the sponsors block inside schema 3 (REW-06 domain-owned notoriety and REW-07 grant resolution): the counting rule, the two milestones, the three sponsors with their grant categories, the two rest-room opportunities, the cooldown and the floor cap, the floor boon priority, the supply rows and the quick fuse recharge. There is no numeric audience anywhere in it. Every sponsor number is an adopted default for the owner's game-feel review, not approved balance; the sponsor names and lines are NOT here (they are the replaceable fan-concept layer, assets/data/fan_layer/sponsors_f01_v0.json).",
   "scoring": {
     "chain_window_ticks": 180,
     "damping_pct": [100, 50, 20],
@@ -151,5 +151,39 @@
       "heal_hp": 1,
       "at_or_below_hp": 1
     }
+  },
+  "sponsors": {
+    "notoriety": {
+      "counted_per_target_per_scope": 2,
+      "feat_weight": 4,
+      "feats": [
+        { "id": "pile_boss_f01_defeated", "stage": "hoarder" },
+        { "id": "brute_boss_f01_defeated", "stage": "juicer" }
+      ]
+    },
+    "milestones": [
+      { "id": "n1_noticed", "points": 8, "categories": 3, "sponsor": "sponsor_a" },
+      { "id": "n2_talked_about", "points": 20, "categories": 4, "sponsor": "sponsor_b" }
+    ],
+    "sponsors": [
+      { "id": "sponsor_a", "category": "immediate_supply" },
+      { "id": "sponsor_b", "category": "floor_boon" },
+      { "id": "sponsor_c", "category": "story_capability" }
+    ],
+    "delivery": {
+      "opportunities": ["rest_camp", "rest_aftermath"],
+      "rest_rooms": ["rest_refuge", "rest_camp", "rest_aftermath"],
+      "delay_ticks": 60,
+      "cooldown_stage_clears": 3,
+      "floor_cap": 2
+    },
+    "boon_priority": ["RF-01", "RF-03", "RF-02"],
+    "supplies": [
+      { "id": "sup_quick_fuse", "hero": 0, "requires": "special_thrown_charge" },
+      { "id": "sup_spark", "hero": 1, "requires": "primary_ranged" },
+      { "id": "sup_patch", "hero": null, "requires": null }
+    ],
+    "quick_fuse_recharge_ticks": 210,
+    "story_capability_rows": []
   }
 }

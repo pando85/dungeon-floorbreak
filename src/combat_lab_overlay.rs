@@ -222,6 +222,10 @@ pub struct LabOverlay {
     pub high_contrast: bool,
     /// REW-05: frames the card menu has been up (the caret's clock).
     pub frame: u32,
+    /// EXT-3: the two-line System notice a sponsor delivery raised (the fan-layer
+    /// CRT lines, at most 40 characters each). Presentation only: no pause, no
+    /// input, and it never shows over the room-clear panel.
+    pub notice: Option<[String; 2]>,
 }
 
 /// Frames a focus caret stays on or off.
@@ -249,6 +253,7 @@ impl LabOverlay {
             reduced_motion: false,
             high_contrast: false,
             frame: 0,
+            notice: None,
         }
     }
 
@@ -441,6 +446,19 @@ impl LabOverlay {
                 line(112, HUD_BAND_PX + 32 + 12 * i as i32, text, *tone);
             }
             line(112, HUD_BAND_PX + 8 + h - 14, &hint, Tone::Dim);
+        } else if let Some([first, second]) = &self.notice {
+            // EXT-3: the sponsor's System notice, two lines, steady (no slide, so
+            // reduced motion changes nothing) and opaque under high contrast.
+            panel_alpha(
+                &mut rects,
+                96,
+                HUD_BAND_PX + 8,
+                448,
+                38,
+                if self.high_contrast { 255 } else { 225 },
+            );
+            line(112, HUD_BAND_PX + 15, first, Tone::Green);
+            line(112, HUD_BAND_PX + 28, second, Tone::Amber);
         }
         (rects, lines)
     }

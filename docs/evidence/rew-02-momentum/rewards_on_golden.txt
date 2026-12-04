@@ -1,2 +1,2 @@
 COMBAT_STATE fixture=cf02_jab_over_lying seed=0xcf020a08 tick=130 elapsed=130 hero_hp=4 deaths=0 enemies=e0=500.680/1 hash=07bbf6ae9e3071fe
-REWARD_STATE v1 rules=2 momentum_rules=1 tuning=0a50f98522949411 rewards=on facts=0 eligible=0 grants=2 kicks=1 holds=0 style=b60d78a558f37ec1 digest=71413a06d4137618
+REWARD_STATE v1 rules=2 momentum_rules=1 tuning=e9ef2de681cb26a9 rewards=on facts=0 eligible=0 grants=2 kicks=1 holds=0 style=b60d78a558f37ec1 digest=71413a06d4137618

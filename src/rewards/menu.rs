@@ -70,6 +70,9 @@ pub struct CardMenu {
     focus: usize,
     screen: Screen,
     choice: Option<Choice>,
+    /// EXT-3: the sponsor's CRT line when this is a sponsor boon (its own header and
+    /// keep row, and at the cap the keep row has the focus).
+    sponsor: Option<String>,
 }
 
 impl CardMenu {
@@ -82,7 +85,20 @@ impl CardMenu {
             focus: 0,
             screen: Screen::Offer,
             choice: None,
+            sponsor: None,
         }
+    }
+
+    /// EXT-3: the menu of a sponsor boon (one card and the keep row). `line` is the
+    /// sponsor's CRT line. At the cap the **keep row has the focus** (the safe
+    /// default: a stray confirm keeps the team's cards).
+    pub fn sponsor(offer: StageOffer, base: &RewardSnapshot, line: String) -> Self {
+        let mut menu = Self::new(offer, base);
+        if menu.held.len() >= menu.cap {
+            menu.focus = menu.offer.cards.len();
+        }
+        menu.sponsor = Some(line);
+        menu
     }
 
     /// The player who chooses (REW-Q8).
@@ -172,6 +188,12 @@ impl CardMenu {
     /// The header line.
     pub fn header(&self) -> String {
         match &self.screen {
+            Screen::Offer if self.sponsor.is_some() => format!(
+                "SPONSOR GIFT - {} CHOOSES (TEAM HOLDS {} OF {})",
+                self.offer.chooser.label(),
+                self.held.len(),
+                self.cap
+            ),
             Screen::Offer => format!(
                 "FLOOR CARD - {} CHOOSES ONE (TEAM HOLDS {} OF {})",
                 self.offer.chooser.label(),
@@ -225,6 +247,12 @@ impl CardMenu {
             };
         match &self.screen {
             Screen::Offer => {
+                if let Some(line) = &self.sponsor {
+                    lines.push(MenuLine {
+                        text: line.clone(),
+                        role: LineRole::Detail,
+                    });
+                }
                 if self.held.len() >= self.cap {
                     lines.push(MenuLine {
                         text: "Your team is full: a pick replaces one of your cards.".to_owned(),
@@ -241,11 +269,16 @@ impl CardMenu {
                         card_text(id),
                     );
                 }
+                let (id, label) = if self.sponsor.is_some() {
+                    ("KEEP", "keep your current cards")
+                } else {
+                    ("SKIP", "take no card")
+                };
                 row(
                     &mut lines,
                     self.focus == self.offer.cards.len(),
-                    "SKIP",
-                    "take no card",
+                    id,
+                    label,
                     "",
                 );
             }

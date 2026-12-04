@@ -18,8 +18,11 @@
 //! | encounter | boss gate, respawn, restart, stage clear, floor exit | the chain, the momentum buff           |
 //! | attempt   | restart, stage clear, floor exit                     | the payout dedupe                      |
 //! | stage     | stage clear, floor exit                              | the per-stage offer (REW-C, live)      |
-//! | floor     | floor exit                                           | the stage receipts, the offer receipts, the floor modifiers and the RNG state |
-
+//! | floor     | floor exit                                           | the stage receipts, the offer receipts, the floor modifiers, the RNG state, the notoriety (EXT-3; a restart rolls it back to the room's entry state) and the sponsor receipts and grants |
+//!
+//! EXT-3 adds one more lifetime that is not a scope of its own: a **pending
+//! supply** (a sponsor's one-room gift) is handed on by the rest room's stage
+//! clear and closes at the stage clear of the combat room it applies to.
 use serde::{Deserialize, Serialize};
 
 /// The version of the lifetime rules (the table above and the transitions of
@@ -27,8 +30,10 @@ use serde::{Deserialize, Serialize};
 /// (REW-C): the per-stage offer is live (its receipt is floor-scoped, so a
 /// cleared stage never mints a second offer), a floor modifier carries its
 /// charges, which refill at the boundary of their own scope, and the floor holds
-/// the RNG state.
-pub const LIFETIME_RULES_VERSION: u32 = 2;
+/// the RNG state. Version 3 (EXT-3): the notoriety, the sponsor receipts and the
+/// sponsor grants are floor-scoped, and a pending supply lives for the one combat
+/// room after its rest room.
+pub const LIFETIME_RULES_VERSION: u32 = 3;
 
 /// The floor id of Floor 1 (the id space is the run layer's; the rewards only
 /// need it to be a stable `[a-z0-9_]` word).
@@ -108,16 +113,23 @@ pub enum RewardItem {
     StageReceipt,
     /// An active floor modifier with its charges (REW-C).
     FloorModifier,
+    /// EXT-3: a hero's notoriety points, counted categories and crossed
+    /// milestones.
+    Notoriety,
+    /// EXT-3: a sponsor eligibility receipt and the one grant that resolves it.
+    SponsorReceipt,
 }
 
 impl RewardItem {
-    pub const ALL: [RewardItem; 6] = [
+    pub const ALL: [RewardItem; 8] = [
         Self::Chain,
         Self::MomentumBuff,
         Self::PayoutDedupe,
         Self::StageOffer,
         Self::StageReceipt,
         Self::FloorModifier,
+        Self::Notoriety,
+        Self::SponsorReceipt,
     ];
 
     /// The scope the item lives in.
@@ -126,7 +138,9 @@ impl RewardItem {
             Self::Chain | Self::MomentumBuff => RewardScope::Encounter,
             Self::PayoutDedupe => RewardScope::Attempt,
             Self::StageOffer => RewardScope::Stage,
-            Self::StageReceipt | Self::FloorModifier => RewardScope::Floor,
+            Self::StageReceipt | Self::FloorModifier | Self::Notoriety | Self::SponsorReceipt => {
+                RewardScope::Floor
+            }
         }
     }
 
@@ -175,6 +189,18 @@ impl ClearReceipt {
         let chooser = [chooser];
         parts.push(&chooser);
         Self(fnv(&parts))
+    }
+
+    /// EXT-3: the eligibility receipt of `milestone` for the hero `hero` (0 Carl,
+    /// 1 Donut) on `floor`. It depends on nothing else, so a replay, a restart or
+    /// a duplicate clear can never mint a second receipt for the same pair.
+    pub fn of_sponsor(floor: &str, hero: u8, milestone: &str) -> Self {
+        Self(fnv(&[
+            b"sponsor-receipt-v1",
+            floor.as_bytes(),
+            &[hero],
+            milestone.as_bytes(),
+        ]))
     }
 
     /// The receipt of the floor exit after `stages` distinct stage clears.
@@ -327,6 +353,9 @@ pub struct FloorExited {
     pub stages_cleared: u32,
     /// The floor modifiers removed by the exit.
     pub removed_modifiers: Vec<FloorModifierId>,
+    /// EXT-3: the sponsor receipts that never got their one result (the floor
+    /// ended first). They are dropped with everything else and counted here.
+    pub dropped_sponsor_receipts: u32,
 }
 
 /// A run-layer fact of the floor run.
@@ -334,6 +363,8 @@ pub struct FloorExited {
 pub enum RunEvent {
     StageCleared(StageCleared),
     FloorExited(FloorExited),
+    /// EXT-3: the clear minted a sponsor eligibility receipt (REW-06).
+    SponsorReceipt(crate::rewards::sponsor::SponsorReceipt),
 }
 
 impl RunEvent {
@@ -348,12 +379,21 @@ impl RunEvent {
                 e.receipt.hex(),
                 e.first
             ),
+            Self::SponsorReceipt(r) => format!(
+                "REWARD_SPONSOR_RECEIPT room={} hero={} milestone={} receipt={} tick={}",
+                r.room,
+                r.hero,
+                r.milestone,
+                r.id.hex(),
+                r.tick
+            ),
             Self::FloorExited(e) => format!(
-                "REWARD_FLOOR_EXITED floor={} receipt={} stages={} removed_modifiers={}",
+                "REWARD_FLOOR_EXITED floor={} receipt={} stages={} removed_modifiers={} dropped_sponsor_receipts={}",
                 e.floor,
                 e.receipt.hex(),
                 e.stages_cleared,
-                e.removed_modifiers.len()
+                e.removed_modifiers.len(),
+                e.dropped_sponsor_receipts
             ),
         }
     }
@@ -396,16 +436,29 @@ mod tests {
         assert_eq!(StageOffer.scope(), Stage);
         assert_eq!(StageReceipt.scope(), Floor);
         assert_eq!(FloorModifier.scope(), Floor);
+        assert_eq!(Notoriety.scope(), Floor);
+        assert_eq!(SponsorReceipt.scope(), Floor);
         // Momentum is dropped at a stage clear; the floor modifiers are kept; the
         // floor exit removes everything; a respawn removes only the encounter.
         assert!(!MomentumBuff.survives(Boundary::StageClear));
         assert!(FloorModifier.survives(Boundary::StageClear));
         assert!(StageReceipt.survives(Boundary::StageClear));
+        assert!(
+            Notoriety.survives(Boundary::StageClear)
+                && SponsorReceipt.survives(Boundary::StageClear)
+        );
         assert!(!StageOffer.survives(Boundary::StageClear));
         for item in RewardItem::ALL {
             assert!(!item.survives(Boundary::FloorExit), "{item:?}");
         }
-        for item in [FloorModifier, StageReceipt, StageOffer, PayoutDedupe] {
+        for item in [
+            FloorModifier,
+            StageReceipt,
+            StageOffer,
+            PayoutDedupe,
+            Notoriety,
+            SponsorReceipt,
+        ] {
             assert!(item.survives(Boundary::Respawn), "{item:?}");
         }
         assert!(!MomentumBuff.survives(Boundary::Respawn));
@@ -465,9 +518,10 @@ mod tests {
             receipt,
             stages_cleared: 1,
             removed_modifiers: Vec::new(),
+            dropped_sponsor_receipts: 0,
         })
         .line();
         assert!(exit.starts_with("REWARD_FLOOR_EXITED floor=f01 receipt="));
-        assert!(exit.ends_with(" stages=1 removed_modifiers=0"));
+        assert!(exit.ends_with(" stages=1 removed_modifiers=0 dropped_sponsor_receipts=0"));
     }
 }

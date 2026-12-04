@@ -469,10 +469,14 @@ impl CombatState {
             (body.facing, body.grounded)
         };
         let hurt = self.donut.hurt_ticks > 0 || self.hero_defeated;
+        // EXT-3 `sup_spark`: a free spark lets the first missile of the room route to a
+        // cast even on an empty pool (the biscuit is still required).
+        let can_cast = self.donut_kit.mana.can_start_cast(&self.donut_kit.tuning)
+            || (self.donut_kit.mana.unlocked() && self.supply_spark_ready());
         let route = route_primary(
             true,
             self.donut_kit.mana.unlocked(),
-            self.donut_kit.mana.can_start_cast(&self.donut_kit.tuning),
+            can_cast,
             self.donut_kit.tuning.empty_press == EmptyPress::Swat,
         );
         let targets = self.donut_targets();
@@ -1305,7 +1309,10 @@ impl CombatState {
             self.donut_kit.cast_buffer_until = Some(tick + CAST_BUFFER_TICKS);
             return;
         }
-        if !self.donut_kit.mana.can_start_cast(&self.donut_kit.tuning) {
+        // EXT-3 `sup_spark`: a sponsor's free spark lets the first missile of the room
+        // start even on an empty pool (the biscuit is still required).
+        let free = self.donut_kit.mana.unlocked() && self.supply_spark_ready();
+        if !free && !self.donut_kit.mana.can_start_cast(&self.donut_kit.tuning) {
             self.donut_dry(tick);
             return;
         }
@@ -1335,10 +1342,16 @@ impl CombatState {
             return;
         }
         let tuning = self.donut_kit.tuning.clone();
-        let Some(event) = self.donut_kit.mana.release(&tuning, tick) else {
-            return;
-        };
-        self.log(CombatEvent::Mana(event));
+        // EXT-3 `sup_spark`: the first missile of the room costs 0 mana: no spend,
+        // no event, the regen timer untouched. Only with the biscuit.
+        if self.donut_kit.mana.unlocked() && self.supply_spark_cast() {
+            // free: nothing is spent
+        } else {
+            let Some(event) = self.donut_kit.mana.release(&tuning, tick) else {
+                return;
+            };
+            self.log(CombatEvent::Mana(event));
+        }
         let bolt = Bolt {
             instance: cast.instance,
             x: pivot_x + f32::from(facing) * BOLT_SPAWN_FORWARD,
@@ -2075,5 +2088,91 @@ mod tests {
             .collect();
         assert_eq!(hurt, vec![(1, 1, 35)]);
         assert!(s.combat.donut_bolts().is_empty(), "the bolt was consumed");
+    }
+
+    // ---------------------------------------- EXT-3: the sponsor's free spark --
+
+    /// `sup_spark`: a press at 0 mana with the supply live starts and releases a
+    /// missile for free (no spend, no event, the pool stays empty); without the
+    /// supply the same press is dry; the supply is spent by that one missile.
+    #[test]
+    fn a_free_spark_casts_one_missile_at_zero_mana_and_never_without_the_supply() {
+        use crate::rewards::snapshot::RewardSnapshot;
+        use crate::rewards::sponsor::PendingSupply;
+        use crate::rewards::stage::FLOOR_F01;
+        static SCRIPT: [SlotHold; 2] = [primary(10, 11, 1), primary(40, 41, 1)];
+        let f = fixture(
+            "t_free_spark",
+            &[],
+            &SCRIPT,
+            DonutSetup::unlocked(0),
+            true,
+            60,
+        );
+        let started = |s: &PartyFixtureSim| {
+            s.combat
+                .events
+                .iter()
+                .filter(|e| {
+                    matches!(
+                        e,
+                        CombatEvent::MoveStarted {
+                            move_id: MoveId::MagicMissile,
+                            ..
+                        }
+                    )
+                })
+                .count()
+        };
+        let mut plain = sim(f);
+        plain.combat.enable_rewards();
+        plain.run_scripted(60);
+        assert_eq!(started(&plain), 0, "no supply: both presses are dry");
+        let mut spark = sim(f);
+        spark.combat.enable_rewards();
+        let mut snap = RewardSnapshot::fresh(FLOOR_F01);
+        snap.sponsor.supply = Some(PendingSupply {
+            hero: 1,
+            row: "sup_spark".into(),
+        });
+        spark.combat.restore_rewards(&snap, 0).unwrap();
+        spark.run_scripted(60);
+        assert_eq!(
+            started(&spark),
+            1,
+            "the first press casts, the second is dry"
+        );
+        assert_eq!(spark.combat.donut_kit.mana.mana(), 0, "nothing was spent");
+        assert!(
+            !spark.combat.events.iter().any(|e| matches!(
+                e,
+                CombatEvent::Mana(crate::donut_mana::ManaEvent::ManaSpent { .. })
+            )),
+            "a free cast logs no spend"
+        );
+        assert!(spark.combat.rewards().unwrap().live_supply().unwrap().spent);
+        // Before the biscuit the supply is never used (the story gate stays).
+        let locked_f = fixture(
+            "t_free_spark_locked",
+            &[],
+            &SCRIPT,
+            DonutSetup::NONE,
+            true,
+            60,
+        );
+        let mut locked = sim(locked_f);
+        locked.combat.enable_rewards();
+        locked.combat.restore_rewards(&snap, 0).unwrap();
+        locked.run_scripted(60);
+        assert_eq!(started(&locked), 0);
+        assert!(
+            !locked
+                .combat
+                .rewards()
+                .unwrap()
+                .live_supply()
+                .unwrap()
+                .spent
+        );
     }
 }

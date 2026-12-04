@@ -737,6 +737,12 @@ impl UnlockLedger {
         }
     }
 
+    /// EXT-3: the id of a stored (ledger) capability of this ledger's table.
+    pub fn capability_id(&self, id: &str) -> Option<CapabilityId> {
+        let row = self.table.capability(id)?;
+        (row.storage == Storage::Ledger).then_some(CapabilityId(row.id.as_str()))
+    }
+
     /// Nothing held: the ledger mixes nothing into the state hash.
     pub fn is_empty(&self) -> bool {
         self.held.is_empty()
@@ -1212,6 +1218,16 @@ impl StoryRuntime {
 
     pub fn ledger(&self) -> &UnlockLedger {
         &self.ledger
+    }
+
+    /// EXT-3: grant a stored capability from outside a trigger (a sponsor's
+    /// `story_capability` result), with `source` as its receipt source. A
+    /// capability already held, unknown or read-through grants nothing, so the
+    /// call is idempotent.
+    pub fn grant_external(&mut self, id: &str, tick: u64, source: &str) -> Option<Receipt> {
+        let table = self.ledger.table;
+        let id = CapabilityId(table.capability(id)?.id.as_str());
+        self.ledger.grant(id, tick, source)
     }
 
     /// PT-SCENE: start this runtime from the ledger of the previous room

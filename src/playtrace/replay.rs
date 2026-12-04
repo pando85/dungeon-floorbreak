@@ -320,6 +320,16 @@ pub(super) fn rebuild(manifest: &SessionManifest, root: &Path) -> Result<Reset, 
             .restore_rewards(carry, 0)
             .map_err(content)?;
     }
+    // EXT-3: the room the sponsors run in and the story gate (the binary does the
+    // same after the restore). A rewards-on room of the late Floor 1 only.
+    if manifest.reset.rewards
+        && let Some(room) = manifest.reset.f01_room.as_deref()
+        && let Some(combat) = rebuilt.combat.as_mut()
+    {
+        let live = crate::f01_late::Manifest::load(root)
+            .is_ok_and(|listed| crate::f01_run::audience_live_in(&listed, room));
+        combat.rewards_enter_room(room, live);
+    }
     Ok(rebuilt)
 }
 
