@@ -3,11 +3,12 @@
  "kit_id": "floor01_gym2",
  "extends": "assets/source/terrain/floor01/floor01_gym_kit.json",
  "status": "proposed - JUI2-DESIGN design art (docs/02-art/floor-01-gym2-arena-art-spec.md); owner art review pending; independent top-tier review pending; not owner-approved; not placed in any room yet",
- "extension_note": "Inherits palette, layers, draw order, coordinates, walking-line rule and lighting schema from the ENV-01 contract through the opening and gym kits. Adds three decor atlases for the zone 9 boss arena v2; no tiles, nothing collidable (the sim owns every solid and state), no light emitter and no new palette colour.",
+ "extension_note": "Inherits palette, layers, draw order, coordinates, walking-line rule and lighting schema from the ENV-01 contract through the opening and gym kits. Adds four decor atlases for the zone 9 boss arena v2; no tiles, nothing collidable (the sim owns every solid and state), no light emitter and no new palette colour.",
  "palette_use": {
   "floor01_gym2_struct": 22,
   "floor01_gym2_props": 44,
-  "floor01_gym2_wall": 40
+  "floor01_gym2_wall": 40,
+  "floor01_gym2_upper": 30
  },
  "atlases": {
   "floor01_gym2_struct": {
@@ -27,6 +28,12 @@
    "manifest": "assets/manifests/floor01_gym2_wall.json",
    "image": "generated/art/floor01_gym2_wall.png",
    "metadata": "generated/art/floor01_gym2_wall.json"
+  },
+  "floor01_gym2_upper": {
+   "grid": "assets/source/props/floor01/gym2_upper.grid.json",
+   "manifest": "assets/manifests/floor01_gym2_upper.json",
+   "image": "generated/art/floor01_gym2_upper.png",
+   "metadata": "generated/art/floor01_gym2_upper.json"
   }
  },
  "tiles": [],
@@ -588,6 +595,217 @@
     "A"
    ],
    "decal": true
+  },
+  {
+   "id": "gym2_track",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    0,
+    0,
+    264,
+    48
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "surface_row": 20
+  },
+  {
+   "id": "gym2_roof_truss",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    0,
+    48,
+    128,
+    80
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "gym2_vent_hood",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    128,
+    48,
+    56,
+    72
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_vent",
+    "state": "intact"
+   }
+  },
+  {
+   "id": "gym2_vent_hood_torn",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    184,
+    48,
+    56,
+    72
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "state_of": {
+    "group": "gym2_vent",
+    "state": "torn"
+   }
+  },
+  {
+   "id": "gym2_wall_louvre",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    0,
+    128,
+    48,
+    32
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true
+  },
+  {
+   "id": "gym2_duct_elbow",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    48,
+    128,
+    32,
+    32
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "gym2_duct_run",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    80,
+    128,
+    32,
+    24
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "opaque": true
+  },
+  {
+   "id": "gym2_duct_drop",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    112,
+    128,
+    24,
+    32
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "opaque": true
+  },
+  {
+   "id": "gym2_post",
+   "atlas": "floor01_gym2_upper",
+   "rect": [
+    136,
+    128,
+    8,
+    32
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left (arena placement, docs/02-art/floor-01-gym2-arena-art-spec.md)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "opaque": true
   }
  ],
  "state_groups": {
@@ -634,9 +852,17 @@
     "torn"
    ],
    "note": "JI-3: hanging and swinging are the aftermath kit's aft_heavy_bag frames"
+  },
+  "gym2_vent": {
+   "states": [
+    "intact",
+    "torn"
+   ],
+   "note": "JI-11: intact holds a hero through one flush; that flush tears it (no re-arm)"
   }
  },
  "usage_rules": {
-  "R1_gym2_arena": "the zone 9 boss arena v2 only: gameplay pieces stand on the walking line with their surface_row on the sim surface height (locker 64, tyre stack 32, catwalk 104, gallery 144, jib 208); decor stands on the floor back line; the mural and the mirror states are backwall decals; no piece emits light (the magenta tube stays the gym kit's accent fluoro)."
+  "R1_gym2_arena": "the zone 9 boss arena v2 only: gameplay pieces stand on the walking line with their surface_row on the sim surface height (locker 64, tyre stack 32, catwalk 104, gallery 144, jib 208, running track 224); decor stands on the floor back line; the mural, the mirror states and the louvres are backwall decals; no piece emits light (the magenta tube stays the gym kit's accent fluoro).",
+  "R2_gym2_upper": "the wall above the roof girder line is brick up to the cornice under the roof slab (two rows of ceiling fill); the roof truss spans wall to wall under the cornice; the duct hangs from the truss on hanger rods and ends on the left wall; the post rises from the gallery deck to the roof girder and carries the track's right end; the track also hangs on rods from the roof girder."
  }
 }

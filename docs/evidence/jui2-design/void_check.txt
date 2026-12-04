@@ -1,0 +1,9 @@
+# JUI2-DESIGN void check: 16 px cells with no wall tile (empty) or with roof fill, per view
+# view  empty  roof_fill
+view640_x0 0 0
+view640_x320 0 0
+view640_x640 0 0
+view640_x960 0 0
+view960_x288 0 0
+view960_x640 0 0
+room_full 0 194

@@ -21,12 +21,17 @@ SIZES = {  # docs/02-art/floor-01-gym2-arena-art-spec.md section 2
     "gym2_bag_torn": (44, 14), "gym2_bag_chain_stub": (6, 24), "gym2_glass_floor": (96, 6),
     "gym2_bench_dust_0": (40, 12), "gym2_bench_dust_1": (40, 12), "gym2_bench_dust_2": (40, 12),
     "gym2_mirror_cracked": (96, 74), "gym2_mirror_shattered": (96, 74), "gym2_flex_mural": (128, 112),
+    "gym2_track": (264, 48), "gym2_post": (8, 32), "gym2_roof_truss": (128, 80), "gym2_duct_run": (32, 24),
+    "gym2_duct_elbow": (32, 32), "gym2_duct_drop": (24, 32), "gym2_vent_hood": (56, 72),
+    "gym2_vent_hood_torn": (56, 72), "gym2_wall_louvre": (48, 32),
 }
 # floor-standing pieces: with the bottom on the walking line, the surface row sits at the sim height of the
 # guide's section 5.2; wall-mounted decks (gallery, jib) are placed so their surface row lands on 144 and 208
 FLOOR_SURFACES = {"gym2_catwalk": (24, 104), "gym2_locker_bank": (0, 64), "gym2_locker_bank_dented": (0, 64),
                   "gym2_tyre_stack": (0, 32), "gym2_locker_bank_toppled": (2, 16)}
-WALL_SURFACES = {"gym2_gallery": 20, "gym2_jib": 0}
+WALL_SURFACES = {"gym2_gallery": 20, "gym2_jib": 0, "gym2_track": 20}
+# the upper tier chain of the guide's section 5.4.1: every step that both heroes take is at most Carl's 80 px
+CARL_STEP, UPPER_CHAIN = 80, (0, 64, 144, 224)
 
 def load(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
@@ -77,9 +82,24 @@ class Gym2KitTest(unittest.TestCase):
         for p in kit["pieces"]:
             if "state_of" in p:
                 self.assertIn(p["state_of"]["state"], groups[p["state_of"]["group"]]["states"], p["id"])
+        self.assertEqual(groups["gym2_vent"]["states"], ["intact", "torn"])
         for pid in ("gym2_locker_bank", "gym2_locker_bank_dented", "gym2_locker_bank_toppled",
-                    "gym2_tyre_stack", "gym2_tyres_scattered", "gym2_pallet_hung", "gym2_pallet_landed"):
+                    "gym2_tyre_stack", "gym2_tyres_scattered", "gym2_pallet_hung", "gym2_pallet_landed",
+                    "gym2_vent_hood", "gym2_vent_hood_torn"):
             self.assertIn(pid, ids)
+
+    def test_upper_tier_chain_fits_carls_jump(self):
+        steps = [b - a for a, b in zip(UPPER_CHAIN, UPPER_CHAIN[1:])]
+        self.assertTrue(all(0 < s <= CARL_STEP for s in steps), steps)
+
+    def test_mockup_rest_views_have_no_void(self):
+        if not (ROOT / "generated/art/floor01_gym2_upper.png").is_file():
+            self.skipTest("atlases not exported (bash scripts/export_assets.sh)")
+        import env_kit as ek
+        import make_jui2_mockup as mock
+        lay = mock.layout(ek.load_kit(ROOT / mock.CONTRACT))
+        for name, empty, roof in mock.void_report(lay, mock.VIEWS):
+            self.assertEqual((empty, roof), (0, 0), name)
 
     def test_surface_rows_match_the_sim_heights(self):
         kit = {p["id"]: p for p in load(CONTRACT)["pieces"]}

@@ -2,7 +2,7 @@
 """Authoring record for JUI2-DESIGN: the design art of the Juicer arena v2, revision 2.
 
 Draws every new piece of the arena (``docs/02-art/floor-01-gym2-arena-art-spec.md``) on ``floor01-catacomb-v2``
-(no new colour) as three pixel-grid-v1 atlases plus their ``.ase`` sources:
+(no new colour) as four pixel-grid-v1 atlases plus their ``.ase`` sources:
 
 - ``assets/source/props/floor01/gym2_struct.grid.json``  catwalk, spotter's gallery, hoist jib with its
   trolley, the bag rail, the hanger rod
@@ -11,6 +11,9 @@ Draws every new piece of the arena (``docs/02-art/floor-01-gym2-arena-art-spec.m
   bench-slide dust (three frames)
 - ``assets/source/props/floor01/gym2_wall.grid.json``    the mirror bay's cracked and shattered states and
   the faded flex mural (an anonymous figure: no face, no likeness, no lettering)
+- ``assets/source/props/floor01/gym2_upper.grid.json``   the upper tier and the structure above the roof
+  girder line: running track, the shared post, roof truss, duct run, elbow and drop, the vent hood (intact,
+  torn), the high wall louvre
 
 The approved gym kit (``author_gym01.py``) is reused, not redrawn: the mirror states start from its mirror
 bay pixels, the broken bench from its bench. Every other pixel comes from rules (shapes, ramps, a hash
@@ -821,6 +824,310 @@ def flex_mural() -> Pix:
     return c
 
 
+# ================================================================================================ upper
+# The upper tier (JI-10 running track, JI-11 vent hood) and the structure that fills the room above the old
+# roof girder line: the roof truss, the duct run and its drop, the post shared by the gallery and the track,
+# and the high wall louvres. Revision 2, orchestrator review: no void above the ceiling girder.
+TRACK_W = 264
+
+
+def track() -> Pix:
+    """264 x 48 mezzanine running track (JI-10): handrail rows 0..1 with a mid rail on row 8 and thin
+    balusters, a riveted kick plate rows 16..19, the red rubber running surface rows 20..23 (surface row 20:
+    224 px over the walking line in the arena) with a dashed lane line, the steel deck edge rows 24..25 and a
+    lattice stringer rows 26..33. The left end is a stop post; the right end plate bolts to the shared post."""
+    c = Pix(TRACK_W, 48)
+    w = TRACK_W
+    for x in range(0, w):
+        c.put(x, 0, "stone_cold", 4)
+        c.put(x, 1, "stone_cold", 2)
+        c.put(x, 8, "stone_cold", 3)
+        c.put(x, 9, "iron", 1)
+        if x % 8 == 4:                                        # balusters
+            for y in range(2, 16):
+                if y not in (8, 9):
+                    c.put(x, y, "stone_cold", 2)
+    for px in range(0, w, 32):                                # posts
+        for y in range(0, 16):
+            c.put(px, y, "stone_cold", 4 if y < 2 else 3)
+            c.put(px + 1, y, "stone_cold", 1)
+    for y in range(16, 20):                                   # kick plate
+        for x in range(0, w):
+            c.put(x, y, "stone_cold", 3 if y == 16 else 2 if y < 19 else 1)
+    for x in range(6, w, 16):
+        c.put(x, 18, "stone_cold", 4)
+    for x in range(0, w):                                     # rubber surface and lane line
+        c.put(x, 20, "brick", 8)
+        c.put(x, 21, "brick", 6)
+        c.put(x, 22, "stone", 8 if x % 16 < 11 else 5)
+        c.put(x, 23, "brick", 4)
+        c.put(x, 24, "stone_cold", 3)
+        c.put(x, 25, "iron", 1)
+        if rnd("trk", x // 5) > 0.82:                          # worn patches in the rubber
+            c.put(x, 21, "brick", 5)
+    for x in range(0, w):                                     # lattice stringer
+        c.put(x, 26, "iron", 3)
+        c.put(x, 33, "iron", 1)
+    for x0 in range(0, w - 15, 16):
+        for i in range(0, 6):
+            c.put(x0 + 1 + i, 27 + i, "iron", 2)
+            c.put(x0 + 14 - i, 27 + i, "iron", 2)
+            c.put(x0 + 8 + i, 27 + i, "iron", 0)
+    for y in range(0, 34):                                    # left stop post, right end plate
+        for x in range(0, 3):
+            c.put(x, y, "stone_cold", 4 if x == 0 else 2)
+        for x in range(w - 4, w):
+            c.put(x, y, "stone_cold", 3 if x == w - 4 else 1)
+    for y in (4, 14, 24, 31):
+        c.put(w - 3, y, "stone_cold", 4)
+    return c
+
+
+def post() -> Pix:
+    """8 x 32 square steel post, tiles vertically: lit left face, dark right face, a bolted splice."""
+    c = Pix(8, 32)
+    for y in range(32):
+        for x in range(8):
+            c.put(x, y, "stone_cold", (4, 3, 3, 2, 2, 2, 1, 0)[x])
+    for x in range(1, 7):
+        c.put(x, 0, "stone_cold", 1)
+        c.put(x, 1, "stone_cold", 4)
+    c.put(2, 6, "stone_cold", 4)
+    c.put(5, 6, "iron", 0)
+    c.put(2, 22, "stone_cold", 4)
+    c.put(5, 22, "iron", 0)
+    return c
+
+
+def roof_truss() -> Pix:
+    """128 x 80 roof truss bay, tiles along x: top chord rows 0..4, bottom chord rows 74..79, a vertical on
+    x 0..3 and x 62..65, Warren diagonals between them, gusset plates on the nodes. The rolled-iron language
+    of the gym girder."""
+    c = Pix(128, 80)
+
+    def chord(y0: int) -> None:
+        for x in range(128):
+            c.put(x, y0, "iron", 5)
+            c.put(x, y0 + 1, "iron", 3)
+            for y in range(y0 + 2, y0 + 4):
+                c.put(x, y, "iron", 1.4 + (rnd("tc", x // 4, y) - 0.5) * 0.6)
+            c.put(x, y0 + 4, "iron", 0)
+        for rx in range(6, 128, 12):
+            c.put(rx, y0 + 2, "iron", 5)
+    chord(0)
+    chord(74)
+    for vx in (0, 62):
+        for y in range(5, 74):
+            c.put(vx, y, "iron", 4)
+            c.put(vx + 1, y, "iron", 3)
+            c.put(vx + 2, y, "iron", 2)
+            c.put(vx + 3, y, "iron", 0)
+    for (ax, ay, bx, by) in ((4, 73, 61, 5), (66, 5, 123, 73)):
+        n = max(abs(bx - ax), abs(by - ay))
+        for i in range(n + 1):
+            x = round(ax + (bx - ax) * i / n)
+            y = round(ay + (by - ay) * i / n)
+            c.put(x, y, "iron", 4)
+            c.put(x + 1, y, "iron", 2)
+            c.put(x + 2, y, "iron", 0)
+    for gx, gy in ((0, 5), (0, 68), (58, 5), (58, 68), (122, 68)):
+        for y in range(gy, gy + 6):
+            for x in range(gx, gx + 6):
+                if c.get(x, y) is None or c.get(x, y)[1] < 3:
+                    c.put(x, y, "iron", 2)
+        c.put(gx + 2, gy + 2, "iron", 5)
+        c.put(gx + 3, gy + 3, "iron", 0)
+    return c
+
+
+def duct_shade_h(y: int) -> float:
+    """Galvanised duct seen side-on: lit top, a slow fall-off, a dark underside."""
+    return (9, 8, 7, 7, 7, 6.6, 6.6, 6.4, 6.2, 6, 6, 5.8, 5.6, 5.4, 5.4, 5.2, 5, 5, 4.6, 4.4, 4, 3, 2, 1)[y]
+
+
+def duct_run() -> Pix:
+    """32 x 24 galvanised duct run, tiles along x: a seam flange on x 0..1 with rivets, a crease at x 16,
+    rust weeping from the lower edge."""
+    c = Pix(32, 24)
+    for y in range(24):
+        for x in range(32):
+            c.put(x, y, "gal", duct_shade_h(y) - (0.6 if x == 16 and 2 < y < 21 else 0))
+        c.put(0, y, "gal", 3 if 0 < y < 23 else 2)
+        c.put(1, y, "gal", 9 if 0 < y < 23 else 6)
+    for y in (4, 11, 18):
+        c.put(1, y, "gal", 10)
+    for x in range(3, 31):
+        if rnd("drust", x) > 0.7:
+            c.put(x, 21, "copper", 3)
+            if rnd("drust2", x) > 0.5:
+                c.put(x, 20, "copper", 4)
+    return c
+
+
+def duct_elbow() -> Pix:
+    """32 x 32 elbow from the run (in from the left on rows 0..23) to the drop (out at the bottom on
+    x 4..27): a rounded outer corner, a pleated seam on the diagonal, flanges on both open ends."""
+    c = Pix(32, 32)
+    for y in range(32):
+        for x in range(32):
+            inside = (y < 24 and x < 28) or (4 <= x < 28)
+            if x >= 20 and y < 8 and math.hypot(x + 0.5 - 20, y + 0.5 - 8) > 8:
+                inside = False
+            if not inside:
+                continue
+            if y < 24 and x + y < 35:
+                v = duct_shade_h(y)                                # the horizontal half
+            else:
+                v = (9, 8, 6.6, 6.4, 6.2, 6, 6, 5.8, 5.6, 5.4, 5.4, 5.2, 5, 5, 4.8, 4.6, 4.4, 4.2, 4,
+                     3.6, 3.2, 3, 2, 1)[min(23, max(0, x - 4))]
+            c.put(x, y, "gal", v)
+    for i in range(0, 22):                                    # the pleated seam
+        x, y = 5 + i, 30 - i
+        if c.get(x, y):
+            c.put(x, y, "gal", 3)
+        if c.get(x + 1, y):
+            c.put(x + 1, y, "gal", 8)
+    for y in range(24):                                       # flanges
+        c.put(0, y, "gal", 3)
+        c.put(1, y, "gal", 9)
+    for x in range(4, 28):
+        c.put(x, 30, "gal", 9)
+        c.put(x, 31, "gal", 3)
+    return c
+
+
+def duct_drop() -> Pix:
+    """24 x 32 vertical duct, tiles along y: lit left edge, dark right edge, a flange on rows 0..1."""
+    c = Pix(24, 32)
+    ramp = (9, 8, 6.6, 6.4, 6.2, 6, 6, 5.8, 5.6, 5.4, 5.4, 5.2, 5, 5, 4.8, 4.6, 4.4, 4.2, 4, 3.6, 3.2, 3, 2, 1)
+    for y in range(32):
+        for x in range(24):
+            c.put(x, y, "gal", ramp[x] - (0.6 if y == 16 and 1 < x < 22 else 0))
+    for x in range(24):
+        c.put(x, 0, "gal", 3)
+        c.put(x, 1, "gal", 9)
+    for x in (4, 12, 19):
+        c.put(x, 1, "gal", 10)
+    return c
+
+
+HOOD_W, HOOD_H = 56, 72
+
+
+def vent_hood(state: str) -> Pix:
+    """56 x 72 vent hood at the end of the duct (JI-11), standing on the track: the collar rows 0..7 under
+    the drop, a sloped shoulder rows 8..19, a box rows 20..71 whose front grille is long gone (the dark inside
+    is where a hero tucks in), and a front skirt rows 56..71 that covers a standing hero's legs.
+    ``torn`` (after the first flush): ripped off the collar and leaning right, a strap left hanging, a dent in
+    the left side, the skirt peeled down, so it no longer covers anyone."""
+    c = Pix(HOOD_W, HOOD_H)
+    ramp = (9, 8, 6.6, 6.4, 6.2, 6, 6, 5.8, 5.6, 5.4, 5.4, 5.2, 5, 5, 4.8, 4.6, 4.4, 4.2, 4, 3.6, 3.2, 3, 2, 1)
+    for y in range(0, 8):                                     # collar
+        for x in range(16, 40):
+            c.put(x, y, "gal", ramp[x - 16])
+    for x in range(16, 40):
+        c.put(x, 6, "gal", 9)
+        c.put(x, 7, "gal", 3)
+    for y in range(8, 20):                                    # shoulder
+        t = (y - 8) / 11
+        xl, xr = round(16 - 16 * t), round(39 + 16 * t)
+        for x in range(xl, xr + 1):
+            v = 7.6 - t * 1.6
+            if x == xl:
+                v = 9
+            elif x == xr:
+                v = 2.4
+            c.put(x, y, "gal", v)
+    for y in range(20, 72):                                   # the box
+        for x in range(0, 56):
+            if x < 4:
+                v = (9, 8, 7, 6)[x]
+            elif x > 51:
+                v = (4, 3, 2, 1)[x - 52]
+            elif y < 24:
+                v = (7, 6, 5, 3)[y - 20]
+            elif y < 56:                                      # the open front: dark interior
+                c.put(x, y, "iron", 1 if y < 30 else 0)
+                if x in (19, 36) and y > 26:
+                    c.put(x, y, "iron", 2)
+                continue
+            else:                                             # the front skirt
+                v = 6.4 - (y - 56) * 0.12
+                if y == 56:
+                    v = 8.6
+                elif y >= 70:
+                    v = 2 if y == 70 else 1
+            c.put(x, y, "gal", v)
+    for x in range(6, 52, 9):                                 # skirt rivets
+        c.put(x, 59, "gal", 10)
+        c.put(x, 67, "gal", 10)
+    for y in (26, 38, 50):                                    # side rivets
+        c.put(1, y, "gal", 10)
+    for i in range(0, 11):                                    # a scrap of the old grille, bent down
+        c.put(42 + i // 2, 24 + i, "stone_cold", 3)
+        c.put(47 + i // 3, 24 + i, "stone_cold", 2)
+    for x in range(8, 50):                                    # rust weeping from the skirt seam
+        if rnd("hrust", x) > 0.72:
+            c.put(x, 57, "copper", 3)
+            if rnd("hrust2", x) > 0.5:
+                c.put(x, 58, "copper", 4)
+    if state == "intact":
+        return c
+    # torn: lean the body right (top moves most), drop the collar, peel the skirt, dent the side
+    t = Pix(HOOD_W, HOOD_H)
+    for y in range(8, 72):
+        shift = (71 - y) // 9
+        for x in range(0, 56):
+            p = c.get(x, y)
+            if p is not None and 0 <= x + shift < 56:
+                t.px[y][x + shift] = p
+    for y in range(8, 12):                                    # the ripped shoulder edge
+        for x in range(0, 56):
+            if rnd("rip", x, y) > 0.55 - (y - 8) * 0.12:
+                t.px[y][x] = None
+    for i in range(0, 12):                                    # the strap left hanging from the collar
+        t.put(26 + i // 4, i, "stone_cold", 3 if i % 2 else 2)
+    for y in range(28, 46):                                   # the dent in the left side
+        d = 2 - abs(y - 37) // 5
+        for x in range(0, 6):
+            p = t.get(x, y)
+            if p is not None:
+                t.put(x, y, "gal", 3 + d)
+    for y in range(56, 72):                                   # the skirt peeled down and out
+        for x in range(4, 56):
+            p = t.get(x, y)
+            if p is not None and p[0] in ("gal", "copper") and x > 12:
+                t.put(x, y, "iron", 0)
+    for i in range(0, 40):                                    # the peeled flap hangs off the left
+        x, y = 13 + i, 57 + i // 4
+        if y < 72:
+            t.put(x, y, "gal", 7 if i % 7 else 9)
+            t.put(x, min(71, y + 1), "gal", 3)
+    return t
+
+
+def wall_louvre() -> Pix:
+    """48 x 32 high wall louvre (decal): a steel frame, angled slats, the sill and rust weeping below."""
+    c = Pix(48, 32)
+    for y in range(0, 28):
+        for x in range(0, 48):
+            if x < 2 or x > 45 or y < 2 or y > 25:
+                v = 3 if (x < 1 or y < 1) else 1
+                c.put(x, y, "stone_cold", v)
+            else:
+                k = (y - 2) % 3
+                c.put(x, y, "gal", (6, 3, 0)[k] if k < 2 else 0)
+                if k == 2:
+                    c.put(x, y, "iron", 0)
+    for x in range(0, 48):
+        c.put(x, 26, "stone_cold", 4)
+        c.put(x, 27, "stone_cold", 2)
+    for dx in (9, 10, 30, 31, 38):
+        for y in range(28, 28 + 2 + int(rnd("ldrip", dx) * 3)):
+            c.put(dx, y, "copper", 2)
+    return c
+
+
 # ========================================================================================= atlases
 ATLASES = {
     "floor01_gym2_struct": {
@@ -844,6 +1151,13 @@ ATLASES = {
         "stem": "gym2_wall", "width": 192,
         "pieces": [("gym2_mirror_cracked", mirror_cracked), ("gym2_mirror_shattered", mirror_shattered),
                    ("gym2_flex_mural", flex_mural)],
+    },
+    "floor01_gym2_upper": {
+        "stem": "gym2_upper", "width": TRACK_W,
+        "pieces": [("gym2_track", track), ("gym2_roof_truss", roof_truss),
+                   ("gym2_vent_hood", lambda: vent_hood("intact")), ("gym2_vent_hood_torn", lambda: vent_hood("torn")),
+                   ("gym2_wall_louvre", wall_louvre), ("gym2_duct_elbow", duct_elbow), ("gym2_duct_run", duct_run),
+                   ("gym2_duct_drop", duct_drop), ("gym2_post", post)],
     },
 }
 
@@ -880,6 +1194,13 @@ ROLES = {
     "gym2_bag_rail": ("structure", "structure"),
     "gym2_hanger_rod": ("structure", "structure"),
     "gym2_glass_floor": ("structure", "structure"),
+    "gym2_track": ("structure", "structure"),
+    "gym2_post": ("structure", "structure"),
+    "gym2_roof_truss": ("structure", "structure"),
+    "gym2_duct_run": ("structure", "structure"),
+    "gym2_duct_elbow": ("structure", "structure"),
+    "gym2_duct_drop": ("structure", "structure"),
+    "gym2_wall_louvre": ("backwall", "backwall_decal"),
 }
 # piece id -> (state group, state). The sim owns every state; the art only reads it.
 STATES = {
@@ -895,11 +1216,15 @@ STATES = {
     "gym2_bench_broken": ("gym2_bench", "broken"),
     "gym2_bag_torn": ("gym2_bag", "torn"),
     "gym2_bag_chain_stub": ("gym2_bag", "torn"),
+    "gym2_vent_hood": ("gym2_vent", "intact"),
+    "gym2_vent_hood_torn": ("gym2_vent", "torn"),
 }
 # the standing surface of the pieces heroes can stand on: row of the surface inside the piece
 SURFACE_ROW = {"gym2_catwalk": 24, "gym2_gallery": 20, "gym2_jib": 0, "gym2_locker_bank": 0,
-               "gym2_locker_bank_dented": 0, "gym2_locker_bank_toppled": 2, "gym2_tyre_stack": 0}
-OPAQUE = {"gym2_locker_bank"}   # fills its whole rect (env_kit: an opaque piece declares it)
+               "gym2_locker_bank_dented": 0, "gym2_locker_bank_toppled": 2, "gym2_tyre_stack": 0,
+               "gym2_track": 20}
+# fill their whole rect (env_kit: an opaque piece declares it)
+OPAQUE = {"gym2_locker_bank", "gym2_duct_run", "gym2_duct_drop", "gym2_post"}
 OWNER = ("AI-authored environment pixel art (JUI2-DESIGN: design spec, keys and design art Claude Opus; "
          "medium-tier execution and an independent top-tier review to follow)")
 
@@ -942,7 +1267,7 @@ def contract(rects_by_atlas: dict) -> dict:
         "status": "proposed - JUI2-DESIGN design art (docs/02-art/floor-01-gym2-arena-art-spec.md); owner art review "
                   "pending; independent top-tier review pending; not owner-approved; not placed in any room yet",
         "extension_note": "Inherits palette, layers, draw order, coordinates, walking-line rule and lighting schema "
-                          "from the ENV-01 contract through the opening and gym kits. Adds three decor atlases for "
+                          "from the ENV-01 contract through the opening and gym kits. Adds four decor atlases for "
                           "the zone 9 boss arena v2; no tiles, nothing collidable (the sim owns every solid and state), "
                           "no light emitter and no new palette colour.",
         "palette_use": palette_use,
@@ -959,13 +1284,20 @@ def contract(rects_by_atlas: dict) -> dict:
             "gym2_bench": {"states": ["intact", "broken"], "note": "JI-4: intact is the gym kit's gym_bench"},
             "gym2_bag": {"states": ["hanging", "torn"],
                          "note": "JI-3: hanging and swinging are the aftermath kit's aft_heavy_bag frames"},
+            "gym2_vent": {"states": ["intact", "torn"],
+                          "note": "JI-11: intact holds a hero through one flush; that flush tears it (no re-arm)"},
         },
         "usage_rules": {
             "R1_gym2_arena": "the zone 9 boss arena v2 only: gameplay pieces stand on the walking line with "
                              "their surface_row on the sim surface height (locker 64, tyre stack 32, catwalk 104, "
-                             "gallery 144, jib 208); decor stands on the floor back line; the mural and the mirror "
-                             "states are backwall decals; no piece emits light (the magenta tube stays the gym "
-                             "kit's accent fluoro).",
+                             "gallery 144, jib 208, running track 224); decor stands on the floor back line; the "
+                             "mural, the mirror states and the louvres are backwall decals; no piece emits light "
+                             "(the magenta tube stays the gym kit's accent fluoro).",
+            "R2_gym2_upper": "the wall above the roof girder line is brick up to the cornice under the roof slab "
+                             "(two rows of ceiling fill); the roof truss spans wall to wall under the cornice; the "
+                             "duct hangs from the truss on hanger rods and ends on the left wall; the post rises "
+                             "from the gallery deck to the roof girder and carries the track's right end; the "
+                             "track also hangs on rods from the roof girder.",
         },
     }
 

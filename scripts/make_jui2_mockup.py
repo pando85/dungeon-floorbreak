@@ -36,7 +36,9 @@ W, H = 1600, 720
 COLS, ROWS = W // 16, H // 16
 WALK = 628                    # walking line (row 39 top + 4); feet stand on row 627
 BACK = 608                    # the floor back line: decor stands here
-ROOF = 276                    # underside of the roof girder: ceiling_px 352
+ROOF = 276                    # underside of the roof girder line: ceiling_px 352
+TRUSS_Y = 136                 # the roof truss under the cornice (rows 136..215); the duct hangs under it
+DUCT_Y = 228                  # the duct run (rows 228..251)
 LEFT_WALL, RIGHT_WALL = 320, 1568
 
 # --- the sim geometry of section 5 (design values, layout px) ---------------------------------
@@ -50,6 +52,7 @@ G = {
     "catwalk": (1328, 1424), "catwalk_h": 104, "plate": (1376, 1424),
     "hoist_foot": (1437, 1517), "hoist_centre": 1477, "pallet": (1445, 1508), "pallet_h": (132, 180),
     "jib": (1440, 1568), "jib_h": 208,
+    "track": (640, 904), "track_h": 224, "hood": (640, 696), "post": (892, 900),
 }
 
 
@@ -69,7 +72,7 @@ def tile_grid(kit: ek.Kit) -> tuple[list, list]:
 
     back = [[None] * COLS for _ in range(ROWS)]
     coll = [[None] * COLS for _ in range(ROWS)]
-    bands = {17: "brick_top", 18: "brick_top", 33: "brick_lower", 34: "brick_lower", 35: "brick_low",
+    bands = {CORNICE + 1: "brick_top", CORNICE + 2: "brick_top", 33: "brick_lower", 34: "brick_lower", 35: "brick_low",
              36: "brick_low", 37: "base_course"}
     for r in range(ROWS):
         coll[r][0] = "wall_end_l" if r % 2 == 0 else "wall_end_l_b"
@@ -103,7 +106,7 @@ def tile_grid(kit: ek.Kit) -> tuple[list, list]:
 
 
 TORCH_X = (304, 568, 1248)
-CORNICE = 16                  # the vault: ceiling mass rows 0..15, cornice row 16 (y 256..272) over the girder
+CORNICE = 2                   # the roof slab: ceiling rows 0..1, cornice row 2 (y 32..48); brick from row 3 down
 
 
 # =========================================================================================== pieces
@@ -113,15 +116,33 @@ def pieces(late: bool = False) -> dict:
     decal, struct, prop, fg = [], [], [], []
     # grime on the brick, kept off the mural and the mirrors
     for x, y, g in ((60, 420, "grime_a"), (420, 300, "grime_b"), (700, 360, "grime_a"), (1180, 300, "grime_b"),
-                    (1360, 380, "grime_a"), (200, 330, "grime_b"), (880, 340, "grime_a")):
+                    (1360, 380, "grime_a"), (200, 330, "grime_b"), (880, 340, "grime_a"),
+                    (300, 90, "grime_b"), (760, 180, "grime_a"), (1240, 100, "grime_b"), (1480, 230, "grime_a")):
         decal.append({"piece": g, "x": x, "y": y})
+    # the high wall above the roof truss: three louvres (backwall decals)
+    for x in (456, 1048, 1384):
+        decal.append({"piece": "gym2_wall_louvre", "x": x, "y": 72})
     # JI-5, the landmark: the mirror wall (approved gym bays) under the faded mural
     for x in (944, 1040):
         decal.append({"piece": "gym2_mirror_shattered" if late else "gym_mirror_bay", "x": x, "y": BACK - 74})
     decal.append({"piece": "gym2_flex_mural", "x": 976, "y": 344})
     decal.append({"piece": "gym_mirror_bay", "x": 512, "y": BACK - 74})     # the left bay (JI-1 side)
     decal.append({"piece": "gym2_mirror_cracked" if late else "gym_mirror_bay", "x": 1200, "y": BACK - 74})
-    # the roof: rods hang from the brick vault, the roof girder runs the width (ceiling 352 over the lane)
+    # the roof: a truss spans wall to wall under the cornice; rods tie the roof girder line to it; the girder
+    # line runs the width (the ceiling collider 352 over the lane); the duct hangs under the truss
+    for x in range(32, RIGHT_WALL, 128):
+        struct.append({"piece": "gym2_roof_truss", "x": x, "y": TRUSS_Y})
+    for x in range(32 + 62, RIGHT_WALL, 256):
+        for y in (TRUSS_Y + 80, ROOF - 32):
+            struct.append({"piece": "gym2_hanger_rod", "x": x, "y": y})
+    for x in (157, 413, 573):
+        struct.append({"piece": "gym2_hanger_rod", "x": x, "y": TRUSS_Y + 80})
+    for x in range(16, 652, 32):
+        struct.append({"piece": "gym2_duct_run", "x": x, "y": DUCT_Y})
+    struct.append({"piece": "gym2_duct_elbow", "x": 652, "y": DUCT_Y})
+    hood_top = WALK - G["track_h"] - 72
+    for y in (DUCT_Y + 32, DUCT_Y + 64, hood_top - 32):
+        struct.append({"piece": "gym2_duct_drop", "x": 656, "y": y})
     for x in range(32, RIGHT_WALL, 32):
         struct.append({"piece": "gym_girder", "x": x, "y": ROOF - 10})
     # gate pier and lintel: reception (protected) | the lane
@@ -136,7 +157,7 @@ def pieces(late: bool = False) -> dict:
     for x in range(320, 608, 32):
         struct.append({"piece": "gym_girder", "x": x, "y": WALK - G["pulley_h"] - 10})
     # fluorescent tubes on drop rods (cold, the magenta accent over the mural, one over the left bay)
-    tubes = ((520, "gym_fluoro_cold", 356), (660, "gym_fluoro_cold", 340), (820, "gym_fluoro_cold", 340),
+    tubes = ((520, "gym_fluoro_cold", 356), (760, "gym_fluoro_cold", 340),
              (1040, "gym_fluoro_accent", 318), (1180, "gym_fluoro_cold", 340), (1300, "gym_fluoro_cold", 340),
              (150, "gym_fluoro_cold", 356))
     for cx, pid, y in tubes:
@@ -146,7 +167,15 @@ def pieces(late: bool = False) -> dict:
         prop.append({"piece": pid, "x": cx - 20, "y": y})
     # JI-8 the spotter's gallery (deck 144 over the walking line) and JI-3 the bag rail (140)
     gx0 = G["gallery"][0]
+    for y in range(ROOF, WALK - G["gallery_h"] - 20, 32):      # the shared post: gallery deck to roof girder
+        struct.append({"piece": "gym2_post", "x": G["post"][0], "y": y})
     struct.append({"piece": "gym2_gallery", "x": gx0, "y": WALK - G["gallery_h"] - 20})
+    # JI-10 the running track (deck 224) on two rods and the shared post; JI-11 the vent hood at its left end
+    for rx in (712, 800):
+        for y in range(ROOF, WALK - G["track_h"] - 20, 32):
+            struct.append({"piece": "gym2_hanger_rod", "x": rx - 3, "y": y})
+    struct.append({"piece": "gym2_track", "x": G["track"][0], "y": WALK - G["track_h"] - 20})
+    prop.append({"piece": "gym2_vent_hood_torn" if late else "gym2_vent_hood", "x": G["hood"][0], "y": hood_top})
     struct.append({"piece": "gym2_bag_rail", "x": G["rail"][0], "y": WALK - G["rail_h"] - 2})
     # JI-2 the hoist: catwalk (deck 104), the cable tower under its right end, the jib (208) with the pallet
     struct.append({"piece": "gym2_catwalk", "x": G["catwalk"][0], "y": WALK - 128})
@@ -254,7 +283,7 @@ def actors(late: bool = False) -> tuple[Image.Image, list]:
             continue
         x, y, w, h = rect
         a.alpha_composite(aft.crop((x, y, x + w, y + h)), (cx - 20, WALK - G["rail_h"] + 2))
-    # the Juicer at the spawn, facing left; Carl on the locker bank; Donut on the catwalk
+    # the Juicer at the spawn, facing left; Carl tucked in the vent hood on the track; Donut on the catwalk
     if late:   # P3: the pallet has landed on the stunned Juicer; Carl hits from the toppled lockers
         put(a, frame("brute_boss_f01", "pinned"), (72, 135), (G["hoist_centre"] - 8, feet), flip=True)
         con = json.loads((ROOT / CONTRACT).read_text(encoding="utf-8"))
@@ -265,9 +294,15 @@ def actors(late: bool = False) -> tuple[Image.Image, list]:
         put(a, frame("donut_h40_locomotion", "idle"), (46, 43), (1400, WALK - G["catwalk_h"] - 1), flip=True)
         return a, [(1420, feet - 100, 1500, feet), (1368, feet - 52, 1392, feet)]
     put(a, frame("juice_01", "idle"), (72, 135), (1236, feet), flip=True)
-    put(a, frame("carl_book1_h52_locomotion", "idle"), (25, 55), (826, WALK - G["locker_h"] - 1))
+    deck = WALK - G["track_h"] - 1
+    put(a, frame("carl_book1_h52_locomotion", "idle"), (25, 55), (670, deck))
+    # the hood's front skirt is drawn over him: the partial cover (the presenter draws it in front of a hero)
+    con = json.loads((ROOT / CONTRACT).read_text(encoding="utf-8"))
+    up = Image.open(ROOT / con["atlases"]["floor01_gym2_upper"]["image"]).convert("RGBA")
+    x, y, w, h = next(p["rect"] for p in con["pieces"] if p["id"] == "gym2_vent_hood")
+    a.alpha_composite(up.crop((x, y + 56, x + w, y + h)), (G["hood"][0], deck + 1 - 16))
     put(a, frame("donut_h40_locomotion", "idle"), (46, 43), (1356, WALK - G["catwalk_h"] - 1), flip=True)
-    boxes = [(1236 - 44, feet - 100, 1236 + 24, feet), (814, WALK - 116, 838, WALK - 65),
+    boxes = [(1236 - 44, feet - 100, 1236 + 24, feet), (658, deck - 52, 682, deck),
              (1340, WALK - 145, 1372, WALK - 105)]
     return a, boxes
 
@@ -348,6 +383,9 @@ def diagram(base: Image.Image, k: int = 2) -> Image.Image:
     arc(d, k, 1412, 104, 1452, 208, 114, DONUT)                            # catwalk -> jib (Donut only)
     arc(d, k, 1100, 0, 1144, 32, 88, BOTH)                                 # floor -> tyres (both)
     arc(d, k, 596, 0, 630, 16, 88, BOTH)                                   # floor -> bench (both)
+    arc(d, k, 928, 144, 884, 224, 88, BOTH)                                # gallery -> track (both, +80)
+    d.text((660 * k, y(318)), "upper tier: gallery 144 -> track 224, both heroes (+80; Carl at his limit)", font=fb,
+           fill=BOTH)
     d.text((700 * k, y(200)), "lockers 64 -> gallery 144: Carl (+80) and Donut", font=fb, fill=CARL)
     d.text((1180 * k, y(262)), "catwalk 104, jib 208: Donut only (Carl apex 88.5)", font=fb, fill=DONUT)
     # cover spots and their counters
@@ -360,8 +398,11 @@ def diagram(base: Image.Image, k: int = 2) -> Image.Image:
         (G["jib"][0], 208, "JI-9 jib h208: Donut perch, ceiling bonk; flush at the wall post"),
         (G["rail"][0], 140, "JI-3 bags: strike to swing; a swinging bag stops a charge (torn from P2)"),
         (G["strut"][0], 196, "JI-1 strut: 3 hits drops the barbell (unchanged)"),
+        (G["track"][0] + 120, 224, "JI-10 running track h224 (upper tier): unreachable; flush at the shared post x 896"),
+        (G["hood"][0] + 8, 296, "JI-11 vent hood: holds a hero through one flush, which tears it; the next flush shakes"
+                                " him off"),
     ]
-    ys = [180, 236, 300, 156, 380, 450, 212, 136]
+    ys = [180, 236, 300, 156, 380, 450, 212, 136, 108, 84]
     for (x, h, text), ty in zip(notes, ys):
         d.line([(x * k + 4, y(h)), (x * k + 4, ty * k + 18)], fill=COVER, width=1)
         tw = d.textlength(text, font=f)
@@ -370,6 +411,8 @@ def diagram(base: Image.Image, k: int = 2) -> Image.Image:
         d.text((tx, ty * k), text, font=f, fill=COVER)
     # bands
     d.text((40 * k, 300 * k), "reception (protected)", font=fb, fill=BOTH)
+    d.text((340 * k, 18 * k), "roof slab, cornice, high louvres, the roof truss and the duct: wall and structure up to"
+           " the roof, no void", font=f, fill=BOTH)
     d.line([(LEFT_WALL * k, 270 * k), (LEFT_WALL * k, WALK * k)], fill=(255, 255, 255, 120), width=1)
     d.line([(RIGHT_WALL * k, 270 * k), (RIGHT_WALL * k, WALK * k)], fill=(255, 255, 255, 120), width=1)
     d.text(((LEFT_WALL + 6) * k, 280 * k), "arena 320..1568 (1248 px), ceiling 352", font=f, fill=BOTH)
@@ -412,6 +455,24 @@ def contacts(out: Path, written: list) -> None:
         ekl.save(out_img, out / f"pieces_contact_{k}x.png", written)
 
 
+def void_report(lay: dict, views: dict) -> list[tuple[str, int, int]]:
+    """Per view: (name, empty cells, roof-fill cells). A 16 px cell is void when it has neither a backwall nor a
+    collision tile; the roof slab's ``ceiling_fill`` counts too, since a flat dark band is what this check
+    exists to catch. Every camera rest view must report 0 and 0."""
+    back, coll = lay["tile_layers"]["backwall"], lay["tile_layers"]["collision"]
+    out = []
+    for name, (vx, vy, vw, vh) in views.items():
+        empty = roof = 0
+        for r in range(vy // 16, (vy + vh - 1) // 16 + 1):
+            for c in range(vx // 16, (vx + vw - 1) // 16 + 1):
+                if back[r][c] is None and coll[r][c] is None:
+                    empty += 1
+                elif coll[r][c] and coll[r][c].startswith("ceiling_fill"):
+                    roof += 1
+        out.append((name, empty, roof))
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default="docs/evidence/jui2-design")
@@ -421,6 +482,15 @@ def main() -> None:
     lay = layout(kit)
     acts, boxes = actors()
     written: list[Path] = []
+    report = void_report(lay, {**VIEWS, "room_full": [0, 0, W, H]})
+    lines = ["# JUI2-DESIGN void check: 16 px cells with no wall tile (empty) or with roof fill, per view",
+             "# view  empty  roof_fill"]
+    lines += [f"{n} {e} {r}" for n, e, r in report]
+    for n, e, r in report:
+        if n != "room_full" and (e or r):
+            raise SystemExit(f"void in camera rest view {n}: {e} empty, {r} roof-fill cells")
+    (out / "void_check.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    written.append(out / "void_check.txt")
     full = ekl.render_lit(kit, lay, [0, 0, W, H], 1, actors=acts, boxes=boxes)
     ekl.save(full, out / "room_full_1600x720.png", written)
     ekl.save(full.resize((W * 2, H * 2), Image.Resampling.NEAREST), out / "room_full_1600x720_2x.png", written)
