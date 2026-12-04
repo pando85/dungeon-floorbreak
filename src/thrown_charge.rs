@@ -302,8 +302,14 @@ impl Thrower {
 
     /// The stick blew on `tick`: it is gone and the recharge starts now.
     pub fn detonated(&mut self, tick: u64) {
+        self.detonated_with_recharge(tick, CarlProgTuning::active().cpq19_recharge_ticks);
+    }
+
+    /// EXT-3 (`sup_quick_fuse`): [`Self::detonated`] with the recharge of this one
+    /// detonation set by the caller (the normal one is `cpq19_recharge_ticks`).
+    pub fn detonated_with_recharge(&mut self, tick: u64, recharge_ticks: u16) {
         self.stick = None;
-        self.cooldown_until = Some(tick + u64::from(CarlProgTuning::active().cpq19_recharge_ticks));
+        self.cooldown_until = Some(tick + u64::from(recharge_ticks));
     }
 
     /// Fold the state into a hash: nothing while idle (CP-Q31).

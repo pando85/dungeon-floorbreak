@@ -1,0 +1,8 @@
+EXT3_REST_CAMP REWARD_SPONSOR v1 rules=1 carl=8/5/1 donut=0/0/0 feats=0 receipts=1 grants=1 pending=0 live_supply=none
+EXT3_REST_CAMP REWARD_STAGE_CARRY room=rest_camp in=13 out=14 receipt=ef33cd2990f83d7e first=true carry=<json>
+EXT3_BOON size=640x360 REWARD_SPONSOR_BOON room=rest_aftermath receipt=f8ed6a916c096921 chooser=P1 card=RF-01
+EXT3_BOON size=640x400 REWARD_SPONSOR_BOON room=rest_aftermath receipt=f8ed6a916c096921 chooser=P1 card=RF-01
+EXT3_AFTERMATH REWARD_SPONSOR v1 rules=1 carl=20/5/3 donut=0/0/0 feats=0 receipts=2 grants=1 pending=0 live_supply=none
+EXT3_AFTERMATH REWARD_SPONSOR_BOON room=rest_aftermath receipt=f8ed6a916c096921 chooser=P1 card=RF-01
+EXT3_AFTERMATH REWARD_SPONSOR_CHOICE room=rest_aftermath receipt=f8ed6a916c096921 take=RF-01
+EXT3_TROG_RUN REWARD_SPONSOR v1 rules=1 carl=8/5/1 donut=0/0/0 feats=0 receipts=1 grants=1 pending=0 live_supply=sup_quick_fuse:live

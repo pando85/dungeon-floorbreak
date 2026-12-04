@@ -2406,10 +2406,13 @@ impl CombatState {
         let drive = *scene.drive();
         let tuning = drive.tuning;
         let guarded = drive.is_guarded(id);
-        let hero = scene.world.body_mut(id);
-        if self.hero_defeated || hero.invulnerable_ticks > 0 {
+        if self.hero_defeated || scene.world.body_mut(id).invulnerable_ticks > 0 {
             return false;
         }
+        // EXT-3 `sup_patch`: a sponsor's patch makes the first damaging hit of the
+        // room deal 0 damage (the hurt reaction and the knockback stay).
+        let patched = self.supply_absorbs_hit(id);
+        let hero = scene.world.body_mut(id);
         let (invulnerable, hurt_for) = match id {
             HeroId::Carl => (HERO_INVULNERABLE_TICKS, HERO_HURT_TICKS),
             HeroId::Donut => (tuning.donut_invulnerable_ticks, tuning.donut_hurt_ticks),
@@ -2417,7 +2420,7 @@ impl CombatState {
         let floor = u8::from(guarded && tuning.solo_last_hp_guard);
         hero.health = hero
             .health
-            .saturating_sub(blow.damage)
+            .saturating_sub(if patched { 0 } else { blow.damage })
             .max(floor.min(hero.health));
         hero.invulnerable_ticks = invulnerable;
         hero.melee.cancel();
@@ -3464,6 +3467,13 @@ impl CombatState {
                 tuning.donut_invulnerable_ticks,
                 tuning.donut_hurt_ticks,
             ),
+        };
+        // EXT-3 `sup_patch`: a sponsor's patch makes the first damaging hit of the
+        // room deal 0 damage (the hurt reaction and the knockback stay).
+        let damage = if self.supply_absorbs_hit(id) {
+            0
+        } else {
+            damage
         };
         let hero = scene.world.body_mut(id);
         // D1 M1 (solo only): a hero the player does not drive takes the hit

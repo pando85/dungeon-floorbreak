@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "layer": "fan_concept",
+  "review": "draft, owner lore review pending",
+  "provenance": "Original draft text by Claude Opus for docs/07-agents/f01-extras-workorder.md section 6. Not book canon, no franchise names or quotes, not trademark-searched. Replaceable by a release adapter.",
+  "entries": [
+    { "id": "sponsor_a", "name": "Gutterline Freight & Salvage", "crt_line": "GUTTERLINE FREIGHT: SIGN HERE. OR DON'T.", "review": "draft, owner lore review pending" },
+    { "id": "sponsor_b", "name": "Rust Belt Fight Academy", "crt_line": "RUST BELT ACADEMY: LESSON TWO, DUCK.", "review": "draft, owner lore review pending" },
+    { "id": "sponsor_c", "name": "Kettleby Rivet", "crt_line": "KETTLEBY RIVET: IT'LL HOLD. MOSTLY.", "review": "draft, owner lore review pending" },
+    { "id": "sup_patch", "name": "Patch", "crt_line": "PATCHED UP", "review": "draft, owner lore review pending" },
+    { "id": "sup_quick_fuse", "name": "Short fuse", "crt_line": "SHORT FUSE", "review": "draft, owner lore review pending" },
+    { "id": "sup_spark", "name": "Free spark", "crt_line": "FREE SPARK", "review": "draft, owner lore review pending" },
+    { "id": "declined", "name": "Declined", "crt_line": "KEPT YOUR OLD TRICKS", "review": "draft, owner lore review pending" }
+  ]
+}

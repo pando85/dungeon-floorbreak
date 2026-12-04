@@ -105,11 +105,104 @@ impl CombatState {
         }
     }
 
-    /// The start of a tick: the buff windows advance to `tick`.
+    /// The start of a tick: the buff windows advance to `tick`, and the sponsors
+    /// deliver their grant when its moment has come (EXT-3).
     pub(super) fn rewards_tick(&mut self, tick: u64) {
-        if let Some(rewards) = self.rewards.as_deref_mut() {
-            rewards.expire(tick);
+        let Some(rewards) = self.rewards.as_deref_mut() else {
+            return;
+        };
+        rewards.expire(tick);
+        if rewards.sponsor_due(tick) {
+            let held = self.sponsor_held();
+            self.sponsor_deliver(tick, &held);
         }
+    }
+
+    /// EXT-3: tell the rewards which room this is and whether the broadcast is
+    /// live in it (the story gate). Call it after [`Self::restore_rewards`].
+    pub fn rewards_enter_room(&mut self, room: &str, broadcast_live: bool) {
+        if let Some(rewards) = self.rewards.as_deref_mut() {
+            rewards.enter_room(room, broadcast_live);
+        }
+    }
+
+    /// EXT-3: the story capabilities a supply may require, as `(hero, id)`: the
+    /// stored ones and the biscuit's read-through, asked of their owners.
+    fn sponsor_held(&self) -> Vec<(u8, String)> {
+        let table = crate::story_unlock::StoryTable::active();
+        [
+            crate::story_unlock::SPECIAL_THROWN_CHARGE,
+            crate::story_unlock::PRIMARY_RANGED,
+        ]
+        .into_iter()
+        .filter(|id| self.story_holds(*id))
+        .filter_map(|id| {
+            table
+                .capability(id.as_str())
+                .map(|row| (row.hero, id.as_str().to_owned()))
+        })
+        .collect()
+    }
+
+    /// EXT-3: run the sponsors' delivery. A story capability result is granted on
+    /// the ledger with the source `sponsor:<receipt id>` (idempotent: the ledger
+    /// ignores a capability it already holds).
+    fn sponsor_deliver(&mut self, tick: u64, held: &[(u8, String)]) {
+        use crate::rewards::sponsor::DeliveryResult;
+        let Some(delivery) = self
+            .rewards
+            .as_deref_mut()
+            .and_then(|rewards| rewards.sponsor_tick(tick, held))
+        else {
+            return;
+        };
+        if let DeliveryResult::StoryCapability { row } = &delivery.result
+            && let Some(story) = self.story.as_mut()
+            && let Some(receipt) =
+                story.grant_external(row, tick, &format!("sponsor:{}", delivery.receipt.id.hex()))
+        {
+            self.log(CombatEvent::CapabilityGranted {
+                tick,
+                hero: receipt.hero,
+                capability: receipt.capability.as_str(),
+            });
+        }
+    }
+
+    /// EXT-3 `sup_patch`: whether the damaging hit on `hero` that is being applied
+    /// now is absorbed (0 damage, the hurt reaction and knockback stay). One use.
+    pub(super) fn supply_absorbs_hit(&mut self, hero: HeroId) -> bool {
+        self.rewards
+            .as_deref_mut()
+            .is_some_and(|rewards| rewards.supply_absorbs_hit(hero))
+    }
+
+    /// EXT-3 `sup_quick_fuse`: the recharge Carl's thrown charge gets now, if the
+    /// supply is live (one use).
+    pub(super) fn supply_quick_fuse(&mut self) -> Option<u16> {
+        self.rewards
+            .as_deref_mut()
+            .and_then(RewardsRuntime::supply_quick_fuse)
+    }
+
+    /// EXT-3 `sup_spark`: Donut's missile cast may start and release for free.
+    pub(super) fn supply_spark_ready(&self) -> bool {
+        self.rewards
+            .as_deref()
+            .is_some_and(RewardsRuntime::supply_spark_ready)
+    }
+
+    /// Tests: whether a free spark is ready (false while the rewards are off).
+    #[doc(hidden)]
+    pub fn supply_spark_ready_for_tests(&self) -> bool {
+        self.supply_spark_ready()
+    }
+
+    /// EXT-3 `sup_spark`: the free missile was cast (one use).
+    pub(super) fn supply_spark_cast(&mut self) -> bool {
+        self.rewards
+            .as_deref_mut()
+            .is_some_and(RewardsRuntime::supply_spark_cast)
     }
 
     /// `RM-CARL-01` at the moment Carl's move `move_id` (instance `instance`) landed
@@ -835,5 +928,84 @@ mod tests {
         assert_eq!(run(&[]), run(&[]));
         assert_ne!(run(&[]).0, run(&["RF-01"]).0, "a held card is hashed state");
         assert_eq!(run(&["RF-01"]), run(&["RF-01"]));
+    }
+
+    // ---- EXT-3: the sponsor supplies ------------------------------------------
+
+    fn give_supply(sim: &mut PartyFixtureSim, hero: u8, row: &str) {
+        let mut snap =
+            crate::rewards::snapshot::RewardSnapshot::fresh(crate::rewards::stage::FLOOR_F01);
+        snap.sponsor.supply = Some(crate::rewards::sponsor::PendingSupply {
+            hero,
+            row: row.to_owned(),
+        });
+        sim.combat.restore_rewards(&snap, 0).unwrap();
+    }
+
+    /// `sup_patch`: the hero's first damaging hit of the room deals 0 damage, keeps
+    /// the hurt reaction (event, invulnerability) and the second hit hurts.
+    #[test]
+    fn sup_patch_absorbs_the_first_hit_of_the_room_and_only_for_its_hero() {
+        let mut off = self::sim("cf02_jab_over_lying", false);
+        off.scene.world.body_mut(HeroId::Carl).health = 4;
+        off.combat
+            .hurt_hero_by(&mut off.scene, HeroId::Carl, 0, 0.0, 1);
+        assert_eq!(
+            off.scene.world.body_mut(HeroId::Carl).health,
+            3,
+            "rewards off"
+        );
+        let mut sim = self::sim("cf02_jab_over_lying", true);
+        give_supply(&mut sim, 0, "sup_patch");
+        hurt(&mut sim, HeroId::Donut, 4);
+        assert!(
+            sim.scene.world.body_mut(HeroId::Donut).health < 4,
+            "the supply is Carl's, not Donut's"
+        );
+        hurt(&mut sim, HeroId::Carl, 4);
+        let carl = sim.scene.world.body_mut(HeroId::Carl);
+        assert_eq!(carl.health, 4, "no damage");
+        assert!(carl.invulnerable_ticks > 0, "the hurt reaction stays");
+        assert!(
+            sim.combat.events.iter().any(|e| matches!(
+                e,
+                CombatEvent::HeroHurt {
+                    hero: HeroId::Carl,
+                    health_left: 4,
+                    ..
+                }
+            )),
+            "and the hurt event"
+        );
+        assert!(sim.combat.rewards().unwrap().live_supply().unwrap().spent);
+        hurt(&mut sim, HeroId::Carl, 4);
+        assert_eq!(
+            sim.scene.world.body_mut(HeroId::Carl).health,
+            3,
+            "the second hit hurts"
+        );
+    }
+
+    /// `sup_quick_fuse`: Carl's first thrown-charge recharge of the room is 210
+    /// ticks, the next one is the normal 420.
+    #[test]
+    fn sup_quick_fuse_halves_the_first_recharge_of_the_room() {
+        let mut sim = self::sim("cf02_jab_over_lying", true);
+        give_supply(&mut sim, 0, "sup_quick_fuse");
+        let slot = sim.combat.dynamite_slot();
+        sim.combat.thrower_detonated(slot, 100);
+        assert!(!sim.combat.thrower.take_ready(100 + 209));
+        assert!(sim.combat.thrower.take_ready(100 + 210));
+        sim.combat.thrower_detonated(slot, 1000);
+        assert!(
+            !sim.combat.thrower.take_ready(1000 + 210),
+            "the supply is spent"
+        );
+        assert!(sim.combat.thrower.take_ready(1000 + 420));
+        // Rewards off: the normal recharge, as always.
+        let mut off = self::sim("cf02_jab_over_lying", false);
+        let slot = off.combat.dynamite_slot();
+        off.combat.thrower_detonated(slot, 100);
+        assert!(off.combat.thrower.take_ready(100 + 420));
     }
 }

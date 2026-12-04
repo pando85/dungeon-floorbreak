@@ -509,7 +509,7 @@ fn advance_rng(rng: RngState, stage: ClearReceipt) -> RngState {
 
 /// Whether the story capabilities `held` unlock `card`: a card that needs one
 /// is offered only once the hero it helps holds it (a team card: either hero).
-fn card_unlocked(card: &CardRow, held: &[(u8, String)]) -> bool {
+pub(crate) fn card_unlocked(card: &CardRow, held: &[(u8, String)]) -> bool {
     card.requires_capability.as_deref().is_none_or(|cap| {
         held.iter().any(|(hero, id)| {
             id == cap
@@ -640,22 +640,34 @@ impl RewardSnapshot {
 
 impl RewardSnapshot {
     /// The carry replay: rebuild the floor's card state from the floor seed and
-    /// check it against the recorded one. For each recorded offer, in order, the
-    /// stage must be an offering room of the catalogue, the offer drawn again
-    /// from the replayed chain RNG must equal the record (cards, receipt,
-    /// ordinal), the chooser must follow the alternation of
-    /// [`HumanSlots::chooser_for`] (P2 only at an odd ordinal, P1 otherwise),
-    /// and the recorded take, replacement or skip must be legal. At the end the
-    /// replayed active cards and RNG state must equal the carried ones, so a
-    /// held card with no offer, a zeroed RNG or a swapped card is refused.
-    /// Replay does not know the story capabilities the heroes held, so it draws
-    /// with none: the test `replay_needs_no_capability_while_no_supported_card_requires_one` keeps that sound
-    /// while no supported card needs a capability.
+    /// check it against the recorded one. Each recorded event, in stage order,
+    /// is replayed: an **offer** must be an offering room of the catalogue, drawn
+    /// again from the replayed chain RNG it must equal the record (cards,
+    /// receipt, ordinal), the chooser must follow the alternation of
+    /// [`HumanSlots::chooser_for`] (P2 only at an odd ordinal, P1 otherwise), and
+    /// the recorded take, replacement or skip must be legal. EXT-3 adds the
+    /// sponsor events of the opportunity rooms: a **boon** (taken or declined)
+    /// must be the first legal card of the priority list for the replayed team
+    /// and a legal take, replacement or skip, and a **supply** that a boon sponsor
+    /// gave instead is legal only when no card was eligible. At the end the
+    /// replayed active cards and RNG state must equal the carried ones, and a
+    /// pending boon must be the first legal card of the replayed team, so a held
+    /// card with no offer, a zeroed RNG, a swapped card or a forged sponsor grant
+    /// is refused. Replay does not know the story capabilities the heroes held,
+    /// so it draws with none: the test `replay_needs_no_capability_while_no_supported_card_requires_one`
+    /// keeps that sound while no supported card needs a capability.
     pub fn validate_offer_replay(&self) -> Result<(), SnapshotError> {
+        use crate::rewards::sponsor::{self, BoonPending, GrantResult, SponsorCategory};
+        enum Event<'a> {
+            Offer(&'a OfferReceipt),
+            Boon(&'a sponsor::SponsorGrant),
+            Fallback(&'a sponsor::SponsorGrant),
+        }
         let cat = catalogue();
+        let t = sponsor::tuning();
         let bad = |why: String| Err(SnapshotError::BadOffer(why));
-        let mut replay = RewardSnapshot::fresh(&self.floor);
-        replay.stages.clone_from(&self.stages);
+        let place = |room: &str| self.stages.iter().position(|s| s.stage == room);
+        let mut events: Vec<(usize, Event<'_>)> = Vec::new();
         for (n, rec) in self.offers.iter().enumerate() {
             if !cat.offers_in(&rec.stage) {
                 return bad(format!(
@@ -663,44 +675,147 @@ impl RewardSnapshot {
                     rec.stage
                 ));
             }
-            let humans = if rec.chooser == ChooserSlot::P2 {
-                HumanSlots::TWO_PLAYER
-            } else {
-                HumanSlots::SOLO
+            let Some(at) = place(&rec.stage) else {
+                return bad(format!("the stage {:?} has no recorded clear", rec.stage));
             };
-            let ctx = OfferContext { held: &[], humans };
-            let Some(drawn) = replay.offer_for(&rec.stage, &ctx) else {
-                return bad(format!(
-                    "no offer is drawn for {:?} from the replayed state",
-                    rec.stage
-                ));
+            events.push((at, Event::Offer(rec)));
+        }
+        for g in &self.sponsor.grants {
+            let Some(at) = place(&g.room) else {
+                return Err(SnapshotError::BadSponsor(format!(
+                    "the grant in {:?} has no recorded clear",
+                    g.room
+                )));
             };
-            if drawn.chooser != rec.chooser {
-                return bad(format!(
-                    "the chooser of the offer of {:?} breaks the alternation",
-                    rec.stage
-                ));
-            }
-            if drawn.cards != rec.cards || drawn.receipt != rec.receipt {
-                return bad(format!(
-                    "the cards of the offer of {:?} are not the seeded draw",
-                    rec.stage
-                ));
-            }
-            let choice = match (&rec.taken, &rec.replaced) {
-                (None, _) => Choice::Skip,
-                (Some(take), None) => Choice::Take(take.clone()),
-                (Some(take), Some(drop)) => Choice::Replace {
-                    take: take.clone(),
-                    drop: drop.clone(),
-                },
-            };
-            replay = match replay.resolve_offer(&drawn, &choice) {
-                Ok(next) => next,
-                Err(error) => {
-                    return bad(format!("the choice at {:?} is illegal: {error}", rec.stage));
+            match g.result {
+                GrantResult::Boon { .. } | GrantResult::Declined { .. } => {
+                    events.push((at, Event::Boon(g)));
                 }
-            };
+                GrantResult::Supply { .. } => {
+                    let boon_sponsor = self
+                        .sponsor
+                        .receipts
+                        .iter()
+                        .find(|r| r.id == g.receipt)
+                        .and_then(|r| t.category_of(&r.milestone))
+                        == Some(SponsorCategory::FloorBoon);
+                    if boon_sponsor {
+                        events.push((at, Event::Fallback(g)));
+                    }
+                }
+                GrantResult::Capability { .. } => {}
+            }
+        }
+        events.sort_by_key(|(at, _)| *at);
+        let mut replay = RewardSnapshot::fresh(&self.floor);
+        replay.stages.clone_from(&self.stages);
+        let sponsor_bad = |why: String| Err(SnapshotError::BadSponsor(why));
+        for (_, event) in events {
+            match event {
+                Event::Offer(rec) => {
+                    let humans = if rec.chooser == ChooserSlot::P2 {
+                        HumanSlots::TWO_PLAYER
+                    } else {
+                        HumanSlots::SOLO
+                    };
+                    let ctx = OfferContext { held: &[], humans };
+                    let Some(drawn) = replay.offer_for(&rec.stage, &ctx) else {
+                        return bad(format!(
+                            "no offer is drawn for {:?} from the replayed state",
+                            rec.stage
+                        ));
+                    };
+                    if drawn.chooser != rec.chooser {
+                        return bad(format!(
+                            "the chooser of the offer of {:?} breaks the alternation",
+                            rec.stage
+                        ));
+                    }
+                    if drawn.cards != rec.cards || drawn.receipt != rec.receipt {
+                        return bad(format!(
+                            "the cards of the offer of {:?} are not the seeded draw",
+                            rec.stage
+                        ));
+                    }
+                    let choice = match (&rec.taken, &rec.replaced) {
+                        (None, _) => Choice::Skip,
+                        (Some(take), None) => Choice::Take(take.clone()),
+                        (Some(take), Some(drop)) => Choice::Replace {
+                            take: take.clone(),
+                            drop: drop.clone(),
+                        },
+                    };
+                    replay = match replay.resolve_offer(&drawn, &choice) {
+                        Ok(next) => next,
+                        Err(error) => {
+                            return bad(format!(
+                                "the choice at {:?} is illegal: {error}",
+                                rec.stage
+                            ));
+                        }
+                    };
+                }
+                Event::Boon(g) => {
+                    let want = sponsor::boon_candidate(&replay.modifiers, &[], t);
+                    let (offered, choice) = match &g.result {
+                        GrantResult::Boon {
+                            take,
+                            replaced: None,
+                        } => (take, Choice::Take(take.clone())),
+                        GrantResult::Boon {
+                            take,
+                            replaced: Some(drop),
+                        } => (
+                            take,
+                            Choice::Replace {
+                                take: take.clone(),
+                                drop: drop.clone(),
+                            },
+                        ),
+                        GrantResult::Declined { offered } => (offered, Choice::Skip),
+                        _ => unreachable!("only boon results are queued as boons"),
+                    };
+                    if want.as_ref() != Some(offered) {
+                        return sponsor_bad(format!(
+                            "the boon of {:?} is not the first legal card of the priority list",
+                            g.room
+                        ));
+                    }
+                    let Some(receipt) = self.sponsor.receipts.iter().find(|r| r.id == g.receipt)
+                    else {
+                        return sponsor_bad(format!("the boon of {:?} has no receipt", g.room));
+                    };
+                    replay.sponsor.boon = Some(BoonPending {
+                        receipt: g.receipt,
+                        hero: receipt.hero,
+                        card: offered.clone(),
+                    });
+                    replay = match replay.resolve_boon(&g.room, &choice) {
+                        Ok(next) => next,
+                        Err(error) => {
+                            return sponsor_bad(format!(
+                                "the boon choice at {:?} is illegal: {error}",
+                                g.room
+                            ));
+                        }
+                    };
+                }
+                Event::Fallback(g) => {
+                    if sponsor::boon_candidate(&replay.modifiers, &[], t).is_some() {
+                        return sponsor_bad(format!(
+                            "the supply instead of a boon in {:?} is refused: a card was eligible",
+                            g.room
+                        ));
+                    }
+                }
+            }
+        }
+        if let Some(pending) = &self.sponsor.boon
+            && sponsor::boon_candidate(&replay.modifiers, &[], t).as_ref() != Some(&pending.card)
+        {
+            return sponsor_bad(
+                "the pending boon is not the first legal card of the priority list".to_owned(),
+            );
         }
         let ids = |s: &RewardSnapshot| -> Vec<String> {
             s.modifiers

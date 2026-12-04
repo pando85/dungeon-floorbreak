@@ -29,6 +29,14 @@
 //! the RNG state. A version 1 carry is **rejected by name** (it has no offer
 //! receipt, so it cannot prove that a stage's offer was not minted twice).
 //!
+//! **Carry version 3 (EXT-3)** adds the `sponsor` state: the notoriety, the
+//! eligibility receipts, the resolved grants, the pending supply and the pending
+//! boon ([`crate::rewards::sponsor`]). A version 2 carry **migrates**: it has no
+//! sponsor state, so the migration fills it empty (an empty sponsor state is
+//! exactly what a floor with no notoriety has, so nothing can be forged by the
+//! migration). The carry replay is extended to the new fields: a forged receipt,
+//! grant, supply or boon is refused like a forged card.
+//!
 //! REW-Q6: there is **no cross-session persistence** here. The carry lives on
 //! the argument list of one floor run; CAMPAIGN-SAVE-01 is not touched.
 //!
@@ -40,14 +48,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::rewards::cards::{self, ChooserSlot, Refill};
 use crate::rewards::momentum::MAX_WINDOW_TICKS;
+use crate::rewards::sponsor::SponsorState;
 use crate::rewards::stage::{
     ClearReceipt, FloorExited, FloorModifierId, LIFETIME_RULES_VERSION, StageClear, StageCleared,
     valid_stage_id,
 };
 
 /// The version of the snapshot / carry format. Never reuse a number. Version 2
-/// (REW-C): modifier charges, offer receipts and the RNG state.
-pub const SNAPSHOT_VERSION: u32 = 2;
+/// (REW-C): modifier charges, offer receipts and the RNG state. Version 3
+/// (EXT-3): the sponsor state; a version 2 carry migrates by filling it empty.
+pub const SNAPSHOT_VERSION: u32 = 3;
+
+/// The previous carry version, migrated by [`RewardSnapshot::decode_carry`].
+pub const MIGRATED_FROM_VERSION: u32 = 2;
 
 /// The most floor modifiers active at once (REW-04: at most two).
 pub const MAX_FLOOR_MODIFIERS: usize = 2;
@@ -124,6 +137,9 @@ pub enum SnapshotError {
     },
     /// An offer receipt that is not well formed (the reason says what).
     BadOffer(String),
+    /// EXT-3: a sponsor state that is not well formed or not what the run could
+    /// have produced (the reason says what).
+    BadSponsor(String),
 }
 
 impl core::fmt::Display for SnapshotError {
@@ -193,6 +209,7 @@ impl core::fmt::Display for SnapshotError {
                 "reward carry: the card {card:?} holds {charges} charges, its limit is {max}"
             ),
             Self::BadOffer(why) => write!(f, "reward carry has an invalid offer receipt: {why}"),
+            Self::BadSponsor(why) => write!(f, "reward carry has an invalid sponsor state: {why}"),
         }
     }
 }
@@ -293,6 +310,25 @@ impl<'de> Deserialize<'de> for RngState {
     }
 }
 
+/// The lifetime rules of the version 2 carry, the only rules a migrated carry may claim.
+const MIGRATED_FROM_RULES: u32 = 2;
+
+/// The shape of a version 2 carry (the version 3 snapshot without the sponsor
+/// state), parsed strictly so a migrated carry is held to the same rules.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SnapshotV2 {
+    #[allow(dead_code)]
+    version: u32,
+    rules: u32,
+    floor: String,
+    stages: Vec<StageClear>,
+    modifiers: Vec<ModifierSlot>,
+    offers: Vec<OfferReceipt>,
+    rng: RngState,
+    momentum: [BuffSnapshot; 2],
+}
+
 /// The typed reward snapshot (see the module docs). Field order is the carry's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -314,6 +350,9 @@ pub struct RewardSnapshot {
     pub rng: RngState,
     /// `[Carl, Donut]`. Always idle in a carry.
     pub momentum: [BuffSnapshot; 2],
+    /// EXT-3: the floor's notoriety, sponsor receipts and grants, and the
+    /// supply and boon waiting to be applied.
+    pub sponsor: SponsorState,
 }
 
 impl RewardSnapshot {
@@ -328,6 +367,7 @@ impl RewardSnapshot {
             offers: Vec::new(),
             rng: RngState::seed(floor),
             momentum: [BuffSnapshot::default(); 2],
+            sponsor: SponsorState::fresh(),
         }
     }
 
@@ -408,6 +448,7 @@ impl RewardSnapshot {
             }
         }
         self.validate_offers()?;
+        self.validate_sponsor()?;
         for buff in &self.momentum {
             buff.validate()?;
         }
@@ -500,6 +541,7 @@ impl RewardSnapshot {
         if self.momentum.iter().any(|b| !b.is_idle()) {
             return Err(SnapshotError::MomentumInCarry);
         }
+        self.validate_sponsor_carry()?;
         self.validate_offer_replay()
     }
 
@@ -532,6 +574,46 @@ impl RewardSnapshot {
         let object = value
             .as_object()
             .ok_or_else(|| SnapshotError::Malformed("not a JSON object".to_owned()))?;
+        // EXT-3: a version 2 carry migrates by filling the sponsor state empty.
+        // The version 2 text is parsed strictly **as the original text** by its own
+        // typed shape (no sponsor field; unknown, duplicate, missing and trailing
+        // fields all fail there, as they do for version 3), and it must claim the
+        // version 2 lifetime rules. Only then is it rebuilt as a version 3 carry,
+        // which goes through the same validation as any other.
+        let migrated_text;
+        let migrated_value;
+        let (text, object) = if object.get("version").and_then(serde_json::Value::as_u64)
+            == Some(u64::from(MIGRATED_FROM_VERSION))
+        {
+            let v2: SnapshotV2 =
+                serde_json::from_str(text).map_err(|e| SnapshotError::Malformed(e.to_string()))?;
+            if v2.rules != MIGRATED_FROM_RULES {
+                return Err(SnapshotError::Rules {
+                    found: v2.rules,
+                    expected: MIGRATED_FROM_RULES,
+                });
+            }
+            let v3 = Self {
+                version: SNAPSHOT_VERSION,
+                rules: LIFETIME_RULES_VERSION,
+                floor: v2.floor,
+                stages: v2.stages,
+                modifiers: v2.modifiers,
+                offers: v2.offers,
+                rng: v2.rng,
+                momentum: v2.momentum,
+                sponsor: SponsorState::fresh(),
+            };
+            migrated_text = serde_json::to_string(&v3).expect("a reward snapshot serializes");
+            migrated_value =
+                serde_json::from_str::<serde_json::Value>(&migrated_text).expect("just built");
+            (
+                migrated_text.as_str(),
+                migrated_value.as_object().expect("just built"),
+            )
+        } else {
+            (text, object)
+        };
         match object.get("version") {
             Some(v) if v.as_u64() == Some(u64::from(SNAPSHOT_VERSION)) => {}
             Some(v) => {
@@ -575,6 +657,11 @@ impl RewardSnapshot {
         next.momentum = [BuffSnapshot::default(); 2];
         // The stage scope closes: every charge is full for the next room.
         next.refill_modifiers(None);
+        // EXT-3: a pending supply lasts for one combat room. A rest room hands it
+        // on to the room after it; the clear of any other room spends or drops it.
+        if !crate::rewards::sponsor::tuning().is_rest_room(stage) {
+            next.sponsor.supply = None;
+        }
         if let Some(at) = self.stages.iter().position(|s| s.stage == stage) {
             let event = StageCleared {
                 floor: self.floor.clone(),
@@ -613,6 +700,7 @@ impl RewardSnapshot {
             receipt: ClearReceipt::of_floor_exit(self.chain_head(), &self.floor, stages),
             stages_cleared: stages,
             removed_modifiers: self.modifier_ids().cloned().collect(),
+            dropped_sponsor_receipts: self.sponsor.unresolved_count(),
         };
         (event, Self::fresh(&self.floor))
     }
@@ -866,11 +954,11 @@ mod tests {
     #[test]
     fn a_wrong_version_is_refused_by_version_and_a_version_1_carry_by_name() {
         let good = run_of(&["act1_chase"]).encode_carry();
-        let v3 = good.replacen("\"version\":2", "\"version\":3", 1);
+        let v4 = good.replacen("\"version\":3", "\"version\":4", 1);
         assert_eq!(
-            RewardSnapshot::decode_carry(&v3),
+            RewardSnapshot::decode_carry(&v4),
             Err(SnapshotError::Version {
-                found: 3,
+                found: 4,
                 expected: SNAPSHOT_VERSION
             })
         );
@@ -882,7 +970,7 @@ mod tests {
             err,
             SnapshotError::Version {
                 found: 1,
-                expected: 2
+                expected: SNAPSHOT_VERSION
             }
         );
         assert!(
@@ -897,7 +985,7 @@ mod tests {
                 expected: SNAPSHOT_VERSION
             })
         );
-        let rules = good.replacen("\"rules\":2", "\"rules\":9", 1);
+        let rules = good.replacen("\"rules\":3", "\"rules\":9", 1);
         assert_eq!(
             RewardSnapshot::decode_carry(&rules),
             Err(SnapshotError::Rules {
@@ -906,7 +994,7 @@ mod tests {
             })
         );
         // The lifetime rules of REW-B (1) are refused too.
-        let rules1 = good.replacen("\"rules\":2", "\"rules\":1", 1);
+        let rules1 = good.replacen("\"rules\":3", "\"rules\":1", 1);
         assert!(matches!(
             RewardSnapshot::decode_carry(&rules1),
             Err(SnapshotError::Rules { found: 1, .. })
@@ -932,7 +1020,7 @@ mod tests {
             ),
             // A duplicate field.
             (
-                text.replacen("{\"version\":2", "{\"version\":2,\"version\":2", 1),
+                text.replacen("{\"version\":3", "{\"version\":3,\"version\":3", 1),
                 "duplicate field",
             ),
             // A bad id.
