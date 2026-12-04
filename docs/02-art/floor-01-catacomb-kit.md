@@ -136,6 +136,10 @@ Pieces carry `lights: [{id, offset, colour, radius, intensity, glow?, flicker?, 
 
 `assets/levels/floor01/corridor_abc_sample.json`: 128×25 tiles (2048×400), segments A1 (0–512), B1 (512–816), C1 (816–1280), A2 (1280–1600), B2 (1600–2048). It has a left end wall, a continuous walkable floor with a 1-tile platform in A1 and a 2-tile platform in A2, two arch bays (chain on B1, pier spills on B2), three pooled wall torches, four pier torches, two burnt-out sconces in an unlit stretch (x 1040–1632), one copper run in C1, a door, two pilasters, three grime patches and two rubble silhouettes. View `abc_640x360` (x 328, y 20) reproduces the A1 composition with kit pieces; `abc_640x400` is the 16:10 framing.
 
+## Layout fields (ENVR-01)
+
+Every piece of every Floor 01 kit contract carries three optional presentation fields for the room layout validator (`src/env_layout.rs`, rules LR-1 to LR-12 of [the location guide](floor-01-location-guide.md), section 4): `anchor_kind` (`floor`, `wall`, `ceiling`, `hang`, `span` or `free`: what the piece rests on), `structural` (arches, piers, rings, tile blocks, girders, soffits: never cut by the room edge or by another structural piece) and `edge_ok` (may run off the room edge: brick fill, soffit runs, floor tiles, parallax). They are not the `anchor` pivot, which keeps its meaning. `scripts/piece_layout_fields.py` is the single source of the values and every authoring script re-emits them; `scripts/env_kit.py` validates their types; the simulation and the atlas export never read them.
+
 ## Migration from v1
 
 `env-kit-v1` contracts and `env-kit-layout-v1` layouts are **rejected** with a pointer to this section; no v1 tile or piece id keeps its meaning, so there is no automatic converter. To move a v1 kit or layout:

@@ -1,0 +1,11 @@
+act1_chase LR-7 window 664 438 28114 visible pixels inside the aperture (backwall 23262, backwall_decal 4852), first at 576,358
+dozer LR-7 window 504 438 48958 visible pixels inside the aperture (backwall 31292, backwall_decal 17666), first at 412,358
+mastery LR-7 window 568 438 40654 visible pixels inside the aperture (backwall 29824, backwall_decal 10830), first at 476,358
+mastery LR-7 window 936 438 39478 visible pixels inside the aperture (backwall 30048, backwall_decal 9430), first at 844,358
+rest_aftermath LR-7 window 632 438 36439 visible pixels inside the aperture (backwall 27157, backwall_decal 9282), first at 540,358
+rest_refuge LR-7 window 232 438 10056 visible pixels inside the aperture (backwall 9531, backwall_decal 525), first at 256,362
+rest_refuge LR-7 window 984 438 22177 visible pixels inside the aperture (backwall 85, backwall_decal 22092), first at 1040,379
+ring_court LR-7 window 200 438 35830 visible pixels inside the aperture (backwall 27857, backwall_decal 7973), first at 108,358
+trog_run LR-7 window 296 438 35143 visible pixels inside the aperture (backwall 28073, backwall_decal 7070), first at 204,358
+trog_run LR-7 window 1304 438 43113 visible pixels inside the aperture (backwall 31584, backwall_decal 11529), first at 1212,358
+trog_strength LR-7 window 840 438 43679 visible pixels inside the aperture (backwall 28193, backwall_decal 15486), first at 748,358

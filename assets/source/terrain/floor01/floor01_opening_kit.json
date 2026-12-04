@@ -181,7 +181,10 @@
       "anchor_name": "shore foot (bottom of the timber on the deck); all four states share this rect and placement",
       "grid_snap": 8,
       "grammar": ["A", "B"],
-      "state_of": {"group": "raking_shore", "state": "intact"}
+      "state_of": {"group": "raking_shore", "state": "intact"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "shore_post_damaged_1",
@@ -194,7 +197,10 @@
       "anchor_name": "shore foot (bottom of the timber on the deck); all four states share this rect and placement",
       "grid_snap": 8,
       "grammar": ["A", "B"],
-      "state_of": {"group": "raking_shore", "state": "damaged_1"}
+      "state_of": {"group": "raking_shore", "state": "damaged_1"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "shore_post_damaged_2",
@@ -207,7 +213,10 @@
       "anchor_name": "shore foot (bottom of the timber on the deck); all four states share this rect and placement",
       "grid_snap": 8,
       "grammar": ["A", "B"],
-      "state_of": {"group": "raking_shore", "state": "damaged_2"}
+      "state_of": {"group": "raking_shore", "state": "damaged_2"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "shore_post_broken",
@@ -220,7 +229,10 @@
       "anchor_name": "shore foot (bottom of the timber on the deck); all four states share this rect and placement",
       "grid_snap": 8,
       "grammar": ["A", "B"],
-      "state_of": {"group": "raking_shore", "state": "broken"}
+      "state_of": {"group": "raking_shore", "state": "broken"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "loose_block_seated",
@@ -233,7 +245,10 @@
       "anchor_name": "bottom centre of the block (rests on the shore head cap)",
       "grid_snap": 8,
       "grammar": ["A", "B"],
-      "state_of": {"group": "raking_shore_load", "state": "seated"}
+      "state_of": {"group": "raking_shore_load", "state": "seated"},
+      "anchor_kind": "wall",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "loose_block_settling",
@@ -246,7 +261,10 @@
       "anchor_name": "bottom centre of the block (rests on the shore head cap)",
       "grid_snap": 8,
       "grammar": ["A", "B"],
-      "state_of": {"group": "raking_shore_load", "state": "settling"}
+      "state_of": {"group": "raking_shore_load", "state": "settling"},
+      "anchor_kind": "wall",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "loose_block_slipped",
@@ -259,7 +277,10 @@
       "anchor_name": "bottom centre of the block (rests on the shore head cap)",
       "grid_snap": 8,
       "grammar": ["A", "B"],
-      "state_of": {"group": "raking_shore_load", "state": "slipped"}
+      "state_of": {"group": "raking_shore_load", "state": "slipped"},
+      "anchor_kind": "wall",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "loose_block_falling",
@@ -272,7 +293,10 @@
       "anchor_name": "bottom centre of the tipping block (debris sprite, moved by gameplay)",
       "grid_snap": 1,
       "grammar": ["A", "B"],
-      "state_of": {"group": "raking_shore_load", "state": "falling"}
+      "state_of": {"group": "raking_shore_load", "state": "falling"},
+      "anchor_kind": "free",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "loose_block_landed",
@@ -285,7 +309,10 @@
       "anchor_name": "bottom centre on the walking line (non-collidable rubble)",
       "grid_snap": 8,
       "grammar": ["A", "B"],
-      "state_of": {"group": "raking_shore_load", "state": "landed"}
+      "state_of": {"group": "raking_shore_load", "state": "landed"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "hazard_grit",
@@ -297,7 +324,10 @@
       "anchor": [48, 8],
       "anchor_name": "centre of the fall region on the deck (y 288..304)",
       "grid_snap": 8,
-      "grammar": ["A", "B"]
+      "grammar": ["A", "B"],
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": true
     },
     {
       "id": "timber_set_intact",
@@ -310,7 +340,10 @@
       "anchor_name": "bottom centre on the floor back line (y = 288)",
       "grid_snap": 8,
       "grammar": ["C"],
-      "state_of": {"group": "timber_set", "state": "intact"}
+      "state_of": {"group": "timber_set", "state": "intact"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "timber_set_smashed",
@@ -323,7 +356,10 @@
       "anchor_name": "bottom centre on the floor back line (y = 288)",
       "grid_snap": 8,
       "grammar": ["C"],
-      "state_of": {"group": "timber_set", "state": "smashed"}
+      "state_of": {"group": "timber_set", "state": "smashed"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "timber_barricade_intact",
@@ -336,7 +372,10 @@
       "anchor_name": "bottom centre on the floor back line (y = 288)",
       "grid_snap": 8,
       "grammar": ["A"],
-      "state_of": {"group": "timber_barricade", "state": "intact"}
+      "state_of": {"group": "timber_barricade", "state": "intact"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "timber_barricade_smashed",
@@ -349,7 +388,10 @@
       "anchor_name": "bottom centre on the floor back line (y = 288)",
       "grid_snap": 8,
       "grammar": ["A"],
-      "state_of": {"group": "timber_barricade", "state": "smashed"}
+      "state_of": {"group": "timber_barricade", "state": "smashed"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "maint_hatch",
@@ -361,7 +403,10 @@
       "anchor": [0, 0],
       "anchor_name": "top_left (brick-aligned)",
       "grid_snap": 8,
-      "grammar": ["C"]
+      "grammar": ["C"],
+      "anchor_kind": "wall",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "timber_barricade_full_intact",
@@ -374,7 +419,10 @@
       "anchor_name": "bottom centre on the deck's front lip (y = 312): the piece crosses the walking lane; the top meets the cornice underside (y = 32)",
       "grid_snap": 8,
       "grammar": ["A"],
-      "state_of": {"group": "timber_barricade_full", "state": "intact"}
+      "state_of": {"group": "timber_barricade_full", "state": "intact"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "timber_barricade_full_smashed",
@@ -387,7 +435,10 @@
       "anchor_name": "bottom centre on the deck's front lip (y = 312): the piece crosses the walking lane; the top meets the cornice underside (y = 32)",
       "grid_snap": 8,
       "grammar": ["A"],
-      "state_of": {"group": "timber_barricade_full", "state": "smashed"}
+      "state_of": {"group": "timber_barricade_full", "state": "smashed"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "alcove_niche",
@@ -400,7 +451,10 @@
       "anchor_name": "bottom centre on the ledge's deck back line (ledge row top)",
       "grid_snap": 16,
       "grammar": ["A"],
-      "decal": true
+      "decal": true,
+      "anchor_kind": "free",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "wall_cavity",
@@ -413,7 +467,10 @@
       "anchor_name": "top_left of the loose block minus (8, 8): drawn behind the block",
       "grid_snap": 8,
       "grammar": ["A", "B"],
-      "decal": true
+      "decal": true,
+      "anchor_kind": "free",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "guild_portal_closed",
@@ -448,7 +505,10 @@
           "squash_y": 0.3
         }
       ],
-      "state_of": {"group": "guild_portal", "state": "closed"}
+      "state_of": {"group": "guild_portal", "state": "closed"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "guild_portal_open",
@@ -483,7 +543,10 @@
           "squash_y": 0.34
         }
       ],
-      "state_of": {"group": "guild_portal", "state": "open"}
+      "state_of": {"group": "guild_portal", "state": "open"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "guild_sign",
@@ -495,7 +558,10 @@
       "anchor": [0, 2],
       "anchor_name": "bracket wall plate (top_left + (0, 2))",
       "grid_snap": 8,
-      "grammar": ["A"]
+      "grammar": ["A"],
+      "anchor_kind": "wall",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "guild_portal_ajar",
@@ -530,7 +596,10 @@
           "squash_y": 0.32
         }
       ],
-      "state_of": {"group": "guild_portal", "state": "ajar"}
+      "state_of": {"group": "guild_portal", "state": "ajar"},
+      "anchor_kind": "floor",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "shore_dust_trickle",
@@ -550,7 +619,10 @@
           {"frame": {"x": 8, "y": 0, "w": 8, "h": 24}, "duration": 117},
           {"frame": {"x": 16, "y": 0, "w": 8, "h": 24}, "duration": 117}
         ]
-      }
+      },
+      "anchor_kind": "free",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "block_impact_dust",
@@ -571,7 +643,10 @@
           {"frame": {"x": 224, "y": 0, "w": 112, "h": 40}, "duration": 83},
           {"frame": {"x": 336, "y": 0, "w": 112, "h": 40}, "duration": 83}
         ]
-      }
+      },
+      "anchor_kind": "free",
+      "structural": false,
+      "edge_ok": false
     },
     {
       "id": "timber_splinter_burst",
@@ -592,7 +667,10 @@
           {"frame": {"x": 96, "y": 0, "w": 48, "h": 48}, "duration": 67},
           {"frame": {"x": 144, "y": 0, "w": 48, "h": 48}, "duration": 67}
         ]
-      }
+      },
+      "anchor_kind": "free",
+      "structural": false,
+      "edge_ok": false
     }
   ],
   "state_groups": {

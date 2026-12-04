@@ -33,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import piece_layout_fields as plf  # noqa: E402  (ENVR-01: the layout fields of every contract piece)
 
 import author_floor01_kit as kit  # noqa: E402  (kit palette ramps and the grid writer)
 import author_gym01 as gym  # noqa: E402  (AREA-GYM-01: the mirror glass the wreck is torn from)
@@ -1584,6 +1585,7 @@ def fire_entry() -> dict:
             "animation": {"tag": {"name": "burn", "from": 0, "to": 3, "direction": "forward"}, "frames": frames}}
 
 
+@plf.contract_fields
 def contract(kit: str, rects: dict, colours: dict) -> dict:
     names = [n for n in list(ATLASES) + [FIRE_ATLAS] if KIT_OF_ATLAS[n] == kit]
     atlases, pieces = {}, []

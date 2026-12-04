@@ -42,6 +42,10 @@ Known issues:
 Human playtest requested? yes/no
 ```
 
+## Room layout validator (ENVR-01)
+
+`cargo test --lib room_layout_rules` composes the 20 rooms of the Floor 1 run the way the game does and checks the twelve layout rules of the [location guide](../02-art/floor-01-location-guide.md) (section 4) against `docs/evidence/envr-01/baseline_violations.txt`: it fails on a new violation and on a baseline line that no longer happens, so the baseline only shrinks (a re-layout slice regenerates it with `ENVR_UPDATE_BASELINE=1`). Each rule has a planted-violation unit test in `src/env_layout_tests.rs`. The pixel half of LR-7 is `scripts/check_room_apertures.py` (tests: `tests/test_art_envr01_apertures.py`), run over the composed layouts the Rust test dumps with `ENVR_DUMP_DIR=<dir>`; `bash scripts/check_room_layout.sh` runs both. Presentation only: no hash, golden or recording depends on it.
+
 ## Minimum checks before any code merges
 
 `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, asset validation, map/scenario validation, generated artifact preview. Until game crates exist, repository CI intentionally runs **documentation-only validation**.

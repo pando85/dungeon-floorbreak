@@ -1,6 +1,6 @@
 # Floor 01 location guide: zones, rooms, layout rules and the Juicer arena v2
 
-**Status:** design adopted (orchestrator defaults); **owner art review pending** (the mock-ups); **owner lore review pending** (every "before the dungeon" line and every place name below is a draft). Nothing here is implemented. Work order ENV-GUIDE-01. The execution slices are in [env-rooms-02-workorder.md](../07-agents/env-rooms-02-workorder.md). Evidence: [`docs/evidence/env-guide-01/`](../evidence/env-guide-01/README.md).
+**Status:** design adopted (orchestrator defaults); **owner art review pending** (the mock-ups); **owner lore review pending** (every "before the dungeon" line and every place name below is a draft). The room layout validator of section 4 is implemented in report mode (ENVR-01, [`docs/evidence/envr-01/`](../evidence/envr-01/README.md)); nothing else here is implemented. Work order ENV-GUIDE-01. The execution slices are in [env-rooms-02-workorder.md](../07-agents/env-rooms-02-workorder.md). Evidence: [`docs/evidence/env-guide-01/`](../evidence/env-guide-01/README.md).
 
 **Source of the work (owner feedback, 2026-12-04):**
 
@@ -164,8 +164,8 @@ Every rule is written so that a test can check it on the **composed layout** of 
 
 ### 4.1 Data the rules need
 
-- **Per piece, in the kit contracts** (new optional fields, presentation only): `anchor` one of `floor`, `wall`, `ceiling`, `hang`, `span`, `free`; `structural` (bool: arches, piers, rings, tile blocks, girders); `edge_ok` (bool: pieces allowed to run off the room edge, such as brick fill, soffit runs, floor tiles, parallax).
-- **Per room, in a new presentation file `assets/data/floor01/room_layout_v1.json`** (not read by the simulation, so no sim hash moves): `zone`, `backdrop` (section 3.1), `landmark` (a placement id), `foreground_min` (default 1 per 640 px), `edge_continues` (`left`/`right` sides where the place visibly continues past the room edge), and optional `unlit_exempt`. The room JSON files are hashed and are **not** edited for this.
+- **Per piece, in the kit contracts** (new optional fields, presentation only; ENVR-01 filled them for every piece): the support kind, one of `floor`, `wall`, `ceiling`, `hang`, `span`, `free`, stored as **`anchor_kind`** (every contract piece already has an `anchor` field, the `[x, y]` pivot inside the piece, so the guide's `anchor` could not keep its name: ENVR-AD1); `structural` (bool: arches, piers, rings, tile blocks, girders); `edge_ok` (bool: pieces allowed to run off the room edge, such as brick fill, soffit runs, floor tiles, parallax).
+- **Per room, in a new presentation file `assets/data/floor01/room_layout_v1.json`** (not read by the simulation, so no sim hash moves): `zone`, `backdrop` (section 3.1), `landmark` (the piece id of the landmark placement, null while the landmark is not a kit piece), `foreground_min` (default 1 per 640 px), `edge_continues` (`left`/`right` sides where the place visibly continues past the room edge), and optional `unlit_exempt`. The room JSON files are hashed and are **not** edited for this.
 
 ### 4.2 Rules
 

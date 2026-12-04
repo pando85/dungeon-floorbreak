@@ -79,7 +79,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "wall",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "act1_grant_box_closed",
@@ -101,7 +104,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "act1_grant_box_open",
@@ -123,7 +129,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "act1_soffit_a",
@@ -145,7 +154,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "ceiling",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "act1_soffit_b",
@@ -167,7 +179,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "ceiling",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "act1_soffit_c",
@@ -189,7 +204,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "ceiling",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "act1_soffit_d",
@@ -211,7 +229,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "ceiling",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "act1_alcove_niche",
@@ -246,7 +267,10 @@
      "intensity": 0.4,
      "group": "scene"
     }
-   ]
+   ],
+   "anchor_kind": "wall",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "act1_step_mid",
@@ -268,7 +292,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "act1_step_end_l",
@@ -290,7 +317,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "act1_step_end_r",
@@ -312,7 +342,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "refuge_hearth",
@@ -417,7 +450,10 @@
      "project_dy": -4,
      "squash_y": 0.3
     }
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "refuge_hearth_flue",
@@ -440,7 +476,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "refuge_desk",
@@ -462,7 +501,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "refuge_candle_flame",
@@ -554,7 +596,10 @@
       0.97
      ]
     }
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "refuge_stool",
@@ -576,7 +621,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "refuge_barrel",
@@ -598,7 +646,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "refuge_wall_map",
@@ -621,7 +672,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "refuge_bookshelf",
@@ -643,7 +697,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   }
  ],
  "room_dressing": {

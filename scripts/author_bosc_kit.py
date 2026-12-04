@@ -33,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import piece_layout_fields as plf  # noqa: E402  (ENVR-01: the layout fields of every contract piece)
 
 import author_bosc_keys as keys  # noqa: E402  (the two BOSC-D keys, BOSC-Q16 re-pinned)
 import author_floor01_kit as kit  # noqa: E402  (kit palette ramps and the grid writer)
@@ -799,6 +800,7 @@ def write_contract() -> None:
                                    "960 px arena's gate, devices, support, reliefs, stairwell and effects (one 192 x 216 "
                                    "canvas per frame); `room_dressing.bos_wide` is the static placement data (walking line "
                                    "520) and `bosc_presenter` the sim-state to piece map")
+    plf.apply_contract(d)  # ENVR-01: the layout fields of every contract piece
     CONTRACT.write_text(json.dumps(d, indent=1) + "\n", encoding="utf-8")
     print(f"contract: {len(piece_defs())} bosc pieces, {len(d['room_dressing']['bos_wide']['place'])} bos_wide placements")
 

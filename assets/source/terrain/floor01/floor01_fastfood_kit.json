@@ -77,7 +77,10 @@
    "state_of": {
     "group": "ff_staff_door",
     "state": "closed"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_01",
@@ -104,7 +107,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 1
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_02",
@@ -131,7 +137,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 2
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_03",
@@ -158,7 +167,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 3
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_04",
@@ -185,7 +197,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 4
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_05",
@@ -212,7 +227,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 5
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_06",
@@ -239,7 +257,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 6
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_07",
@@ -266,7 +287,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 7
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_08",
@@ -293,7 +317,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 8
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_09",
@@ -320,7 +347,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 9
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_10",
@@ -347,7 +377,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 10
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_11",
@@ -374,7 +407,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 11
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_rise_12",
@@ -401,7 +437,10 @@
     "group": "ff_staff_door",
     "state": "rising",
     "frame": 12
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_staff_door_open",
@@ -427,7 +466,10 @@
    "state_of": {
     "group": "ff_staff_door",
     "state": "open"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_reward_box_full_a",
@@ -453,7 +495,10 @@
    "state_of": {
     "group": "ff_reward_box",
     "state": "full_a"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_reward_box_full_b",
@@ -479,7 +524,10 @@
    "state_of": {
     "group": "ff_reward_box",
     "state": "full_b"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_reward_box_empty",
@@ -505,7 +553,10 @@
    "state_of": {
     "group": "ff_reward_box",
     "state": "empty"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_reward_sparkle_a",
@@ -532,7 +583,10 @@
     "group": "ff_reward_box",
     "state": "sparkle",
     "frame": 1
-   }
+   },
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_reward_sparkle_b",
@@ -559,7 +613,10 @@
     "group": "ff_reward_box",
     "state": "sparkle",
     "frame": 2
-   }
+   },
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_reward_sparkle_c",
@@ -586,7 +643,10 @@
     "group": "ff_reward_box",
     "state": "sparkle",
     "frame": 3
-   }
+   },
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_bell_idle",
@@ -612,7 +672,10 @@
    "state_of": {
     "group": "ff_bell",
     "state": "idle"
-   }
+   },
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_bell_ding_a",
@@ -638,7 +701,10 @@
    "state_of": {
     "group": "ff_bell",
     "state": "ding_a"
-   }
+   },
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_bell_ding_b",
@@ -664,7 +730,10 @@
    "state_of": {
     "group": "ff_bell",
     "state": "ding_b"
-   }
+   },
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_wainscot_a",
@@ -688,7 +757,10 @@
     "A"
    ],
    "decal": true,
-   "opaque": true
+   "opaque": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "ff_wainscot_b",
@@ -712,7 +784,10 @@
     "A"
    ],
    "decal": true,
-   "opaque": true
+   "opaque": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "ff_wall_tile_a",
@@ -736,7 +811,10 @@
     "A"
    ],
    "decal": true,
-   "opaque": true
+   "opaque": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "ff_floor_checker_a",
@@ -759,7 +837,10 @@
    "grammar": [
     "A"
    ],
-   "opaque": true
+   "opaque": true,
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "ff_floor_checker_edge",
@@ -781,7 +862,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": true
   },
   {
    "id": "ff_floor_spill",
@@ -803,7 +887,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_counter_canopy",
@@ -826,7 +913,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_slide_chute",
@@ -849,7 +939,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_service_hatch",
@@ -872,7 +965,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_under_panel",
@@ -895,7 +991,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_pass_ledge",
@@ -917,7 +1016,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ff_tile_seam",
@@ -939,7 +1041,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "wall",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_ceiling_tile",
@@ -962,7 +1067,10 @@
    "grammar": [
     "A"
    ],
-   "opaque": true
+   "opaque": true,
+   "anchor_kind": "ceiling",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "ff_soffit_stone",
@@ -985,7 +1093,10 @@
    "grammar": [
     "A"
    ],
-   "opaque": true
+   "opaque": true,
+   "anchor_kind": "ceiling",
+   "structural": true,
+   "edge_ok": true
   },
   {
    "id": "ff_deck_skin",
@@ -1008,7 +1119,10 @@
    "grammar": [
     "A"
    ],
-   "opaque": true
+   "opaque": true,
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ff_slide_top_skin",
@@ -1031,7 +1145,10 @@
    "grammar": [
     "A"
    ],
-   "opaque": true
+   "opaque": true,
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ff_play_posts",
@@ -1053,7 +1170,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ff_window_frame",
@@ -1075,7 +1195,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "wall",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "ff_light_strip",
@@ -1114,7 +1237,10 @@
       "additive": 0.08
      }
     }
-   ]
+   ],
+   "anchor_kind": "ceiling",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_counter_a",
@@ -1136,7 +1262,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_ball_pit",
@@ -1158,7 +1287,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_stray_ball",
@@ -1180,7 +1312,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_bin",
@@ -1202,7 +1337,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_booth_a",
@@ -1224,7 +1362,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "ff_rock_fill",
@@ -1247,7 +1388,10 @@
    "grammar": [
     "A"
    ],
-   "decal": true
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
   }
  ],
  "state_groups": {

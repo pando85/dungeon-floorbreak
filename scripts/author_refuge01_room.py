@@ -22,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import piece_layout_fields as plf  # noqa: E402  (ENVR-01: the layout fields of every contract piece)
 
 import author_refuge01 as hearth  # noqa: E402
 import author_refuge01_props as props  # noqa: E402
@@ -120,6 +121,7 @@ def atlas_ref(name: str) -> dict:
             "image": f"generated/art/{name}.png", "metadata": f"generated/art/{name}.json"}
 
 
+@plf.contract_fields
 def build_contract(rects: dict, colours: dict) -> dict:
     return {
         "format": "env-kit-v2", "kit_id": KIT_ID, "extends": BASE_REL, "status": STATUS,

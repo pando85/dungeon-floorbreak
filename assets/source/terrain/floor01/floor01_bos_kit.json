@@ -44,7 +44,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "hang",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bos_weight_landed",
@@ -66,7 +69,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bos_chain_v",
@@ -88,7 +94,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "hang",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bos_chain_h",
@@ -110,7 +119,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "span",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bos_post_cap",
@@ -132,7 +144,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "bos_post_shaft",
@@ -154,7 +169,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "bos_post_base",
@@ -176,7 +194,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "bos_lintel",
@@ -198,7 +219,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "span",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "bosc_gate_panel",
@@ -220,7 +244,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "hang",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "bosc_gate_shake",
@@ -270,7 +297,10 @@
       "duration": 100
      }
     ]
-   }
+   },
+   "anchor_kind": "hang",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "bosc_gate_impact",
@@ -292,7 +322,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "hang",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "bosc_gate_dust",
@@ -360,7 +393,10 @@
       "duration": 33
      }
     ]
-   }
+   },
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bosc_gate_housing",
@@ -382,7 +418,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "ceiling",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "bosc_latch_arm",
@@ -404,7 +443,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bosc_latch_arm_struck",
@@ -426,7 +468,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bosc_floor_lever",
@@ -448,7 +493,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bosc_floor_lever_pulled",
@@ -470,7 +518,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bosc_support_intact",
@@ -492,7 +543,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bosc_support_damaged",
@@ -514,7 +568,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bosc_support_topple",
@@ -564,7 +621,10 @@
       "duration": 67
      }
     ]
-   }
+   },
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bosc_support_broken",
@@ -586,7 +646,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bosc_relief_step",
@@ -608,7 +671,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bosc_relief_ledge",
@@ -630,7 +696,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "wall",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "bosc_stairwell",
@@ -652,7 +721,10 @@
    "grid_snap": 1,
    "grammar": [
     "A"
-   ]
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
   },
   {
    "id": "bosc_roll_dust",
@@ -720,7 +792,10 @@
       "duration": 33
      }
     ]
-   }
+   },
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   },
   {
    "id": "bosc_edge_arrow",
@@ -770,7 +845,10 @@
       "duration": 133
      }
     ]
-   }
+   },
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
   }
  ],
  "room_dressing": {

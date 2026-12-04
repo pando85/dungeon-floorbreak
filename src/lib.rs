@@ -79,6 +79,9 @@ pub mod engineer;
 mod env_aperture_tests;
 pub mod env_hazard;
 pub mod env_kit;
+pub mod env_layout;
+#[cfg(test)]
+mod env_layout_tests;
 pub mod env_prop;
 pub mod env_prop_art;
 pub mod ext_enh_fixtures;

@@ -15,6 +15,7 @@
 - **Acceptance:** the test runs in `cargo test` (not ignored) in under 30 s; every rule has a planted-violation unit test (a hand-built layout that breaks it, and one that passes); the baseline lists at least the known defects (the floating pipes of `dozer` and `yard`, the half-arches of `ring_split`, the bare floor bands, no landmark or foreground anywhere); LR-7's pixel half uses the Python kit renderer (`scripts/env_kit.py`, `scripts/env_kit_light.py`) in a script `scripts/check_room_apertures.py` with a test.
 - **Pins:** presentation only; all hashes byte-identical.
 - **Route:** no art. Medium tier.
+- **Status:** implemented in report mode (PR body: the violation counts per rule and room); evidence and adopted defaults ENVR-AD1 to ENVR-AD7 in [`docs/evidence/envr-01/`](../evidence/envr-01/README.md).
 
 ## ENVR-02: backdrop types in the composer
 
