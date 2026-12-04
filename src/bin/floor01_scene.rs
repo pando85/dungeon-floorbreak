@@ -694,13 +694,7 @@ impl Args {
     /// floor run (the PLAYTRACE `live_input()` scope, no scripted pilot) that was not
     /// given `--no-save`, with `FLOORBREAK_SAVE` not `off`. `--save-dir` only moves the
     /// directory. Fixtures, autoplay, replays, pilots, the smoke and captures never write.
-    fn save_enabled(&self) -> bool {
-        self.save_enabled_with(campaign_save::env_disables(
-            std::env::var(campaign_save::ENV_SAVE).ok().as_deref(),
-        ))
-    }
-
-    /// [`Self::save_enabled`] with the `FLOORBREAK_SAVE=off` switch given (the tests set it
+    /// `env_off` is the `FLOORBREAK_SAVE=off` switch (read once by `save_env_off`; the tests give it
     /// without touching the process environment).
     fn save_enabled_with(&self, env_off: bool) -> bool {
         self.run_broadcast_default() && !self.no_save && !env_off
@@ -1626,15 +1620,16 @@ fn card_input_for(
 }
 
 /// CAMPAIGN-SAVE-01 (EXT-Q13, EXT-Q14): write the campaign save of a run boundary when this
-/// session may write one ([`Args::save_enabled`]). `rewards` is the floor reward state after the
+/// session may write one ([`Args::save_enabled_with`]). `rewards` is the floor reward state after the
 /// floor-card choice. The first write of a new run (no `--f01-run-tally`: the run's first room)
 /// first moves the old slot to the backup. A failure is reported and never stops the run.
 fn write_campaign_save(
     args: &Args,
+    env_off: bool,
     boundary: &f01_run::RunBoundary,
     rewards: Option<&RewardSnapshot>,
 ) {
-    if !args.save_enabled() {
+    if !args.save_enabled_with(env_off) {
         return;
     }
     let Some(dir) = args.save_dir.clone().or_else(campaign_save::default_dir) else {
@@ -1661,19 +1656,57 @@ fn write_campaign_save(
     }
 }
 
+/// Whether `FLOORBREAK_SAVE=off` is set in this process.
+fn save_env_off() -> bool {
+    campaign_save::env_disables(std::env::var(campaign_save::ENV_SAVE).ok().as_deref())
+}
+
+/// CAMPAIGN-SAVE-01 (EXT-Q13): the save point when the room-clear or floor-end panel opens. A room
+/// entry **with** a floor-card offer is not final yet ([`save_when_card_chosen`]); everything else
+/// is written now.
+fn save_when_panel_opens(args: &Args, env_off: bool, facts: &f01_run::RoomFacts) {
+    if facts.offer.is_none()
+        && let Some(boundary) = &facts.boundary
+    {
+        write_campaign_save(args, env_off, boundary, None);
+    }
+}
+
+/// CAMPAIGN-SAVE-01 (EXT-Q13, EXT-Q49): the save point of a room entry with a floor-card offer, written
+/// once the choice is made: the reward state after the choice, the same one the relaunch carries.
+fn save_when_card_chosen(
+    args: &Args,
+    env_off: bool,
+    boundary: &f01_run::RunBoundary,
+    prompt: &f01_run::OfferPrompt,
+    choice: &dungeon_floorbreak::rewards::cards::Choice,
+) {
+    if let Ok(after) = prompt.resolve(choice) {
+        write_campaign_save(args, env_off, boundary, Some(&after));
+    }
+}
+
 /// CAMPAIGN-SAVE-01 (EXT-Q15): `--continue`. Reads the slot, checks it against the room manifest and
 /// launches the saved room exactly as a relaunch would (`campaign_save::launch_args`). `None` means
 /// there is no slot: the run starts at its first room. A damaged, newer or unresolvable slot is a
 /// refusal (exit 2) that leaves the file as it is, never a silent new run. A scripted run must name
 /// its `--save-dir`: it never reads the default directory.
 fn run_continue(args: &Args) -> Option<ExitCode> {
+    run_continue_with(args, save_env_off())
+}
+
+/// [`run_continue`] with the `FLOORBREAK_SAVE=off` switch given.
+fn run_continue_with(args: &Args, env_off: bool) -> Option<ExitCode> {
     let refuse = |message: String| {
         eprintln!("floor01_scene: --continue: {message}");
         Some(ExitCode::from(2))
     };
-    if !args.live_input() && args.save_dir.is_none() {
+    // Saving off (`--no-save`, `FLOORBREAK_SAVE=off`) or a scripted run: never touch the default
+    // directory, even to read it.
+    if !args.save_enabled_with(env_off) && args.save_dir.is_none() {
         return refuse(
-            "a scripted run never reads the default save directory: pass --save-dir".to_owned(),
+            "with saving off (--no-save, FLOORBREAK_SAVE=off) or in a scripted run, --continue never reads the default save directory: pass --save-dir"
+                .to_owned(),
         );
     }
     let Some(dir) = args.save_dir.clone().or_else(campaign_save::default_dir) else {
@@ -1848,12 +1881,8 @@ fn f01_run_step(
                 // CAMPAIGN-SAVE-01 (EXT-Q13): the save point is written when the run state is
                 // final: now, or once the floor-card choice is made (a room entry with an
                 // offer, below).
+                save_when_panel_opens(&setup.args, save_env_off(), &facts);
                 let boundary = facts.boundary.map(Box::new);
-                if facts.offer.is_none()
-                    && let Some(boundary) = &boundary
-                {
-                    write_campaign_save(&setup.args, boundary, None);
-                }
                 *next = RunNext::Decided(decision, facts.offer.map(Box::new), boundary);
             }
             Err(error) => {
@@ -1881,10 +1910,14 @@ fn f01_run_step(
                         println!("{}", choice.line(&prompt.offer));
                         match prompt.relaunch_argv(&argv, &choice) {
                             Ok(argv) => {
-                                if let (Some(boundary), Ok(after)) =
-                                    (&boundary, prompt.resolve(&choice))
-                                {
-                                    write_campaign_save(&setup.args, boundary, Some(&after));
+                                if let Some(boundary) = &boundary {
+                                    save_when_card_chosen(
+                                        &setup.args,
+                                        save_env_off(),
+                                        boundary,
+                                        &prompt,
+                                        &choice,
+                                    );
                                 }
                                 argv
                             }
@@ -15652,6 +15685,215 @@ mod tests {
             assert!(args(list).is_ok(), "{list:?}");
         }
         assert!(args(&["--save-dir"]).is_err());
+    }
+
+    /// A private temporary directory of a test, removed on drop.
+    struct SaveDir(PathBuf);
+
+    impl SaveDir {
+        fn new(tag: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("dfb-save-points-{}-{tag}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for SaveDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// The exit of `room` through the real `f01_run::on_exit`, on a finished combat state with the
+    /// rewards on, as the run step calls it.
+    fn exit_of(
+        room: &str,
+        combat: &CombatState,
+        tally: f01_run::RunTally,
+    ) -> (f01_run::RoomFacts, f01_run::Decision) {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let manifest = f01_late::Manifest::load(root).unwrap();
+        let argv: Vec<String> = ["floor01_scene", "--scene", "f01_late", "--f01-run"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect();
+        let (facts, _, decision) = f01_run::on_exit(&f01_run::ExitInput {
+            manifest: &manifest,
+            room,
+            loadout: f01_late::Loadout::Story,
+            combat,
+            carried: None,
+            tally,
+            argv: &argv,
+            recording: "REC",
+            audience: None,
+            audience_enabled: false,
+            humans: HumanSlots::SOLO,
+        })
+        .unwrap();
+        (facts, decision)
+    }
+
+    /// CAMPAIGN-SAVE-01 (EXT-Q13, EXT-Q49): the binary's own save-point path, driven from the real
+    /// `on_exit` of a room into a temporary `--save-dir`: a room entry without an offer is written
+    /// when the panel opens, one with an offer when the card is chosen (with the chosen reward
+    /// state), the floor-complete point when the floor-end panel opens; the first write of a new run
+    /// moves the old slot to the backup, a later one does not; `--no-save` and `FLOORBREAK_SAVE=off`
+    /// write nothing.
+    #[test]
+    fn the_save_points_write_through_the_binarys_own_path() {
+        use dungeon_floorbreak::campaign_save::{PositionKind, SLOT_FILE, SLOT_PREV, read_slot};
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let (carl, donut) = f01_late::Loadout::Story.flags();
+        let dir = SaveDir::new("points");
+        let dir_arg = dir.0.to_str().unwrap();
+        let live = args(&["--scene", "f01_late", "--f01-run", "--save-dir", dir_arg]).unwrap();
+        let mut chase =
+            f01_late::act1_start(root, f01_act1::Act1Room::Chase, 360, carl, donut, None)
+                .unwrap()
+                .2;
+        chase.enable_rewards();
+        let names = |d: &Path| {
+            let mut n: Vec<String> = std::fs::read_dir(d)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            n.sort();
+            n
+        };
+        // 1. A room entry without an offer (the chase offers none): written when the panel opens.
+        let (facts, _) = exit_of("act1_chase", &chase, f01_run::RunTally::default());
+        assert!(facts.offer.is_none());
+        // Off by the environment switch or `--no-save`: nothing is written.
+        save_when_panel_opens(&live, true, &facts);
+        let no_save = args(&[
+            "--scene",
+            "f01_late",
+            "--f01-run",
+            "--save-dir",
+            dir_arg,
+            "--no-save",
+        ])
+        .unwrap();
+        save_when_panel_opens(&no_save, false, &facts);
+        assert!(names(&dir.0).is_empty());
+        save_when_panel_opens(&live, false, &facts);
+        let first = read_slot(&dir.0).unwrap().unwrap().save;
+        assert_eq!(first.position.kind, PositionKind::RoomEntry);
+        assert_eq!(first.position.room, "act1_shore");
+        assert_eq!(first.tally().unwrap().rooms, 1);
+        assert_eq!(names(&dir.0), [SLOT_FILE]);
+        // 2. A room entry with an offer (the Hoarder): not written at the panel, written at the
+        // choice, with the state after it; this is the run's second room, so no backup is made.
+        let mut hoarder = dungeon_floorbreak::f01_late_fixtures::hoarder_defeat(root)
+            .unwrap()
+            .combat;
+        hoarder.enable_rewards();
+        let (facts, decision) = exit_of(
+            "hoarder",
+            &hoarder,
+            f01_run::RunTally {
+                rooms: 1,
+                ..f01_run::RunTally::default()
+            },
+        );
+        let prompt = facts.offer.clone().expect("the Hoarder offers a card");
+        let boundary = facts.boundary.clone().unwrap();
+        let second = args(&[
+            "--scene",
+            "f01_late",
+            "--f01-run",
+            "--save-dir",
+            dir_arg,
+            "--f01-run-tally",
+            "1:60:0:0",
+            "--f01-room",
+            "hoarder",
+        ])
+        .unwrap();
+        save_when_panel_opens(&second, false, &facts);
+        assert_eq!(
+            read_slot(&dir.0).unwrap().unwrap().save,
+            first,
+            "an offer is not final yet"
+        );
+        let choice = prompt.first_card();
+        save_when_card_chosen(&second, false, &boundary, &prompt, &choice);
+        let chosen = read_slot(&dir.0).unwrap().unwrap().save;
+        assert_eq!(chosen.position.room, "boiler");
+        let after = prompt.resolve(&choice).unwrap();
+        assert_eq!(chosen.reward_snapshot().unwrap(), Some(after.clone()));
+        assert_eq!(after.offers.len(), 1);
+        // It is the state the relaunch carries after the same choice.
+        let f01_run::Decision::Relaunch { argv, .. } = decision else {
+            panic!("the Hoarder hands on to the next room");
+        };
+        let relaunch = prompt.relaunch_argv(&argv, &choice).unwrap();
+        let (resumed, _) =
+            dungeon_floorbreak::campaign_save::launch_args(&chosen, &["floor01_scene".to_owned()])
+                .unwrap();
+        let carry_of = |list: &[String]| {
+            let at = list
+                .iter()
+                .position(|a| a == f01_run::FLAG_REWARDS)
+                .unwrap();
+            RewardSnapshot::decode_carry(&list[at + 1]).unwrap()
+        };
+        assert_eq!(carry_of(&resumed), carry_of(&relaunch));
+        // A later write of the same run keeps no backup; the first room of a new run does.
+        assert_eq!(names(&dir.0), [SLOT_FILE]);
+        save_when_panel_opens(
+            &live,
+            false,
+            &exit_of("act1_chase", &chase, f01_run::RunTally::default()).0,
+        );
+        assert_eq!(names(&dir.0), [SLOT_FILE, SLOT_PREV]);
+        // 3. The floor-complete point: the Ball's room is the last listed room.
+        let mut ball =
+            dungeon_floorbreak::ball_fixtures::ball_relaunch(root, f01_late::Loadout::Story, None)
+                .unwrap()
+                .combat;
+        ball.enable_rewards();
+        let (facts, decision) = exit_of(
+            "bos",
+            &ball,
+            f01_run::RunTally {
+                rooms: 19,
+                ..f01_run::RunTally::default()
+            },
+        );
+        assert_eq!(decision, f01_run::Decision::Quit);
+        save_when_panel_opens(&second, false, &facts);
+        let done = read_slot(&dir.0).unwrap().unwrap().save;
+        assert_eq!(done.position.kind, PositionKind::FloorComplete);
+        assert_eq!(done.position.room, "bos");
+        assert_eq!(done.tally().unwrap().rooms, 20);
+    }
+
+    /// CAMPAIGN-SAVE-01: `--continue` never reads the default directory with saving off or in a
+    /// scripted run; `--save-dir` lifts that. (The refusal is before any read, so this holds for a
+    /// directory that does not exist.)
+    #[test]
+    fn continue_never_reads_the_default_directory_with_saving_off() {
+        let base = ["--scene", "f01_late", "--f01-run", "--continue"];
+        let with = |extra: &[&str]| {
+            let mut list = base.to_vec();
+            list.extend_from_slice(extra);
+            args(&list).unwrap()
+        };
+        let missing = std::env::temp_dir().join(format!("dfb-no-such-dir-{}", std::process::id()));
+        let given = missing.to_str().unwrap();
+        // Refused: `--no-save`, the environment switch, a scripted run.
+        assert!(run_continue_with(&with(&["--no-save"]), false).is_some());
+        assert!(run_continue_with(&with(&[]), true).is_some());
+        assert!(run_continue_with(&with(&["--headless-floor01-smoke"]), false).is_some());
+        // With `--save-dir` the same invocations get as far as reading that directory: a missing
+        // slot starts a new run (`None`), no refusal.
+        assert!(run_continue_with(&with(&["--no-save", "--save-dir", given]), false).is_none());
+        assert!(run_continue_with(&with(&["--save-dir", given]), true).is_none());
+        assert!(!missing.exists());
     }
 
     /// CAMPAIGN-SAVE-01 (EXT-Q18): the saved companion ids are the `--companion` ids, and the

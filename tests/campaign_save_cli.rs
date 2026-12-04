@@ -409,6 +409,129 @@ fn continue_on_a_finished_floor_shows_the_floor_end_facts() {
     assert!(!stdout.contains("F01_LATE_ENTRY"));
 }
 
+/// `continue_parity` where the relaunch carries **no** ledger (`carry_for` returns `None`): the
+/// TEST LOADOUT and a story room with no snapshot. The save stores the ledger as absent and
+/// `--continue` passes no `--f01-carry`, exactly as the relaunch does.
+#[test]
+fn continue_parity_without_a_carry() {
+    let manifest = Manifest::load(root()).unwrap();
+    let hoarder_ledger = dungeon_floorbreak::f01_late_fixtures::hoarder_defeat(root())
+        .unwrap()
+        .snapshot()
+        .unwrap();
+    let home = scratch("nocarry-home");
+    let mut checked = 0;
+    for (room, loadout) in [
+        ("act1_shore", "story"),
+        ("hoarder", "story"),
+        ("juicer", "story"),
+        ("juicer", "all"),
+        ("bos", "all"),
+    ] {
+        let at = manifest.rooms.iter().position(|r| r.id == room).unwrap();
+        let mut boundary = boundary_before(&manifest, at, &hoarder_ledger);
+        boundary.ledger = None;
+        let mut base = strings(&BASE);
+        let mut flags = GameplayFlags::standard();
+        if loadout == "all" {
+            base.extend(strings(&["--f01-loadout", "all"]));
+            flags.loadout = "all".to_owned();
+        }
+        let mut relaunch = relaunch_argv(&base, room, None, boundary.tally, boundary.audience);
+        relaunch.extend([
+            FLAG_REWARDS.to_owned(),
+            boundary.rewards.as_ref().unwrap().encode_carry(),
+        ]);
+        assert!(!relaunch.iter().any(|a| a == "--f01-carry"));
+        let by_relaunch = run(&relaunch[1..], &home);
+        assert!(
+            by_relaunch.status.success(),
+            "{room}: {}",
+            text(&by_relaunch.stderr)
+        );
+        let dir = scratch(&format!("nocarry-{room}-{loadout}"));
+        let save = CampaignSave::at_boundary(&boundary, flags);
+        assert_eq!(save.campaign.ledger, None);
+        campaign_save::write_slot(&dir, &save, true).unwrap();
+        let mut resume = base.clone();
+        resume.extend(strings(&[
+            "--continue",
+            "--save-dir",
+            dir.to_str().unwrap(),
+        ]));
+        let by_continue = run(&resume[1..], &home);
+        assert!(
+            by_continue.status.success(),
+            "{room}: {}",
+            text(&by_continue.stderr)
+        );
+        let (a, b) = (text(&by_relaunch.stdout), text(&by_continue.stdout));
+        assert!(state_hash(&a).is_some());
+        assert_eq!(state_hash(&b), state_hash(&a), "{room} {loadout}");
+        let report = |s: &str| {
+            s.lines()
+                .filter(|l| !l.starts_with("CAMPAIGN_CONTINUE"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert_eq!(report(&b), report(&a), "{room} {loadout}");
+        checked += 1;
+    }
+    println!("CONTINUE_PARITY_NO_CARRY {checked}/5 agree");
+    assert!(entries(&home).is_empty());
+}
+
+/// A live `--continue` (no scripted flag) with saving off never reads the default save directory:
+/// it is refused before any read, even when that directory holds a save, and `--save-dir` lifts it.
+#[test]
+fn a_live_continue_with_saving_off_needs_a_save_dir() {
+    let home = scratch("live-off-home");
+    let default_dir = campaign_save::dir_from(Some(home.clone().into()), None).unwrap();
+    let manifest = Manifest::load(root()).unwrap();
+    let ledger = LedgerSnapshot {
+        version: dungeon_floorbreak::story_unlock::SNAPSHOT_VERSION,
+        held: Vec::new(),
+        receipts: Vec::new(),
+    };
+    let save = CampaignSave::at_boundary(
+        &boundary_before(&manifest, 1, &ledger),
+        GameplayFlags::standard(),
+    );
+    campaign_save::write_slot(&default_dir, &save, true).unwrap();
+    let before = std::fs::read_to_string(default_dir.join(SLOT_FILE)).unwrap();
+    let live = strings(&[
+        "--scene",
+        "f01_late",
+        "--f01-run",
+        "--continue",
+        "--no-audio",
+    ]);
+    // `--no-save`, and the environment switch, each refuse.
+    let mut no_save = live.clone();
+    no_save.push("--no-save".to_owned());
+    let mut off = Command::new(env!("CARGO_BIN_EXE_floor01_scene"));
+    off.args(&live)
+        .current_dir(root())
+        .env("XDG_DATA_HOME", &home)
+        .env("HOME", &home)
+        .env("FLOORBREAK_SAVE", "off")
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY");
+    for out in [run(&no_save, &home), off.output().unwrap()] {
+        assert_eq!(out.status.code(), Some(2), "{}", text(&out.stderr));
+        assert!(
+            text(&out.stderr).contains("never reads the default save directory"),
+            "{}",
+            text(&out.stderr)
+        );
+        assert!(!text(&out.stdout).contains("CAMPAIGN_CONTINUE"));
+    }
+    assert_eq!(
+        std::fs::read_to_string(default_dir.join(SLOT_FILE)).unwrap(),
+        before
+    );
+}
+
 /// Evidence helper (ignored; run by `scripts/make_ext2a_evidence.sh`): writes a live-style slot
 /// into `CAMPAIGN_SAVE_EVIDENCE_DIR` through the same functions the binary's save points call
 /// (`CampaignSave::at_boundary` and `write_slot`): the first write of a new run, a later write
