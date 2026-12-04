@@ -134,15 +134,10 @@ fn the_dressing_does_not_change_the_state_hash() {
 #[test]
 fn every_remove_at_matches_exactly_one_piece() {
     let d = dressing();
-    assert_eq!(d.remove_at.len(), 6);
+    assert_eq!(d.remove_at.len(), 4); // 6 before ENV-FIX-01: the upper torch at 2240 and its pool are no longer composed
     let (plain, dressed) = kits();
     for r in &d.remove_at {
-        let count = |kit: &EnvKit| {
-            kit.pieces
-                .iter()
-                .filter(|p| p.layer == r.layer && p.piece == r.piece && p.x == r.x && p.y == r.y)
-                .count()
-        };
+        let count = |kit: &EnvKit| kit.placements_at(&r.layer, &r.piece, r.x, r.y);
         assert_eq!(count(&plain), 1, "{r:?} in the plain kit");
         assert_eq!(count(&dressed), 0, "{r:?} dropped");
     }
@@ -528,9 +523,9 @@ fn the_lights_stay_inside_the_light_budget() {
     let p = plain.lighting.as_ref().expect("the plain room is lit");
     let d = dressed.lighting.as_ref().expect("the dressed room is lit");
     assert_eq!(
-        d.emitters.len() + 2,
+        d.emitters.len(),
         p.emitters.len(),
-        "minus the flame and the pool"
+        "the composer no longer places the torch at 2240 (ENV-FIX-01), so the dressing removes no light"
     );
     let view = *dressed.views.values().next().unwrap();
     let mut worst = 0;
@@ -647,15 +642,10 @@ fn strength_the_dressing_does_not_change_the_state_hash() {
 #[test]
 fn strength_every_remove_at_matches_exactly_one_piece() {
     let d = strength_dressing();
-    assert_eq!(d.remove_at.len(), 10);
+    assert_eq!(d.remove_at.len(), 2); // 10 before ENV-FIX-01: the four crowded torches and their pools are no longer composed
     let (plain, dressed) = kits_of(STRENGTH);
     for r in &d.remove_at {
-        let count = |kit: &EnvKit| {
-            kit.pieces
-                .iter()
-                .filter(|p| p.layer == r.layer && p.piece == r.piece && p.x == r.x && p.y == r.y)
-                .count()
-        };
+        let count = |kit: &EnvKit| kit.placements_at(&r.layer, &r.piece, r.x, r.y);
         assert_eq!(count(&plain), 1, "{r:?} in the plain kit");
         assert_eq!(count(&dressed), 0, "{r:?} dropped");
     }
@@ -1048,9 +1038,9 @@ fn strength_the_lights_stay_inside_the_light_budget() {
     let tubes = d.emitters.iter().filter(|e| e.id.contains("tube")).count();
     assert_eq!(tubes, 2, "the cold tube emits two lights");
     assert_eq!(
-        d.emitters.len() + 8,
+        d.emitters.len(),
         p.emitters.len() + tubes,
-        "minus 8 (four torches), plus the tube"
+        "no torch removed (the four crowded ones are no longer composed, ENV-FIX-01), plus the tube"
     );
     let view = *dressed.views.values().next().unwrap();
     let mut worst = 0;

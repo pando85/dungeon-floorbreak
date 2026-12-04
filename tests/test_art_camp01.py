@@ -238,7 +238,7 @@ class CampKitTest(unittest.TestCase):
 
     def test_the_dressing_is_the_spec_sections_4_and_5(self):
         camp_d = load(CAMP_CONTRACT)["room_dressing"]["rest_camp"]
-        self.assertEqual(len(camp_d["remove_at"]), 8)
+        self.assertEqual(len(camp_d["remove_at"]), 6)  # 8 before ENV-FIX-01 (the torch at 760 is not composed)
         self.assertEqual({(r["layer"], r["piece"], r["x"], r["y"]) for r in camp_d["remove_at"]}, set(camp.CAMP_REMOVE_AT))
         self.assertEqual(camp_d["parallax"], {"parallax_far": "ring_tiers_far", "parallax_mid": "ring_tiers_mid"})
         layers = [p["layer"] for p in camp_d["place"]]

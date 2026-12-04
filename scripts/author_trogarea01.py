@@ -1206,7 +1206,7 @@ OWNER = ("AI-authored environment pixel art (AREA-TROG-01: design spec and keys 
 # -- the dressing of `trog_run` (spec section 4) -------------------------------------------------------------
 RUN_REMOVE_AT = [("structure", "arch_chain", 224, 384), ("structure", "arch_chain", 1232, 384),
                  ("structure", "arch_threshold", 208, 544), ("structure", "arch_threshold", 1216, 544),   # AD20
-                 ("prop", "torch_wall", 2240, 432), ("backwall_decal", "torch_pool_a", 2136, 348)]
+                 ]  # ENV-FIX-01: the free torch at 2240 (pool 2136) is no longer composed, so it is not removed here
 RUN_FILL = [{"x": 176, "y": 352, "w": 208, "h": 208}, {"x": 1184, "y": 352, "w": 208, "h": 208}]
 
 
@@ -1229,10 +1229,8 @@ RUN_PLACE = [
 STRENGTH_REMOVE_AT = [
     ("structure", "arch_chain", 768, 384),                                            # bay 3's catenary
     ("structure", "arch_threshold", 752, 544),                                        # AD-S3: no blue sill in the bricked bay
-    ("prop", "torch_wall", 48, 432), ("backwall_decal", "torch_pool_a_m", -56, 348),  # the doubled end torches (AD7)
-    ("prop", "torch_wall", 960, 432), ("backwall_decal", "torch_pool_b", 856, 348),
-    ("prop", "torch_wall", 664, 432), ("backwall_decal", "torch_pool_a", 560, 348),   # G1: the torch above the bench
-    ("prop", "torch_wall", 328, 432), ("backwall_decal", "torch_pool_b", 224, 348),   # AD-S7: G1 again, over the shelf
+    # ENV-FIX-01: the four free torches the dressing removed (48, 960, 664 and 328, with their pools) stood within
+    # 120 px of a pier torch; the composer no longer places them, so nothing is removed here.
 ]
 STRENGTH_FILL = [{"x": 720, "y": 352, "w": 208, "h": 208}]
 

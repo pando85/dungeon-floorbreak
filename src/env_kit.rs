@@ -116,6 +116,36 @@ pub struct PieceDef {
     /// Presentation only: light emitters on the piece (`lighting`).
     #[serde(default)]
     pub lights: Vec<LightDef>,
+    /// The arch window of an `arch_ring_*` piece (piece-local px): where the backwall stays empty
+    /// and the parallax gallery shows through.
+    #[serde(default)]
+    pub window: Option<WindowDef>,
+}
+
+/// An arch window: the circle above the arc centre line plus the rectangle down to the floor back
+/// line (kit contract, "Arch windows"). Piece-local px.
+#[derive(Debug, Clone, Deserialize)]
+pub struct WindowDef {
+    pub arc_centre: [i32; 2],
+    pub arc_radius: i32,
+    pub rect: [i32; 4],
+}
+
+impl WindowDef {
+    /// The bounding box of the window, piece-local.
+    pub fn bounds(&self) -> IRect {
+        let [cx, cy] = self.arc_centre;
+        let r = self.arc_radius;
+        let [rx, ry, rw, rh] = self.rect;
+        let (x0, x1) = (rx.min(cx - r), (rx + rw).max(cx + r));
+        let (y0, y1) = ((cy - r).min(ry), (ry + rh).max(cy));
+        IRect {
+            x: x0,
+            y: y0,
+            w: x1 - x0,
+            h: y1 - y0,
+        }
+    }
 }
 
 /// The kit's `walk_line.base_floor` block: the deep floor's back edge and walking line (kit px).
@@ -241,6 +271,10 @@ pub struct PieceDraw {
     pub index: usize,
     pub x: i32,
     pub y: i32,
+    /// The layout's placement of the piece (`x`, `y` of its `piece_layers` entry). `x`, `y` and
+    /// `rect` are the drawn part when a wall wash is clipped off an arch window (ENV-FIX-01), which
+    /// splits one placement into several parts that share `index` and `placed_at`.
+    pub placed_at: (i32, i32),
     pub atlas: String,
     pub rect: IRect,
     pub frames: Vec<(IRect, u32)>,
@@ -308,6 +342,95 @@ pub fn layer_z(draw_order: u32) -> f32 {
 }
 
 const PIECE_Z_STEP: f32 = 0.001;
+
+/// The layer of the wall decals (torch pools, pier spills, grime, niches).
+const DECAL_LAYER: &str = "backwall_decal";
+
+/// The decals that are a wash laid over the brick: the whole-brick torch light pools, the pier spills
+/// and the grime patches. They belong on masonry; a room dressing's own pieces (a tiled wall, a
+/// wainscot, a niche, a counter) are placed on purpose, also inside a cleared bay, and are not washes.
+fn is_wall_wash(piece: &str) -> bool {
+    ["torch_pool_", "pier_spill_", "grime_"]
+        .iter()
+        .any(|prefix| piece.starts_with(prefix))
+}
+
+/// ENV-FIX-01: clip the pieces `clip` selects (the wall washes, [`is_wall_wash`]) off the apertures of the layout. An aperture is a cell
+/// of the grid that lies in the bounds of a placed arch window (`windows`, layout px) and holds no wall
+/// tile (`wall`: `cols` x `rows`, row-major, true = a backwall or collision tile lies there): the
+/// backwall is cleared there so the parallax gallery shows through the arch ring, and the kit
+/// contract allows no decal pixel on it ("no backwall tile, collision tile or decal pixel inside a
+/// window"). A cleared cell outside every arch window (a room dressing that covers its own cleared
+/// bay with decals) is not an aperture. A piece that touches no aperture is returned unchanged; one
+/// that does is split into the sub-rectangles of its atlas rect that lie off the apertures (same
+/// layer, `index`, z and atlas, so its draw order is unchanged). Presentation only: nothing here
+/// reads or writes collision, the sim or the lights.
+fn clip_decals_to_wall(
+    pieces: Vec<PieceDraw>,
+    wall: &[bool],
+    windows: &[IRect],
+    (cols, rows): (i32, i32),
+    tile: i32,
+    clip: impl Fn(&PieceDraw) -> bool,
+) -> Vec<PieceDraw> {
+    let is_aperture = |c: i32, r: i32| {
+        (0..cols).contains(&c)
+            && (0..rows).contains(&r)
+            && !wall[(r * cols + c) as usize]
+            && windows.iter().any(|w| {
+                c * tile < w.x + w.w
+                    && w.x < (c + 1) * tile
+                    && r * tile < w.y + w.h
+                    && w.y < (r + 1) * tile
+            })
+    };
+    let mut out = Vec::with_capacity(pieces.len());
+    for p in pieces {
+        let (w, h) = (p.rect.w, p.rect.h);
+        let (c0, c1) = (p.x.div_euclid(tile), (p.x + w - 1).div_euclid(tile));
+        let (r0, r1) = (p.y.div_euclid(tile), (p.y + h - 1).div_euclid(tile));
+        let touches = |a: &dyn Fn(i32, i32) -> bool| (r0..=r1).any(|r| (c0..=c1).any(|c| a(c, r)));
+        if !clip(&p) || !touches(&is_aperture) {
+            out.push(p);
+            continue;
+        }
+        // Runs of kept cells per cell row, then rows of equal runs merged vertically.
+        let mut parts: Vec<(i32, i32, i32, i32)> = Vec::new(); // x0, x1, y0, y1 (layout px)
+        for r in r0..=r1 {
+            let (y0, y1) = (p.y.max(r * tile), (p.y + h).min((r + 1) * tile));
+            let mut run: Option<(i32, i32)> = None;
+            for c in c0..=c1 + 1 {
+                let keep = c <= c1 && !is_aperture(c, r);
+                let (x0, x1) = (p.x.max(c * tile), (p.x + w).min((c + 1) * tile));
+                match (keep, run) {
+                    (true, Some((a, _))) => run = Some((a, x1)),
+                    (true, None) => run = Some((x0, x1)),
+                    (false, Some((a, b))) => {
+                        match parts.iter_mut().find(|q| q.0 == a && q.1 == b && q.3 == y0) {
+                            Some(q) => q.3 = y1,
+                            None => parts.push((a, b, y0, y1)),
+                        }
+                        run = None;
+                    }
+                    (false, None) => {}
+                }
+            }
+        }
+        for (x0, x1, y0, y1) in parts {
+            let mut q = p.clone();
+            q.x = x0;
+            q.y = y0;
+            q.rect = IRect {
+                x: p.rect.x + (x0 - p.x),
+                y: p.rect.y + (y0 - p.y),
+                w: x1 - x0,
+                h: y1 - y0,
+            };
+            out.push(q);
+        }
+    }
+    out
+}
 
 /// y-up world y of a y-down layout line at `y`.
 pub fn to_world_y(layout_height: i32, y: i32) -> f32 {
@@ -447,6 +570,9 @@ impl EnvKit {
         let mut tiles = Vec::new();
         let mut cells: Vec<IRect> = Vec::new();
         let mut collidable_cells = 0usize;
+        // ENV-FIX-01: the cells that hold a wall (a backwall or a collision tile); every other
+        // cell of the grid is an aperture (an arch window where the backwall is cleared).
+        let mut wall = vec![false; (cols * rows).max(0) as usize];
         for (layer_name, grid) in &layout.tile_layers {
             let Some(layer) = layer_def(layer_name) else {
                 return invalid(format!("tile layer {layer_name} is not in the contract"));
@@ -467,6 +593,9 @@ impl EnvKit {
                         return invalid(format!("tile {id}: unknown atlas {}", def.atlas));
                     }
                     let (col, row) = (col as i32, row as i32);
+                    if layer.role == "backwall" || layer.role == "collision" {
+                        wall[(row * cols + col) as usize] = true;
+                    }
                     tiles.push(TileDraw {
                         layer: layer_name.clone(),
                         col,
@@ -535,6 +664,7 @@ impl EnvKit {
                     index,
                     x: placement.x,
                     y: placement.y,
+                    placed_at: (placement.x, placement.y),
                     atlas: def.atlas.clone(),
                     rect: irect(def.rect),
                     frames,
@@ -543,6 +673,29 @@ impl EnvKit {
                 });
             }
         }
+
+        // ENV-FIX-01: one clip point for every composer, dressing and room kit: a backwall decal
+        // never paints inside an aperture.
+        let windows: Vec<IRect> = pieces
+            .iter()
+            .filter_map(|p| {
+                let b = piece_by_id.get(p.piece.as_str())?.window.as_ref()?.bounds();
+                Some(IRect {
+                    x: p.x + b.x,
+                    y: p.y + b.y,
+                    w: b.w,
+                    h: b.h,
+                })
+            })
+            .collect();
+        let pieces = clip_decals_to_wall(pieces, &wall, &windows, (cols, rows), tile, |p| {
+            p.layer == DECAL_LAYER
+                && is_wall_wash(&p.piece)
+                && p.frames.len() <= 1
+                && piece_by_id
+                    .get(p.piece.as_str())
+                    .is_some_and(|d| d.lights.is_empty())
+        });
 
         let mut strips = Vec::new();
         for (layer_name, placement) in &layout.parallax_layers {
@@ -629,6 +782,20 @@ impl EnvKit {
         kit.lighting = LightingScene::build(contract, layout, &kit)
             .map_err(|e| EnvError::Invalid(e.to_string()))?;
         Ok(kit)
+    }
+
+    /// How many placements of `piece` in `layer` the layout made at (`x`, `y`): a clipped piece
+    /// (several drawn parts of one placement) counts once.
+    pub fn placements_at(&self, layer: &str, piece: &str, x: i32, y: i32) -> usize {
+        let mut indices: Vec<usize> = self
+            .pieces
+            .iter()
+            .filter(|p| p.layer == layer && p.piece == piece && p.placed_at == (x, y))
+            .map(|p| p.index)
+            .collect();
+        indices.sort_unstable();
+        indices.dedup();
+        indices.len()
     }
 
     /// Static solids as y-up greybox blocks (the shared hero physics input).

@@ -132,6 +132,7 @@ fn the_doorway_hides_only_the_end_torch_under_its_cap() {
     let mastery = f01_mastery::launch(&root()).unwrap();
     let court = f01_ring::launch(&root(), RingRoom::Court).unwrap();
     let split = f01_ring::launch(&root(), RingRoom::Split).unwrap();
+    let mut with_torch = 0;
     for (name, kit, exit) in [
         ("boiler", &boiler.kit, boiler.loaded.encounter.exit),
         ("hazards", &hazards.kit, hazards.loaded.encounter.exit),
@@ -144,7 +145,17 @@ fn the_doorway_hides_only_the_end_torch_under_its_cap() {
             .iter()
             .filter(|p| hides_piece(exit, &p.piece, p.x, p.y, p.rect.w, p.rect.h))
             .collect();
-        assert_eq!(hidden.len(), 1, "{name}: the end torch only");
+        // ENV-FIX-01: an end torch inside the clearance of a pier torch is no longer composed (the
+        // Hazards and the Court have none): the doorway then hides nothing at all.
+        assert!(hidden.len() <= 1, "{name}: at most the end torch");
+        if hidden.is_empty() {
+            assert!(
+                ["hazards", "ring_court"].contains(&name),
+                "{name}: no torch stands behind the doorway"
+            );
+            continue;
+        }
+        with_torch += 1;
         let torch = hidden[0];
         assert_eq!(torch.piece, TORCH_PIECE, "{name}");
         let canvas_top = exit.bottom() - EXIT_H;
@@ -153,6 +164,10 @@ fn the_doorway_hides_only_the_end_torch_under_its_cap() {
             "{name}: its flame tip stood over the cap"
         );
     }
+    assert_eq!(
+        with_torch, 3,
+        "boiler, ring_split and mastery keep their end torch"
+    );
     // A torch outside the doorway's columns is never hidden.
     let exit = boiler.loaded.encounter.exit;
     assert!(!hides_piece(

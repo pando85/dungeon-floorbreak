@@ -170,18 +170,11 @@ fn every_remove_at_matches_exactly_one_piece() {
         let (plain, dressed) = kits(room);
         assert_eq!(
             d.remove_at.len(),
-            if room == RestRoom::Camp { 8 } else { 2 },
+            if room == RestRoom::Camp { 6 } else { 2 }, // 8 before ENV-FIX-01 (one torch is no longer composed)
             "{room:?}"
         );
         for r in &d.remove_at {
-            let count = |kit: &EnvKit| {
-                kit.pieces
-                    .iter()
-                    .filter(|p| {
-                        p.layer == r.layer && p.piece == r.piece && p.x == r.x && p.y == r.y
-                    })
-                    .count()
-            };
+            let count = |kit: &EnvKit| kit.placements_at(&r.layer, &r.piece, r.x, r.y);
             let re_placed = d
                 .place
                 .iter()
@@ -228,7 +221,18 @@ fn every_remove_at_matches_exactly_one_piece() {
     }
     // The camp's four torches and pools go, the others stay; the aftermath's chain goes.
     let (_, camp) = kits(RestRoom::Camp);
-    for (x, y) in [(48, 432), (128, 448), (424, 432), (464, 448), (1376, 448)] {
+    // ENV-FIX-01: the free torches at (48, 432) and (424, 432) stood 80 and 40 px from the pier
+    // torches at 128 and 464, so the composer no longer places them.
+    for (x, y) in [(48, 432), (424, 432)] {
+        assert!(
+            !camp
+                .pieces
+                .iter()
+                .any(|p| p.piece == "torch_wall" && (p.x, p.y) == (x, y)),
+            "the free torch at ({x}, {y}) is not composed"
+        );
+    }
+    for (x, y) in [(128, 448), (464, 448), (1376, 448)] {
         assert!(
             camp.pieces
                 .iter()
@@ -752,13 +756,13 @@ fn the_lights_stay_inside_the_light_budget() {
         match room {
             RestRoom::Camp => {
                 assert_eq!(
-                    d.emitters.len() + 8,
+                    d.emitters.len() + 6,
                     p.emitters.len() + 2,
-                    "minus 8 (four torches), plus the fire's flame and floor pool"
+                    "minus 6 (three torches), plus the fire's flame and floor pool"
                 );
                 assert_eq!(
                     d.emitters.iter().filter(|e| e.id.contains("flame")).count(),
-                    p.emitters.iter().filter(|e| e.id.contains("flame")).count() - 4 + 1,
+                    p.emitters.iter().filter(|e| e.id.contains("flame")).count() - 3 + 1,
                 );
             }
             _ => assert_eq!(d.emitters.len(), p.emitters.len(), "no light change"),

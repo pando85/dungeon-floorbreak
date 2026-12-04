@@ -75,6 +75,8 @@ pub mod encounter;
 pub(crate) mod encounter_physics;
 pub mod enemy_eval;
 pub mod engineer;
+#[cfg(test)]
+mod env_aperture_tests;
 pub mod env_hazard;
 pub mod env_kit;
 pub mod env_prop;

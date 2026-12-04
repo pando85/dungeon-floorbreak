@@ -75,7 +75,7 @@ Carl is 52 px tall, about 1.8 m. All coordinates are **room layout pixels** (top
 | Staff shelf (platform 2) | 1296, 452, 96, 16 | gate `donut_boosted`, 128 px; the lock's surface |
 | Lock `staff_door` | solid 1440, 352, 16, 228 | latched open on the first tick Donut stands on the shelf |
 | Exit | 1504, 484, 64, 96 | goal x 1528; `guild_portal_closed` at (1480, 444) |
-| Torches (composer) | (48, 432), (96, 448), (336, 448), (848, 176), (848, 448), (1088, 448), (1536, 432) | the dressing keeps 48, 96 and 1536 (section 8) |
+| Torches (composer) | (48, 432), (96, 448), (336, 448), (848, 176), (848, 448), (1088, 448), (1536, 432) | the dressing keeps 96 and 1536 (section 8). ENV-FIX-01: the composer no longer places (48, 432), it stood 48 px from the pier torch at 96 (LR-6, `TORCH_CLEARANCE` 120 px) |
 
 ## 3. Room layout (zones, left to right)
 
@@ -178,7 +178,7 @@ The art never decides the grant.
   - `torch_pool_a_m` (232, 364), `torch_pool_a` (744, 92), `torch_pool_a_m` (744, 364) and `torch_pool_a` (984, 364);
   - `grime_a` (600, 376): the restaurant is unexpectedly clean;
   - bay B's `arch_chain` (912, 384) (structure, 144 x 48): the catenary would hang across the restaurant window (review F2, FF-AD27). Bay A keeps its chain: that is the catacomb side.
-- The threshold torches (48, 96) and the vestibule torch (1536) stay. The hot→cold contrast therefore happens in the light as well as in the art.
+- The threshold torch (96) and the vestibule torch (1536) stay. The end torch (48, 432) is dropped by the composer (ENV-FIX-01): it doubled the pier torch at 96, 48 px away, which breaks the torch spacing rule (LR-6 of `floor-01-location-guide.md`). The hot→cold contrast therefore happens in the light as well as in the art.
 - Each `ff_light_strip` carries one light entry. Colour `#d8e4ff`, radius 150, intensity 0.24, group `scene`, glow radius 14, additive 0.08. There is no flicker (FF-AD7).
 - Net light count change: minus 8 (four torches with a flame and a floor pool each), plus 6. The room stays well inside `MAX_LIGHTS` 64. A test proves it at the worst view (section 12).
 - Light colours are not palette pixels; the pixels stay on the palette.
@@ -267,7 +267,7 @@ The rising frames are crops of the closed key (`door_raised(d)` in the authoring
 | FF-AD4 | The pickup is a small gilded box on the floor that opens and stays open when spent | REST-AD16 (decor over the grant column); a found object fits the antihero tone better than a floating icon |
 | FF-AD5 | Box state reads Donut's held boost, not a separate flag | one source of truth with the `LIGHT FEET` notice and the jump |
 | FF-AD6 | No emitter on the box | the rule-10.5 contrast already makes it the focal point; a glow would compete with the shelf's stand line in the same view |
-| FF-AD7 | Six steady cool strip lights replace the four dining-room torches; the threshold and vestibule torches stay | the hot→cold beat (F-A0, F-A4) in the light itself; no flicker keeps the room calm |
+| FF-AD7 | Six steady cool strip lights replace the four dining-room torches; the threshold (96) and vestibule (1536) torches stay; the end torch at 48 no longer exists, ENV-FIX-01 | the hot→cold beat (F-A0, F-A4) in the light itself; no flicker keeps the room calm |
 | FF-AD8 | Cool strips in the refuge do not breach atlas row 09's "fluorescent/accent light only here" (the gym) | the refuge's strips are soft and steady, not the gym's high-contrast accents; flagged as FF-Q2 |
 | FF-AD9 | No palette extension; whites are warm and reserved (rule 10.2); "white" tile is pale `gal` and cream `stone` | GYM-AD3, HEAT-AD4; the palette has no neutral grey or white ramp |
 | FF-AD10 | Skins cover collidable plank tiles on the tile's grid row (16 opaque rows, stand line on row 1) | the tiles cannot be removed; the kit's planks already draw their lit row at tile row 1 (Donut's feet end on y 451 on the shelf) |

@@ -137,7 +137,7 @@ fn the_dressing_does_not_change_the_state_hash() {
 #[test]
 fn every_remove_at_matches_exactly_one_piece() {
     let want = [
-        (Act1Room::Chase, 18),
+        (Act1Room::Chase, 12), // 18 before ENV-FIX-01: the composer no longer places three crowded torches and pools
         (Act1Room::Shore, 2),
         (Act1Room::Guild, 2),
     ];
@@ -146,14 +146,7 @@ fn every_remove_at_matches_exactly_one_piece() {
         assert_eq!(d.remove_at.len(), n, "{room:?}");
         let (plain, dressed) = runs(room);
         for r in &d.remove_at {
-            let count = |kit: &EnvKit| {
-                kit.pieces
-                    .iter()
-                    .filter(|p| {
-                        p.layer == r.layer && p.piece == r.piece && p.x == r.x && p.y == r.y
-                    })
-                    .count()
-            };
+            let count = |kit: &EnvKit| kit.placements_at(&r.layer, &r.piece, r.x, r.y);
             assert_eq!(count(&plain.kit), 1, "{r:?} in the plain kit");
             assert_eq!(count(&dressed.kit), 0, "{r:?} dropped");
         }
@@ -205,9 +198,12 @@ fn the_chase_keeps_its_other_torches_and_the_open_windows_keep_their_chains() {
     for x in [768, 824, 864, 1104, 1160, 1440, 1496, 2112] {
         assert_eq!(torches(x), 0, "the torch at {x} is gone");
     }
-    for x in [1200, 1536, 2168, 2208] {
+    for x in [1200, 1536, 2208] {
         assert_eq!(torches(x), 1, "the torch at {x} stays");
     }
+    // ENV-FIX-01: the free torch at 2168 stood 40 px from the pier torch at 2208; the composer no
+    // longer places a torch inside the clearance of a pier torch.
+    assert_eq!(torches(2168), 0, "the torch at 2168 is not composed");
     let has = |piece: &str, x: i32, y: i32| {
         dressed
             .kit
@@ -713,7 +709,7 @@ fn the_lights_stay_inside_the_light_budget() {
     // (room, removed torches, added emitters): a torch holds two lights; the hearth two, the candle one,
     // the niche one.
     for (room, trade) in [
-        (Act1Room::Chase, -15), // -16 (eight torches), +1 (the niche)
+        (Act1Room::Chase, -9), // -10 (five torches), +1 (the niche); three more are never composed (ENV-FIX-01)
         (Act1Room::Shore, -2),
         (Act1Room::Guild, 1), // -2 (one torch), +2 (the hearth) +1 (the candle)
     ] {

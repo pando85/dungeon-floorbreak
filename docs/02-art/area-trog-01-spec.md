@@ -95,16 +95,17 @@ Neither room gains a solid. Every dressing piece is non-collidable decor; the lo
 - `remove_at`:
   - `structure arch_chain (224, 384)` and `structure arch_chain (1232, 384)`: the catenaries of the two bricked bays would hang across the slam crack and the fist hole;
   - `structure arch_threshold (208, 544)` and `structure arch_threshold (1216, 544)`: the composer's blue window sills of the two bricked bays (cold skirting under warm brick, and a 4 px lip on the refuge face); the `backwall_fill` brick shows down to the deck (TROG-ART-AD20, review R2);
-  - `prop torch_wall (2240, 432)` and `backwall_decal torch_pool_a (2136, 348)`: the composer places two torches at x 2240 (y 432 and 448); the upper one and its pool go (TROG-ART-AD7).
+  - ~~`prop torch_wall (2240, 432)` and `backwall_decal torch_pool_a (2136, 348)`~~: the composer placed two torches at x 2240 (y 432 and 448) and the upper one and its pool went (TROG-ART-AD7). ENV-FIX-01: the composer no longer places the upper torch (it stood 16 px from the pier torch), so the entry is gone (four entries remain).
 - `backwall_fill`: `{176, 352, 208, 208}` and `{1184, 352, 208, 208}`. Bays 1 and 4 are bricked across both pier inner columns, so no background shows through the piers (FF-AD29).
 - `parallax`: empty.
 - `place`: section 5.
 
 **`trog_strength`**:
-- `remove_at` (ten entries, TROG-ART-AD-S2, AD-S3, AD-S7):
+- `remove_at` (two entries after ENV-FIX-01, ten before; TROG-ART-AD-S2, AD-S3, AD-S7):
   - `structure arch_chain (768, 384)`: bay 3's catenary would hang across the mirror shards;
   - `structure arch_threshold (752, 544)`: the composer's blue window sill of the bricked bay (the stage-1 review's lesson, TROG-ART-AD20);
-  - `prop torch_wall (48, 432)` with `backwall_decal torch_pool_a_m (-56, 348)`, and `prop torch_wall (960, 432)` with `backwall_decal torch_pool_b (856, 348)`: the doubled torches at the room's two ends (TROG-ART-AD7);
+  - ENV-FIX-01: the four torches below, with their pools, stood within 120 px of a pier torch and are no longer composed, so they are no longer removed here (TROG-ART-AD7, G1, AD-S7 still hold: no flame over the bench or the shelf). They were `prop torch_wall (48, 432)` with `torch_pool_a_m (-56, 348)`, `(960, 432)` with `torch_pool_b (856, 348)`, `(664, 432)` with `torch_pool_a (560, 348)` and `(328, 432)` with `torch_pool_b (224, 348)`;
+  - (struck, ENV-FIX-01) the doubled torches at the room's two ends (TROG-ART-AD7);
   - `prop torch_wall (664, 432)` with `backwall_decal torch_pool_a (560, 348)`: the middle torch of the three round pier 688, whose flame column (x 664..679) stood over the bench (gate note G1);
   - `prop torch_wall (328, 432)` with `backwall_decal torch_pool_b (224, 348)`: the middle torch of the three round pier 352, whose flame column (x 328..343) stood over the retreat shelf (x 288..351), the same G1 pattern (TROG-ART-AD-S7).
 - `backwall_fill`: `{720, 352, 208, 208}` (bay 3).
@@ -186,8 +187,8 @@ No sound in this order (TROG-Q7, TROG-ART-Q3).
 
 ## 8. Lighting (presentation only)
 
-- **`trog_run`:** minus one torch at x 2240 (its flame light and floor pool, minus 2 lights). No light is added: the territory is lit by the composer's torches only.
-- **`trog_strength`:** minus two torches at the room ends (minus 4 lights), plus `gym_fluoro_cold`'s two lights (`tube` and `tube_floor`, the gym kit's own values). The net change is −2 lights. The cold tube is the room's only cool light, so the bay reads as "gym" against the warm catacomb (plan 16).
+- **`trog_run`:** after ENV-FIX-01 the dressing removes no light (the torch at x 2240 is no longer composed). No light is added: the territory is lit by the composer's torches only.
+- **`trog_strength`:** after ENV-FIX-01 the dressing removes no torch (the four crowded ones are no longer composed), plus `gym_fluoro_cold`'s two lights (`tube` and `tube_floor`, the gym kit's own values). The net change against the plain kit is +2 lights. The cold tube is the room's only cool light, so the bay reads as "gym" against the warm catacomb (plan 16).
 - The worst 640 px view of each room stays at or under `MAX_LIGHTS` (64).
 - Light colours are not palette pixels; the pixels stay on `floor01-catacomb-v2`.
 
@@ -330,7 +331,7 @@ Pieces sit in the atlas at their exact size with 8 px padding. The step pieces a
 | Id | Test |
 | --- | --- |
 | A1 | solids (slab and statics included), spawn, exit, views, walking line, blink barriers, collision cells and tiles, actor z and deck are identical with and without the dressing; the launched rooms and their hashes and statics too; the state hash is equal on all 500 ticks of the smoke script |
-| A3 | `dress_with` returns 0; each of the six `remove_at` drops exactly one composer piece, the bays' sills included; an unmatched entry is an error; the torch at (2240, 448) and the open windows' chains stay |
+| A3 | `dress_with` returns 0; each of the four `remove_at` of the run (two of the strength room, ENV-FIX-01; six and ten before) drops exactly one composer piece, the bays' sills included; an unmatched entry is an error; the torch at (2240, 448) and the open windows' chains stay |
 | A5 (G5) | the undressed bays' background span (x 144..1503 pier to pier, y 352..559) lies inside the `backwall_fill` rects; the dressed layout shows no background in either bay |
 | A6 (G5) | the 11 dressing placements that touch y 561..579 (ten step pieces and the crater) are on a layer above `collision` |
 | A4 | no `prop` pixel in an open window above y 520, from the real pixels |

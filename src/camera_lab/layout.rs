@@ -33,6 +33,11 @@ pub const BAY_H: i32 = 272;
 /// Width of one arch bay, pier to pier, and the gap between bays.
 pub const BAY_W: i32 = 304;
 const BAY_PITCH: i32 = 368;
+/// ENV-FIX-01: the clearance, in px, a free wall torch keeps from every torch placed before it: half
+/// the kit's 240 px spacing rule for pooled torches (`floor-01-catacomb-kit.md`), i.e. the largest
+/// torch-pool radius (`torch_pool_a/_a_m`, 118 px) rounded up. The pier torches bake their own light;
+/// inside the clearance a free torch beside one reads as a doubled torch.
+pub const TORCH_CLEARANCE: i32 = 120;
 
 fn read_json(root: &Path, rel: &str) -> Result<Value, EnvError> {
     let path = root.join(rel);
@@ -341,10 +346,18 @@ pub fn compose(room: &Room, base_layout: &Value) -> (Value, Plan) {
         {
             continue;
         }
-        plan.torches.push(Torch {
-            x: tx,
-            y: fr * TILE - 144,
-        });
+        // ENV-FIX-01: the composer places no free torch inside the clearance of a torch it already
+        // placed (the pier torches first, then the free torches before it). The pool of a dropped
+        // torch is never composed either (`plan.torches` drives both).
+        let ty = fr * TILE - 144;
+        let limit = i64::from(TORCH_CLEARANCE).pow(2);
+        let crowded = plan
+            .torches
+            .iter()
+            .any(|o| i64::from(o.x - tx).pow(2) + i64::from(o.y - ty).pow(2) < limit);
+        if !crowded {
+            plan.torches.push(Torch { x: tx, y: ty });
+        }
     }
     plan.torches.sort_by_key(|t| (t.x, t.y));
     plan.torches.dedup_by_key(|t| (t.x, t.y));

@@ -194,17 +194,20 @@ fn every_remove_at_matches_exactly_one_piece() {
         "four torches, four pools, the grime and bay B's chain"
     );
     for r in &d.remove_at {
-        let count = |kit: &EnvKit| {
-            kit.pieces
-                .iter()
-                .filter(|p| p.layer == r.layer && p.piece == r.piece && p.x == r.x && p.y == r.y)
-                .count()
-        };
+        let count = |kit: &EnvKit| kit.placements_at(&r.layer, &r.piece, r.x, r.y);
         assert_eq!(count(&plain), 1, "{r:?} in the plain kit");
         assert_eq!(count(&dressed), 0, "{r:?} dropped");
     }
-    // The threshold torches (48, 96) and the vestibule torch (1536) stay.
-    for (x, y) in [(48, 432), (96, 448), (1536, 432)] {
+    // The threshold torch (96) and the vestibule torch (1536) stay. ENV-FIX-01: the end torch at 48
+    // stood 48 px from the pier torch at 96, so the composer no longer places it.
+    assert!(
+        !dressed
+            .pieces
+            .iter()
+            .any(|p| p.piece == "torch_wall" && (p.x, p.y) == (48, 432)),
+        "the end torch at (48, 432) is not composed"
+    );
+    for (x, y) in [(96, 448), (1536, 432)] {
         assert!(
             dressed
                 .pieces
