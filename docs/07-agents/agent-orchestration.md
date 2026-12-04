@@ -102,7 +102,7 @@ Rationale: serial rebases of the shared backlog file and CI queueing were the bo
 Owner request, 2026-11-21, after the disk filled up: parallel agents must not multiply full debug build directories.
 
 - **One lean target directory per stage, outside the worktree.** Every cargo command in an agent worktree is prefixed with `CARGO_TARGET_DIR=<session scratch>/targets/<stage> CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=line-tables-only`. None of these settings changes gameplay; `sccache` as the rustc wrapper shares compiled dependencies between stages. Rust 1.90 and later already link with `rust-lld` by default on x86_64 Linux, so no linker setting is needed.
-- **At most four Rust-building agents at once** on a 62 GB machine. Reviews run targeted tests only.
+- **Concurrency cap (owner, 2026-12-03): at most 3 agents run at once, and reviewers count toward the cap** (executors, fix agents and reviewers alike, whatever they build). This replaces the earlier "at most four Rust-building agents" rule. Reviews run targeted tests only.
 - **Cleanup on report and after merge.** An agent removes its own worktree (with `git worktree remove <absolute path>`) and its own `targets/<stage>` directory when CI or the local check list is green, unless a fix round follows. After a merge the orchestrator removes what is left.
 - **Deletion safety.** Delete only literal, absolute paths inside the session scratch directory or the agent worktree directory, through a guarded script that runs a dry run first, rejects globs, `..`, symlinks and anything outside those two prefixes, and removes registered worktrees only through `git worktree remove`. Never delete anything elsewhere in the user's home directory.
 
