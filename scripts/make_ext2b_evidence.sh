@@ -8,7 +8,7 @@ export FLOORBREAK_SAVE=off
 #   1. The aftermath crate before and after the grant, at gameplay scale (640x360 at scale 1, and 1920x1080 at
 #      scale 3): the `walk` pilot of `rest_aftermath` under the QA probe `--campaign-probe` (the only way a
 #      scripted run arms the `campaign_rewards` gate, EXT-Q62), one frame before Carl reaches the crate's zone
-#      (x 900..940) and one shortly after the grant (the strap is granted; there is no HUD headline for it, EXT-Q63). The same room without
+#      (x 900..940) and one shortly after the grant (the strap is granted and the COUNTERWEIGHT headline is up, EXT-Q63-AD1). The same room without
 #      the probe (the gate off, as every fixture, smoke and replay) shows the crate at the same tick and no notice.
 #   2. The pierced haymaker, with and without the strap: the `ext_enh_pierce_goblin` fixture (the reinforced fist and the
 #      strap, the pin `ext_enh_held`) against its control `carl_prog_pierce_goblin` (the fist alone), the same script
@@ -70,6 +70,12 @@ for size in "1:640x360" "3:1920x1080"; do
   still "crate_after_grant_${res}" "$after" "$scale" "$res" "${probe[@]}"
   still "crate_gate_off_${res}" "$after" "$scale" "$res"
 done
+
+# EXT-Q63-AD1: the COUNTERWEIGHT headline at the grant: the 1x still and a 3x crop of the notice well (a crop of the
+# scale-3 frame, so no pixel is resampled).
+cp "$out/crate_after_grant_640x360.png" "$out/counterweight_headline_1x.png"
+python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).crop((1200, 950, 1920, 1080)).save(sys.argv[2])' \
+  "$out/crate_after_grant_1920x1080.png" "$out/counterweight_headline_3x_crop.png"
 
 # 2. The pierced haymaker, with and without the strap.
 gif() {

@@ -199,6 +199,8 @@ pub enum LabelId {
     PuddleJumper,
     /// CP-Q43: the grant notice of Carl's reinforced fist (the `notices` row).
     HeavyFist,
+    /// EXT-Q63 (EXT-Q63-AD1): the grant notice of the Counterweight strap (the `notices` row).
+    Counterweight,
     /// REST-WIRE (REST-AD7): the solo hint at the refuge's closed staff door.
     /// Presentation only, never hashed; not a grant notice.
     SwapToDonut,
@@ -252,6 +254,7 @@ impl LabelId {
             Self::LightFeet => "LIGHT FEET",
             Self::PuddleJumper => "PUDDLE JUMPER",
             Self::HeavyFist => "HEAVY FIST",
+            Self::Counterweight => "COUNTERWEIGHT",
             Self::SwapToDonut => "SWAP TO DONUT",
             Self::MagicMissile => "MAGIC MISSILE",
             Self::GetIntoTheAlcove => "GET INTO THE ALCOVE",
@@ -277,7 +280,7 @@ impl LabelId {
     }
 
     /// Every label, in declaration order (the closed set the width checks iterate).
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 31] = [
         Self::Punch,
         Self::Kick,
         Self::Swat,
@@ -298,6 +301,7 @@ impl LabelId {
         Self::LightFeet,
         Self::PuddleJumper,
         Self::HeavyFist,
+        Self::Counterweight,
         Self::SwapToDonut,
         Self::MagicMissile,
         Self::GetIntoTheAlcove,
@@ -333,6 +337,7 @@ impl LabelId {
             | Self::LightFeet
             | Self::PuddleJumper
             | Self::HeavyFist
+            | Self::Counterweight
             | Self::SwapToDonut
             | Self::MagicMissile
             | Self::GetIntoTheAlcove
@@ -354,6 +359,7 @@ impl LabelId {
             self,
             Self::GoblinBoom
                 | Self::HeavyFist
+                | Self::Counterweight
                 | Self::LightFeet
                 | Self::PuddleJumper
                 | Self::MagicMissile
@@ -368,6 +374,7 @@ impl LabelId {
         [
             Self::GoblinBoom,
             Self::HeavyFist,
+            Self::Counterweight,
             Self::LightFeet,
             Self::PuddleJumper,
         ]
@@ -487,6 +494,14 @@ pub fn notice_for_event_with(
             ..
         } if *capability == crate::story_unlock::FIST_REINFORCED.as_str() => {
             Some(LabelId::HeavyFist)
+        }
+        // EXT-Q63 (EXT-Q63-AD1): the Counterweight strap, from the same event.
+        CombatEvent::CapabilityGranted {
+            hero: 0,
+            capability,
+            ..
+        } if *capability == crate::story_unlock::FIST_REINFORCED_LAUNCH.as_str() => {
+            Some(LabelId::Counterweight)
         }
         // DP-Q12: Donut's two grants, from the same event.
         CombatEvent::CapabilityGranted {
@@ -2851,8 +2866,8 @@ mod tests {
                 assert_ne!(a.text(), b.text());
             }
         }
-        // The grant notices all appear in the set: the four `notices` rows and ACT1-A's biscuit.
-        assert!(LabelId::ALL.iter().filter(|l| l.is_grant()).count() == 5);
+        // The grant notices all appear in the set: the five `notices` rows and ACT1-A's biscuit.
+        assert!(LabelId::ALL.iter().filter(|l| l.is_grant()).count() == 6);
     }
 
     /// HUD-ART-02 (AT-8): `--glyphs=keyboard` forces P1's plate only; P2 keeps its
@@ -4333,6 +4348,34 @@ mod tests {
         let layout = HudLayout::new(360, 288);
         assert!(text_width_px(HudFont::Jersey, LabelId::HeavyFist.text()) <= layout.notice.w - 14);
         assert_eq!(notice_for_event(&granted(1, "fist_reinforced")), None);
+    }
+
+    /// EXT-Q63 (EXT-Q63-AD1): the strap's grant raises its notice from the same event, by
+    /// the data row's text, at most 13 characters and inside the notice frame.
+    #[test]
+    fn the_strap_grant_raises_its_notice_from_the_data_row() {
+        let row = crate::story_unlock::StoryTable::active()
+            .notice("fist_reinforced_launch")
+            .unwrap();
+        assert_eq!(
+            notice_for_event(&granted(0, "fist_reinforced_launch")),
+            Some(LabelId::Counterweight)
+        );
+        assert_eq!(
+            LabelId::for_notice_text(&row.text),
+            Some(LabelId::Counterweight)
+        );
+        assert_eq!(LabelId::Counterweight.text(), row.text);
+        assert!(LabelId::Counterweight.text().len() <= 13);
+        assert!(LabelId::Counterweight.is_grant());
+        let layout = HudLayout::new(360, 288);
+        assert!(
+            text_width_px(HudFont::Jersey, LabelId::Counterweight.text()) <= layout.notice.w - 14
+        );
+        assert_eq!(
+            notice_for_event(&granted(1, "fist_reinforced_launch")),
+            None
+        );
     }
 
     /// DP-Q12: Donut's two grants raise their notices, from the same event, and the

@@ -1506,6 +1506,66 @@ mod tests {
         );
     }
 
+    /// The HUD notices of a walk to the exit, fed as the scene feeds the HUD: the headline of each notice on
+    /// its first tick.
+    fn walk_notices(sim: &mut RestSim, budget: u64) -> Vec<crate::hud::LabelId> {
+        use crate::hud::{HudConfig, HudRuntime};
+        let mut hud = HudRuntime::new(HudConfig::default());
+        hud.set_melee_live(true);
+        let ex = exit_x(sim);
+        let mut shown = Vec::new();
+        while sim.tick() < budget && !sim.complete() {
+            let input = RawInput {
+                move_x: walk(sim.x_of(HeroId::Carl), ex),
+                ..RawInput::NONE
+            };
+            sim.step([input, RawInput::NONE]);
+            hud.step(
+                sim.scene.world.hero.health,
+                sim.scene.world.donut.health,
+                &sim.combat.events,
+                sim.combat.dropped_events,
+            );
+            if let Some(n) = hud.snapshot().notice
+                && n.age_ticks == 0
+            {
+                shown.push(n.headline);
+            }
+        }
+        shown
+    }
+
+    /// EXT-Q63 (EXT-Q63-AD1): the strap's grant shows the COUNTERWEIGHT headline exactly once, by the zone and by
+    /// the exit fallback; the gate off shows none.
+    #[test]
+    fn ext_q63_the_strap_grant_shows_its_headline_once() {
+        use crate::hud::LabelId;
+        let mut zone = aftermath(solo(), None, true);
+        let shown = walk_notices(&mut zone, 1200);
+        assert_eq!(
+            shown
+                .iter()
+                .filter(|l| **l == LabelId::Counterweight)
+                .count(),
+            1,
+            "{shown:?}"
+        );
+        let mut fallback = aftermath(solo(), None, true);
+        fallback.scene.world.hero.x = 960.0;
+        let shown = walk_notices(&mut fallback, 1200);
+        assert_eq!(
+            shown
+                .iter()
+                .filter(|l| **l == LabelId::Counterweight)
+                .count(),
+            1,
+            "{shown:?}"
+        );
+        let mut off = aftermath(solo(), None, false);
+        let shown = walk_notices(&mut off, 1200);
+        assert!(!shown.contains(&LabelId::Counterweight), "{shown:?}");
+    }
+
     /// EXT-Q21: a hero that is carried past the zone (here: placed beyond it) is granted the strap
     /// by the exit fallback on the exit tick, once, with the `:exit` source.
     #[test]
