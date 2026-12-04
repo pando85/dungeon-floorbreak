@@ -31,9 +31,15 @@
 //!               [--max-ticks N] --out DIR
 //! autoplay compare --runs DIR[,DIR...]
 //! autoplay companion-report [--quick | --seeds a..b] [--max-ticks N] --out DIR
+//! autoplay rewards-tuning [--quick] [--jobs N] [--scene-bin FILE] --out DIR
 //! autoplay benchmark --mode party_solo [--seat carl|donut] [--cf02-rules on|off]
 //!                    [--episodes N] [--repeat N] [--out FILE.json]
 //! ```
+//!
+//! `rewards-tuning` is the REW-09B pass: the full 20-room run on the real game binary
+//! (`floor01_scene`, headless and silent, default the one next to this executable) under
+//! the disabled control and the two reward intensity profiles, plus the arena bots; see
+//! `docs/evidence/rew-09b/README.md`.
 //!
 //! `--mode` defaults to `solo` (the v1 env, unchanged). Companion ids:
 //! `follow_and_jump_bot`, `cf02_assist`, `companion_v0_never`,
@@ -80,6 +86,11 @@ commands:
               6 arms x 2 seats x 6 layouts x 3 policies x seeds, cf02_rules on; --quick is
               seeds 0..3, the default is 0..15; writes companion_01e.txt, companion_01e.json,
               companion_01e_arms.csv and companion_01e_timing.txt)
+  rewards-tuning [--quick] [--jobs N] [--scene-bin FILE] --out DIR
+             (REW-09B: the 20-room run, rewards off and at the standard and bold profiles, on the
+              scripted 1P and 2P policies over the fixed seed set, plus the arena bots; --quick is
+              one seed and two arena seeds; writes rewards_tuning.txt and rewards_tuning.json,
+              byte-identical on every run; exit 1 when an acceptance row fails at the standard profile)
   evaluate   [--scenario all|dev|holdout|ID[,ID]] [--policy all|ID[,ID]] [--episodes N]
              [--seed N] [--max-ticks N] [--replays none|first|all] --out DIR
              (--replays defaults to first; use an empty or new DIR: files from an
@@ -410,6 +421,55 @@ fn run_companion_report(args: &Args) -> Result<bool, String> {
     Ok(true)
 }
 
+fn run_rewards_tuning(args: &Args) -> Result<bool, String> {
+    use dungeon_floorbreak::autoplay::rewards_tuning as tuning;
+    args.check_known(&["quick", "jobs", "scene-bin", "out"])?;
+    let root = args.assets_root();
+    let bin = match args.get("scene-bin") {
+        Some(path) => PathBuf::from(path),
+        None => std::env::current_exe()
+            .map_err(|e| e.to_string())?
+            .with_file_name("floor01_scene"),
+    };
+    if !bin.exists() {
+        return Err(format!(
+            "the game binary {} does not exist: build it (cargo build --bin floor01_scene) or pass --scene-bin",
+            bin.display()
+        ));
+    }
+    let plan = tuning::Plan::shipped()?;
+    let options = tuning::PassOptions {
+        quick: args.flag("quick"),
+        jobs: args.number("jobs", 4usize)?.clamp(1, 16),
+        root: root.clone(),
+    };
+    let runner = tuning::BinRunner { bin, root };
+    let out = PathBuf::from(args.require("out")?);
+    let report = tuning::run_pass(&runner, &plan, &options)?;
+    let text = tuning::render_text(&report);
+    std::fs::create_dir_all(&out).map_err(|e| format!("cannot create {}: {e}", out.display()))?;
+    for (name, body) in [
+        ("rewards_tuning.txt", text.clone()),
+        ("rewards_tuning.json", tuning::render_json(&report)),
+    ] {
+        let path = out.join(name);
+        std::fs::write(&path, body).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    }
+    print!("{text}");
+    println!("wrote rewards_tuning.txt and rewards_tuning.json");
+    let failing: Vec<&str> = report
+        .acceptance
+        .iter()
+        .filter(|row| !row.standard.pass)
+        .map(|row| row.id.as_str())
+        .collect();
+    if !failing.is_empty() {
+        eprintln!("an acceptance row fails at the standard profile: {failing:?}");
+        return Ok(false);
+    }
+    Ok(true)
+}
+
 fn list_scenarios() {
     println!("scenarios (v1 roster, Carl-only corridor fights):");
     for entry in scenario::roster() {
@@ -683,6 +743,7 @@ fn main() -> ExitCode {
         "eval" => run_party_eval(&args).map(|()| true),
         "compare" => run_compare(&args).map(|()| true),
         "companion-report" => run_companion_report(&args),
+        "rewards-tuning" => run_rewards_tuning(&args),
         "replay" => run_replay(&args),
         "benchmark" => run_benchmark(&args).map(|()| true),
         "help" | "--help" | "-h" => {

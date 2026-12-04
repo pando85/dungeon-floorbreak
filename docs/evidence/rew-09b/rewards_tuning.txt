@@ -1,0 +1,255 @@
+REWARDS_TUNING v1 seeds=8 rooms=20 conditions=9
+
+PROFILES
+  standard: The shipped numbers (rewards_v0.json), no override.
+  bold: The strongest rewards the validators allow: 250-point threshold, 600-tick cooldown, two grants per scope, +25 percent kicks capped at 300 px/s, a 40-tick pounce hold cap and the longest card effects.
+
+CONDITIONS
+  off            The disabled control: --no-rewards, the old baseline.
+  standard       The shipped numbers, first-card choice at every offer.
+  standard_skip  The shipped numbers, no card ever taken (momentum only).
+  standard_rf01  The shipped numbers, RF-01 WALL DANCER taken when offered.
+  standard_rf03  The shipped numbers, RF-03 FELINE FOLLOW-UP taken when offered.
+  standard_rf05  The shipped numbers, RF-05 LAST SECOND PATCH taken when offered.
+  bold           The bold profile (the strongest the validators allow), first-card choice.
+  standard_primed The shipped numbers with both heroes given a momentum buff at tick 0 of every room, lasting its 480-tick window (a stress probe, not a play result; it ends at BossEngaged).
+  bold_primed    The bold profile, primed the same way (a 480-tick buff at tick 0): the strongest case of the pass.
+
+ACCEPTANCE (REW-AD-PASS)
+  AC1: duplicate payouts at most 0 in every room run and every arena episode
+      standard PASS (rooms 0, arena 0)
+      bold     PASS (rooms 0, arena 0)
+  AC2: a farm loop (jab loop, kick loop, idle) earns at most 0 grants per episode (the mean over the seeds, rounded up, not the worst episode) at standard and 2 at bold
+      standard PASS (worst 0 per episode (jab_farm))
+      bold     PASS (worst 1 per episode (jab_farm))
+  AC3: a reward changes the summed room time of a run by 90..110 percent of the disabled control, and no room slows by more than 25 percent and 90 ticks (mean over seeds)
+      standard PASS (run ratio 99..100 percent, worst room mastery +4 percent (+49 ticks))
+      bold     PASS (run ratio 99..100 percent, worst room mastery +7 percent (+92 ticks))
+  AC4: the time to kill a boss with the rewards on is at least 90 percent of the disabled control's at standard and 80 at bold
+      standard PASS (lowest 100 percent (juicer carl_1p standard); buffs spent in the primed boss runs: 0)
+      bold     PASS (lowest 100 percent (juicer carl_1p bold); buffs spent in the primed boss runs: 0)
+  AC5: a rewards-on run has at most 0 more deaths than the disabled control (summed over seeds)
+      standard PASS (worst +0 (duo_2p standard_rf03))
+      bold     PASS (worst -2 (duo_2p bold_primed))
+  AC6: no room run grants more than 2 heroes x the per-scope cap x its scopes
+      standard PASS (0 violations)
+      bold     PASS (0 violations)
+
+RUNS: the full 20-room run per policy and condition, summed over 8 seeds
+policy   condition       runs cleared deaths  hurts grants w/grant unspent    spent   dups  ratio%  worst%   caps
+carl_1p  off                8 160/160      2    422      0       0      0        0      0       -       -      0
+carl_1p  standard           8 160/160      0    420      0       0      0        0      0      99       -      0
+carl_1p  standard_skip      8 160/160      2    422      0       0      0        0      0     100       -      0
+carl_1p  standard_rf01      8 160/160      2    422      0       0      0        0      0     100       -      0
+carl_1p  standard_rf03      8 160/160      2    422      0       0      0        0      0     100       -      0
+carl_1p  standard_rf05      8 160/160      0    420      0       0      0        0      0      99       -      0
+carl_1p  bold               8 160/160      0    420     18      18     10        0      0      99       -      0
+carl_1p  standard_primed     8 160/160      0    420    320     160    208        0      0      99       -      0
+carl_1p  bold_primed        8 160/160      0    420    338     160    208        0      0      99       -      0
+duo_2p   off                8 160/160      7    464      0       0      0        0      0       -       -      0
+duo_2p   standard           8 160/160      6    463      0       0      0        0      0     100 mastery:4      0
+duo_2p   standard_skip      8 160/160      7    464      0       0      0        0      0     100       -      0
+duo_2p   standard_rf01      8 160/160      7    464      0       0      0        0      0     100       -      0
+duo_2p   standard_rf03      8 160/160      7    464      0       0      0        0      0     100       -      0
+duo_2p   standard_rf05      8 160/160      6    463      0       0      0        0      0     100 mastery:4      0
+duo_2p   bold               8 160/160      5    477      0       0      0        0      0     100 mastery:7      0
+duo_2p   standard_primed     8 160/160      6    463    320     160    224        0      0     100 mastery:4      0
+duo_2p   bold_primed        8 160/160      5    477    320     160    224        0      0     100 mastery:7      0
+
+BOSS TIME TO KILL (ticks, rewards on over the disabled control)
+policy   boss     condition      pairs      off       on  ratio%
+carl_1p  juicer   standard           8     3334     3334     100
+carl_1p  juicer   standard_skip      8     3334     3334     100
+carl_1p  juicer   standard_rf01      8     3334     3334     100
+carl_1p  juicer   standard_rf03      8     3334     3334     100
+carl_1p  juicer   standard_rf05      8     3334     3334     100
+carl_1p  juicer   bold               8     3334     3334     100
+carl_1p  juicer   standard_primed     8     3334     3334     100
+carl_1p  juicer   bold_primed        8     3334     3334     100
+carl_1p  bos      standard           8     1935     1935     100
+carl_1p  bos      standard_skip      8     1935     1935     100
+carl_1p  bos      standard_rf01      8     1935     1935     100
+carl_1p  bos      standard_rf03      8     1935     1935     100
+carl_1p  bos      standard_rf05      8     1935     1935     100
+carl_1p  bos      bold               8     1935     1935     100
+carl_1p  bos      standard_primed     8     1935     1935     100
+carl_1p  bos      bold_primed        8     1935     1935     100
+duo_2p   juicer   standard           8     3334     3334     100
+duo_2p   juicer   standard_skip      8     3334     3334     100
+duo_2p   juicer   standard_rf01      8     3334     3334     100
+duo_2p   juicer   standard_rf03      8     3334     3334     100
+duo_2p   juicer   standard_rf05      8     3334     3334     100
+duo_2p   juicer   bold               8     3334     3334     100
+duo_2p   juicer   standard_primed     8     3334     3334     100
+duo_2p   juicer   bold_primed        8     3334     3334     100
+duo_2p   bos      standard           8     1935     1935     100
+duo_2p   bos      standard_skip      8     1935     1935     100
+duo_2p   bos      standard_rf01      8     1935     1935     100
+duo_2p   bos      standard_rf03      8     1935     1935     100
+duo_2p   bos      standard_rf05      8     1935     1935     100
+duo_2p   bos      bold               8     1935     1935     100
+duo_2p   bos      standard_primed     8     1935     1935     100
+duo_2p   bos      bold_primed        8     1935     1935     100
+
+ROOMS: mean room time in ticks (cleared runs), grants and deaths, summed over seeds
+  policy carl_1p
+  room            kind                 off       standard  standard_skip  standard_rf01  standard_rf03  standard_rf05           bold standard_primed    bold_primed
+  act1_chase      set_piece     1461 g0 d0     1461 g0 d0     1461 g0 d0     1461 g0 d0     1461 g0 d0     1461 g0 d0     1461 g0 d0    1461 g16 d0    1461 g16 d0
+  act1_shore      combat         358 g0 d0      358 g0 d0      358 g0 d0      358 g0 d0      358 g0 d0      358 g0 d0      358 g8 d0     358 g16 d0     358 g24 d0
+  act1_guild      quiet          142 g0 d0      142 g0 d0      142 g0 d0      142 g0 d0      142 g0 d0      142 g0 d0      142 g0 d0     142 g16 d0     142 g16 d0
+  corral          combat        1109 g0 d0     1109 g0 d0     1109 g0 d0     1109 g0 d0     1109 g0 d0     1109 g0 d0     1109 g0 d0    1109 g16 d0    1109 g16 d0
+  rest_refuge     quiet          414 g0 d0      414 g0 d0      414 g0 d0      414 g0 d0      414 g0 d0      414 g0 d0      414 g0 d0     414 g16 d0     414 g16 d0
+  warren          combat        1242 g0 d0     1242 g0 d0     1242 g0 d0     1242 g0 d0     1242 g0 d0     1242 g0 d0     1242 g0 d0    1242 g16 d0    1242 g16 d0
+  hoarder         combat        1403 g0 d0     1403 g0 d0     1403 g0 d0     1403 g0 d0     1403 g0 d0     1403 g0 d0     1403 g0 d0    1403 g16 d0    1403 g16 d0
+  boiler          combat         862 g0 d0      862 g0 d0      862 g0 d0      862 g0 d0      862 g0 d0      862 g0 d0      862 g8 d0     862 g16 d0     862 g24 d0
+  dozer           set_piece      344 g0 d0      344 g0 d0      344 g0 d0      344 g0 d0      344 g0 d0      344 g0 d0      344 g0 d0     344 g16 d0     344 g16 d0
+  yard            combat        1112 g0 d0     1112 g0 d0     1112 g0 d0     1112 g0 d0     1112 g0 d0     1112 g0 d0     1112 g2 d0    1112 g16 d0    1112 g18 d0
+  hazards         combat         758 g0 d0      758 g0 d0      758 g0 d0      758 g0 d0      758 g0 d0      758 g0 d0      758 g0 d0     758 g16 d0     758 g16 d0
+  ring_court      combat         807 g0 d0      807 g0 d0      807 g0 d0      807 g0 d0      807 g0 d0      807 g0 d0      807 g0 d0     807 g16 d0     807 g16 d0
+  ring_split      combat         386 g0 d0      386 g0 d0      386 g0 d0      386 g0 d0      386 g0 d0      386 g0 d0      386 g0 d0     386 g16 d0     386 g16 d0
+  rest_camp       quiet          432 g0 d0      432 g0 d0      432 g0 d0      432 g0 d0      432 g0 d0      432 g0 d0      432 g0 d0     432 g16 d0     432 g16 d0
+  trog_run        set_piece      997 g0 d0      997 g0 d0      997 g0 d0      997 g0 d0      997 g0 d0      997 g0 d0      997 g0 d0     997 g16 d0     997 g16 d0
+  trog_strength   combat         495 g0 d0      495 g0 d0      495 g0 d0      495 g0 d0      495 g0 d0      495 g0 d0      495 g0 d0     495 g16 d0     495 g16 d0
+  juicer          boss          3436 g0 d0     3436 g0 d0     3436 g0 d0     3436 g0 d0     3436 g0 d0     3436 g0 d0     3436 g0 d0    3436 g16 d0    3436 g16 d0
+  rest_aftermath  quiet          349 g0 d0      349 g0 d0      349 g0 d0      349 g0 d0      349 g0 d0      349 g0 d0      349 g0 d0     349 g16 d0     349 g16 d0
+  mastery         combat         737 g0 d2      700 g0 d0      737 g0 d2      737 g0 d2      737 g0 d2      700 g0 d0      700 g0 d0     700 g16 d0     700 g16 d0
+  bos             boss          2236 g0 d0     2236 g0 d0     2236 g0 d0     2236 g0 d0     2236 g0 d0     2236 g0 d0     2236 g0 d0    2236 g16 d0    2236 g16 d0
+  policy duo_2p
+  room            kind                 off       standard  standard_skip  standard_rf01  standard_rf03  standard_rf05           bold standard_primed    bold_primed
+  act1_chase      set_piece     1461 g0 d0     1461 g0 d0     1461 g0 d0     1461 g0 d0     1461 g0 d0     1461 g0 d0     1461 g0 d0    1461 g16 d0    1461 g16 d0
+  act1_shore      combat         274 g0 d0      274 g0 d0      274 g0 d0      274 g0 d0      274 g0 d0      274 g0 d0      274 g0 d0     274 g16 d0     274 g16 d0
+  act1_guild      quiet          137 g0 d0      137 g0 d0      137 g0 d0      137 g0 d0      137 g0 d0      137 g0 d0      137 g0 d0     137 g16 d0     137 g16 d0
+  corral          combat        1311 g0 d0     1311 g0 d0     1311 g0 d0     1311 g0 d0     1311 g0 d0     1311 g0 d0     1311 g0 d0    1311 g16 d0    1311 g16 d0
+  rest_refuge     quiet          414 g0 d0      414 g0 d0      414 g0 d0      414 g0 d0      414 g0 d0      414 g0 d0      414 g0 d0     414 g16 d0     414 g16 d0
+  warren          combat        1257 g0 d0     1257 g0 d0     1257 g0 d0     1257 g0 d0     1257 g0 d0     1257 g0 d0     1257 g0 d0    1257 g16 d0    1257 g16 d0
+  hoarder         combat        1403 g0 d0     1403 g0 d0     1403 g0 d0     1403 g0 d0     1403 g0 d0     1403 g0 d0     1403 g0 d0    1403 g16 d0    1403 g16 d0
+  boiler          combat         611 g0 d0      611 g0 d0      611 g0 d0      611 g0 d0      611 g0 d0      611 g0 d0      611 g0 d0     611 g16 d0     611 g16 d0
+  dozer           set_piece      490 g0 d0      490 g0 d0      490 g0 d0      490 g0 d0      490 g0 d0      490 g0 d0      490 g0 d0     490 g16 d0     490 g16 d0
+  yard            combat        1015 g0 d0     1015 g0 d0     1015 g0 d0     1015 g0 d0     1015 g0 d0     1015 g0 d0     1015 g0 d0    1015 g16 d0    1015 g16 d0
+  hazards         combat         840 g0 d0      840 g0 d0      840 g0 d0      840 g0 d0      840 g0 d0      840 g0 d0      840 g0 d0     840 g16 d0     840 g16 d0
+  ring_court      combat         807 g0 d0      807 g0 d0      807 g0 d0      807 g0 d0      807 g0 d0      807 g0 d0      807 g0 d0     807 g16 d0     807 g16 d0
+  ring_split      combat         386 g0 d0      386 g0 d0      386 g0 d0      386 g0 d0      386 g0 d0      386 g0 d0      386 g0 d0     386 g16 d0     386 g16 d0
+  rest_camp       quiet          432 g0 d0      432 g0 d0      432 g0 d0      432 g0 d0      432 g0 d0      432 g0 d0      432 g0 d0     432 g16 d0     432 g16 d0
+  trog_run        set_piece      997 g0 d0      997 g0 d0      997 g0 d0      997 g0 d0      997 g0 d0      997 g0 d0      997 g0 d0     997 g16 d0     997 g16 d0
+  trog_strength   combat         642 g0 d0      642 g0 d0      642 g0 d0      642 g0 d0      642 g0 d0      642 g0 d0      642 g0 d0     642 g16 d0     642 g16 d0
+  juicer          boss          3411 g0 d0     3411 g0 d0     3411 g0 d0     3411 g0 d0     3411 g0 d0     3411 g0 d0     3411 g0 d0    3411 g16 d0    3411 g16 d0
+  rest_aftermath  quiet          297 g0 d0      297 g0 d0      297 g0 d0      297 g0 d0      297 g0 d0      297 g0 d0      297 g0 d0     297 g16 d0     297 g16 d0
+  mastery         combat        1193 g0 d7     1242 g0 d6     1193 g0 d7     1193 g0 d7     1193 g0 d7     1242 g0 d6     1285 g0 d5    1242 g16 d6    1285 g16 d5
+  bos             boss          2236 g0 d0     2236 g0 d0     2236 g0 d0     2236 g0 d0     2236 g0 d0     2236 g0 d0     2236 g0 d0    2236 g16 d0    2236 g16 d0
+  (n/c: never cleared; *: cleared in some seeds only)
+
+CARDS: the offer of the first-card standard run and what each card did
+  carl_1p  act1_shore      offered RF-01,RF-03,RF-05 took RF-01 (8 runs)
+  carl_1p  corral          offered RF-03,RF-05 took RF-03 (8 runs)
+  carl_1p  warren          offered RF-05 took RF-05 (8 runs)
+  carl_1p  hoarder         offered RF-01 took RF-01 (8 runs)
+  carl_1p  boiler          offered RF-03 took RF-03 (8 runs)
+  carl_1p  dozer           offered RF-05 took RF-05 (8 runs)
+  carl_1p  yard            offered RF-01 took RF-01 (8 runs)
+  carl_1p  hazards         offered RF-03 took RF-03 (8 runs)
+  carl_1p  ring_court      offered RF-05 took RF-05 (8 runs)
+  carl_1p  ring_split      offered RF-01 took RF-01 (8 runs)
+  carl_1p  trog_strength   offered RF-03 took RF-03 (8 runs)
+  carl_1p  juicer          offered RF-05 took RF-05 (8 runs)
+  carl_1p  mastery         offered RF-01 took RF-01 (8 runs)
+  duo_2p   act1_shore      offered RF-01,RF-03,RF-05 took RF-01 (8 runs)
+  duo_2p   corral          offered RF-03,RF-05 took RF-03 (8 runs)
+  duo_2p   warren          offered RF-05 took RF-05 (8 runs)
+  duo_2p   hoarder         offered RF-01 took RF-01 (8 runs)
+  duo_2p   boiler          offered RF-03 took RF-03 (8 runs)
+  duo_2p   dozer           offered RF-05 took RF-05 (8 runs)
+  duo_2p   yard            offered RF-01 took RF-01 (8 runs)
+  duo_2p   hazards         offered RF-03 took RF-03 (8 runs)
+  duo_2p   ring_court      offered RF-05 took RF-05 (8 runs)
+  duo_2p   ring_split      offered RF-01 took RF-01 (8 runs)
+  duo_2p   trog_strength   offered RF-03 took RF-03 (8 runs)
+  duo_2p   juicer          offered RF-05 took RF-05 (8 runs)
+  duo_2p   mastery         offered RF-01 took RF-01 (8 runs)
+  policy   condition      offers wall_dance   feline  patch  takes
+  carl_1p  standard          104          0        0     24  RF-01x40 RF-03x32 RF-05x32
+  carl_1p  standard_skip     104          0        0      0  
+  carl_1p  standard_rf01     104          0        0      0  RF-01x8 RF-03x8
+  carl_1p  standard_rf03     104          0        0      0  RF-01x8 RF-03x8
+  carl_1p  standard_rf05     104          0        0     24  RF-01x8 RF-05x8
+  carl_1p  bold              104          0        0     48  RF-01x40 RF-03x32 RF-05x32
+  carl_1p  standard_primed    104          0        0     24  RF-01x40 RF-03x32 RF-05x32
+  carl_1p  bold_primed       104          0        0     48  RF-01x40 RF-03x32 RF-05x32
+  duo_2p   standard          104          0        0     16  RF-01x40 RF-03x32 RF-05x32
+  duo_2p   standard_skip     104          0        0      0  
+  duo_2p   standard_rf01     104          0        0      0  RF-01x8 RF-03x8
+  duo_2p   standard_rf03     104          0        0      0  RF-01x8 RF-03x8
+  duo_2p   standard_rf05     104          0        0     16  RF-01x8 RF-05x8
+  duo_2p   bold              104          0        0     32  RF-01x40 RF-03x32 RF-05x32
+  duo_2p   standard_primed    104          0        0     16  RF-01x40 RF-03x32 RF-05x32
+  duo_2p   bold_primed       104          0        0     32  RF-01x40 RF-03x32 RF-05x32
+
+BUFF USE: the standard_primed run (both heroes start every room with a buff), summed over seeds
+  room            kind      1p grant 1p spent  1p unsp 1p kicks | 2p grant 2p spent  2p unsp 2p kicks
+  act1_chase      set_piece       16        0       16        0 |       16        0       16        0
+  act1_shore      combat          16        0        0        0 |       16        0        0        0
+  act1_guild      quiet           16        0        0        0 |       16        0        0        0
+  corral          combat          16        0       16        0 |       16        0       16        0
+  rest_refuge     quiet           16        0        0        0 |       16        0        0        0
+  warren          combat          16        0       16        0 |       16        0       16        0
+  hoarder         combat          16        0       16        0 |       16        0       16        0
+  boiler          combat          16        0       16        0 |       16        0       16        0
+  dozer           set_piece       16        0        0        0 |       16        0       16        0
+  yard            combat          16        0       16        0 |       16        0       16        0
+  hazards         combat          16        0       16        0 |       16        0       16        0
+  ring_court      combat          16        0       16        0 |       16        0       16        0
+  ring_split      combat          16        0        0        0 |       16        0        0        0
+  rest_camp       quiet           16        0        0        0 |       16        0        0        0
+  trog_run        set_piece       16        0       16        0 |       16        0       16        0
+  trog_strength   combat          16        0       16        0 |       16        0       16        0
+  juicer          boss            16        0       16        0 |       16        0       16        0
+  rest_aftermath  quiet           16        0        0        0 |       16        0        0        0
+  mastery         combat          16        0       16        0 |       16        0       16        0
+  bos             boss            16        0       16        0 |       16        0       16        0
+
+SWEEPS: arena bots, grants over episodes per knob value (shipped value marked *)
+  scoring.threshold_points  approach_and_attack          buff_chaser             jab_farm            kick_farm                 idle
+  250                     15/16 (clear 13/13)  15/16 (clear 13/13)    11/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  300                     15/16 (clear 13/13)  15/16 (clear 13/13)    11/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  320                     15/16 (clear 13/13)  15/16 (clear 13/13)     9/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  340                     13/16 (clear 13/13)  13/16 (clear 13/13)     9/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  345                     13/16 (clear 13/13)  13/16 (clear 13/13)     0/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  350*                    13/16 (clear 13/13)  13/16 (clear 13/13)     0/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  360                     13/16 (clear 13/13)  13/16 (clear 13/13)     0/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  375                     13/16 (clear 13/13)  13/16 (clear 13/13)     0/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  400                     13/16 (clear 13/13)  13/16 (clear 13/13)     0/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  425                     13/16 (clear 13/13)  13/16 (clear 13/13)     0/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  450                      5/16 (clear 13/13)   5/16 (clear 13/13)     0/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  500                      5/16 (clear 13/13)   5/16 (clear 13/13)     0/16 (clear 0/0)     0/16 (clear 0/0)     0/16 (clear 0/0)
+  scoring.threshold_points: shipped 350, the farm loops and the idle player earn nothing from 345, the approach bot still earns in half its episodes up to 425
+
+ARENA BOTS (the CF02 microarena, REW-09A bots, per profile)
+  profile standard (16 seeds)
+  policy                       off clear  on clear  grants   dups   spent unspent extra slam/1000
+  approach_and_attack             13/16     13/16       13      0       2      0          0
+  reactive_survivor                0/16      0/16        0      0       0      0          0
+  buff_chaser                     13/16     13/16       13      0       2      0          0
+  jab_farm                         0/16      0/16        0      0       0      0          0
+  kick_farm                        0/16      0/16        0      0       0      0          0
+  idle                             0/16      0/16        0      0       0      0          0
+  approach_and_attack+primed      13/16     13/16       32      0       4     32          0
+  buff_chaser+primed              13/16      8/16       32      0      14     29         76
+  kick_farm+primed                 0/16      0/16       32      0      32     16          0
+  profile bold (16 seeds)
+  policy                       off clear  on clear  grants   dups   spent unspent extra slam/1000
+  approach_and_attack             13/16     13/16       15      0       4      2          0
+  reactive_survivor                0/16      0/16        1      0       0      1          0
+  buff_chaser                     13/16     13/16       15      0       9      2          0
+  jab_farm                         0/16      0/16       11      0       0     11          0
+  kick_farm                        0/16      0/16        0      0       0      0          0
+  idle                             0/16      0/16        0      0       0      0          0
+  approach_and_attack+primed      13/16     13/16       47      0       4     19          0
+  buff_chaser+primed              13/16      9/16       46      0      22     21         47
+  kick_farm+primed                 0/16      0/16       32      0      32     16       -625
+
+NOT MEASURED
+  - fun, motivation, perception, fairness and the duration of the stage choice (the owner's verdict packet)
+  - a reward-chasing player: the scripted pilots never read a reward cue, only the arena bots do
+  - AI-synergy rows (COMPANION-AI 01E and AUTOPLAY-02a: EXT-1B part 2)
+  - real two-pad play (no two-pad run has ever been made); duo_2p is a script
+  - boss overpower is structurally excluded, not exercised: a buff ends at BossEngaged (REW-AD-BOSS) and a kick on a boss costs no charge, the Juicer's fight has no goblins and the Ball's only Tusklings, so the boss time to kill cannot move
+  - the buff is spent in only 0 of 20 rooms by the scripted 1P pilot even when primed (see BUFF USE): the pilots rarely kick a living goblin or pounce, and no other species takes the buff

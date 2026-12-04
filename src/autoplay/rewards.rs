@@ -136,6 +136,39 @@ pub fn reward_diagnostics(combat: &CombatState) -> Option<RewardDiagnostics> {
     })
 }
 
+/// The version of the [`diag_line`] format.
+pub const DIAG_LINE_VERSION: u32 = 1;
+
+/// REW-09B: the privileged counters of a run as one `REWARD_DIAG v1 key=value ...` line, printed by
+/// `floor01_scene --headless-floor01-smoke --rewards-profile ID` for the tuning harness. Every value is
+/// an integer; the key order is fixed, so two runs of one commit print the same bytes.
+pub fn diag_line(diag: &RewardDiagnostics) -> String {
+    let (s, m) = (&diag.style, &diag.momentum);
+    let (p, b) = (&diag.plain_launches, &diag.buffed_launches);
+    format!(
+        "REWARD_DIAG v{DIAG_LINE_VERSION} facts={} eligible={} scopes={} duplicate_payouts={} rejected={} suppressed_cooldown={} grants={} refreshed={} refused_cap={} expired_unused={} kicks_spent={} holds_spent={} hold_ticks_added={} plain_launches={} plain_slams={} plain_contacts={} buffed_launches={} buffed_slams={} buffed_contacts={}",
+        s.facts,
+        s.eligible,
+        s.scopes,
+        s.duplicate_payouts,
+        s.rejected,
+        s.suppressed_cooldown,
+        m.grants,
+        m.refreshed,
+        m.refused_cap,
+        m.expired_unused,
+        m.kicks_spent,
+        m.holds_spent,
+        m.hold_ticks_added,
+        p.launches,
+        p.wall_slams,
+        p.body_contacts,
+        b.launches,
+        b.wall_slams,
+        b.body_contacts,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,6 +224,26 @@ mod tests {
         for v in seen.own.iter().chain(seen.ally.iter()) {
             assert!((0.0..=1.0).contains(v));
         }
+    }
+
+    #[test]
+    fn the_diag_line_is_versioned_ordered_and_all_integers() {
+        let sim = sim(true);
+        let line = diag_line(&reward_diagnostics(&sim.combat).expect("rewards on"));
+        assert!(line.starts_with("REWARD_DIAG v1 facts=0 eligible=0 scopes="));
+        let keys: Vec<&str> = line
+            .split(' ')
+            .skip(2)
+            .map(|kv| kv.split_once('=').expect("key=value").0)
+            .collect();
+        assert_eq!(keys.len(), 19);
+        assert_eq!(keys[3], "duplicate_payouts");
+        assert_eq!(keys[18], "buffed_contacts");
+        assert!(
+            line.split(' ')
+                .skip(2)
+                .all(|kv| kv.split_once('=').unwrap().1.parse::<u32>().is_ok())
+        );
     }
 
     #[test]

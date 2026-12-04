@@ -398,6 +398,30 @@ impl OfferPrompt {
         Choice::first_card(&self.offer, &self.base)
     }
 
+    /// REW-09B (the tuning harness): the player who **keeps** card `id`. Take it when it is offered
+    /// (at the cap it replaces the oldest card, like [`Self::first_card`]); when it is not (it is
+    /// held already) fill a free slot with the first card, and at the cap take nothing, so the
+    /// preferred card is never the one given up.
+    pub fn pick_card(&self, id: &str) -> Choice {
+        let cap = usize::from(crate::rewards::cards::catalogue().team_cap);
+        let Some(card) = self.offer.cards.iter().find(|c| c.as_str() == id) else {
+            return if self.base.modifiers.len() >= cap {
+                Choice::Skip
+            } else {
+                self.first_card()
+            };
+        };
+        if self.base.modifiers.len() >= cap
+            && let Some(oldest) = self.base.modifiers.first()
+        {
+            return Choice::Replace {
+                take: card.clone(),
+                drop: oldest.id.clone(),
+            };
+        }
+        Choice::Take(card.clone())
+    }
+
     /// `argv` (a [`Decision::Relaunch`] argument list, which carries the reward
     /// state **before** the choice) with the carry replaced by the state after
     /// `choice`.

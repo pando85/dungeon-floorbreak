@@ -26,6 +26,7 @@ pub mod replay;
 pub mod reward;
 pub mod rewards;
 pub mod rewards_report;
+pub mod rewards_tuning;
 pub mod scenario;
 
 pub use action::{ACTION_V1_LEN, ActionV1, UnavailableCounters};
