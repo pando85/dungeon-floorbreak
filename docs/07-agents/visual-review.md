@@ -1,46 +1,32 @@
-# Visual review protocol for AI-authored pixel art
+# Visual review protocol
 
-## Review order
+The binding rules are in the [art process](art-process.md): the standards (section 4), the review and its pass bar (section 5) and the owner's batch review (section 6). This page keeps the order of looking and the questions a reviewer asks.
 
-1. Compare canonical master sprites against candidate at source resolution, no smoothing.
-2. View contact sheets with consistent crop and pivots (idle, run, fall, cast/plant, hurt).
-3. Play loop GIF or video at real target display scaling and speed.
-4. Overlay the character on neutral background, normal gameplay background, busy explosion and overlapping ally.
-5. Inspect hit-frame timing, silhouette, frame pivot alignment, palette and readable damage/cooldown feedback.
-6. Record pass/fail with links, 3 actionable changes at most per iteration, and human decision.
+## Order of looking
 
-## Automated checks
+1. The approved concept next to the candidate at 1x and 4x, no smoothing.
+2. The room's start view and main fight view **captured from the game binary** (`python3 scripts/room_shots.py <room>`), at 1x and enlarged, with the HUD.
+3. The squint image (the fight view at 80x45 grayscale) and the value report.
+4. A frame strip of each action in play: idle, run, each attack from tell to recovery, hurt, defeat.
+5. The busy cases: an explosion, an overlapping ally, the boss beside the hero.
+6. The floor contact sheet, for how the room sits among the others.
 
-- Atlas files exist and metadata matches declared animations.
-- Every frame rectangle lies inside atlas; alpha is respected.
-- Pivots vary within explicitly allowed bounds.
-- No missing/duplicate frame indexes; no negative frame duration.
-- All asset identifiers and sources have license/provenance entries.
-- Detect unusually changed silhouette bounding box and color palette drift as **warnings**, not absolute vetoes.
+Record what was looked at, the score per line, and at most a handful of actionable changes per round.
 
-## Human review questions
+## Questions
 
-- Can I identify Carl/Donut-equivalent silhouette in <1 second without reading text?
-- Can I see whether an explosion broke wood or only created sparks?
-- Is dark scenery atmospheric without hiding projectiles and breakable edges?
-- Does the run animation feel energetic instead of sliding/puppeteering?
-- Are melee and magical attack active frames obvious?
-- Does it still read on 1280×800 handheld scale?
+- Can I find Carl, Donut and every enemy in under a second without reading text?
+- With the title cropped off, can I name this room?
+- Does the eye go to where the player acts, or to a torch, an arch or the HUD?
+- Can I see whether an explosion broke something or only made sparks?
+- Is the dark atmospheric without hiding projectiles, tells and breakable edges?
+- Does the run feel energetic instead of sliding? Do the torso and head move?
+- Are the active frames of melee and magic obvious, and does a hit show a spark and a recoil?
+- Does it still read at 1280x800 handheld scale?
 
-## Evaluation record template
+## Automated checks (the floor, not the bar)
 
-```yaml
-asset_id: caster_idle_v3
-source_commit: '<sha>'
-comparison_reference: 'canonical-v1'
-preview: 'artifacts/caster_idle_v3.gif'
-passes:
-  silhouette: true
-  palette: true
-  pivot_alignment: false
-  readability_in_explosion: true
-human_approved: false
-issues:
-  - 'Ear jumps one pixel during the second idle loop'
-next_action: 'Correct pivot, regenerate atlas and repeat comparison'
-```
+- Atlas files exist and metadata matches the declared animations; every frame rectangle lies inside the atlas; alpha is respected.
+- Pivots vary within the allowed bounds; no missing or duplicate frame indexes; no negative duration.
+- Every asset identifier and source has a licence and provenance entry.
+- Silhouette bounding-box jumps and palette drift are reported as warnings.

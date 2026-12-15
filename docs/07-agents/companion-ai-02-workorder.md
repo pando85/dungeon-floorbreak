@@ -12,7 +12,7 @@ Make the AI Donut act on her own judgement: her own spacing, her own targets, pe
 
 - **Design:** done by the top tier (this file and the spec). Design problems found during execution go back to the top tier with a short note; the executor does not re-decide them.
 - **Execution:** medium tier, one agent per PR below.
-- **Review:** an independent reviewer per PR against the spec sections the PR names (top tier; under the [temporary review gate](agent-orchestration.md#temporary-review-gate-owner-decision-2026-11-20) a separate medium-tier agent, and the PR then owes a top-tier re-review after the reset). The owner judges game feel after merge.
+- **Review:** an independent reviewer per PR against the spec sections the PR names (top tier; under the [temporary review gate](owner-directives.md) a separate medium-tier agent, and the PR then owes a top-tier re-review after the reset). The owner judges game feel after merge.
 
 ## Prerequisites: PR #170 and DM-A
 

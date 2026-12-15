@@ -56,7 +56,7 @@
   - `src/f01_hoarder.rs`: the room module pattern;
   - `src/f01_run.rs` (#270): a listed room joins `--f01-run` in manifest order;
   - `assets/levels/f01_late/manifest.json`: `story_order` already holds `dozer` between `boiler` and `hazards` with `f01_pin_post_pile_boss`.
-- **Backlog [CA2-FU-HAZ](../04-production/backlog.md) U-1:** a moving wheel would rebuild the nav graph every tick; ruling 6 of #220 says DOZER-CORE feeds a swept envelope over its lead time, rounded outward to 16 px. Section 7 does exactly that.
+- **Backlog [CA2-FU-HAZ](../04-production/backlog-history.md) U-1:** a moving wheel would rebuild the nav graph every tick; ruling 6 of #220 says DOZER-CORE feeds a swept envelope over its lead time, rounded outward to 16 px. Section 7 does exactly that.
 - **Not touched:** owner drafts #179 (the opening chase choreography, since carried onto main as [the Dozer opening choreography](floor-01-dozer-opening-choreography.md)) and #187 (quiet setpieces). CHASE-01 keeps its own values on the same core (section 4.4).
 
 ## 2. Reconciliation: DOZ-01 section 9, the revenge doc and K5

@@ -1,39 +1,33 @@
-# Pixel-art production pipeline and routing experiment (Floor 01)
+# Pixel-art pipeline: routing, toolkit notes and cost history
 
-Owner-approved plan, 2026-11-18. It refines [agent-orchestration.md](agent-orchestration.md) and the "Model routing for art work" section of [AGENTS.md](../../AGENTS.md) without changing them: Opus designs, Sonnet executes, a separate Opus reviews, the owner reviews at the end. Harness: **Claude Code** (subagents).
+**Status (2026-12-15):** the binding rules for art are now in the [art process](art-process.md). This page keeps the difficulty routing in its revised form, and below it, unchanged, the production order, pipeline stages, toolkit notes and the measured results of the routing experiments of November 2026. Where the history below contradicts the art process (tool-call caps, the 3-image review pack, "readability sets", USD per frame as the measure of success), the art process wins. The [art audit](../04-production/audits/2026-12-15-art-audit.md) explains why those rules were retired.
 
 ## Routing by difficulty
 
-**Owner decision, 2026-11-18 (provisional: based on one pilot per configuration, see section 5; re-check with the cost ledger after three more assets).** Every pixel-art work order is routed by its difficulty. The orchestrator scores the asset before writing any brief and records the score and route in the PR body.
+Revised 2026-12-15 (first version: owner decision 2026-11-18). The orchestrator scores the asset before writing a brief and records the score and route in the PR body.
 
-**Difficulty score** (one point each):
+**Difficulty score** (one point each): a new design, not a variant of an `agent-passed` asset; native height above about 40 px; complex anatomy or construction (long neck, many legs or parts, vehicle, rig with moving parts); carries VFX, projectiles or special states.
 
-1. New design, not a variant of an approved asset.
-2. Native height above about 40 px.
-3. Complex anatomy or construction: long neck, many legs or parts, vehicle, rig with moving parts.
-4. Carries VFX, projectiles or special states beyond the readability set.
+| Class | Score | Who designs and draws |
+| --- | --- | --- |
+| **Hero, boss, target frame, landmark, hit effect** | any | the top tier designs and draws every frame, by eye, in the scene |
+| **Hard or medium** (new enemy design) | 2 to 4 | the top tier designs and draws every key pose and corrects every in-between; the medium tier may block in-betweens from the keys |
+| **Easy** (variant of an `agent-passed` asset, tiles, kit extensions, props) | 0 to 1 | the top tier writes the page and draws one hero key; the medium tier draws the rest; a pure variant may be medium-tier only |
 
-| Class | Score | Examples | Route |
-| --- | --- | --- | --- |
-| **Easy** | 0–1 | Brood Guardian, Bomb Bard, Tusklings, Troglodyte variants, props, kit-extension environment pieces | **C**: top tier writes the spec and draws 1 hero key; medium tier draws the rest. **Add the silhouette gate on the hero key when the asset is a new design** (score item 1). A medium-tier-only design with a top-tier review is allowed for pure variants |
-| **Medium** | 2 | Rot Sticker, Green Slime, Troglodyte base | **B + silhouette gate**: medium tier drafts size, palette, all keys and the spec; a fresh top-tier editor corrects and freezes them; the gate checks the edited keys before in-betweens |
-| **Hard** | 3–4 | Bad Llama, Copper Chopper | **B + silhouette gate** |
-| **Boss** | any boss | The Hoarder, The Juicer, Ball of Swine | **A + silhouette gate**: top tier designs and draws every key; budget one extra review round |
+For every class: the design starts from the concept side-by-side and a capture of the scene ([art process, section 2](art-process.md#2-the-design)); the **silhouette gate** stays (after the first key exists and before more frames are drawn, a fresh top-tier agent compares the key at 1x in the lit scene with the concept crop and answers one question: does it read as the approved design?); the review is the [art review](art-process.md#5-the-art-review) in the running game, with per-line floors. There are no tool-call or image caps.
 
-**Orchestrator autonomy (owner, 2026-11-18):** the orchestrator picks the next pixel-art work orders itself, following the production order (section 1), the difficulty routing above and any blocking dependencies, and runs **up to three work orders in parallel**. It asks the owner only for decisions that are genuinely the owner's (canon, scope, rights, cross-cutting art direction), and reports per batch.
+Lessons of the experiments that still hold:
 
-**Silhouette gate (every new design, decision 2026-11-18 after wave 1, see section 6):** after the idle key (or the edited key set) exists and before in-betweens are drawn, a fresh top-tier agent (about 5 tool calls) compares the idle key at 1× in the lit scene with the concept crop and answers one question: does it read as the approved creature? A "no" goes back to design before more pixels are drawn. Reason: in the pilot the A-route Bad Llama was fully keyed and in-betweened before the review found it read as a goat (section 5).
-
-**Configurations** (as defined in section 4): **A** top tier draws all keys and writes the spec; **B** medium tier drafts, a fresh top-tier editor corrects; **C** top tier writes the spec and one hero key, medium tier draws the rest. Execution (E), gate (G), blind review (R) and the fix loop are the same for all.
-
-**Fix-loop rules learned in the pilot:**
-
-- When the independent review lists execution items that touch a frozen key, the reviewer is the design authority for exactly those changes: the medium tier applies them, re-freezes the key and records the approval in the spec. No extra top-tier design round.
-- A review that finds design defects goes to a fresh top-tier designer, then a narrow top-tier re-review.
-- Agents never edit `docs/04-production/backlog.md` (it caused merge conflicts on every PR); the orchestrator updates it after merge.
-- Agents do not wait for CI; they push and report.
+- The silhouette gate pays for itself: a "no" before in-betweens costs a fraction of a redesign after them.
+- When a review lists execution items that touch a frozen key, the reviewer is the design authority for exactly those changes; the executor applies them and records the approval.
+- Agents never edit `docs/04-production/backlog.md`; the orchestrator updates it after merge.
 - Spec status lines and design sections never name models or tiers, so reviews stay blind; provenance lives only in Rights/Provenance.
 - Each agent keeps scratch files in its own subfolder.
+- Write the walk contact plan (which foot is planted for how many frames, px per frame, bob) into the design up front.
+
+## History (November 2026, unchanged below)
+
+The sections below record how assets were produced and what they cost up to 2026-11-18. "Opus" and "Sonnet" name the top and medium tiers of that time.
 
 ## 1. Production order (Floor 01, by first appearance)
 

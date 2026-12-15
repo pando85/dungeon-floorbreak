@@ -72,6 +72,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p 'test_pixelart_*.py' -v
           python3 -m unittest discover -s tests -p 'test_agent_cost_report.py' -v
+          python3 -m unittest discover -s tests -p 'test_room_shots.py' -v
       - name: Re-export must be byte-identical (every file under generated/art, recursively)
         run: |
           find generated/art -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/first.sha256"
