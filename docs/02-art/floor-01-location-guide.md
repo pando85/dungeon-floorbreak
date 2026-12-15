@@ -1,5 +1,7 @@
 # Floor 01 location guide: zones, rooms, layout rules and the Juicer arena v2
 
+**Read with the [art process](../07-agents/art-process.md) (2026-12-15), which overrides this page where they differ:** the palette is a discipline, not a lock (a zone may add a ramp its target frame needs); rooms are accepted one by one on in-engine captures; `rest_refuge` is not exempt from redesign. The diagnosis, the zones, the landmarks and the layout rules below stand.
+
 **Status:** design adopted (orchestrator defaults); **owner art review pending** (the mock-ups); **owner lore review pending** (every "before the dungeon" line and every place name below is a draft). The room layout validator of section 4 is implemented in report mode (ENVR-01, [`docs/evidence/envr-01/`](../evidence/envr-01/README.md)); nothing else here is implemented. Work order ENV-GUIDE-01. The execution slices are in [env-rooms-02-workorder.md](../07-agents/env-rooms-02-workorder.md). Evidence: [`docs/evidence/env-guide-01/`](../evidence/env-guide-01/README.md).
 
 **Source of the work (owner feedback, 2026-12-04):**

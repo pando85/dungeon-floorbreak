@@ -20,6 +20,8 @@ Per room, under OUT/<room>/:
     frames/frame_*.png        the full strip frames (the input scripts/room_gif.py takes)
     timeline.png              one thumbnail per --coarse-step ticks of the whole scripted run
     squint.png                the fight still as 80x45 grayscale, shown at 8x (the squint test)
+    fight_scale3.png          the fight tick again at --full-scale (default 3: 1920x1080, the output the
+                              player sees, with the lighting pass per output pixel; ADR-0007)
     value_report.json / .md   luma of the frame bands and of the actors against their surround
     coarse.log, strip.log     the two game runs
 and under OUT/: floor_value_report.md and, with --all (or several rooms), floor_contact_sheet.png
@@ -157,12 +159,13 @@ def manifest_rooms(root: Path) -> list[dict]:
     return [{"id": row["id"], "title": row.get("title", row["id"])} for row in data["rooms"]]
 
 
-def game_command(binary: Path, room: str, sequence: tuple[int, int, int], capture_dir: Path) -> list[str]:
+def game_command(binary: Path, room: str, sequence: tuple[int, int, int], capture_dir: Path,
+                 scale: int = 1) -> list[str]:
     """The launch line. `--no-save` comes right after the binary (tests/test_scripts_no_save.py)."""
     if room not in PILOTS:
         raise KeyError(f"no pilot entry for room {room!r}: add it to PILOTS in scripts/room_shots.py")
     first, step, count = sequence
-    return [str(binary), "--no-save", "--scene", "f01_late", "--f01-room", room, "--scale", "1",
+    return [str(binary), "--no-save", "--scene", "f01_late", "--f01-room", room, "--scale", str(scale),
             "--capture-sequence", f"{first}:{step}:{count}", "--capture-dir", str(capture_dir),
             "--no-audio", "--no-record", *PILOTS[room]]
 
@@ -477,6 +480,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--coarse-step", type=int, default=60, help="ticks between timeline frames (default 60)")
     parser.add_argument("--strip-step", type=int, default=4, help="ticks between strip frames (default 4)")
     parser.add_argument("--strip-count", type=int, default=16, help="frames in the strip (default 16)")
+    parser.add_argument("--full-scale", type=int, default=3,
+                        help="also capture the fight tick at this window scale (default 3: 1920x1080, the primary "
+                             "target of ADR-0007); 1 skips it")
     parser.add_argument("--jobs", type=int, default=4, help="rooms captured at once, one private Xvfb display each (default 4)")
     parser.add_argument("--display-base", type=int, default=170, help="first X display number to try (default 170)")
     return parser
@@ -520,7 +526,7 @@ class PrivateDisplay:
             if Path(f"/tmp/.X{number}-lock").exists() or Path(f"/tmp/.X11-unix/X{number}").exists():
                 continue
             process = subprocess.Popen(
-                ["Xvfb", f":{number}", "-screen", "0", "1280x720x24", "-nolisten", "tcp", "-noreset"],
+                ["Xvfb", f":{number}", "-screen", "0", "1920x1080x24", "-nolisten", "tcp", "-noreset"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline and process.poll() is None:
@@ -542,9 +548,9 @@ class PrivateDisplay:
 
 
 def run_capture(binary: Path, root: Path, room: str, sequence: tuple[int, int, int], capture_dir: Path,
-                log_path: Path, display: int) -> dict:
+                log_path: Path, display: int, scale: int = 1) -> dict:
     """One window launch on the private display; returns the parsed log. Two attempts."""
-    command = game_command(binary, room, sequence, capture_dir)
+    command = game_command(binary, room, sequence, capture_dir, scale)
     for attempt in (1, 2):
         shutil.rmtree(capture_dir, ignore_errors=True)
         capture_dir.mkdir(parents=True)
@@ -562,11 +568,28 @@ def run_capture(binary: Path, root: Path, room: str, sequence: tuple[int, int, i
     raise RuntimeError(f"{room}: the capture {sequence[0]}:{sequence[1]}:{sequence[2]} did not finish, see {log_path}")
 
 
+MARKER = ".room_shots"
+
+
+def claim_room_dir(room_dir: Path) -> None:
+    """Make `room_dir` an empty directory of this tool. An existing directory is replaced only when an
+    earlier run of this tool made it (it holds the marker file); anything else is left alone and the
+    capture stops, so `--out` can never delete a folder the tool did not create."""
+    if room_dir.is_symlink() or (room_dir.exists() and not room_dir.is_dir()):
+        raise RuntimeError(f"{room_dir.name}: the output path exists and is not a directory of this tool")
+    if room_dir.is_dir():
+        if any(room_dir.iterdir()) and not (room_dir / MARKER).is_file():
+            raise RuntimeError(f"{room_dir.name}: the output directory exists and was not made by room_shots.py; "
+                               "choose another --out or remove it yourself")
+        shutil.rmtree(room_dir)
+    room_dir.mkdir(parents=True)
+    (room_dir / MARKER).write_text("made by scripts/room_shots.py\n", encoding="utf-8")
+
+
 def shoot_room(room: dict, args: argparse.Namespace, binary: Path, out: Path, display: int) -> dict:
     room_id = room["id"]
     room_dir = out / room_id
-    shutil.rmtree(room_dir, ignore_errors=True)
-    room_dir.mkdir(parents=True)
+    claim_room_dir(room_dir)
 
     # Launch 1: the timeline, which also prints every combat event of the run.
     coarse_count = (args.horizon - args.start_tick) // args.coarse_step + 1
@@ -628,6 +651,15 @@ def shoot_room(room: dict, args: argparse.Namespace, binary: Path, out: Path, di
     fight.save(room_dir / "fight.png")
     zoom(fight, 2).save(room_dir / "fight_2x.png")
     squint(fight)[1].save(room_dir / "squint.png")
+
+    # Launch 3: the same fight tick at the game's primary output (ADR-0007: 1920x1080 at 3x, where the
+    # lighting pass is evaluated per output pixel). The 2x and 3x images above are nearest-neighbour
+    # enlargements of the 640x360 capture and do not show that.
+    if args.full_scale > 1:
+        full = run_capture(binary, args.root, room_id, (fight_tick, 1, 1), room_dir / "full", room_dir / "full.log",
+                           display, scale=args.full_scale)
+        Image.open(full["files"][0]).convert("RGB").save(room_dir / f"fight_scale{args.full_scale}.png")
+        shutil.rmtree(room_dir / "full")
 
     # The floor the hero stands on in this window: the lowest feet row seen.
     foot_rows = [FOOT_ROW_PLUS_Y - round(strip["scene"][t]["hero_y"]) for t in frame_ticks if t in strip["scene"]]

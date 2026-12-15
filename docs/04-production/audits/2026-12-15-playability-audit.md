@@ -2,6 +2,17 @@
 
 Read-only audit. Nothing in the repository was changed. Everything below is marked **observed** (read from code or data, measured from a recording, or seen in a capture I made) or **inferred**.
 
+## Corrections after review (2026-12-15)
+
+The audit text below is kept as written. These numbers were re-measured with the committed tool, [`scripts/playtrace_debrief.py`](../../../scripts/playtrace_debrief.py), against the bands and the press rule of [the playability process](../../07-agents/playability-process.md); where they differ from the text, these are the ones to quote. The regenerated tables are in [the 2026-12-04 debrief](../playtests/2026-12-04-debrief.md).
+
+1. **"Three walls and seventeen corridors" is a figure of speech, not a count.** By the rule's bands, the first run of 12-04 has **3 walls** (`act1_chase` with 10 deaths against a limit of 1, `hoarder` and `juicer` over both their time band and their death limit), **4 corridors** under 25 s (`dozer`, `ring_split`, `trog_run`, `trog_strength`), **4 combat rooms under their time band** (`corral` 32 s, `yard` 39 s, `ring_court` 26 s, `mastery` 28 s), **4 combat rooms in band** (`act1_shore`, `warren`, `boiler`, `hazards`) and 4 quiet rooms; `bos` was never loaded. In the second run `warren` is a wall (148 s, 4 deaths) and `hoarder` is **in the boss band** (101 s, 3 deaths), not a wall. The three walls and the argument built on them stand; "seventeen corridors" should be read as "eight of twelve combat rooms too short, four of them trivially".
+2. **Dropped presses, defect 3.** The 29 % (Physical, 185 of 643) and 11 % (Primary, 66 of 592) figures use a 30-tick window and are unchanged at that window. The rule's window is 12 ticks: there Carl's Physical is **57 % unanswered (366 of 643)** and his Primary **25 % (146 of 592)**; no refusal event exists for either, so both rates are the same with refusals excluded. The direction of the finding is unchanged and the size is larger. A press made during a move longer than 12 ticks cannot be answered inside the window, so this figure is mostly the push kick's own length meeting the owner's 12-tick press rhythm (inferred from the frame data, not separated by the tool).
+3. **Refused presses are now separated.** Donut's Primary is 39 % unanswered at 12 ticks (141 of 357) and **3 % once refused casts are removed (11 of 357)**: the empty mana track, not dropped input. Carl's Special is 83 % unanswered (136 of 164) and 1 % once cooldown and busy refusals are removed. This supports defect 9 as written (the refusal is recorded, the player gets no cue) and it means the Special and the cast are not input-drop problems.
+4. **Defect 9:** `SpecialRejected` on 12-04 is **136** (106 cooldown, 30 busy), not 139; 139 is the count over all 58 sessions. 131 of the 136 are in the Juicer room.
+5. **Defect 14:** of the six `boiler` launches that ended with `app_quit`, **four** had no enemy left and two had one enemy alive (the text says each had none). The `dozer` was also relaunched twice.
+6. **Times:** the tool counts 198 s for the first chase where the text says 199 s; other times differ by a second or less.
+
 ## 0. Verdict
 
 The owner's sentence is accurate. The core is real: deterministic 60 Hz frame data, sound input hygiene (jump buffer 7, coyote 6, attack buffer 8), a decent jab string, no tell under 24 ticks, a 0.83 s retry, strong boss silhouettes and a tone that lands in the notices. The details are weak in a specific, explainable way: **the game was tuned against frame-perfect scripts, and nobody (agent or rule) ever looked at how a human actually plays it.**
@@ -16,7 +27,7 @@ The most important finding of this audit is a data source no agent had used. PLA
 | 12 to 16 (`ring_court`, `ring_split`, `rest_camp`, `trog_run`, `trog_strength`) | 8 to 17 s each | 26, 11, 11, 24, 15 s | 0, and 0 damage taken |
 | 20 `bos` (the finale) | 33 to 41 s | **never loaded** | - |
 
-The owner quit both runs before the Ball of Swine (at `mastery` in the morning, at `dozer` in the afternoon). The finale, three work orders deep (BOS-A, BOS-B, BOSC-1, plus two art kits), has never been played by a human.
+The owner quit both runs before the Ball of Swine (at `mastery` in the first run, at `dozer` in the second). The finale, three work orders deep (BOS-A, BOS-B, BOSC-1, plus two art kits), has never been played by a human.
 
 Behind this section: the recordings in the owner's local PLAYTRACE data directory (never committed), read with [`scripts/playtrace_debrief.py`](../../../scripts/playtrace_debrief.py); the generated tables are in [the 2026-12-04 debrief](../playtests/2026-12-04-debrief.md). Supporting slices: [frame data](2026-12-15-frame-data.md) and [rooms](2026-12-15-rooms.md). The process slice was folded into section (b). Session ids such as `615c62` are the first six characters of a local recording's id. The debrief tool counts ticks slightly differently from the ad-hoc scripts used here (it skips non-tick lines), so its times differ by a second or less.
 
@@ -29,7 +40,7 @@ Each entry: where, evidence, what good looks like.
 ### 1. The first room of the game is an instant-kill trial with no teaching (observed)
 
 - **Where:** `act1_chase`, the Murder Dozer.
-- **Evidence:** session `615c62` (12-04 10:25): 10 deaths in 199 s. Every death is `WheelHit` at `health_left: 0` from full HP; the wheel does 255 damage (`assets/data/gameplay/enemy_dozer_v0.json` `dzq04`). The owner spent the first 28 s standing still pressing each button to find out what they do, then on `ChargeTell` jabbed and haymakered the machine (ticks 3822 to 3863) and died. The only hint is `GET INTO THE ALCOVE`. The machine's catch-up speed equals Carl's run speed (185 px/s, `framedata.md` section 4). The afternoon run still cost one death.
+- **Evidence:** session `615c62` (the first launch of 12-04): 10 deaths in 199 s. Every death is `WheelHit` at `health_left: 0` from full HP; the wheel does 255 damage (`assets/data/gameplay/enemy_dozer_v0.json` `dzq04`). The owner spent the first 28 s standing still pressing each button to find out what they do, then on `ChargeTell` jabbed and haymakered the machine (ticks 3822 to 3863) and died. The only hint is `GET INTO THE ALCOVE`. The machine's catch-up speed equals Carl's run speed (185 px/s, `framedata.md` section 4). The second run still cost one death.
 - **Why the bots missed it:** the `hide` pilot knows the alcove; its 23 s is the number in the packet.
 - **Good:** the opening teaches run and jump with a threat that maims before it kills (1 HP per clip, or a first-attempt mercy), a pocket that is the brightest thing on screen, and a first death that visibly shows the answer. Target: a new player clears it in at most 2 attempts.
 
@@ -48,7 +59,7 @@ Each entry: where, evidence, what good looks like.
 
 ### 4. No defensive verb (observed in data; owner asked for it on 11-20)
 
-- **Evidence:** no dodge, block or parry. The bail-out hop has 0 i-frames (`cf02_combat_v0.json` `q54_bailout_iframes`). Donut's evade is automatic with a 12 s rearm and excludes bosses, the rush and blasts (`src/agility.rs:255-278`). The blink arrives after room 17 with a 9 s cooldown. The 11-20 verdict said "Parece insuficiente las opciones de esquiva"; nothing since added a player-triggered defence.
+- **Evidence:** no dodge, block or parry. The bail-out hop has 0 i-frames (`cf02_combat_v0.json` `q54_bailout_iframes`). Donut's evade is automatic with a 12 s rearm and excludes bosses, the rush and blasts (`src/agility.rs:255-278`). The blink arrives after room 17 with a 9 s cooldown. The 11-20 verdict said "Parece insuficiente las opciones de esquiva" (the dodge options seem insufficient); nothing since added a player-triggered defence.
 - **Good:** one defensive input from room 1 (a short hop-back or duck with a few i-frames), taught in room 2, and every boss tell answerable by it.
 
 ### 5. The climaxes run a different, smaller ruleset (observed)
@@ -59,7 +70,7 @@ Each entry: where, evidence, what good looks like.
 
 ### 6. The AI partner is a liability and looks broken (observed)
 
-- **Evidence:** party defeat is either hero at 0 HP (`src/party.rs:418`). In the Juicer session Carl took 50 hurts and Donut 51: the same pounds hit both because the partner stands in them. In the Hoarder session, after the owner swapped to Donut, AI Carl stood in the swipe and took **about 70 consecutive hits at 1 HP** over 140 s (one every 121 ticks), kept alive by a guard. A pilot capture shows both heroes standing inside the boss sprite ([still](../../evidence/audit-2026-12-15/play/hoarder_pilot_overlap_1x.png)). Kill credit over the day: Carl 73, Donut 22; the Donut complaint of 11-20 ("no ataca") is fixed, but nothing teaches the partner to get out of a tell.
+- **Evidence:** party defeat is either hero at 0 HP (`src/party.rs:418`). In the Juicer session Carl took 50 hurts and Donut 51: the same pounds hit both because the partner stands in them. In the Hoarder session, after the owner swapped to Donut, AI Carl stood in the swipe and took **about 70 consecutive hits at 1 HP** over 140 s (one every 121 ticks), kept alive by a guard. A pilot capture shows both heroes standing inside the boss sprite ([still](../../evidence/audit-2026-12-15/play/hoarder_pilot_overlap_1x.png)). Kill credit over the day: Carl 73, Donut 22; the Donut complaint of 11-20 ("no ataca", she does not attack) is fixed, but nothing teaches the partner to get out of a tell.
 - **Good:** the partner never loses the run for the player (a downed partner is revived, not a restart), visibly backs off on every tell, and never soaks hits in place.
 
 ### 7. Rooms 12 to 16 are five consecutive non-events; the floor has no curve (observed)
@@ -100,7 +111,7 @@ Each entry: where, evidence, what good looks like.
 
 ### 14. Unexplained: the Boiler was cleared seven times in nine minutes (observed, cause unknown)
 
-- The owner cleared `boiler` and the app quit 6 times before the seventh went on to the next room (sessions 10:35 to 10:44, each ending with `enemies 0` and `exit: app_quit` 3 to 5 s after the last input). Either the room-clear panel or card menu there misleads (Escape quits the app), or a relaunch failed, or he was replaying on purpose. Worth one question to the owner; a pause menu would remove the first cause.
+- The owner cleared `boiler` and the app quit 6 times before the seventh went on to the next room (seven consecutive launches of the first run, each ending with `exit: app_quit` 3 to 5 s after the last input; see correction 5). Either the room-clear panel or card menu there misleads (Escape quits the app), or a relaunch failed, or he was replaying on purpose. Worth one question to the owner; a pause menu would remove the first cause.
 
 ### What is good and should be kept
 
@@ -198,7 +209,7 @@ Unsure: the exact numbers in R1 and R3; whether three enemy classes are enough; 
 7. **FLOOR-CUT-01: twenty rooms to about ten that each hold (design page, then medium).** Merge or cut `ring_split`, `rest_camp`, one troglodyte room and `rest_aftermath`; give each kept room one idea used twice and an R3-band length; move Heavy Fist and the blink to mid-floor or cut them; switch off momentum, cards, sponsors, notoriety and Interact until a trace shows them firing. Acceptance: no room under 25 s for the novice pilot; every grant has at least three later rooms that reward it; every default-on system fired in the last recorded human run.
 8. **READ-PASS-01 (small to medium, with the art audit).** Contact spark, hero hurt pose and sound, stronger heavy-hit stop; tell contrast check as a script over captured frames; rats and other small enemies pass it. Acceptance: the R5 checklist is green in every kept room.
 
-Order rationale: 1 gives the measuring stick; 2 to 5 fix what killed the owner 32 times in one morning; 6 and 7 fix what the bots hid; 8 is polish once the fights hold.
+Order rationale: 1 gives the measuring stick; 2 to 5 fix what killed the owner 32 times in one run; 6 and 7 fix what the bots hid; 8 is polish once the fights hold.
 
 ---
 

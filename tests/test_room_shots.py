@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -263,6 +264,47 @@ class PictureTests(unittest.TestCase):
         self.assertEqual(sheet.getpixel((5, 9)), grey(30))
         self.assertEqual(rs.zoom(cells[0], 3).size, (30, 18))
 
+
+
+class ClaimRoomDir(unittest.TestCase):
+    """The output directory guard: the tool replaces only directories it made itself."""
+
+    def test_a_new_directory_is_made_and_marked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            room = Path(tmp) / "boiler"
+            rs.claim_room_dir(room)
+            self.assertTrue((room / rs.MARKER).is_file())
+
+    def test_its_own_directory_is_replaced(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            room = Path(tmp) / "boiler"
+            rs.claim_room_dir(room)
+            (room / "fight.png").write_bytes(b"old")
+            rs.claim_room_dir(room)
+            self.assertFalse((room / "fight.png").exists())
+            self.assertTrue((room / rs.MARKER).is_file())
+
+    def test_a_foreign_directory_is_refused_and_left_alone(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            room = Path(tmp) / "boiler"
+            room.mkdir()
+            (room / "keep.txt").write_text("mine", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                rs.claim_room_dir(room)
+            self.assertEqual((room / "keep.txt").read_text(encoding="utf-8"), "mine")
+
+    def test_a_file_in_the_way_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            room = Path(tmp) / "boiler"
+            room.write_text("not a directory", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                rs.claim_room_dir(room)
+            self.assertTrue(room.is_file())
+
+    def test_the_launch_line_carries_the_scale(self) -> None:
+        command = rs.game_command(Path("bin"), "boiler", (10, 1, 1), Path("out"), scale=3)
+        self.assertEqual(command[1], "--no-save")
+        self.assertEqual(command[command.index("--scale") + 1], "3")
 
 if __name__ == "__main__":
     unittest.main()

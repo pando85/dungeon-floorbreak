@@ -8,8 +8,8 @@ These rules apply to any orchestrator and subagent setup working on this reposit
 
 | Tier | Claude | Used for |
 | --- | --- | --- |
-| **Top tier** | Claude Fable (Claude Opus where Fable is not available) | everything the player sees or feels, and every judgment: design pages, the pixels of characters, enemies, rooms and effects, combat and room tuning, every review, the orchestrator itself |
-| **Medium tier** | Claude Sonnet | execution from a settled spec that leaves no design choice: wiring, tests, validators, exports, manifests, evidence regeneration, docs, CI fixes, checking a fix list |
+| **Top tier** | Claude Fable (Claude Opus where Fable is not available) | everything the player sees or feels, and every judgment: design pages, the pixels of heroes, bosses, new enemy designs, target frames, landmarks and hit effects, combat and room tuning, every review, the orchestrator itself |
+| **Medium tier** | Claude Sonnet | execution from a settled spec that leaves no design choice: wiring, tests, validators, exports, manifests, evidence regeneration, docs, CI fixes, checking a fix list; variants, tiles and in-betweens of an `agent-passed` design ([art process, section 3](art-process.md#3-drawing)) |
 | **Light tier** | Claude Haiku | searches, lookups, checksums, log triage |
 
 Other harnesses use the model of the same tier that the session's provider offers.
@@ -49,14 +49,14 @@ Every PR has an independent review by a top-tier agent that did not write it. Th
 
 | The PR changes | Review | Pass bar |
 | --- | --- | --- |
-| A playable move, enemy, room or the camera | code review plus the [agent feel check](playability-process.md#5-the-agent-feel-check) | every checklist line is "yes" |
+| A playable move, enemy, room or the camera | code review plus the [agent feel check](playability-process.md#5-the-agent-feel-check) | every checklist line the work order owns is "yes", and none got worse |
 | Art (sprites, rooms, effects, HUD) | the [art review](art-process.md#5-the-art-review) | the rubric's bar, in the running game |
 | Code with no player-visible effect, tools, docs | code or document review | no open blocker |
 
 - **A reviewer looks at whatever it needs.** There is no image cap and no tool-call cap. A review of something the player sees is done on the running game (captures under xvfb, frame sequences, GIFs), not on a spec and three stills. The review file lists what was looked at.
-- **The orchestrator looks too.** Before merging a PR the player can see, the orchestrator opens the final in-scene result at 1x and enlarged. An orchestrator that merges on a verdict alone has not done its job.
+- **The orchestrator looks too.** Before merging a PR the player can see, the orchestrator opens the final in-scene result at 1x and enlarged, and names the captures it opened in a comment on the PR. An orchestrator that merges on a verdict alone has not done its job.
 - **Findings go to a file.** The reviewer replies with the verdict, the blockers and the file path. Fix lists pass between agents by file path.
-- **What blocks.** A defect the player can see or feel blocks the merge. Only findings the player cannot perceive (naming, refactors, a missing test for an unreachable case) may be fixed forward in a follow-up PR.
+- **What blocks.** A defect the player can see or feel **that the PR introduces, or that its work order exists to fix,** blocks the merge. A pre-existing defect is recorded against the backlog row that owns it. Only findings the player cannot perceive (naming, refactors, a missing test for an unreachable case) may be fixed forward in a follow-up PR.
 - **After fixes.** A design or logic defect gets a narrow top-tier re-review, by the same reviewer when its context is small. An execution-only fix list is checked by a medium-tier agent, and any visible fix is looked at again in the scene.
 - **Who fixes (owner, 2026-12-03).** The first fix round resumes the original executor unless its context is already very large (roughly 600k cumulative tokens or more). A second or later round on an agent over roughly 400k cumulative tokens goes to a fresh agent whose brief is the fix list (by file path), the PR number and the worktree path.
 
@@ -70,15 +70,17 @@ Where the budget goes: design, drawing, tuning and review of what the player see
 - **Do not poll.** Wait for CI or a long build with one blocking command and report once.
 - **Do not produce paper.** No question-ID series, no per-batch packets, no adopted-default appendices. A decision is one sentence in the PR body; a status is one row in the backlog.
 
-Measured costs of past art routes are kept in [the pixel-art pipeline history](pixel-art-pipeline.md) and [cost-ledger.csv](cost-ledger.csv).
+- **When the top-tier quota runs out,** player-visible work and reviews stop until it resets; the cheaper tiers do chores only. There are no medium-tier stand-in reviews.
+
+Measured costs of past art routes are kept in [the pixel-art pipeline history](pixel-art-pipeline.md) and [cost-ledger.csv](cost-ledger.csv). Cost is recorded, not capped: after a work order merges, the orchestrator adds its agents' rows with `scripts/agent_cost_report.py`.
 
 ## What the orchestrator works on
 
 - **The [backlog](../04-production/backlog.md) "Now" queue, top down.** It is ordered by what the player notices most. The orchestrator does not start items from "Later" or "Paused" and does not invent work orders outside the queue; a new idea becomes a "Later" row.
-- **Finish before starting.** At most two work orders in flight at once, and one room at a time through the feel check or the room art pass. A work order is done when its state is `agent-passed` (see [playability process](playability-process.md#1-three-states) and [art process](art-process.md#1-three-states)), not when its PR is merged.
+- **Finish before starting.** One work order in flight per lane (play, art), so at most two at once; one room in the feel check and one room in the art pass may run at the same time. A work order is done when the checklist lines it owns pass and it is merged; a room is done when it is `agent-passed` (see [playability process](playability-process.md#1-three-states) and [art process](art-process.md#1-three-states)). A row waiting for the owner does not hold its lane. When both lanes want one of the three agent slots, the play lane has it (combat first, owner, 2026-11-17).
 - **Depth before breadth** ([playability process, section 8](playability-process.md#8-depth-before-breadth)): no new room, enemy, verb or meta-system while the existing ones are below the bar.
 - **Decide.** The orchestrator and its designers decide every detail an agent can judge and record it in the PR. They escalate to the owner only: large blockers, legal, rights and provenance questions, contradictions with an accepted ADR, cuts of accepted features, and at most 5 playtest questions per playtest.
-- **After every owner playtest:** the [debrief](playability-process.md#7-the-owner-playtest) comes first, before any other work.
+- **First action of every session:** `python3 scripts/playtrace_debrief.py --since <the day after the last debrief>`. If it lists human sessions, the [debrief](playability-process.md#7-the-owner-playtest) comes before any other work.
 
 ## Merging
 
@@ -92,16 +94,16 @@ The orchestrator may mark a PR ready and squash-merge it without waiting for the
    - `cargo test --locked --all-targets --no-fail-fast`
    - `python3 scripts/check_docs.py`
    - `bash scripts/ci_floor01_combat.sh headless` for anything touching combat or a CI line
-   - for art (a `scripts/author_*.py` generator, `assets/manifests/`, `assets/**/*.json`, `generated/art` or `tests/test_art_*.py`), after `bash scripts/export_assets.sh`: `python3 -m unittest discover -s tests -p 'test_art_*.py'`, `python3 -m unittest discover -s tests -p 'test_pixelart_*.py'` and `python3 -m unittest discover -s tests -p 'test_agent_cost_report.py'`
+   - for art (a `scripts/author_*.py` generator, `assets/manifests/`, `assets/**/*.json`, `generated/art` or `tests/test_art_*.py`), after `bash scripts/export_assets.sh` (it needs `libresprite` or `aseprite` on `PATH`, or `ART_CLI`): **every test and check command of `.github/workflows/art.yml`**, today `bash scripts/check_room_layout.sh` and `python3 -m unittest discover -s tests -p '<pattern>'` for `test_art_*.py`, `test_pixelart_*.py`, `test_agent_cost_report.py` and `test_room_shots.py`. A cargo-only list once left the art lane red on `main` for seven merges
    - docs-only changes run `python3 scripts/check_docs.py` and the Python tests of any script they touch.
 4. The implementer reported the exact results and the head SHA; the merge uses `gh pr merge <n> --squash --match-head-commit <sha>`.
 
 Also:
 
-- **Few, complete PRs.** Group the stages of one work order into one PR when their dependencies allow it. A PR is one finished thing the player (or the next agent) can use, not a slice of one.
+- **Few, complete PRs.** Group the stages of one work order into one PR when their dependencies allow it. A PR is one finished thing the player (or the next agent) can use, not a slice of one. (This replaces the earlier "smallest vertical change" rule; it is no licence for speculative rewrites.)
 - **Implementation PRs do not edit the backlog.** Status goes in the PR body; the orchestrator updates the backlog after the merge (the shared file conflicted on every PR).
 - **Goldens.** A PR that does not mean to change behaviour keeps every golden byte-identical. A PR that means to change behaviour re-pins the affected goldens on purpose and lists them in its body. Both are normal.
-- **Switches.** New behaviour that is not yet `agent-passed` sits behind a switch that is off in the owner run. A switch for old behaviour is kept only for a planned A/B in the next playtest and deleted after it. No room may run a different ruleset.
+- **Switches.** Merged behaviour is on by default (owner, 2026-11-26; ADR-0012), so the gate is the merge itself. A switch is kept only for a planned A/B in the next playtest, or where an ADR names one (`--no-rewards`), and an A/B switch is deleted after its playtest. No room may run a different ruleset.
 - **Red main** is fixed forward by the next PR, which takes priority.
 - **Merged is not accepted.** The owner accepts by playing (see [playability process, section 7](playability-process.md#7-the-owner-playtest)) and by the art batch review ([art process, section 6](art-process.md#6-owner-review)). A PR the owner marked "do not merge" stays unmerged.
 - Legal, rights and provenance guardrails are never relaxed.
@@ -124,6 +126,6 @@ Owner request, 2026-12-03, after agent runs opened game windows and played sound
 - **Every window or render run goes through a private virtual display:** `xvfb-run -a -s '-screen 0 1920x1080x24' <command>`, or the agent's own `Xvfb :N` with `DISPLAY=:N` set for that command only. This covers the render, cine and replay lanes of `scripts/ci_floor01_combat.sh`, `scripts/check_f01_owner_commands.sh`, GIF and still captures, and anything else that opens a Bevy window.
 - **No sound:** pass `--no-audio` to the game binaries wherever they accept it, in addition to `FLOORBREAK_AUDIO=off`.
 - **Never** use the owner's real display, their PulseAudio or PipeWire session, `xdotool` against the real display, or `tools/record-run.sh` on the real desktop. Those are for the owner's own playtests.
-- **The owner's recordings are read-only.** Agents read the PLAYTRACE directory to debrief a playtest; they never write, move or delete anything in the owner's data directory, and nothing copied from it carries a local path, a user name or a host name into the repository.
+- **The owner's recordings are read-only.** Agents read the PLAYTRACE directory to debrief a playtest; they never write, move or delete anything in the owner's data directory, and nothing copied from it carries a local path, a user name, a host name or a time of day into the repository.
 - **Results do not change.** The simulation runs on a fixed tick, and the window and audio are presentation-only, so a run under Xvfb with audio off gives the same hashes, goldens and evidence as one on a real display. Under Xvfb, wall-clock frame timing is not a performance benchmark (see [testing](../03-tech/testing.md)).
 - **What a headless agent cannot judge:** sound, controller feel and comfort in motion. Reports say so instead of guessing.

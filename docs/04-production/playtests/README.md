@@ -8,7 +8,7 @@ Each owner playtest leaves two pages here: the one-page preparation (build, one 
 python3 scripts/playtrace_debrief.py --day YYYY-MM-DD --out /tmp/debrief.md
 ```
 
-The tool reads the PLAYTRACE directory (`$XDG_DATA_HOME/dungeon-floorbreak/playtrace`, else `~/.local/share/dungeon-floorbreak/playtrace`) read-only and prints Markdown with no local paths. Paste the tables into `YYYY-MM-DD-debrief.md`, add at most ten findings marked observed or inferred, and leave the verdict table for the owner. Earlier owner feedback that predates the recordings: [DEMO-01, 2026-11-20](../demo-01-playtest-2026-11-20.md).
+The tool reads the PLAYTRACE directory (`$XDG_DATA_HOME/dungeon-floorbreak/playtrace`, else `~/.local/share/dungeon-floorbreak/playtrace`) read-only and prints Markdown with no local paths. It prints days, not times of day; `--clock` output is never committed (the repository is public). Paste the tables into `YYYY-MM-DD-debrief.md`, add at most ten findings marked observed or inferred, and leave the verdict table for the owner. Earlier owner feedback that predates the recordings: [DEMO-01, 2026-11-20](../demo-01-playtest-2026-11-20.md).
 
 ## Pages
 

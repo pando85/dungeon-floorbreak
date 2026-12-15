@@ -26,13 +26,15 @@ For the player: [what gets better]
 Read: [files and sections; the debrief/audit rows; what is already ruled out]
 Constraints: [non-goals, ADRs, files that must not change]
 Acceptance: [checks to run] and [what you must look at in the running game]
-Rules: headless shell line; English only; no local paths; your own worktree; never merge.
+Rules: headless shell line; English only; no local paths; your own worktree; never merge;
+       no unauthorized franchise assets; no fabricated execution;
+       preserve deterministic gameplay and contracts.
 Report: verdict, head SHA, check results, what you looked at, what was not run, file paths.
 ```
 
 ## PR template
 
-`Why (for the player)`, `Change`, `Before / After` (captures of the running game for anything visible or playable), `Decisions` (plain sentences), `Acceptance`, `Commands & Results`, `Goldens` (untouched, or re-pinned on purpose and listed), `Rights/Provenance`, `Risks`, `State` (`built` or `agent-passed`). If work cannot finish, open a clear partial PR with the failing checks and a reproducible blocker; never mark incomplete work as delivered.
+`Why (for the player)`, `Change`, `Before / After` (captures of the running game for anything visible or playable), `Decisions` (plain sentences), `Acceptance`, `Commands & Results`, `Goldens` (untouched, or re-pinned on purpose and listed), `Performance Data` (for performance-sensitive work), `Rights/Provenance`, `Risks`, `Owned lines` (the checklist lines and standards this work order owns, with the result of each). If work cannot finish, open a clear partial PR with the failing checks and a reproducible blocker; never mark incomplete work as delivered.
 
 ## Agent coordination
 

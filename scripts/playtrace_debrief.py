@@ -8,7 +8,7 @@ room, so that tuning and playtest verdicts start from human numbers and not from
 
     python3 scripts/playtrace_debrief.py --day 2026-12-04 --out debrief.md
     python3 scripts/playtrace_debrief.py --since 2026-12-01
-    python3 scripts/playtrace_debrief.py --dir /some/record-dir
+    python3 scripts/playtrace_debrief.py --dir /some/record-dir --drop-window 30
 
 `--dir` defaults to `$XDG_DATA_HOME/dungeon-floorbreak/playtrace`, else
 `~/.local/share/dungeon-floorbreak/playtrace`. Only `run_kind = human` sessions are read. The script
@@ -34,16 +34,34 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ROOM_MANIFEST = ROOT / "assets/levels/f01_late/manifest.json"
 TICK_HZ = 60
-# A press of Primary or Physical counts as dropped when no move of the pressing hero starts on the
-# press tick or in the DROP_WINDOW ticks after it (see the definition printed with the tables).
-DROP_WINDOW = 30
+# A press of Primary, Physical or Special is unanswered when no move (or special) of the pressing hero
+# starts on the press tick or in the drop window after it (`--drop-window`, see the printed definitions).
+# 12 ticks is the window of the playability rules; 30 is the wider figure the first audit quoted.
+DROP_WINDOW = 12
+LEGACY_DROP_WINDOW = 30
+CHECKED_BUTTONS = ("primary", "physical", "special")
 # Two launches belong to the same run when the second starts within this many seconds of the first's end.
 RUN_GAP_S = 20 * 60
-# Target bands for a first clear by a human, in seconds (the playability rules; starting values).
-COMBAT_BAND = (45, 120)
-BOSS_BAND = (60, 150)
-CORRIDOR_S = 25
-WALL_DEATHS = 3
+# Bands for a first human attempt, from docs/07-agents/playability-process.md section 4 (starting values;
+# change them there first). Per room kind: (shortest s, longest s) or None, and (fewest, most) deaths.
+BANDS = {
+    "first": {"label": "first room", "time": None, "deaths": (0, 1)},
+    "combat": {"label": "combat", "time": (45, 120), "deaths": (0, 2)},
+    "boss": {"label": "boss", "time": (60, 150), "deaths": (1, 4)},
+    "quiet": {"label": "quiet", "time": None, "deaths": (0, 0)},
+}
+CORRIDOR_S = 25  # "No combat room is under 25 s"
+# The kind of every Floor 1 room id. A setpiece (`boiler`, `dozer`) is a combat room; the Hoarder is a
+# miniboss and is judged as a boss. An id that is not listed here is inferred from what the session
+# recorded and printed as "(inferred)".
+ROOM_KINDS = {
+    "act1_chase": "first",
+    "act1_shore": "combat", "corral": "combat", "warren": "combat", "boiler": "combat", "dozer": "combat",
+    "yard": "combat", "hazards": "combat", "ring_court": "combat", "ring_split": "combat",
+    "trog_run": "combat", "trog_strength": "combat", "mastery": "combat",
+    "hoarder": "boss", "juicer": "boss", "bos": "boss",
+    "act1_guild": "quiet", "rest_refuge": "quiet", "rest_camp": "quiet", "rest_aftermath": "quiet",
+}
 
 BUTTONS = {1: "jump", 2: "primary", 4: "physical", 8: "special", 16: "pause", 32: "swap", 64: "down", 128: "interact"}
 HEROES = ("Carl", "Donut")
@@ -153,8 +171,8 @@ class Session:
         self.hp_lost: Counter = Counter()         # hero -> health points lost
         self.presses: Counter = Counter()         # button -> press edges by the human slot
         self.moves: Counter = Counter()           # move id -> starts (both heroes)
-        self.press_checked: Counter = Counter()   # "Carl primary" -> presses checked for a drop
-        self.press_dropped: Counter = Counter()
+        # Every checked press: ("Carl primary", ticks until that hero's next move or None, refused on the tick).
+        self.press_log: list[tuple[str, int | None, bool]] = []
         self.rejected: Counter = Counter()        # "special: Cooldown", "cast" -> count
         self.kills: Counter = Counter()           # Carl / Donut / none -> defeats
         self.kill_causes: Counter = Counter()
@@ -199,8 +217,10 @@ class Session:
         for chunk in sorted(folder.glob("ticks-*.jsonl")):
             ticks.extend(row for row in read_jsonl(chunk, self.bad) if "t" in row)
         self.ticks = len(ticks)
-        starts: dict[str, list[int]] = {hero: [] for hero in HEROES}
-        pending: list[tuple[int, str, str]] = []  # (tick, hero, button) presses to check for a drop
+        # Ticks on which something answered a button, per (hero, "move" or "special"), and refusals.
+        starts: dict[tuple[str, str], list[int]] = {(hero, what): [] for hero in HEROES for what in ("move", "special")}
+        refused: set[tuple[int, str, str]] = set()   # (tick, hero, "cast" or "special")
+        pending: list[tuple[int, str, str]] = []     # (tick, hero, button) presses to check
         hp = {hero: None for hero in HEROES}
         previous = 0
         drive_at = 0
@@ -220,28 +240,34 @@ class Session:
             for bit, name in BUTTONS.items():
                 if edge & bit:
                     self.presses[name] += 1
-                    if name in ("primary", "physical"):
+                    if name in CHECKED_BUTTONS:
                         pending.append((tick, hero, name))
             if edge & 4 and buttons & 64:
                 self.stomp_inputs += 1
             if edge & 128:
                 self.systems["Interact press"] += 1
             for event in row.get("ev") or []:
-                self._event(event.get("k", ""), event.get("d", ""), tick, starts, hp)
+                self._event(event.get("k", ""), event.get("d", ""), tick, starts, refused, hp)
         for tick, hero, name in pending:
-            key = f"{hero} {name}"
-            self.press_checked[key] += 1
-            if not any(tick <= start <= tick + DROP_WINDOW for start in starts[hero]):
-                self.press_dropped[key] += 1
+            answers = starts[(hero, "special" if name == "special" else "move")]
+            at = bisect.bisect_left(answers, tick)
+            delay = answers[at] - tick if at < len(answers) else None
+            # A refusal is the sim's own event on the press tick: an empty mana track for a cast (Primary),
+            # a cooldown or a busy hero for the Special.
+            was_refused = (tick, hero, "special" if name == "special" else "cast") in refused and name != "physical"
+            self.press_log.append((f"{hero} {name}", delay, was_refused))
 
-    def _event(self, kind: str, debug: str, tick: int, starts: dict[str, list[int]], hp: dict) -> None:
+    def _event(self, kind: str, debug: str, tick: int, starts: dict, refused: set, hp: dict) -> None:
         data = fields(debug)
+        by = {"0": "Carl", "1": "Donut"}.get(data.get("hero", ""))
         if kind == "MoveStarted":
             move = data.get("move_id", "unknown")
             self.moves[move] += 1
             owner = MOVE_OWNER.get(move)
             if owner:
-                starts[owner].append(tick)
+                starts[(owner, "move")].append(tick)
+        elif kind == "SpecialStarted" and by:
+            starts[(by, "special")].append(tick)
         elif kind == "HeroHurt":
             hero = data.get("hero", "unknown")
             left = int(data["health_left"]) if data.get("health_left", "").isdigit() else None
@@ -265,9 +291,13 @@ class Session:
             self.finishes[data.get("force", "unknown")] += 1
         elif kind == "SpecialRejected":
             self.rejected[f"special ({data.get('reason', 'unknown')})"] += 1
+            if by:
+                refused.add((tick, by, "special"))
         elif kind == "Mana":
             if "CastRejected" in debug:
                 self.rejected["cast (no mana)"] += 1
+                if by:
+                    refused.add((tick, by, "cast"))
         elif kind == "BossEngaged":
             self.boss_engaged = True
         elif kind == "BossHurt":
@@ -301,7 +331,8 @@ class Session:
         return self.ticks / TICK_HZ
 
     @property
-    def kind(self) -> str:
+    def inferred_kind(self) -> str:
+        """The kind of a room id the table does not know, from what this session recorded."""
         if self.boss_engaged or self.boss_rules:
             return "boss"
         if self.kills or self.max_enemies or self.deaths:
@@ -359,26 +390,68 @@ def per_hero(counter: Counter) -> str:
     return " / ".join(str(counter.get(hero, 0)) for hero in HEROES)
 
 
-def drop_rate(sessions: list[Session], prefix: str = "") -> str:
-    checked = sum(v for s in sessions for k, v in s.press_checked.items() if k.startswith(prefix))
-    dropped = sum(v for s in sessions for k, v in s.press_dropped.items() if k.startswith(prefix))
-    return f"{100 * dropped / checked:.0f} % ({dropped}/{checked})" if checked else "-"
+def room_kind(room: str, launches: list[Session]) -> tuple[str, bool]:
+    """The room's kind and whether it had to be inferred (an id outside the Floor 1 table)."""
+    if room in ROOM_KINDS:
+        return ROOM_KINDS[room], False
+    kinds = [s.inferred_kind for s in launches]
+    return next((kind for kind in ("boss", "combat") if kind in kinds), "quiet"), True
 
 
-def band_flag(kind: str, seconds: float, deaths: int) -> str:
-    if kind == "quiet":
-        return "quiet room"
-    low, high = BOSS_BAND if kind == "boss" else COMBAT_BAND
-    flags = []
-    if seconds < CORRIDOR_S:
-        flags.append("CORRIDOR (under 25 s)")
-    elif seconds < low:
-        flags.append(f"short (band {low} to {high} s)")
-    elif seconds > high:
-        flags.append(f"WALL (band {low} to {high} s)")
-    if deaths >= WALL_DEATHS and not any(f.startswith("WALL") for f in flags):
-        flags.append(f"WALL ({deaths} deaths)")
-    return "; ".join(flags) or "in band"
+def kind_label(kind: str, inferred: bool) -> str:
+    return BANDS[kind]["label"] + (" (inferred)" if inferred else "")
+
+
+def drop_counts(sessions: list[Session], prefix: str, window: int) -> tuple[int, int, int]:
+    """Checked presses whose key starts with `prefix`: (all, unanswered, unanswered and not refused)."""
+    checked = unanswered = silent = 0
+    for session in sessions:
+        for key, delay, refused in session.press_log:
+            if not key.startswith(prefix):
+                continue
+            checked += 1
+            if delay is None or delay > window:
+                unanswered += 1
+                silent += not refused
+    return checked, unanswered, silent
+
+
+def rate(part: int, whole: int) -> str:
+    return f"{100 * part / whole:.0f} % ({part}/{whole})" if whole else "-"
+
+
+def drop_rates(sessions: list[Session], prefix: str, window: int) -> tuple[str, str]:
+    """The two printed rates: unanswered presses, and unanswered presses that were not refused either."""
+    checked, unanswered, silent = drop_counts(sessions, prefix, window)
+    return rate(unanswered, checked), rate(silent, checked)
+
+
+def band_verdict(kind: str, seconds: float, deaths: int) -> tuple[str, str]:
+    """(class, text) of a first launch against its kind's band. Class: wall, corridor, under, in."""
+    band = BANDS[kind]
+    low_d, high_d = band["deaths"]
+    notes: list[str] = []
+    verdict = "in"
+    if band["time"]:
+        low, high = band["time"]
+        if seconds > high:
+            verdict = "wall"
+            notes.append(f"over {low} to {high} s")
+        elif seconds < CORRIDOR_S:
+            verdict = "corridor"
+            notes.append(f"under {CORRIDOR_S} s")
+        elif seconds < low:
+            verdict = "under"
+            notes.append(f"under {low} to {high} s")
+    if deaths > high_d:
+        verdict = "wall"
+        notes.append(f"{deaths} deaths, limit {high_d}")
+    elif deaths < low_d:
+        if verdict == "in":
+            verdict = "under"
+        notes.append(f"{deaths} deaths, band {low_d} to {high_d}")
+    name = {"wall": "WALL", "corridor": "CORRIDOR", "under": "under band", "in": "in band"}[verdict]
+    return verdict, f"{name}: {'; '.join(notes)}" if notes else name
 
 
 def room_order() -> list[str]:
@@ -404,7 +477,7 @@ def room_groups(run: list[Session]) -> list[tuple[str, list[Session]]]:
     return list(groups.items())
 
 
-def render_run(index: int, run: list[Session], order: list[str]) -> list[str]:
+def render_run(index: int, run: list[Session], order: list[str], window: int) -> list[str]:
     last = run[-1]
     commits = sorted({s.commit + ("+dirty" if s.dirty else "") for s in run})
     out = [f"## Run {index}: {clock(run[0].start)}, {len(run)} launches, build {', '.join(commits)}", ""]
@@ -413,21 +486,24 @@ def render_run(index: int, run: list[Session], order: list[str]) -> list[str]:
             "| --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | --- |"]
     for room, launches in room_groups(run):
         first = launches[0]
-        kind = "boss" if any(s.kind == "boss" for s in launches) else first.kind
+        kind, inferred = room_kind(room, launches)
         deaths = total(launches, "deaths")
         out.append(
-            f"| `{room}` | {kind} | {len(launches)} | {first.seconds:.0f} | {sum(s.seconds for s in launches):.0f} | "
+            f"| `{room}` | {kind_label(kind, inferred)} | {len(launches)} | {first.seconds:.0f} | "
+            f"{sum(s.seconds for s in launches):.0f} | "
             f"{sum(s.attempts for s in launches)} | {per_hero(deaths)} | {pairs(total(launches, 'death_causes'))} | "
             f"{per_hero(total(launches, 'hurts'))} | {per_hero(total(launches, 'hp_lost'))} | "
-            f"{band_flag(kind, first.seconds, sum(first.deaths.values()))} |")
-    out += ["", "| Room | Presses (human slot) | Moves started (both heroes) | Dropped presses | Stomp inputs | Swaps | "
+            f"{band_verdict(kind, first.seconds, sum(first.deaths.values()))[1]} |")
+    out += ["", f"| Room | Presses (human slot) | Moves started (both heroes) | Unanswered presses ({window} ticks) | "
+            "Unanswered and not refused | Stomp inputs | Swaps | "
             "Rejected | Kills Carl / Donut / uncredited | Boss damage | Systems that fired |",
-            "| --- | --- | --- | --- | ---: | ---: | --- | --- | --- | --- |"]
+            "| --- | --- | --- | --- | --- | ---: | ---: | --- | --- | --- | --- |"]
     for room, launches in room_groups(run):
         kills = total(launches, "kills")
+        unanswered, silent = drop_rates(launches, "", window)
         out.append(
             f"| `{room}` | {pairs(total(launches, 'presses'))} | {pairs(total(launches, 'moves'))} | "
-            f"{drop_rate(launches)} | {sum(s.stomp_inputs for s in launches)} | {sum(s.swaps for s in launches)} | "
+            f"{unanswered} | {silent} | {sum(s.stomp_inputs for s in launches)} | {sum(s.swaps for s in launches)} | "
             f"{pairs(total(launches, 'rejected'))} | {kills.get('Carl', 0)} / {kills.get('Donut', 0)} / {kills.get('none', 0)} | "
             f"{pairs(total(launches, 'boss_damage'))} | {pairs(total(launches, 'systems'))} |")
     left = "unknown" if last.enemies_left is None else str(last.enemies_left)
@@ -459,29 +535,46 @@ def render_run(index: int, run: list[Session], order: list[str]) -> list[str]:
     return out
 
 
-def render_summary(runs: list[list[Session]], sessions: list[Session], order: list[str]) -> list[str]:
+def press_lines(sessions: list[Session], window: int) -> list[str]:
+    """One line per hero and checked button: both rates at `window` ticks."""
+    lines = []
+    for hero in HEROES:
+        for button in CHECKED_BUTTONS:
+            checked, unanswered, silent = drop_counts(sessions, f"{hero} {button}", window)
+            if checked:
+                lines.append(f"{hero} {button}: unanswered {rate(unanswered, checked)}, "
+                             f"unanswered and not refused {rate(silent, checked)}")
+    return lines
+
+
+def render_summary(runs: list[list[Session]], sessions: list[Session], order: list[str], window: int) -> list[str]:
     out = ["## Floor summary", ""]
-    walls, corridors, in_band = [], [], []
+    groups: dict[str, list[str]] = {"wall": [], "corridor": [], "under": [], "in": [], "quiet": []}
     for index, run in enumerate(runs, start=1):
         for room, launches in room_groups(run):
             first = launches[0]
-            kind = "boss" if any(s.kind == "boss" for s in launches) else first.kind
-            flag = band_flag(kind, first.seconds, sum(first.deaths.values()))
-            label = f"`{room}` (run {index}: {first.seconds:.0f} s, {sum(first.deaths.values())} deaths)"
-            if flag.startswith("WALL") or "WALL" in flag:
-                walls.append(label)
-            elif flag.startswith("CORRIDOR"):
-                corridors.append(label)
-            elif kind != "quiet":
-                in_band.append(label)
-    out.append(f"- **Walls** (over the band, or {WALL_DEATHS} or more deaths on the first launch): {', '.join(walls) or 'none'}.")
-    out.append(f"- **Corridors** (a combat or boss room first cleared or left in under {CORRIDOR_S} s): {', '.join(corridors) or 'none'}.")
-    out.append(f"- **Other combat and boss rooms:** {', '.join(in_band) or 'none'}.")
+            kind, inferred = room_kind(room, launches)
+            deaths = sum(first.deaths.values())
+            verdict, text = band_verdict(kind, first.seconds, deaths)
+            label = (f"`{room}` ({kind_label(kind, inferred)}, run {index}: {first.seconds:.0f} s, "
+                     f"{deaths} death{'' if deaths == 1 else 's'})")
+            groups["quiet" if kind == "quiet" and verdict == "in" else verdict].append(label)
+    out.append(f"- **Walls** (first launch over its kind's time band, or more deaths than its limit): "
+               f"{', '.join(groups['wall']) or 'none'}.")
+    out.append(f"- **Corridors** (a combat or boss room whose first launch ended in under {CORRIDOR_S} s): "
+               f"{', '.join(groups['corridor']) or 'none'}.")
+    out.append(f"- **Under band** (shorter than the time band, or a boss beaten with no death): "
+               f"{', '.join(groups['under']) or 'none'}.")
+    out.append(f"- **In band:** {', '.join(groups['in']) or 'none'}.")
+    out.append(f"- **Quiet rooms with no death:** {', '.join(groups['quiet']) or 'none'}.")
     moves = total(sessions, "moves")
     out.append(f"- **Moves started, all sessions:** {pairs(moves)}.")
     out.append(f"- **Presses, all sessions:** {pairs(total(sessions, 'presses'))}.")
-    out.append(f"- **Dropped presses:** Carl primary {drop_rate(sessions, 'Carl primary')}, Carl physical {drop_rate(sessions, 'Carl physical')}, "
-               f"Donut primary {drop_rate(sessions, 'Donut primary')}, Donut physical {drop_rate(sessions, 'Donut physical')}.")
+    out.append(f"- **Unanswered presses within {window} ticks** (the rule: unanswered and not refused stays under 5 %): "
+               f"{'; '.join(press_lines(sessions, window)) or 'none checked'}.")
+    if window != LEGACY_DROP_WINDOW:
+        out.append(f"- **The same at {LEGACY_DROP_WINDOW} ticks** (the wider window of the first audit, for comparison): "
+                   f"{'; '.join(press_lines(sessions, LEGACY_DROP_WINDOW)) or 'none checked'}.")
     out.append(f"- **Rejected inputs:** {pairs(total(sessions, 'rejected'), 'none')}.")
     kills = total(sessions, "kills")
     out.append(f"- **Kill credit:** Carl {kills.get('Carl', 0)}, Donut {kills.get('Donut', 0)}, uncredited {kills.get('none', 0)}; "
@@ -495,7 +588,7 @@ def render_summary(runs: list[list[Session]], sessions: list[Session], order: li
     return out
 
 
-def render(sessions: list[Session], skipped: Counter, scope: str) -> str:
+def render(sessions: list[Session], skipped: Counter, scope: str, window: int = DROP_WINDOW) -> str:
     order = room_order()
     runs = group_runs(sessions)
     out = ["# Playtrace debrief", "",
@@ -509,18 +602,30 @@ def render(sessions: list[Session], skipped: Counter, scope: str) -> str:
            "**Total s** adds any repeated launches.",
            "- **Attempts:** 1 plus every respawn or restart episode. **Death causes:** the source of the hit that "
            "took a hero to 0 HP.",
-           f"- **Dropped press:** a press of Primary or Physical by the human-driven hero with no move of that hero "
-           f"starting on the press tick or in the {DROP_WINDOW} ticks after it. It includes presses made while hurt, "
-           "mid-move or with a resource empty, so it measures how the game answers the player's rhythm, not a bug count.",
+           f"- **Unanswered press:** a press of Primary, Physical or Special by the human-driven hero with no move "
+           f"(for Special: no special) of that hero starting on the press tick or in the {window} ticks after it. It "
+           "includes presses made while hurt or mid-move.",
+           "- **Unanswered and not refused:** the unanswered presses left after removing those the simulation refused "
+           "on the press tick with an event of its own (`CastRejected`: Primary on an empty mana track; "
+           "`SpecialRejected`: cooldown or busy). The recording holds no refusal event for Physical. A refusal event "
+           "is not proof that the player saw or heard a cue; that is a feel-check item.",
            "- **Moves started** counts both heroes (the recording does not name the hero of a move; Jab, Haymaker, the "
            "kicks and stomps are Carl's, Swat, Pounce and MagicMissile are Donut's, AI partner included).",
-           f"- **Band:** target first-clear time for a human, {COMBAT_BAND[0]} to {COMBAT_BAND[1]} s for a combat room and "
-           f"{BOSS_BAND[0]} to {BOSS_BAND[1]} s for a boss; under {CORRIDOR_S} s is a corridor, over the band or "
-           f"{WALL_DEATHS} or more deaths is a wall.", ""]
+           "- **Kind and band:** the kind of a Floor 1 room comes from a fixed table in the script (first room, "
+           "combat, boss, quiet; a setpiece is a combat room and the Hoarder is judged as a boss), not from what "
+           "happened in the session; an id outside the table is inferred and marked. The bands are those of "
+           "`docs/07-agents/playability-process.md` section 4, for the first launch of a room in a run: "
+           + "; ".join(
+               f"{band['label']} "
+               + (f"{band['time'][0]} to {band['time'][1]} s, " if band["time"] else "no time band, ")
+               + (f"{band['deaths'][0]} to {band['deaths'][1]} deaths" if band["deaths"][1] else "0 deaths")
+               for band in BANDS.values())
+           + f". No combat or boss room under {CORRIDOR_S} s (a corridor). A wall is over the time band or over the "
+           "death limit. Deaths count every hero defeat, the partner's included.", ""]
     for index, run in enumerate(runs, start=1):
-        out += render_run(index, run, order)
+        out += render_run(index, run, order, window)
     if sessions:
-        out += render_summary(runs, sessions, order)
+        out += render_summary(runs, sessions, order, window)
     out += ["## Sessions", "", "| Session | Ended | Room | Build | Ticks | Exit | Status |",
             "| --- | --- | --- | --- | ---: | --- | --- |"]
     for s in sessions:
@@ -551,6 +656,9 @@ def main(argv: list[str] | None = None) -> int:
     when.add_argument("--day", help="only sessions started on this UTC day (YYYY-MM-DD)")
     when.add_argument("--since", help="only sessions started on or after this UTC day (YYYY-MM-DD)")
     parser.add_argument("--out", type=Path, default=None, help="write the Markdown here instead of stdout")
+    parser.add_argument("--drop-window", type=int, default=DROP_WINDOW, metavar="N",
+                        help=f"ticks a press may wait for its move before it counts as unanswered "
+                             f"(default {DROP_WINDOW}; {LEGACY_DROP_WINDOW} gives the first audit's figure)")
     parser.add_argument("--clock", action="store_true",
                         help="print the time of day of runs and sessions (default: the day only)")
     args = parser.parse_args(argv)
@@ -559,13 +667,19 @@ def main(argv: list[str] | None = None) -> int:
     for value in (args.day, args.since):
         if value and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
             parser.error(f"not a YYYY-MM-DD day: {value}")
+    if args.drop_window < 0:
+        parser.error("--drop-window must be 0 or more")
     folder = args.dir if args.dir is not None else default_dir()
     if not folder.is_dir():
         print("playtrace_debrief: no playtrace directory found (pass --dir)", file=sys.stderr)
         return 2
+    if args.out is not None and args.out.resolve().is_relative_to(folder.resolve()):
+        print("playtrace_debrief: refusing --out inside the recordings directory (the recordings are read-only)",
+              file=sys.stderr)
+        return 2
     sessions, skipped = load_sessions(folder, args.day, args.since)
     scope = f"day {args.day}" if args.day else f"since {args.since}" if args.since else "all days"
-    text = render(sessions, skipped, scope)
+    text = render(sessions, skipped, scope, args.drop_window)
     if args.out:
         args.out.write_text(text, encoding="utf-8")
         print(f"playtrace_debrief: {len(sessions)} sessions, wrote {args.out.name}")

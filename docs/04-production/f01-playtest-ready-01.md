@@ -1,5 +1,7 @@
 # Floor 1 playtest packet (PLAYTEST-READY-01): the owner's single entry point
 
+**History since 2026-12-15.** This packet describes the run as it stood on 2026-12-04 and is still the reference for launch flags and room ids. It is no longer the owner's entry point: the queue and room states are in the [backlog](backlog.md), what the owner experienced is in the [playtest debriefs](playtests/README.md), and "merged, game-feel review pending" is no longer a status ([playability process](../07-agents/playability-process.md)).
+
 **What this is.** The one page to read before you play Floor 1 next week: how to start the game, the 20 rooms in the order the run walks them, what is missing and why, what to look at in each room, every default that was adopted for you to review, the open questions and the art notes collected by the reviewers. Nothing here is accepted. Every mechanic below is "merged, game-feel review pending" and every drawn room is "owner art review pending"; you decide what stays.
 
 **Scope of this head.** Written against `main` after #313 (AREA-TROG-01 stage 2, `e9a05b1c`), the last PR before this one. The older packet [`docs/evidence/f01-playtest/README.md`](../evidence/f01-playtest/README.md) (PT-GATE-D) still holds the K1 to K19 defaults, the scorecards and the gate checklist, but its launch section predates the 17-room run: use this page for launching. The smoke and check outputs behind this packet are in [`docs/evidence/playtest-ready-01/`](../evidence/playtest-ready-01/README.md).

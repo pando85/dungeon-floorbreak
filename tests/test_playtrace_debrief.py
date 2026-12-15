@@ -59,7 +59,7 @@ class DebriefTests(unittest.TestCase):
         return folder
 
     def fight(self) -> None:
-        """A 600-tick boss room: two deaths to the Hoarder, a dropped kick, a rejected special, one kill."""
+        """A 600-tick boss room: two deaths to the Hoarder, a dropped kick, a late punch, a refused special."""
         rows = [tick(t) for t in range(600)]
         rows[10] = tick(10, buttons=2, events=[("MoveStarted", "MoveStarted { tick: 11, move_id: Jab, instance: 1 }")])
         rows[100] = tick(100, buttons=4)                     # a kick press that starts nothing: dropped
@@ -72,6 +72,8 @@ class DebriefTests(unittest.TestCase):
             ("HeroHurt", "HeroHurt { tick: 91, source: 20556, health_left: 0, hero: Carl }"),
             ("HeroDefeated", "HeroDefeated { tick: 91, hero: Carl }")])
         rows[140] = tick(140, events=[("Respawn", "Respawn { tick: 141, checkpoint: 0 }")])
+        rows[150] = tick(150, buttons=2)                     # a punch answered 20 ticks later: late at 12, fine at 30
+        rows[170] = tick(170, events=[("MoveStarted", "MoveStarted { tick: 171, move_id: Jab, instance: 3 }")])
         rows[200] = tick(200, events=[
             ("HeroHurt", "HeroHurt { tick: 201, source: 20556, health_left: 2, hero: Carl }"),
             ("PileBoss", "PileBoss { tick: 201, event: Hurt { source: Some(1), damage: 3, hp_left: 27 } }")])
@@ -121,21 +123,96 @@ class DebriefTests(unittest.TestCase):
         # room | kind | launches | first clear | total | attempts | deaths | causes | hits | hp lost | band
         self.assertEqual(self.row(text, "hoarder", 0),
                          ["`hoarder`", "boss", "1", "10", "10", "3", "2 / 0", "Hoarder 2", "4 / 0", "8 / 0",
-                          "CORRIDOR (under 25 s)"])
-        # room | presses | moves | dropped | stomp inputs | swaps | rejected | kills | boss damage | systems
+                          "CORRIDOR: under 25 s"])
+        # room | presses | moves | unanswered | unanswered and not refused | stomp inputs | swaps | rejected |
+        # kills | boss damage | systems
         usage = self.row(text, "hoarder", 1)
-        self.assertEqual(usage[1], "physical 2, primary 1, down 1, special 1, interact 1")
-        self.assertEqual(usage[2], "Jab 1, Stomp 1")
-        self.assertEqual(usage[3], "33 % (1/3)")
-        self.assertEqual(usage[4:9], ["1", "0", "special (Cooldown) 1", "0 / 1 / 0", "Donut 3"])
-        self.assertEqual(usage[9], "WallSlam 1, Interact press 1")
+        self.assertEqual(usage[1], "primary 2, physical 2, down 1, special 1, interact 1")
+        self.assertEqual(usage[2], "Jab 2, Stomp 1")
+        # Five checked presses: the kick at 100 and the punch at 150 get no move within 12 ticks, the
+        # special at 40 is refused on its tick; the punch at 10 and the stomp at 30 are answered.
+        self.assertEqual(usage[3:5], ["60 % (3/5)", "40 % (2/5)"])
+        self.assertEqual(usage[5:10], ["1", "0", "special (Cooldown) 1", "0 / 1 / 0", "Donut 3"])
+        self.assertEqual(usage[10], "WallSlam 1, Interact press 1")
         self.assertEqual(self.row(text, "ring_split", 0)[1:7], ["combat", "1", "5", "5", "1", "0 / 0"])
-        self.assertEqual(self.row(text, "ring_split", 1)[7], "1 / 0 / 0")
+        self.assertEqual(self.row(text, "ring_split", 0)[10], "CORRIDOR: under 25 s")
+        self.assertEqual(self.row(text, "ring_split", 1)[8], "1 / 0 / 0")
+        self.assertIn("Carl primary: unanswered 33 % (1/3), unanswered and not refused 33 % (1/3)", text)
+        self.assertIn("Carl special: unanswered 100 % (1/1), unanswered and not refused 0 % (0/1)", text)
+        self.assertIn("- **The same at 30 ticks**", text)
+        self.assertIn("in the 12 ticks after it", text)
+        # The first audit's wider window: the late punch is answered, the kick and the special are not.
+        wide = self.report("--day", DAY, "--drop-window", "30")
+        self.assertEqual(self.row(wide, "hoarder", 1)[3:5], ["40 % (2/5)", "20 % (1/5)"])
+        self.assertIn("in the 30 ticks after it", wide)
+        self.assertNotIn("The same at 30 ticks", wide)
         self.assertIn("**Where it ended:** `ring_split` (session `bbbbbb`), exit `app_quit`, unknown enemies alive", text)
         self.assertIn("and missing files: ticks 1, missing diagnostics file 1.", text)
         self.assertIn("build abcdef01", text)
         self.assertIn("- **Corridors**", text)
-        self.assertIn("`ring_split` (run 1: 5 s, 0 deaths)", text)
+        self.assertIn("`ring_split` (combat, run 1: 5 s, 0 deaths)", text)
+        self.assertIn("`hoarder` (boss, run 1: 10 s, 2 deaths)", text)
+
+    def test_a_refused_cast_is_not_a_dropped_press(self) -> None:
+        """Donut driven by the human: Primary on an empty mana track is refused, a silent swat press is not."""
+        rows = [tick(t) for t in range(120)]
+        rows[5] = tick(5, buttons=2, events=[("Mana", "Mana(CastRejected { tick: 6, hero: 1, reason: Dry })")])
+        rows[40] = tick(40, buttons=2)
+        rows[80] = tick(80, buttons=2, events=[("MoveStarted", "MoveStarted { tick: 81, move_id: MagicMissile, instance: 1 }")])
+        folder = self.session("abcabc00001111", "corral", BASE, rows,
+                              [(0, {"k": "drive_change", "live": True, "controlled": 1})])
+        session = ptd.Session(folder)
+        self.assertEqual(ptd.drop_counts([session], "Donut primary", 12), (3, 2, 1))
+        self.assertEqual(ptd.drop_counts([session], "Carl", 12), (0, 0, 0))
+        self.assertEqual(ptd.drop_rates([session], "", 12), ("67 % (2/3)", "33 % (1/3)"))
+
+    def test_bands_follow_the_room_kind(self) -> None:
+        verdict = ptd.band_verdict
+        # First room of a floor: no time band, 0 to 1 deaths.
+        self.assertEqual(verdict("first", 198, 10), ("wall", "WALL: 10 deaths, limit 1"))
+        self.assertEqual(verdict("first", 43, 1), ("in", "in band"))
+        self.assertEqual(verdict("first", 5, 0), ("in", "in band"))
+        # Combat: 45 to 120 s, 0 to 2 deaths, never under 25 s.
+        self.assertEqual(verdict("combat", 60, 2), ("in", "in band"))
+        self.assertEqual(verdict("combat", 60, 3), ("wall", "WALL: 3 deaths, limit 2"))
+        self.assertEqual(verdict("combat", 148, 4), ("wall", "WALL: over 45 to 120 s; 4 deaths, limit 2"))
+        self.assertEqual(verdict("combat", 30, 0), ("under", "under band: under 45 to 120 s"))
+        self.assertEqual(verdict("combat", 13, 1), ("corridor", "CORRIDOR: under 25 s"))
+        # Boss or miniboss: 60 to 150 s, 1 to 4 deaths.
+        self.assertEqual(verdict("boss", 101, 3), ("in", "in band"))
+        self.assertEqual(verdict("boss", 150, 4), ("in", "in band"))
+        self.assertEqual(verdict("boss", 335, 12), ("wall", "WALL: over 60 to 150 s; 12 deaths, limit 4"))
+        self.assertEqual(verdict("boss", 100, 0), ("under", "under band: 0 deaths, band 1 to 4"))
+        self.assertEqual(verdict("boss", 100, 5), ("wall", "WALL: 5 deaths, limit 4"))
+        # Quiet: no time band, no death.
+        self.assertEqual(verdict("quiet", 10, 0), ("in", "in band"))
+        self.assertEqual(verdict("quiet", 90, 1), ("wall", "WALL: 1 deaths, limit 0"))
+
+    def test_room_kinds_come_from_the_table(self) -> None:
+        self.assertEqual(ptd.room_kind("act1_chase", []), ("first", False))
+        self.assertEqual(ptd.room_kind("dozer", []), ("combat", False))
+        self.assertEqual(ptd.room_kind("hoarder", []), ("boss", False))
+        self.assertEqual(ptd.room_kind("rest_camp", []), ("quiet", False))
+        floor = json.loads((ROOT / "assets/levels/f01_late/manifest.json").read_text(encoding="utf-8"))["rooms"]
+        self.assertEqual([room["id"] for room in floor if room["id"] not in ptd.ROOM_KINDS], [])
+        # A session with nothing in it does not turn a combat room into a quiet one; an unknown id is
+        # inferred from the session and says so.
+        rows = [tick(t) for t in range(60)]
+        self.session("dozdoz00002222", "dozer", BASE, rows, [])
+        self.session("mysmys00003333", "mystery_room", BASE + 5, rows, [])
+        text = self.report()
+        self.assertEqual(self.row(text, "dozer", 0)[1], "combat")
+        self.assertEqual(self.row(text, "dozer", 0)[10], "CORRIDOR: under 25 s")
+        self.assertEqual(self.row(text, "mystery_room", 0)[1], "combat (inferred)")  # the fixture saw enemies
+
+    def test_out_inside_the_recordings_is_refused(self) -> None:
+        self.fight()
+        inside = self.root / "debrief.md"
+        self.assertEqual(ptd.main(["--dir", str(self.root), "--out", str(inside)]), 2)
+        self.assertEqual(ptd.main(["--dir", str(self.root), "--out", str(self.root / "aaaaaa11112222" / "x.md")]), 2)
+        self.assertFalse(inside.exists())
+        self.assertEqual(sorted(p.name for p in (self.root / "aaaaaa11112222").iterdir()),
+                         ["control.jsonl", "diagnostics.jsonl", "manifest.json", "ticks-000000.jsonl"])
 
     def test_runs_split_on_a_long_gap_and_day_filter(self) -> None:
         self.fight()
