@@ -1,7 +1,7 @@
 # Contributing
 
-This project is in **documentation-only concept stage**, publicly readable but **not yet licensed for open-source contributions**. Before sending code or visual content, discuss licensing and ownership with the repository maintainer. Do not add third-party franchise material or secrets.
+This project is a public fan/community concept that is **not yet licensed for open-source contributions**. Before sending code or visual content, discuss licensing and ownership with the repository maintainer. Do not add third-party franchise material or secrets.
 
-Proposed agent contribution workflow: read `AGENTS.md`, select a `WORK-###` issue, write code/data with a reproducible test, open a small PR referencing acceptance criteria, attach evidence and request human game-feel/art review. All discussion, commits and docs are in English.
+Agent workflow: read `AGENTS.md`, take the top item of the "Now" queue in `docs/04-production/backlog.md`, and follow the playability or art process in `docs/07-agents/`. All discussion, commits and docs are in English.
 
-No CI or PR history should be described as passing until actually run. `python3 scripts/check_docs.py` is the only implemented check in the documentation skeleton.
+Nothing is described as passing until it was actually run, and nothing as reviewed until someone looked at it in the running game.

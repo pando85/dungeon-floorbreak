@@ -28,7 +28,7 @@ A Linux-first, controller-first, side-scrolling action platformer design: expres
 4. [Character ability sheets](docs/01-design/characters.md).
 5. [Art direction](docs/02-art/art-direction.md), [approved Carl character bible](docs/02-art/carl-character-bible.md), [approved concept reference directory](assets/concept/carl/approved/README.md) and [animation pipeline](docs/02-art/animation.md).
 6. [Architecture](docs/03-tech/architecture.md) and [destruction specification](docs/03-tech/destruction.md).
-7. [Vertical-slice definition](docs/04-production/vertical-slice.md), [90-day plan](docs/04-production/roadmap.md), and [backlog](docs/04-production/backlog.md).
+7. The [backlog](docs/04-production/backlog.md) (the current queue), the [playability process](docs/07-agents/playability-process.md) and the [art process](docs/07-agents/art-process.md); for history, the [vertical-slice definition](docs/04-production/vertical-slice.md) and the [90-day plan](docs/04-production/roadmap.md).
 8. [Decisions](docs/05-decisions/) and [source register](docs/06-research/sources.md).
 
 ## What this repository is not
@@ -40,9 +40,9 @@ A Linux-first, controller-first, side-scrolling action platformer design: expres
 
 ## Current next action
 
-The playable prototype is the 18-room Floor 1 run, from the opening chase to the Ball of Swine and the floor-end panel (`cargo run --release --locked --bin floor01_scene -- --scene f01_late --f01-run`, after `bash scripts/export_assets.sh`). Its entry point for the owner is the [playtest packet](docs/04-production/f01-playtest-ready-01.md) (how to run, the room table, the checklist, the adopted defaults). Mechanics are merged with game-feel review pending and the art awaits owner review; nothing is accepted yet. The current top-priority work is in the [backlog](docs/04-production/backlog.md). The earlier combat-first WORK-021 greybox ([prototype brief](docs/04-production/linear-combat-greybox.md)) is the historical start of that run. Character art integration follows native source-asset review. **Do not generate a full campaign or lots of character art yet.**
+The playable prototype is the 20-room Floor 1 run, from the opening chase to the Ball of Swine and the floor-end panel (`cargo run --release --locked --bin floor01_scene -- --scene f01_late --f01-run`, after `bash scripts/export_assets.sh`). Nothing in it is owner-accepted yet.
 
-The first integrated Floor 1 corridor scene (COMP-01, pixel layers only, awaiting human playtest) is a separate binary: `cargo run --locked --bin floor01_scene` after `bash scripts/export_assets.sh`. See [floor01-scene.md](docs/03-tech/floor01-scene.md).
+Since 2026-12-15 the project works **quality first**: the two audits of that date ([playability](docs/04-production/audits/2026-12-15-playability-audit.md), [art](docs/04-production/audits/2026-12-15-art-audit.md)) found a sound core with weak details, and the rules in [AGENTS.md](AGENTS.md) were revised to fix the causes. The ordered work queue and the state of every room are in the [backlog](docs/04-production/backlog.md); what the owner experienced is in the [playtest debriefs](docs/04-production/playtests/README.md). **Do not add rooms, enemies, systems or floors ahead of that queue.**
 
 ## Local checks
 

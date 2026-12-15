@@ -94,7 +94,7 @@ The tests do **not** prescribe a novel-accurate physical map. They explore movem
 
 ## Minimal implementation and test handoff
 
-**Prerequisite:** Stage A human feedback, [WORK-005](../04-production/backlog.md) independent directly controlled Donut and two controller slots, a viable shared duo camera and modest solo follow/switch architecture. No Shoulder Mode coding before those baselines exist.
+**Prerequisite:** Stage A human feedback, [WORK-005](../04-production/backlog-history.md) independent directly controlled Donut and two controller slots, a viable shared duo camera and modest solo follow/switch architecture. No Shoulder Mode coding before those baselines exist.
 
 Small independent implementation steps:
 1. **DUO-INPUT-01:** independent Donut controller + physics and stable device authority. One PR; no additional weapons, skills or mount.
