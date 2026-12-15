@@ -480,7 +480,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--coarse-step", type=int, default=60, help="ticks between timeline frames (default 60)")
     parser.add_argument("--strip-step", type=int, default=4, help="ticks between strip frames (default 4)")
     parser.add_argument("--strip-count", type=int, default=16, help="frames in the strip (default 16)")
-    parser.add_argument("--full-scale", type=int, default=3,
+    parser.add_argument("--full-scale", type=int, default=3, choices=(1, 2, 3),
                         help="also capture the fight tick at this window scale (default 3: 1920x1080, the primary "
                              "target of ADR-0007); 1 skips it")
     parser.add_argument("--jobs", type=int, default=4, help="rooms captured at once, one private Xvfb display each (default 4)")

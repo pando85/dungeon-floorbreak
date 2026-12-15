@@ -39,7 +39,7 @@ Every enemy that attacks belongs to one class. A class has one interrupt rule an
 | **Heavy** (llama, Engineer, slime, Guardian, Bard, Basher, Virtuoso) | staggers on heavy hits | a heavy hit in the first half of the tell cancels it | pushed, not launched |
 | **Armoured** (bosses, Chopper, Dozer) | flinches on poise break only | never by a single hit; a visible poise or weak-point rule | never; the room supplies the big-damage route |
 
-A new enemy states its class in its design page. A new interrupt rule is a change to this page, not a local data key. An enemy that today breaks its class row is listed in the backlog under COMBAT-CORE.
+A new enemy states its class in its design page. A new interrupt rule is a change to this page, not a local data key. An enemy that today breaks its class row is brought to its class row by ROOM-PASS-01 (backlog row P8).
 
 ## 4. Damage and bosses
 

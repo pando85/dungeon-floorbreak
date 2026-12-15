@@ -79,7 +79,7 @@ Scored 1 to 5 on each line:
 5. Motion, from in-game strips (S9 to S12): tell, hit and recovery are identifiable without the spec.
 6. Hit and effect read (S13, S14), where the work has any.
 
-**Pass bar:** every applicable line is 4 or 5. A 3 on any line fails whatever the total. "Pass with items" exists only when every item is a one-line pixel fix that the reviewer has specified. A readability, identity or motion finding is never deferred to another asset's review, to a later batch or to the owner: it is fixed in this PR, or the PR does not merge.
+**Pass bar:** every applicable line is 4 or 5. A 3 on any line fails whatever the total. "Pass with items" exists only when every item is a one-line pixel fix that the reviewer has specified. A readability, identity or motion finding is never deferred to another asset's review, to a later batch or to the owner: it is fixed in this PR, or the PR does not merge. A finding on a standard that another backlog row owns (today S6, with COMPANION-SPACING-01) is recorded against that row and does not fail this review; the row's "Owns" cell says which standards count.
 
 The review file lists what was looked at and attaches the squint image and the side-by-side. After a design fix, the same reviewer re-reviews narrowly.
 

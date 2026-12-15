@@ -95,4 +95,4 @@ The owner is reached through three channels, each with its own cap, and nothing 
 - **One ruleset per floor.** No room changes what a button does. A flag that does is a defect.
 - **Default-on must earn its place.** A system that no human recording shows firing and being used within two playtests is switched off or cut.
 - **Changing beats adding.** Retuning an existing move is normal work: the PR re-pins the affected goldens on purpose and lists them. A legacy switch for the old behaviour is kept only when the next playtest compares the two, and is deleted after it.
-- **Work in progress:** one room at a time goes through section 5; a room is finished before the next starts.
+- **Work in progress:** one work order per lane. In ROOM-PASS-01 one room at a time goes through the whole of section 5 and is finished before the next starts.

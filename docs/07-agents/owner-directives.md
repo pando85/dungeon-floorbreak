@@ -19,7 +19,7 @@
 
 ## What changed on 2026-12-15, in one list
 
-1. **The end state of work is `agent-passed`, then `accepted`,** not "merged, review pending". Merged work that has not passed is `built`.
+1. **The end state of work is `agent-passed`, then `accepted`,** not "merged, review pending". A merged room or asset with open checklist lines is `built`.
 2. **Agents look at the running game.** Reviews of anything the player sees or feels have no image or tool-call cap and are done in the scene and in motion. The orchestrator looks before it merges.
 3. **The top tier does the judgment and the visible work.** The medium tier executes settled specs and chores.
 4. **Human evidence outranks bot evidence.** The owner's recordings are debriefed within a day; a zero-reaction pilot number is labelled `bot-only`.

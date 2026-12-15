@@ -111,7 +111,7 @@ Each entry: where, evidence, what good looks like.
 
 ### 14. Unexplained: the Boiler was cleared seven times in nine minutes (observed, cause unknown)
 
-- The owner cleared `boiler` and the app quit 6 times before the seventh went on to the next room (seven consecutive launches of the first run, each ending with `exit: app_quit` 3 to 5 s after the last input; see correction 5). Either the room-clear panel or card menu there misleads (Escape quits the app), or a relaunch failed, or he was replaying on purpose. Worth one question to the owner; a pause menu would remove the first cause.
+- The owner cleared `boiler` and the app quit 6 times before the seventh went on to the next room (the first six of seven consecutive launches of the first run, each ending with `exit: app_quit` 3 to 5 s after the last input; see correction 5). Either the room-clear panel or card menu there misleads (Escape quits the app), or a relaunch failed, or he was replaying on purpose. Worth one question to the owner; a pause menu would remove the first cause.
 
 ### What is good and should be kept
 
