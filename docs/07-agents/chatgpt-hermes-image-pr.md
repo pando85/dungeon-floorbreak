@@ -85,6 +85,7 @@ Status is `exploration` unless owner approval is explicitly recorded. A PR targe
 | Floor 01 goblins / Murder Dozer / opening | `assets/concept/floor-01/opening/` |
 | Floor 01 enemies and bosses | `assets/concept/floor-01/enemies/` |
 | Floor 01 environments | `assets/concept/floor-01/atlas-v1/` |
+| Floor 01 room concepts v2 (one per room) | `assets/concept/floor-01/rooms-v2/` |
 
 Mechanics specs and workorders belong to `docs/01-design/`, `docs/02-art/` or `docs/07-agents/`, as appropriate. Verify paths against the current repository at handoff time.
 
