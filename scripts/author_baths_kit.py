@@ -7,8 +7,12 @@ Writes, deterministically:
   and ``assets/source/props/floor01/baths_*.grid.json``),
 * their manifests (``assets/manifests/floor01_baths_*.json``),
 * the kit contract ``assets/source/terrain/floor01/floor01_baths_kit.json``: tiles, pieces, the
-  ``room_dressing`` block of the room and its ``room_backdrop`` block (the whole backwall grid, the skin
+  ``room_dressing`` block of the room and its ``room_backdrop`` block (the backwall grid, the skin
   of the collision tile layer, the parallax strip and the lighting profile; ``src/room_backdrop.rs``).
+
+The room is one authored picture, not a tile pattern: the wall (x 64..1072), the pool surround and the
+drained pool's wall under it are each painted once across the whole room and cut into panels, so no
+mark repeats along the room. The tiles under the panels are plain fallbacks of the same materials.
 
 The design page is ``docs/02-art/target-frame-dry-baths.md``. Every pixel is drawn here from named
 palette colours (the ``floor01-catacomb-v2`` ramps plus the ramps this room adds, ``NEW_RAMPS``);
@@ -43,8 +47,8 @@ NEW_RAMPS = {
     # ZONE-DESIGN-A's two requested ramps, adopted here.
     "tile": ["#4a4d48", "#7b7e74", "#a9aa9c", "#c9c8b6", "#e2dfcb", "#f6f0dc"],
     "tile_green": ["#12241d", "#1d3d30", "#2a5a44", "#3f7d5c", "#74b08c"],
-    # TARGET-FRAME-01: half steps of the cream glaze, so the tile field can fall into shadow toward the
-    # ceiling in soft bands (index i lies between tile i and tile i + 1).
+    # TARGET-FRAME-01: half steps of the cream glaze, so the tile field can fall from the lamps' light into
+    # shadow in soft steps (index i lies between tile i and tile i + 1).
     "tile_mid": ["#62655e", "#92958a", "#b9b9a9"],
     # TARGET-FRAME-01: the wainscot behind the lane, a pale lilac-grey marble: no green and no navy in it,
     # and a mid-light value, so the green enemies, the dark jacket and the white cat all separate from it.
@@ -57,7 +61,7 @@ RAMPS.update(NEW_RAMPS)
 RAMP_ORDER = list(RAMPS)
 
 
-def C(ramp: str, i: int) -> str:
+def C(ramp: str, i: float) -> str:
     n = len(RAMPS[ramp])
     return kit.colour_name(ramp, max(0, min(n - 1, int(i))))
 
@@ -84,12 +88,41 @@ def to_grid(cv: Canvas, tag: str) -> dict:
     }
 
 
-def art(cv: Canvas, x0: int, y0: int, rows: list[str], key: dict[str, str]) -> None:
+def art(cv, x0: int, y0: int, rows: list[str], key: dict[str, str]) -> None:
     """Blit a hand-drawn character picture: `key` maps a character to a colour name, ' ' and '.' skip."""
     for dy, row in enumerate(rows):
         for dx, ch in enumerate(row):
             if ch not in " .":
                 cv.put(x0 + dx, y0 + dy, key[ch])
+
+
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+
+
+def bayer(x: int, y: int) -> float:
+    """An ordered-dither threshold in (0, 1): the deliberate dither of every soft edge here."""
+    return (BAYER[y % 4][x % 4] + 0.5) / 16.0
+
+
+class Pic:
+    """A picture in layout pixels: a canvas with its top-left at (x0, y0) of the room."""
+
+    def __init__(self, x0: int, y0: int, w: int, h: int) -> None:
+        self.x0, self.y0, self.w, self.h = x0, y0, w, h
+        self.cv = Canvas(w, h)
+
+    def put(self, x: int, y: int, c: str | None) -> None:
+        self.cv.put(x - self.x0, y - self.y0, c)
+
+    def get(self, x: int, y: int):
+        return self.cv.get(x - self.x0, y - self.y0)
+
+    def panel(self, x: int, w: int) -> Canvas:
+        """The full-height slice from layout x, `w` wide."""
+        out = Canvas(w, self.h)
+        for yy in range(self.h):
+            out.p[yy] = self.cv.p[yy][x - self.x0:x - self.x0 + w]
+        return out
 
 
 # ---------------------------------------------------------------------------
@@ -99,253 +132,509 @@ COLS, ROWS, FR = 72, 42, 36
 WALK = 580                     # the walking line
 BACK = 560                     # the deck's back edge (the wall's foot)
 CEIL = 352                     # the underside of the lane ceiling slab
-ROW_CEIL = CEIL // T - 1       # row 21 holds the slab (y 336..352)
 ROW_WALL0 = CEIL // T          # row 22: the first wall row
 ROW_WALL1 = BACK // T - 1      # row 34: the last wall row
 WALL_ROWS = ROW_WALL1 - ROW_WALL0 + 1   # 13 rows, 208 px
-ENTRY_COLS = (1, 4)            # the brick entry (columns 1..4 keep the catacomb brick)
+ENTRY_COLS = (1, 3)            # the brick entry (the composer's brick, under the entry panel)
 EXIT_COLS = (67, 70)           # the brick end around the exit gate
 
+WALL_X0, WALL_X1 = 64, 1072    # the tiled wall, jamb to jamb
+FIELD_X0, FIELD_X1 = 72, 1064  # between the two bullnose jambs
+FIELD_Y0 = 360                 # under the 8 px cap
+RAIL_Y = 472                   # the dado rail's top: the niche's arch springs from it
+SLAB_Y = 480                   # the wainscot slabs
+TIDE_Y = 488                   # the old water line: 92 px over the walking line, above every head
+SKIRT_Y = 552
+
+SHELVES = [(160, 516, 48), (496, 500, 128)]       # the room's two shelf platforms (x, top, w)
+TANK = (744, 352, 80, 144)                        # the sidecar's ceiling solid (the second Rot track)
+NICHE = (272, 400, 160, 160)                      # the landmark's rect: whole cells, columns 17..26
+NICHE_SILL = 512                                  # the sill's top: above every standing head
+LAMPS = [352, 888]                                # pendant lamps (centre x): pocket A and pocket C
+LAMP_BULB_Y = CEIL + 27
+BULKHEAD = (560, 444)                             # the caged wall lamp over pocket B's shelf (centre)
+TORCH = (40, 450)                                 # the entry torch's flame
+HEADER_Y = 448                                    # the shower header pipe
+ROSES = [936, 984, 1032]                          # shower roses (centre x)
+ROSE_Y = 494                                      # a rose's top: its mouth is 80 px over the walking line
+GRATES = [196, 440, 700, 990]                     # floor gullies on the surround (centre x)
+LADDER_X = 1048                                   # the one pool ladder, at the exit end
+RING_POST_X = 664                                 # the life ring post, between pockets B and C
+
+
 # ---------------------------------------------------------------------------
-# Wall: one 128 x 208 swatch (8 columns x 13 rows), cut into backwall tiles.
-#   y   0..  8  bottle-green bullnose cap under the ceiling
-#   y   8..120  cream glazed tile, 8 px, in the lamp's shadow at the top
-#   y 120..128  bottle-green dado rail (the arch of the niche springs from it)
-#   y 128..200  grey-violet marble wainscot slabs, 32 px wide: the calm band behind the lane
-#   y 200..208  the skirting
+# Materials
 # ---------------------------------------------------------------------------
-SW_W, SW_H = 128, WALL_ROWS * T
-RAIL_Y = 120
-SLAB_Y = 128
-SKIRT_Y = 200
-
-
-def bullnose(cv: Canvas, x0: int, x1: int, y: int, joints: int = 16, phase: int = 0) -> None:
-    """An 8 px bottle-green bullnose course from x0 to x1 (exclusive), top at y."""
-    tones = [1, 2, 3, 4, 3, 3, 2, 1]
-    for dy, t in enumerate(tones):
-        for x in range(x0, x1):
-            cv.put(x, y + dy, C("tile_green", t))
-    for x in range(x0, x1):
-        if (x + phase) % joints == joints - 1:
-            for dy in range(1, 7):
-                cv.put(x, y + dy, C("tile_green", 1))
-
-
 # The cream glaze from shadow to light, in half steps: (face, grout).
 GLAZE = [("tile_mid_00", "tile_00"), ("tile_01", "tile_mid_00"), ("tile_mid_01", "tile_01"),
          ("tile_02", "tile_mid_01"), ("tile_mid_02", "tile_02"), ("tile_03", "tile_mid_02"),
          ("tile_04", "tile_03"), ("tile_05", "tile_04")]
-
-
-def cream_tiles(cv: Canvas, x0: int, y0: int, w: int, h: int, tone, seed: int,
-                ox: int = 0, oy: int = 0) -> None:
-    """8 px cream glazed tiles. `tone` is an index into GLAZE, or a function of the tile row that returns
-    one. The grout is half a step under the face, never dark (a dark grout at this pitch reads as a
-    grille), and only a few tiles differ from their row, by half a step (an even wall, not a checker)."""
-    for y in range(y0, y0 + h):
-        for x in range(x0, x0 + w):
-            gx, gy = (x + ox) % 8, (y + oy) % 8
-            tx, ty = (x + ox) // 8, (y + oy) // 8
-            t = tone(ty) if callable(tone) else tone
-            r = hn(tx, ty, seed)
-            if r < 0.035:
-                t += 1
-            elif r > 0.975:
-                t -= 1
-            t = max(0, min(len(GLAZE) - 1, t))
-            face, grout = GLAZE[t]
-            cv.put(x, y, grout if gx == 7 or gy == 7 else face)
-
-
-def marble(cv: Canvas, x0: int, y0: int, w: int, h: int, seed: int, tide_y: int | None,
-           slab_w: int = 32, phase: int = 0) -> None:
-    """The wainscot: pale marble slabs, `slab_w` wide. Above the old water line (`tide_y`) the stone
-    keeps its own tone; under it a chalk film has bleached it a step lighter. One faint vein per slab
-    and a thin joint: calm on purpose, this is what the actors stand in front of."""
-    for y in range(y0, y0 + h):
-        for x in range(x0, x0 + w):
-            under = tide_y is not None and y > tide_y
-            cv.put(x, y, C("marble", 4 if under else 3))
-    slab0 = (x0 + phase) // slab_w
-    slab1 = (x0 + w - 1 + phase) // slab_w
-    for slab in range(slab0, slab1 + 1):
-        sx = slab * slab_w - phase
-        vx = sx + 6 + int(hn(seed, slab, 15) * (slab_w - 14))
-        for y in range(y0 + 2, y0 + h - 1):
-            if hn(seed + slab, y, 16) < 0.3:
-                vx += 1 if hn(seed + slab, y, 17) < 0.5 else -1
-            vx = max(sx + 3, min(sx + slab_w - 4, vx))
-            if hn(seed + slab, y // 8, 18) < 0.45 and x0 <= vx < x0 + w:
-                under = tide_y is not None and y > tide_y
-                cv.put(vx, y, C("marble", 3 if under else 2))
-        for y in range(y0, y0 + h):
-            if x0 <= sx + slab_w - 1 < x0 + w:
-                cv.put(sx + slab_w - 1, y, C("marble", 2))
-            if x0 <= sx < x0 + w:
-                under = tide_y is not None and y > tide_y
-                cv.put(sx, y, C("marble", 5 if under else 4))
-    if tide_y is None:
-        return
-    # The old water line: a limescale crust, a faint brown ring under it, a few dry runs.
-    for x in range(x0, x0 + w):
-        wob = 1 if hn((x + phase) // 7, 0, 21) < 0.35 else 0
-        if hn(x + phase, 1, 22) < 0.9:
-            cv.put(x, tide_y - 1 + wob, C("marble", 5))
-        cv.put(x, tide_y + wob, C("tile", 5) if hn(x + phase, 2, 23) < 0.6 else C("marble", 5))
-        if hn(x + phase, 3, 24) < 0.75:
-            cv.put(x, tide_y + 1 + wob, C("marble", 2) if hn(x + phase, 5, 26) < 0.6 else C("iron", 5))
-        if hn((x + phase) // 2, 4, 25) < 0.07:
-            for d in range(3 + int(hn(x + phase, 6, 27) * 12)):
-                cv.put(x, tide_y + 2 + wob + d, C("marble", 5))
-
-
-def field_tone(ty: int) -> int:
-    """The tile field's baked light, by tile row from the cap down: the lamps are shaded, so the wall
-    falls into shadow toward the ceiling and the lane keeps the light."""
-    return [0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5][max(0, min(13, ty))]
-
-
-TIDE_Y = SLAB_Y + 9            # the old water line on the wainscot: layout y 489, above every head
-
-
-def wall_swatch() -> Canvas:
-    cv = Canvas(SW_W, SW_H)
-    bullnose(cv, 0, SW_W, 0)
-    cream_tiles(cv, 0, 8, SW_W, RAIL_Y - 8, lambda ty: field_tone(ty - 1), 5)
-    for x in range(SW_W):
-        cv.put(x, 8, C("tile", 0))          # the cap's cast shadow
-    bullnose(cv, 0, SW_W, RAIL_Y)
-    marble(cv, 0, SLAB_Y, SW_W, SKIRT_Y - SLAB_Y, 40, TIDE_Y)
-    for x in range(SW_W):
-        cv.put(x, SLAB_Y, C("marble", 1))   # the rail's cast shadow
-        cv.put(x, SLAB_Y + 1, C("marble", 2))
-    # Skirting: a darker, plain course with a lit top arris.
-    for y in range(SKIRT_Y, SW_H):
-        for x in range(SW_W):
-            cv.put(x, y, C("marble", 3))
-    for x in range(SW_W):
-        cv.put(x, SKIRT_Y, C("marble", 5))
-        cv.put(x, SKIRT_Y + 1, C("marble", 4))
-        cv.put(x, SW_H - 1, C("marble", 1))
-        if x % 64 == 63:
-            for y in range(SKIRT_Y + 1, SW_H - 1):
-                cv.put(x, y, C("marble", 2))
-    return cv
-
-
 SHADE_ORDER = ["tile_00", "tile_mid_00", "tile_01", "tile_mid_01", "tile_02", "tile_mid_02", "tile_03",
                "tile_04", "tile_05"]
 
 
-def shade(name: str, steps: int = 1) -> str:
+def shade(name: str | None, steps: int = 1) -> str | None:
     """The colour `steps` down its ramp (the cream glaze runs through its half steps)."""
+    if name is None:
+        return None
     if name in SHADE_ORDER:
         return SHADE_ORDER[max(0, SHADE_ORDER.index(name) - steps)]
     ramp, idx = name.rsplit("_", 1)
     return C(ramp, int(idx) - steps)
 
 
-_WALL: Canvas | None = None
-WALL_X0 = 64                    # layout x of the swatch's column 0 (room column 4)
+def bullnose_h(p, x0: int, x1: int, y: int, joints: int = 16) -> None:
+    """An 8 px bottle-green bullnose course from x0 to x1 (exclusive), top at y."""
+    for dy, t in enumerate([1, 2, 3, 4, 3, 3, 2, 1]):
+        for x in range(x0, x1):
+            p.put(x, y + dy, C("tile_green", t))
+    for x in range(x0, x1):
+        if x % joints == joints - 1:
+            for dy in range(1, 7):
+                p.put(x, y + dy, C("tile_green", 1))
 
 
-def wall_at(x: int, y: int) -> str:
-    """The wall's colour at layout (x, y), for pieces that continue the wall inside their own rect."""
+def bullnose_v(p, x: int, y0: int, y1: int) -> None:
+    """An 8 px bottle-green bullnose jamb from y0 to y1 (exclusive), left edge at x."""
+    for dx, t in enumerate([1, 2, 4, 3, 3, 3, 2, 1]):
+        for y in range(y0, y1):
+            p.put(x + dx, y, C("tile_green", t))
+    for y in range(y0, y1):
+        if y % 16 == 15:
+            for dx in range(1, 7):
+                p.put(x + dx, y, C("tile_green", 1))
+
+
+# ---------------------------------------------------------------------------
+# The wall: one picture, x 64..1072, y 352..560.
+#   y 352..360  bottle-green bullnose cap under the ceiling
+#   y 360..472  cream glazed tile, 8 px: lit in a scallop under each lamp, in shadow elsewhere
+#   y 472..480  bottle-green dado rail
+#   y 480..552  pale marble wainscot slabs, 32 px wide: the calm band behind the lane
+#   y 552..560  the skirting
+# A bullnose jamb closes it against the brick at each end.
+# ---------------------------------------------------------------------------
+FIELD_TX = (FIELD_X1 - FIELD_X0) // 8      # 124 tiles across
+FIELD_TY = (RAIL_Y - FIELD_Y0) // 8        # 14 tile rows
+
+# Authored wear of the tile field, by view, in tile coordinates (tx, ty) from (FIELD_X0, FIELD_Y0).
+MISSING = [(8, 6), (9, 6), (9, 7), (10, 7), (9, 8),                  # by the entry
+           (73, 3), (74, 3), (73, 4), (74, 4), (75, 4), (74, 5),      # left of the cistern
+           (111, 2), (112, 2), (112, 3)]                              # over the showers
+PATCHED = [(48, 8), (49, 8), (50, 8), (48, 9), (49, 9), (49, 10),    # right of the niche
+           (104, 10), (105, 10), (104, 11), (20, 2), (21, 2)]
+CRAZED = [(20, 5), (21, 9), (12, 11), (47, 4), (55, 10), (60, 9), (70, 11), (78, 7), (97, 6), (108, 5),
+          (118, 9), (4, 3), (66, 2), (101, 12)]
+CHIPPED = [(14, 12), (46, 12), (57, 6), (65, 12), (80, 12), (99, 12), (110, 12), (116, 11), (3, 9)]
+STAINS = [(16, 8), (66, 5), (120, 7)]                                 # (tx, tiles long), run down from the cap
+CRACK = [(100, 0), (100, 2), (101, 2), (101, 5), (100, 5), (100, 8), (101, 8), (101, 11), (102, 11),
+         (102, 14)]                                                   # a settlement crack, along the grout
+
+
+def lamp_gain(cx: float, cy: float) -> float:
+    """How many glaze steps the lamps lift a point of the tile field: a scallop under each shaded pendant
+    (nothing above the shade's rim but a small halo), a pool round the bulkhead lamp, the torch by the
+    entry jamb."""
+    g = 0.0
+    for lx in LAMPS:
+        dx, dy = cx - lx, cy - (LAMP_BULB_Y + 2)
+        d = math.hypot(dx, dy)
+        if dy <= 0:
+            g += 1.4 * max(0.0, 1.0 - d / 30.0)
+            continue
+        ang = math.degrees(math.atan2(abs(dx), dy))
+        cone = min(1.0, max(0.0, (68.0 - ang) / 28.0))
+        cone = cone * cone * (3.0 - 2.0 * cone)
+        g += 5.0 * cone / (1.0 + (d / 80.0) ** 2)
+    d = math.hypot(cx - BULKHEAD[0], cy - (BULKHEAD[1] + 4))
+    g += 2.8 * math.exp(-((d / 42.0) ** 2))
+    d = math.hypot(cx - TORCH[0], cy - TORCH[1])
+    g += 1.8 * math.exp(-((d / 80.0) ** 2))
+    return g
+
+
+def field_tones() -> list[list[int]]:
+    base = [0.0, 0.2, 0.5, 0.8, 1.0, 1.2, 1.4, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.2]
+    tones = []
+    for ty in range(FIELD_TY):
+        row = []
+        for tx in range(FIELD_TX):
+            cx, cy = FIELD_X0 + tx * 8 + 4, FIELD_Y0 + ty * 8 + 4
+            t = base[ty] + lamp_gain(cx, cy) + (bayer(tx, ty) - 0.5) * 0.45
+            r = hn(tx, ty, 5)
+            if r < 0.02:
+                t += 1
+            elif r > 0.985:
+                t -= 1
+            row.append(max(0, min(6, int(round(t)))))
+        tones.append(row)
+    for tx, length in STAINS:                           # a leak from the cap dulls the glaze under it
+        for k in range(length):
+            for dx, p in ((0, 1.0), (-1, 0.55 - k * 0.05), (1, 0.45 - k * 0.04)):
+                if 0 <= tx + dx < FIELD_TX and hn(tx + dx, k, 31) < p:
+                    tones[k][tx + dx] = max(0, tones[k][tx + dx] - 1)
+    for tx, ty in PATCHED:                              # newer tiles: a step and a half lighter
+        tones[ty][tx] = min(7, tones[ty][tx] + 2)
+    return tones
+
+
+def paint_tile(p: Pic, tx: int, ty: int, tone: int, kind: str) -> None:
+    x0, y0 = FIELD_X0 + tx * 8, FIELD_Y0 + ty * 8
+    face, grout = GLAZE[tone]
+    if kind == "missing":
+        # The tile is gone: the render bed, a shadow under the tile above and left, a pale broken lip.
+        for dy in range(8):
+            for dx in range(8):
+                c = "tile_mid_00"
+                if dy == 0 or dx == 0:
+                    c = "tile_00"
+                elif hn(x0 + dx, y0 + dy, 61) < 0.12:
+                    c = "tile_01"
+                p.put(x0 + dx, y0 + dy, c)
+        return
+    if kind == "patched":
+        grout = shade(face, 3)
+    for dy in range(8):
+        for dx in range(8):
+            p.put(x0 + dx, y0 + dy, grout if dx == 7 or dy == 7 else face)
+    if tone >= 6 and kind != "patched":                 # the glaze catches the lamp
+        p.put(x0 + 1, y0 + 1, "tile_05")
+        p.put(x0 + 2, y0 + 1, "tile_05")
+    if kind == "crazed":
+        hair = shade(face, 2)
+        flip = hn(tx, ty, 62) < 0.5
+        for k in range(6):
+            dx = k if flip else 5 - k
+            p.put(x0 + dx, y0 + 1 + (k * 5) // 6, hair)
+        p.put(x0 + (4 if flip else 1), y0 + 5, hair)
+    if kind == "chipped":
+        # A knock took a corner: the fired body, a shadow over it, a bright broken rim.
+        p.put(x0, y0, "tile_00")
+        p.put(x0 + 1, y0, "tile_00")
+        p.put(x0, y0 + 1, "stone_06")
+        p.put(x0 + 1, y0 + 1, "stone_07")
+        p.put(x0 + 2, y0 + 1, "tile_05" if tone >= 3 else "tile_03")
+        p.put(x0, y0 + 2, "tile_05" if tone >= 3 else "tile_03")
+
+
+def paint_wall() -> Pic:
+    p = Pic(WALL_X0, CEIL, WALL_X1 - WALL_X0, BACK - CEIL)
+    # ---- cap and tile field
+    bullnose_h(p, WALL_X0, WALL_X1, CEIL)
+    tones = field_tones()
+    kinds = {}
+    for name, cells in (("crazed", CRAZED), ("chipped", CHIPPED), ("patched", PATCHED), ("missing", MISSING)):
+        for cell in cells:
+            kinds[cell] = name
+    for ty in range(FIELD_TY):
+        for tx in range(FIELD_TX):
+            paint_tile(p, tx, ty, tones[ty][tx], kinds.get((tx, ty), "plain"))
+    for x in range(FIELD_X0, FIELD_X1):
+        p.put(x, FIELD_Y0, shade(p.get(x, FIELD_Y0), 2))            # the cap's cast shadow
+    for tx, length in STAINS:                                         # the leak's own trace: a rust thread
+        x = FIELD_X0 + tx * 8 + 3
+        for y in range(FIELD_Y0, FIELD_Y0 + length * 8 - 4):
+            r = hn(x, y, 32)
+            if r < 0.62 - 0.4 * (y - FIELD_Y0) / (length * 8):
+                p.put(x + (1 if hn(x, y // 9, 33) < 0.4 else 0), y, "iron_05" if r < 0.25 else "tile_01")
+    for (ax, ay), (bx, by) in zip(CRACK, CRACK[1:]):                  # the crack follows the grout
+        if ax == bx:
+            for y in range(FIELD_Y0 + ay * 8 - 1, FIELD_Y0 + by * 8):
+                p.put(FIELD_X0 + ax * 8 - 1, y, "tile_00")
+        else:
+            for x in range(FIELD_X0 + min(ax, bx) * 8 - 1, FIELD_X0 + max(ax, bx) * 8):
+                p.put(x, FIELD_Y0 + ay * 8 - 1, "tile_00")
+    # ---- dado rail
+    bullnose_h(p, WALL_X0, WALL_X1, RAIL_Y)
+    # ---- wainscot: above the water line the stone's own tone, under it bleached a step by the chalk
+    for y in range(SLAB_Y, SKIRT_Y):
+        for x in range(FIELD_X0, FIELD_X1):
+            p.put(x, y, "marble_04" if y > TIDE_Y + 1 else "marble_03")
+    for slab in range((FIELD_X1 - FIELD_X0) // 32):
+        sx = FIELD_X0 + slab * 32
+        for y in range(SLAB_Y, SKIRT_Y):
+            p.put(sx + 31, y, "marble_02" if y <= TIDE_Y + 1 else "marble_03")
+            p.put(sx, y, "marble_04" if y <= TIDE_Y + 1 else "marble_05")
+        if hn(slab, 0, 15) < 0.38:                                    # some slabs carry one faint vein
+            vx = sx + 6 + int(hn(slab, 1, 15) * 18)
+            y = TIDE_Y + 6 + int(hn(slab, 2, 15) * 12)
+            for _ in range(14 + int(hn(slab, 3, 15) * 26)):
+                if y >= SKIRT_Y - 2:
+                    break
+                p.put(vx, y, "marble_03")
+                y += 1
+                if hn(slab, y, 16) < 0.3:
+                    vx += 1 if hn(slab, y, 17) < 0.5 else -1
+                vx = max(sx + 3, min(sx + 28, vx))
+    for x in range(FIELD_X0, FIELD_X1):
+        p.put(x, SLAB_Y, "marble_01")                                 # the rail's cast shadow
+        p.put(x, SLAB_Y + 1, "marble_02")
+    # The old water line: a flat limescale band, thicker in places, a brown ring under it, a few short
+    # authored runs. Not a fringe.
+    for x in range(FIELD_X0, FIELD_X1):
+        thick = hn(x // 23, 0, 21) < 0.45 or hn((x + 9) // 37, 1, 21) < 0.3
+        p.put(x, TIDE_Y, "marble_05")
+        p.put(x, TIDE_Y + 1, "tile_05" if hn(x // 3, 2, 21) < 0.7 else "marble_05")
+        if thick:
+            p.put(x, TIDE_Y + 2, "marble_05")
+        if hn(x // 5, 3, 21) < 0.6:
+            p.put(x, TIDE_Y + (3 if thick else 2), "iron_05" if hn(x // 2, 4, 21) < 0.5 else "marble_02")
+    for x, length in ((118, 5), (246, 3), (455, 6), (668, 7), (873, 4), (1001, 5)):
+        for d in range(length):
+            p.put(x, TIDE_Y + 2 + d, "marble_05")
+            if d < 2:
+                p.put(x + 1, TIDE_Y + 2 + d, "marble_05")
+    # ---- skirting: a darker plain course with a lit arris
+    for y in range(SKIRT_Y, BACK):
+        for x in range(FIELD_X0, FIELD_X1):
+            p.put(x, y, "marble_03")
+    for x in range(FIELD_X0, FIELD_X1):
+        p.put(x, SKIRT_Y, "marble_05")
+        p.put(x, SKIRT_Y + 1, "marble_04")
+        p.put(x, BACK - 1, "marble_01")
+        if (x - FIELD_X0) % 64 == 63:
+            for y in range(SKIRT_Y + 1, BACK - 1):
+                p.put(x, y, "marble_02")
+    # ---- what stands off the wall throws a shadow on it (the wall's own colours, a step or two down)
+    for sx, sy, sw in SHELVES:
+        for x in range(sx + 1, sx + sw + 3):
+            for d in range(7):
+                if d < 3 or (d < 5 and bayer(x, d) < 0.6) or bayer(x, d) < 0.25:
+                    p.put(x, sy + 12 + d, shade(p.get(x, sy + 12 + d), 2 if d < 2 else 1))
+    tx0, ty0, tw, th = TANK
+    for y in range(CEIL + 8, ty0 + th + 8):
+        for x in list(range(tx0 - 9, tx0)) + list(range(tx0 + tw, tx0 + tw + 4)):
+            left = x < tx0
+            reach = (tx0 - x) if left else (x - tx0 - tw + 1) * 2
+            if y >= ty0 + th and not (tx0 - 9 <= x < tx0 + tw + 4):
+                continue
+            if reach <= 4 or bayer(x, y) < (0.75 if reach <= 6 else 0.3):
+                p.put(x, y, shade(p.get(x, y), 2 if reach <= 3 else 1))
+    for y in range(ty0 + th, ty0 + th + 7):
+        for x in range(tx0, tx0 + tw):
+            d = y - ty0 - th
+            if d < 3 or bayer(x, y) < (0.6 if d < 5 else 0.25):
+                p.put(x, y, shade(p.get(x, y), 2 if d < 2 else 1))
+    # ---- the showers are dry: nothing under a rose but the rust of its wall plate (a pale wedge under
+    # it, tried twice, read as spray)
+    for k, rx in enumerate(ROSES):
+        for x in range(rx - 3, rx + 3):
+            if hn(x, k, 43) < 0.7:
+                p.put(x, ROSE_Y + 8, "iron_05")
+    # ---- the jambs
+    bullnose_v(p, WALL_X0, CEIL, BACK)
+    bullnose_v(p, WALL_X1 - 8, CEIL, BACK)
+    return p
+
+
+_WALL: Pic | None = None
+
+
+def wall() -> Pic:
     global _WALL
     if _WALL is None:
-        _WALL = wall_swatch()
-    return _WALL.p[y - CEIL][(x - WALL_X0) % SW_W]
+        _WALL = paint_wall()
+    return _WALL
+
+
+def p_wall_panels() -> list[tuple[int, Canvas]]:
+    """The wall as four panels (layout x, canvas); the niche's cells are left open for the far strip."""
+    out = []
+    x = WALL_X0
+    for w in (256, 256, 256, 240):
+        cv = wall().panel(x, w)
+        nx, ny, nw, nh = NICHE
+        for yy in range(ny - CEIL, ny - CEIL + nh):
+            for xx in range(max(0, nx - x), min(w, nx + nw - x)):
+                cv.p[yy][xx] = None
+        out.append((x, cv))
+        x += w
+    return out
+
+
+def p_entry_brick() -> Canvas:
+    """The brick the room was torn out of, at the entry (x 16..64, y 352..560): the catacomb's bond and
+    ramp, with the torch's light painted on the wall it hangs on. The pool falls off in ordered dither,
+    so no course ends in a hard lit edge."""
+    p = Pic(16, CEIL, 48, BACK - CEIL)
+    for y in range(CEIL, BACK):
+        for x in range(16, 64):
+            row = (y - CEIL) // 8
+            bx = (x + (8 if row % 2 else 0)) // 16
+            d = math.hypot(x - TORCH[0], (y - (TORCH[1] + 6)) * 0.9)
+            pool = max(0.0, 1.0 - (d / 118.0) ** 2) ** 2
+            depth = (y - CEIL) / float(BACK - CEIL)
+            t = 2.3 + 0.9 * depth + 4.3 * pool + (hn(bx, row, 51) - 0.5) * 1.3 + (bayer(x, y) - 0.5) * 0.45
+            mortar = (y - CEIL) % 8 == 7 or (x + (8 if row % 2 else 0)) % 16 == 15
+            if mortar:
+                p.put(x, y, C("mortar", 1 + 3.4 * pool + depth))
+            else:
+                p.put(x, y, C("brick", max(1, min(9, round(t)))))
+    for y in range(CEIL, CEIL + 3):                              # the ceiling's shadow on the top course
+        for x in range(16, 64):
+            p.put(x, y, shade(p.get(x, y), 2 - (y - CEIL) // 2))
+    return p.cv
 
 
 # ---------------------------------------------------------------------------
-# Floor: one 64 x 96 swatch (4 columns x 6 rows), cut into collision tiles.
-#   y  0..24  the pool surround: pale stone flags in three courses (the deck's top surface)
-#   y 24..32  the coping: a bullnosed stone edge
-#   y 32..40  the scum gutter: a bottle-green course
-#   y 40..96  the drained pool's wall: cream tile going down into the dark, an old tide line
+# The floor: two pictures across the room.
+#   the surround, y 560..580: pale stone flags in three courses (the third runs on to the coping)
+#   the pool, y 580..672: 4 px of the flags, the bullnosed coping, the gutter course, then the drained
+#   basin's wall: cream tile going down into the dark, one old water line
 # ---------------------------------------------------------------------------
-FL_W, FL_H = 64, 96
+FLOOR_X0, FLOOR_X1 = 16, 1136
+COURSES = [(560, 566, 0), (566, 573, 8), (573, 584, 0)]          # (top, bottom, joint stagger)
+FLAG_CRACKS = [(214, 1), (498, 2), (771, 1), (905, 2), (1070, 1)]  # (x, course) of the cracked flags
+POOL_TIDE = 609
+
+
+def flag_colour(x: int, y: int) -> str:
+    for ci, (y0, y1, stagger) in enumerate(COURSES):
+        if y0 <= y < y1:
+            slab = (x + stagger) // 16
+            r = hn(slab, ci, 71)
+            tone = "tile_02"
+            if r < 0.2:
+                tone = "tile_mid_02"
+            elif r > 0.84:
+                tone = "tile_mid_01"
+            if y == y1 - 1 or (x + stagger) % 16 == 15:
+                tone = "tile_01"
+            return tone
+    return "tile_02"
+
+
+def paint_flags(p: Pic, y0: int, y1: int) -> None:
+    for y in range(y0, y1):
+        for x in range(FLOOR_X0, FLOOR_X1):
+            p.put(x, y, flag_colour(x, y))
+    for x, course in FLAG_CRACKS:
+        cy0, cy1, _ = COURSES[course]
+        cx = x
+        for y in range(cy0, cy1 - 1):
+            if y0 <= y < y1:
+                p.put(cx, y, "tile_01")
+            if hn(x, y, 72) < 0.5:
+                cx += 1 if hn(x, y, 73) < 0.5 else -1
+
+
+def paint_deck() -> Pic:
+    p = Pic(FLOOR_X0, BACK, FLOOR_X1 - FLOOR_X0, WALK - BACK)
+    paint_flags(p, BACK, WALK)
+    for x in range(FLOOR_X0, FLOOR_X1):
+        p.put(x, BACK, "tile_00")                                 # the skirting's contact shadow
+        p.put(x, BACK + 1, shade(p.get(x, BACK + 1), 1))
+    return p
+
+
+def paint_pool() -> Pic:
+    p = Pic(FLOOR_X0, WALK, FLOOR_X1 - FLOOR_X0, 92)
+    paint_flags(p, WALK, WALK + 4)
+    y = WALK + 4                                                  # the coping: a lit nose, a dark underside
+    for dy, t in enumerate(["tile_05", "tile_04", "tile_04", "tile_03", "tile_03", "tile_02", "tile_01",
+                            "tile_00"]):
+        for x in range(FLOOR_X0, FLOOR_X1):
+            p.put(x, y + dy, t)
+    for x in range(FLOOR_X0, FLOOR_X1):
+        if (x - 5) % 48 == 47:
+            for dy in range(1, 7):
+                p.put(x, y + dy, "tile_01")
+    y += 8                                                        # the gutter course
+    for dy, t in enumerate([0, 1, 2, 3, 2, 2, 1, 0]):
+        for x in range(FLOOR_X0, FLOOR_X1):
+            p.put(x, y + dy, C("tile_green", t))
+    for x in range(FLOOR_X0, FLOOR_X1):
+        if x % 16 == 7:
+            for dy in range(1, 7):
+                p.put(x, y + dy, C("tile_green", 0))
+    y += 8                                                        # the basin wall, 8 px tile, row by row darker
+    rows = [("tile_mid_01", "tile_01"), ("tile_mid_01", "tile_01"), ("tile_01", "tile_mid_00"),
+            ("tile_01", "tile_mid_00"), ("tile_mid_00", "tile_00"), ("tile_00", "gal_02"),
+            ("gal_02", "gal_01"), ("gal_01", "gal_00"), ("gal_01", "gal_00")]
+    for i, (face, grout) in enumerate(rows):
+        for yy in range(y + i * 8, min(y + i * 8 + 8, WALK + 92)):
+            for x in range(FLOOR_X0, FLOOR_X1):
+                p.put(x, yy, grout if x % 8 == 7 or (yy - y) % 8 == 7 else face)
+    # The old water line, as on the wall: a flat band, a ring, a few authored runs.
+    for x in range(FLOOR_X0, FLOOR_X1):
+        thick = hn(x // 29, 0, 81) < 0.4
+        p.put(x, POOL_TIDE, "tile_03")
+        p.put(x, POOL_TIDE + 1, "tile_04" if hn(x // 3, 1, 81) < 0.65 else "tile_03")
+        if thick:
+            p.put(x, POOL_TIDE + 2, "tile_03")
+        if hn(x // 5, 2, 81) < 0.6:
+            p.put(x, POOL_TIDE + (3 if thick else 2), "iron_04")
+    for x, length in ((91, 7), (305, 4), (388, 9), (617, 5), (842, 8), (959, 4)):
+        for d in range(length):
+            p.put(x, POOL_TIDE + 2 + d, "tile_03" if d < 4 else "tile_02")
+    # Tiles that came off the basin wall, in two places.
+    for tx, ty in ((30, 1), (31, 1), (31, 2), (84, 0), (85, 0), (84, 1), (121, 2)):
+        for dy in range(8):
+            for dx in range(8):
+                xx, yy = FLOOR_X0 + tx * 8 + dx, y + ty * 8 + dy
+                p.put(xx, yy, shade(rows[ty][0], 3 if dy == 0 or dx == 0 else 2))
+    return p
+
+
+# The plain tiles under the pictures: fallbacks of the same materials, one cell per row of the wall and
+# one per floor family (no pattern to repeat).
 FLOOR_FAMILIES = ["deck_back", "deck_front", "face_a", "face_b", "fill_1", "fill_2"]
 
 
-def floor_swatch() -> Canvas:
-    cv = Canvas(FL_W, FL_H)
-    # The surround: three courses of flags, deeper toward the viewer, joints staggered.
-    courses = [(0, 6, 2, 0), (6, 14, 2, 8), (14, 24, 3, 0)]
-    for y0, y1, tone, stagger in courses:
-        for y in range(y0, y1):
-            for x in range(FL_W):
-                slab = (x + stagger) // 16
-                t = tone
-                if hn(slab, y0, 71) < 0.3:
-                    t = tone + 1 if tone < 3 else tone - 1
-                c = C("tile", t)
-                if y == y1 - 1 or (x + stagger) % 16 == 15:
-                    c = C("tile", 1)
-                cv.put(x, y, c)
-    for x in range(FL_W):
-        cv.put(x, 0, C("tile", 0))          # the skirting's contact shadow
-        cv.put(x, 1, C("tile", 1))
-    # The coping (y 24..32): the brightest line of the floor, a rounded nose, a dark underside.
-    tones = [5, 4, 4, 3, 3, 2, 1, 0]
-    for dy, t in enumerate(tones):
-        for x in range(FL_W):
-            cv.put(x, 24 + dy, C("tile", t))
-    for x in range(FL_W):
-        if x % 32 == 31:
-            for dy in range(1, 7):
-                cv.put(x, 24 + dy, C("tile", 1))
-    # The gutter course (y 32..40).
-    tones = [0, 1, 2, 3, 2, 2, 1, 0]
-    for dy, t in enumerate(tones):
-        for x in range(FL_W):
-            cv.put(x, 32 + dy, C("tile_green", t))
-    for x in range(FL_W):
-        if x % 16 == 7:
-            for dy in range(1, 7):
-                cv.put(x, 32 + dy, C("tile_green", 0))
-    # The pool wall (y 40..96): seven rows of 8 px tile, each row a step darker.
-    faces = [("tile", 2), ("tile", 2), ("tile", 1), ("tile", 1), ("tile", 0), ("gal", 2), ("gal", 1)]
-    grouts = [("tile", 1), ("tile", 1), ("tile", 0), ("tile", 0), ("gal", 2), ("gal", 1), ("gal", 0)]
-    for i, (face, grout) in enumerate(zip(faces, grouts)):
-        for y in range(40 + i * 8, 48 + i * 8):
-            for x in range(FL_W):
-                g = x % 8 == 7 or y % 8 == 7
-                cv.put(x, y, C(*grout) if g else C(*face))
-    # The tide line: old limescale just under the gutter, a brown ring below it, dry runs.
-    for x in range(FL_W):
-        wob = 1 if hn(x // 5, 0, 81) < 0.4 else 0
-        cv.put(x, 49 + wob, C("tile", 4))
-        if hn(x, 1, 82) < 0.7:
-            cv.put(x, 50 + wob, C("tile", 3))
-        cv.put(x, 51 + wob, C("iron", 4) if hn(x, 2, 83) < 0.8 else C("tile", 1))
-        if hn(x // 3, 3, 84) < 0.16:
-            for d in range(2 + int(hn(x, 4, 85) * 9)):
-                if x % 8 != 7:
-                    cv.put(x, 52 + wob + d, C("tile", 3) if d < 2 else C("tile", 2))
+def wall_tiles() -> Canvas:
+    """16 x 224: the wall's 13 rows at a plain column, and the void over the ceiling."""
+    cv = Canvas(T, WALL_ROWS * T + T)
+    p = Pic(0, 0, T, WALL_ROWS * T)
+    bullnose_h(p, 0, T, 0)
+    for y in range(8, RAIL_Y - CEIL):
+        for x in range(T):
+            face, grout = GLAZE[2]
+            p.put(x, y, grout if x % 8 == 7 or y % 8 == 7 else face)
+    bullnose_h(p, 0, T, RAIL_Y - CEIL)
+    for y in range(SLAB_Y - CEIL, SKIRT_Y - CEIL):
+        for x in range(T):
+            p.put(x, y, "marble_04")
+    for y in range(SKIRT_Y - CEIL, BACK - CEIL):
+        for x in range(T):
+            p.put(x, y, "marble_03")
+    cv.blit(p.cv, 0, 0)
+    for y in range(T):
+        for x in range(T):
+            cv.put(x, WALL_ROWS * T + y, "gal_00")
     return cv
 
 
-def shelf_tiles() -> Canvas:
-    """The two shelf platforms: a pale stone slab on the wall (left end, four middles, right end).
-    The top 4 px are its top face, the 12 px below its front (the collider)."""
-    cv = Canvas(6 * T, T)
-    for i in range(6):
+SHELF_ROWS = ["marble_03", "marble_03", "tile_04", "tile_04",        # the slab's top, seen from above
+              "tile_05", "tile_05",                                    # its lit nose: the stand-on line
+              "marble_02", "marble_02", "marble_02", "marble_02", "marble_02", "marble_02", "marble_02",
+              "marble_02", "marble_01", "marble_00"]                   # the front, two steps under the wainscot
+
+
+def floor_tiles() -> Canvas:
+    """48 x 112: one plain cell per floor family (rows 0..5), then the shelf's left end, middle and right end."""
+    cv = Canvas(3 * T, 7 * T)
+    deck = paint_deck()
+    pool = paint_pool()
+    for c in range(3):
+        for y in range(T):
+            for x in range(T):
+                cv.put(c * T + x, y, deck.get(FLOOR_X0 + 16 + x, BACK + y))
+                cv.put(c * T + x, T + y, deck.get(FLOOR_X0 + 16 + x, BACK + T + y) if y < 4
+                       else pool.get(FLOOR_X0 + 16 + x, BACK + T + y))
+                for k in range(4):
+                    yy = BACK + (2 + k) * T + y
+                    cv.put(c * T + x, (2 + k) * T + y, pool.get(FLOOR_X0 + 16 + x, yy) or "gal_00")
+    for i in range(3):
         x0 = i * T
         for x in range(x0, x0 + T):
-            for y, t in enumerate([4, 4, 5, 5, 5, 4, 4, 4, 3, 3, 3, 3, 3, 2, 2, 1]):
-                cv.put(x, y, C("tile", t))
-            if hn(x // 3, i, 91) < 0.25:
-                cv.put(x, 8 + int(hn(x, i, 92) * 3), C("tile", 2))
+            for y, c in enumerate(SHELF_ROWS):
+                cv.put(x, 6 * T + y, c)
         if i == 0:
-            for y in range(T):
-                cv.put(x0, y, C("tile", 1) if y > 1 else C("tile", 3))
-                cv.put(x0 + 1, y, C("tile", 5) if 2 <= y < 12 else cv.get(x0 + 1, y))
-        if i == 5:
-            for y in range(T):
-                cv.put(x0 + T - 1, y, C("tile", 0) if y > 1 else C("tile", 2))
-                cv.put(x0 + T - 2, y, C("tile", 2) if 4 <= y < 13 else cv.get(x0 + T - 2, y))
+            for y in range(2, T):
+                cv.put(x0, 6 * T + y, "marble_03" if y < 14 else "marble_01")
+        if i == 2:
+            for y in range(2, T):
+                cv.put(x0 + T - 1, 6 * T + y, "marble_01" if y < 14 else "marble_00")
     return cv
 
 
@@ -407,74 +696,157 @@ def p_lamp() -> Canvas:
     return cv
 
 
-def p_soffit() -> Canvas:
-    """The tiled downstand over pocket C (the ceiling solid of the second Rot track), 80 x 144: the wall
-    stepping forward. Its face is the wall's own tile half a step lighter (it is nearer the lamp), its
-    right return catches the lamp, its foot is a bullnose with a dark underside."""
+BULKHEAD_ART = [
+    "..iiiiiiiiii..",
+    ".iwwwwwwwwwwi.",
+    "iwWiWWiWWiWWwi",
+    "iwWiWWiWWiWWwi",
+    "iwWiWWiWWiWWwi",
+    ".iwwwwwwwwwwi.",
+    "..iiiiiiiiii..",
+    "....iIIIIi....",
+]
+
+
+def p_bulkhead() -> Canvas:
+    """The caged bulkhead lamp on the tile over pocket B's shelf, 14 x 8: yellowed glass behind iron bars."""
+    cv = Canvas(14, len(BULKHEAD_ART))
+    art(cv, 0, 0, BULKHEAD_ART, {"i": "iron_02", "I": "iron_04", "w": "glass_00", "W": "glass_01"})
+    return cv
+
+
+def p_cistern() -> Canvas:
+    """The ceiling solid of the second Rot track, 80 x 144, as what a bath has there: the showers' header
+    cistern, a galvanised drum hung from the ceiling on two straps. Hoops, a manhole plate, a sight glass,
+    the outlet the header pipe leaves from. Its flat underside is the Rot Sticker's track."""
     cv = Canvas(80, 144)
-    cream_tiles(cv, 0, 0, 80, 136, lambda ty: min(7, field_tone(ty) + 1), 9)
-    bullnose(cv, 0, 80, 0)
-    bullnose(cv, 0, 80, 128)
-    for y in range(8, 128):
-        cv.put(0, y, "tile_mid_00")
-        cv.put(1, y, shade(cv.get(1, y)))
-        for dx, c in ((76, "tile_01"), (77, "tile_04"), (78, "tile_05"), (79, "tile_04")):
-            cv.put(dx, y, c if y % 8 != 7 else "tile_02")
-    for x in range(80):
-        for dy, name in enumerate(["tile_green_00", "gal_01", "gal_00", "gal_00", "gal_00", "gal_00",
-                                   "gal_00", "gal_00"]):
-            cv.put(x, 136 + dy, name)
-    # What the downstand is: the casing of a vent duct. An iron louvre near its top says so.
-    gx, gy, gw, gh = 28, 40, 24, 17
-    for y in range(gy, gy + gh):
-        for x in range(gx, gx + gw):
-            edge = x in (gx, gx + gw - 1) or y in (gy, gy + gh - 1)
-            slat = (y - gy) % 4
-            cv.put(x, y, "iron_03" if edge else ("iron_05" if slat == 1 else ("iron_03" if slat == 2 else "iron_02")))
-    for x in range(gx, gx + gw):
-        cv.put(x, gy + gh, shade(cv.get(x, gy + gh)))        # the louvre's shadow on the tile
+    bands = [(0, 1, 1), (1, 3, 3), (3, 9, 4), (9, 56, 5), (56, 67, 4), (67, 75, 3), (75, 79, 2), (79, 80, 1)]
+
+    def body(x: int, y: int) -> int:
+        for a, b, t in bands:
+            if a <= x < b:
+                # an ordered-dither seam between neighbouring tones, two pixels wide
+                if x - a < 2 and a > 0 and bayer(x, y) < 0.5:
+                    return [t2 for a2, b2, t2 in bands if b2 == a][0]
+                return t
+        return 0
+
+    for y in range(6, 144):
+        for x in range(80):
+            if y < 9 and (x < 9 - y or x > 70 + y):                # the drum's shouldered top
+                continue
+            cv.put(x, y, C("marble", body(x, y)))
+    for x in range(3, 77):
+        cv.put(x, 6, "marble_02")
+    for y in range(10, 140):                                      # the drum's long highlight
+        cv.put(31, y, "tile_05")
+        if y % 3:
+            cv.put(32, y, "tile_05")
+    for hy in (16, 72, 128):                                      # riveted hoops
+        for x in range(80):
+            cv.put(x, hy - 1, C("marble", body(x, hy) + 1))
+            for d in range(4):
+                cv.put(x, hy + d, C("marble", max(0, body(x, hy) - 1)))
+            cv.put(x, hy + 4, C("marble", max(0, body(x, hy) - 2)))
+            if x % 8 == 4:
+                cv.put(x, hy + 1, C("marble", min(5, body(x, hy) + 1)))
+        for x in (11, 29, 52, 67):                                # what the rivets wept
+            for d in range(2 + int(hn(x, hy, 91) * 7)):
+                if hn(x, hy + d, 92) < 0.75:
+                    cv.put(x, hy + 5 + d, "iron_05")
+    for sx in (12, 64):                                           # the straps to the ceiling
+        for y in range(0, 16):
+            cv.put(sx, y, "iron_03")
+            cv.put(sx + 1, y, "iron_05")
+            cv.put(sx + 2, y, "iron_03")
+            cv.put(sx + 3, y, "iron_01")
+        for x in range(sx - 1, sx + 5):
+            cv.put(x, 0, "iron_04")
+            cv.put(x, 1, "iron_02")
+    mx, my = 30, 44                                               # the manhole plate
+    for y in range(my - 9, my + 10):
+        for x in range(mx - 13, mx + 14):
+            d = ((x - mx) / 13.0) ** 2 + ((y - my) / 9.0) ** 2
+            if d < 1.0:
+                cv.put(x, y, C("marble", 1) if d > 0.78 else C("marble", max(1, body(x, y) - 1)))
+    for bx, by in ((mx - 9, my), (mx + 9, my), (mx, my - 6), (mx, my + 6)):
+        cv.put(bx, by, "marble_05")
+        cv.put(bx, by + 1, "marble_01")
+    gx = 61                                                       # the sight glass
+    for y in range(86, 118):
+        cv.put(gx, y, "glass_00")
+        cv.put(gx + 1, y, "glass_01" if y < 96 else "glass_00")
+        cv.put(gx + 2, y, "marble_01")
+    for y in (84, 85, 118, 119):
+        for x in range(gx - 1, gx + 4):
+            cv.put(x, y, "brass_03" if y in (84, 118) else "brass_01")
+    oy = HEADER_Y - TANK[1]                                       # the outlet, on the header's line
+    for y in range(oy - 3, oy + 6):
+        for x in range(72, 80):
+            cv.put(x, y, "brass_02" if y in (oy - 3, oy + 5) or x == 72 else "brass_04")
+    for x in range(73, 80):
+        cv.put(x, oy, "brass_05")
+    for x in range(80):                                           # the rim and the dark underside
+        cv.put(x, 140, C("marble", max(0, body(x, 140) - 1)))
+        cv.put(x, 141, "marble_01")
+        cv.put(x, 142, "marble_00")
+        cv.put(x, 143, "gal_00")
     return cv
 
 
-SOFFIT = (744, 352, 80, 144)                      # the sidecar's ceiling solid (layout px)
+SHOWERS = (TANK[0] + TANK[2], HEADER_Y - 4, 220, 62)             # the header and its three drops (layout rect)
+ROSE_ART = ["..bBBb..", ".bBHHBb.", "bBHHHHBb", "bBBBBBBb", "bbbbbbbb", "i.i.i.i."]
 
 
-def p_soffit_shadow() -> Canvas:
-    """The downstand's shadow on the wall to its left (the lamp hangs to its right): 14 x 152, the
-    wall's own colours one and two steps down, a dithered edge."""
-    x0 = SOFFIT[0] - 14
-    cv = Canvas(14, 152)
-    for y in range(152):
-        for x in range(14):
-            reach = 14 if y < 144 else 14 - (y - 144) * 2
-            if 14 - x > reach:
-                continue
-            if x < 4 and (x + y) % 2:
-                continue
-            cv.put(x, y, shade(wall_at(x0 + x, CEIL + y), 2 if x >= 9 else 1))
+def p_showers() -> Canvas:
+    """The dry showers of pocket C: a brass header from the cistern along the tile, three drops down
+    over the wainscot, a stop tap on each, a rose at head height. No water; what it left on the marble is
+    in the wall picture."""
+    x0, y0, w, h = SHOWERS
+    cv = Canvas(w, h)
+    hy = HEADER_Y - y0
+    last = ROSES[-1] - x0
+    for x in range(0, last + 2):                                  # the header
+        cv.put(x, hy, "brass_05")
+        cv.put(x, hy + 1, "brass_03")
+        cv.put(x, hy + 2, "brass_01")
+    for cx in (34, 86, 136, 184):                                 # wall clamps
+        for y in range(hy - 2, hy + 5):
+            cv.put(cx, y, "iron_02")
+            cv.put(cx + 1, y, "iron_04" if y in (hy - 2, hy + 4) else "iron_02")
+    for rx in ROSES:
+        lx = rx - x0
+        top = hy + 3 if rx != ROSES[-1] else hy + 1
+        for y in range(top, ROSE_Y - y0):                         # the drop
+            cv.put(lx - 1, y, "brass_05")
+            cv.put(lx, y, "brass_02")
+        ty = RAIL_Y + 12 - y0                                     # the stop tap, under the rail
+        for x in range(lx - 3, lx + 3):
+            cv.put(x, ty, "brass_04")
+            cv.put(x, ty + 1, "brass_01")
+        cv.put(lx - 4, ty, "brass_06")
+        art(cv, lx - 4, ROSE_Y - y0, ROSE_ART, {"b": "brass_02", "B": "brass_04", "H": "brass_06",
+                                                "i": "iron_01"})
     return cv
 
 
-def p_bracket(flip: bool) -> Canvas:
-    """An iron shelf bracket, 12 x 14, under a shelf end."""
-    rows = [
-        "IIIIIIIIIIII",
-        "iIiiiiiiiiI.",
-        "iI.......I..",
-        "iI......I...",
-        "iI.....I....",
-        "iI....I.....",
-        "iI...I......",
-        "iI..I.......",
-        "iI.I........",
-        "iII.........",
-        "iI..........",
-        "iI..........",
-        "iI..........",
-        "ii..........",
-    ]
-    cv = Canvas(12, len(rows))
-    art(cv, 0, 0, rows, {"i": "iron_01", "I": "iron_03"})
+CORBEL = [
+    "LMMMMMMM",
+    "LMMMMMMD",
+    "LMMMMMD.",
+    "LMMMMD..",
+    "LMMMD...",
+    "LMMD....",
+    "LMD.....",
+    "LD......",
+]
+
+
+def p_corbel(flip: bool) -> Canvas:
+    """A stone corbel under a shelf end, 8 x 8: the shelf's own stone, so the dark Rot Sticker that waits
+    by it stays a separate shape."""
+    cv = Canvas(8, len(CORBEL))
+    art(cv, 0, 0, CORBEL, {"L": "marble_03", "M": "marble_02", "D": "marble_01"})
     return cv.mirrored() if flip else cv
 
 
@@ -493,8 +865,6 @@ def p_grate() -> Canvas:
     return cv
 
 
-NICHE = (272, 400, 160, 160)     # the landmark's rect (layout px): whole cells, columns 17..26
-NICHE_SILL = 512                 # the sill's top: above every standing head, so the lane band stays calm
 FAR_Y = 400                      # the far strip's top (layout y)
 FAR_W, FAR_H = 384, 112
 
@@ -502,15 +872,15 @@ FAR_W, FAR_H = 384, 112
 def p_niche() -> Canvas:
     """The landmark, `bath_pool_niche`: a round-headed opening in the bath hall's wall, a bottle-green
     bullnose surround springing from the dado rail, a stone sill on the wainscot. Through it: the drained
-    pool hall (the far strip). The piece continues the wall inside its rect and is opaque everywhere but
+    main pool (the far strip). The piece continues the wall inside its rect and is opaque everywhere but
     the opening; under the sill it is nothing but wainscot, because that is where the fight stands."""
     x0, y0, w, h = NICHE
     cv = Canvas(w, h)
     for y in range(h):
         for x in range(w):
-            cv.put(x, y, wall_at(x0 + x, y0 + y))
+            cv.put(x, y, wall().get(x0 + x, y0 + y))
     cx = w // 2
-    spring = CEIL + RAIL_Y - y0          # the arch springs from the rail's top
+    spring = RAIL_Y - y0                 # the arch springs from the rail's top
     sill = NICHE_SILL - y0
     r_in, r_out = 56, 64
 
@@ -571,89 +941,120 @@ def p_niche() -> Canvas:
 
 
 def p_far() -> Canvas:
-    """`bath_hall_far`, the room's far layer (parallax 0.35), seen only through the niche: the drained
-    main pool, looked into from above its edge. Top to bottom: the far wall of the hall with a row of dark
-    lunettes, the far coping, the gutter band, the empty basin's wall with two old water rings and a
-    ladder, and the dry basin floor with its lane lines. One springboard, one dim lamp. Periodic in x;
-    every feature lies inside the strip."""
+    """`bath_hall_far`, the room's far layer (parallax 0.35), seen only through the niche: the drained main
+    pool in profile. One plain far wall, one coping line, and under it the empty basin: the entry steps
+    with their handrail at the shallow end, the floor falling to the deep end, the end wall, a ladder that
+    comes up over the coping, one water ring, a springboard. Few horizontals, so it is a pool and not a
+    shutter. Periodic in x (384 px: a pier, then the basin); every feature lies inside the strip."""
     cv = Canvas(FAR_W, FAR_H)
-    rail, deck, floor = 30, 50, 86
+    coping = 50
+    shallow, deep = 76, 100                 # the basin floor's line at the shallow and the deep end
+    x_steps, x_slope0, x_slope1, x_end = 44, 84, 300, 344
+
+    def floor_y(x: int) -> int:
+        if x < x_slope0:
+            return shallow
+        if x >= x_slope1:
+            return deep
+        return shallow + (deep - shallow) * (x - x_slope0) // (x_slope1 - x_slope0)
+
     for y in range(FAR_H):
         for x in range(FAR_W):
-            if y < rail:
-                c = "tile_mid_00"                                # the far wall, in the hall's dusk
-            elif y < rail + 3:
-                c = "tile_green_01"
-            elif y < deck:
-                c = "tile_01"
-            elif y < deck + 3:
-                c = ["tile_03", "tile_02", "tile_00"][y - deck]   # the far coping
-            elif y < deck + 8:
-                c = "tile_green_02" if y < deck + 7 else "tile_green_00"
-            elif y < floor:
-                row = (y - deck - 8) // 7
-                c = ["tile_mid_01", "tile_01", "tile_mid_00", "tile_mid_00"][min(3, row)]
-                if (y - deck - 8) % 7 == 6 or x % 8 == 3:
-                    c = shade(c)
-            elif y < floor + 2:
-                c = "tile_00"                                    # the foot of the basin wall, in shadow
+            in_basin = x_steps <= x < x_end
+            if y < coping - 2:
+                c = "tile_mid_00"                                 # the far wall of the hall, in dusk
+            elif y < coping:
+                c = "tile_02"                                     # the far surround, a sliver
+            elif not in_basin:
+                c = "tile_01" if y < coping + 2 else "tile_mid_00"  # the pier between basins
+            elif y < coping + 3:
+                c = ["tile_04", "tile_02", "tile_00"][y - coping]   # the coping's nose
+            elif y < floor_y(x):
+                c = "tile_mid_01" if y < coping + 16 else "tile_01"  # the basin's far wall
+            elif y < floor_y(x) + 2:
+                c = "tile_00"                                     # its foot, in shadow
             else:
-                c = "tile_01" if y < floor + 12 else "tile_mid_01"
+                c = "tile_mid_02" if y > floor_y(x) + 10 else "tile_02"  # the dry basin floor
             cv.put(x, y, c)
-    # The basin floor's lane lines: closer together toward the far wall.
-    for y0, h in ((floor + 5, 1), (floor + 12, 2)):
-        for y in range(y0, y0 + h):
-            for x in range(FAR_W):
-                cv.put(x, y, "tile_green_01")
-    # Old water rings on the basin wall, and their dry runs.
-    for ring, tone in ((deck + 11, "tile_03"), (deck + 22, "tile_02")):
-        for x in range(FAR_W):
-            wob = 1 if hn(x // 9, ring, 121) < 0.4 else 0
-            cv.put(x, ring + wob, tone)
-            if hn(x, ring, 122) < 0.5:
-                cv.put(x, ring + 1 + wob, shade(tone, 2))
-            if hn(x // 2, ring, 123) < 0.06:
-                for d in range(2 + int(hn(x, ring, 124) * 6)):
-                    cv.put(x, ring + 2 + wob + d, tone)
-    # The far wall: pilasters and dark lunettes.
-    for bay in range(FAR_W // 48):
-        bx = bay * 48
-        for y in range(0, rail):
-            for dx in (0, 1, 2, 3):
-                cv.put(bx + 3 + dx, y, "tile_01" if dx in (1, 2) else "tile_00")
-        for y in range(6, 24):
-            for dx in range(26):
-                top = 6 + int(13 - math.sqrt(max(0.0, 169 - (dx - 12.5) ** 2)))
-                if y >= top:
-                    edge = y == top or dx in (0, 25) or y == 23
-                    cv.put(bx + 15 + dx, y, "tile_00" if edge else "gal_02")
-    # The pool ladder on the far side: two hoops over the coping, rails and treads down the wall.
-    for lx in (88, 280):
-        for ox in (0, 9):
-            for y in range(deck - 12, floor):
-                cv.put(lx + ox, y, "tile_04" if y < deck + 8 else "tile_02")
-                cv.put(lx + ox + 1, y, "tile_00")
-            cv.put(lx + ox + 1, deck - 13, "tile_04")
-            cv.put(lx + ox + 2, deck - 13, "tile_04")
-            for y in range(deck - 12, deck - 2):
-                cv.put(lx + ox + 3, y, "tile_02")
-        for y in range(deck + 12, floor, 7):
-            for x in range(lx + 2, lx + 9):
-                cv.put(x, y, "tile_02")
-                cv.put(x, y + 1, "tile_00")
-    # The springboard: a plank on an iron stand, out over the empty pool.
-    sx = 178
-    for y in range(deck - 12, deck):
+    for x in range(FAR_W):                                        # the far wall's dado, one quiet line
+        cv.put(x, 30, "tile_green_01")
+    # The shallow end: four tiled steps down from the coping, and their handrail.
+    for k in range(4):
+        sx = x_steps + k * 10
+        sy = coping + 3 + k * 6
+        for x in range(sx, x_slope0):
+            for y in range(sy, shallow):
+                cv.put(x, y, "tile_mid_01")
+            cv.put(x, sy, "tile_04")
+            cv.put(x, sy + 1, "tile_03")
+        for y in range(sy + 2, shallow):
+            cv.put(sx, y, "tile_00")
+    for x in range(x_steps, x_slope0):
+        for y in range(shallow, shallow + 2):
+            cv.put(x, y, "tile_00")
+    for k in range(40):                                           # the handrail follows the steps
+        cv.put(x_steps - 2 + k, coping - 12 + (k * 6) // 10, "tile_05")
+        cv.put(x_steps - 2 + k, coping - 11 + (k * 6) // 10, "tile_01")
+    for px, top in ((x_steps - 2, coping - 12), (x_steps + 18, coping), (x_steps + 37, coping + 11)):
+        for y in range(top, top + 14):
+            cv.put(px, y, "tile_04")
+            cv.put(px + 1, y, "tile_00")
+    # The deep end's wall, turning toward the viewer.
+    for y in range(coping + 3, deep + 14):
+        for x in range(x_end - 10, x_end):
+            cv.put(x, y, "tile_01" if (y - coping) % 8 != 7 else "tile_mid_00")
+        cv.put(x_end - 10, y, "tile_00")
+    for x in range(x_end - 10, x_end):
+        for dy, c in enumerate(["tile_04", "tile_02", "tile_00"]):
+            cv.put(x, coping + dy, c)
+    # One old water ring on the basin's far wall, with a few dry runs.
+    for x in range(x_slope0, x_end - 10):
+        y = coping + 9 + (1 if hn(x // 11, 0, 121) < 0.4 else 0)
+        if y < floor_y(x) - 2:
+            cv.put(x, y, "tile_04")
+            if hn(x // 3, 1, 122) < 0.6:
+                cv.put(x, y + 1, "tile_mid_00")
+    for x, n in ((118, 5), (171, 8), (236, 4), (289, 9)):
+        for d in range(n):
+            cv.put(x, coping + 11 + d, "tile_03")
+    # The ladder: two rails that come up over the coping in hoops, treads down to the floor.
+    lx = 104
+    for ox in (0, 10):
+        for y in range(coping - 13, floor_y(lx)):
+            cv.put(lx + ox, y, "tile_05" if y < coping + 6 else "tile_03")
+            cv.put(lx + ox + 1, y, "tile_00")
+        cv.put(lx + ox + 1, coping - 14, "tile_05")
+        cv.put(lx + ox + 2, coping - 14, "tile_05")
+        for y in range(coping - 13, coping - 2):
+            cv.put(lx + ox + 3, y, "tile_03")
+    for y in range(coping + 8, floor_y(lx) - 2, 7):
+        for x in range(lx + 2, lx + 10):
+            cv.put(x, y, "tile_04")
+            cv.put(x, y + 1, "tile_00")
+    # The lane line on the basin floor, following the slope; a floor drain at the deep end.
+    for x in range(x_slope0, x_end - 10):
+        cv.put(x, floor_y(x) + 7, "tile_green_02")
+        cv.put(x, floor_y(x) + 8, "tile_green_02")
+    for x in range(306, 322):
+        cv.put(x, deep + 4, "tile_00")
+        cv.put(x, deep + 5, "tile_01" if x % 2 else "tile_00")
+    # The springboard over the deep end.
+    sx = 268
+    for y in range(coping - 10, coping):
         for dx in (0, 1, 10, 11):
             cv.put(sx + dx, y, "iron_02" if dx in (0, 10) else "iron_04")
-    for x in range(sx - 4, sx + 46):
-        cv.put(x, deck - 14, "tile_04")
-        cv.put(x, deck - 13, "tile_02")
-        cv.put(x, deck - 12, "iron_01")
-    for d in range(10):                                      # the strut under the plank
-        cv.put(sx + 12 + d, deck - 3 - d, "iron_02")
-    # The far lamp, on its rod from the far ceiling.
-    lx = 132
+    for x in range(sx - 4, sx + 40):
+        cv.put(x, coping - 12, "tile_04")
+        cv.put(x, coping - 11, "tile_02")
+        cv.put(x, coping - 10, "iron_01")
+    # Two dark doorways in the far wall, and the far lamp on its rod.
+    for dx0 in (8, 200):
+        for y in range(8, coping - 2):
+            for dx in range(18):
+                top = 8 + int(9 - math.sqrt(max(0.0, 81 - (dx - 8.5) ** 2)))
+                if y >= top:
+                    cv.put(dx0 + dx, y, "tile_00" if dx in (0, 17) or y == top else "gal_03")
+    lx = 150
     for y in range(0, 12):
         cv.put(lx, y, "iron_02")
     for dy, half in enumerate((1, 2, 3, 4)):
@@ -661,97 +1062,6 @@ def p_far() -> Canvas:
             cv.put(lx + dx, 12 + dy, "tile_green_01" if abs(dx) == half else "tile_green_02")
     for dx in range(-2, 3):
         cv.put(lx + dx, 16, "glass_01")
-    return cv
-
-
-def p_wall_edge(side: str) -> Canvas:
-    """Where the tile ends on the catacomb brick (the entry on the left, the exit on the right): 16 x 208,
-    whole tiles knocked off the brick, a broken slab, the dark edge of the tile bed."""
-    x_room = WALL_X0 if side == "l" else EXIT_COLS[0] * T
-    cv = Canvas(T, SW_H)
-    keep = []
-    for band in range(SW_H // 8):
-        r = hn(band, 0, 301 if side == "l" else 302)
-        if band in (0, RAIL_Y // 8):
-            k = 7 + int(r * 8)
-        elif band < RAIL_Y // 8:
-            k = 16 if r < 0.3 else (8 if r < 0.85 else 0)
-        elif band == SW_H // 8 - 1:
-            k = 16
-        else:
-            k = max(3, min(16, 5 + (band - SLAB_Y // 8) + int(r * 4)))
-        keep.append(k)
-    for y in range(SW_H):
-        k = keep[y // 8]
-        for i in range(k):
-            x = T - 1 - i if side == "l" else i
-            cv.put(x, y, wall_at(x_room + x, CEIL + y))
-        if 0 < k < T:
-            x = T - 1 - k if side == "l" else k
-            cv.put(x, y, "iron_01")
-    for band in range(1, SW_H // 8):                         # the shadow under an overhanging tile
-        a, b = keep[band - 1], keep[band]
-        if a > b:
-            for i in range(b, a):
-                x = T - 1 - i if side == "l" else i
-                cv.put(x, band * 8, "iron_01")
-    return cv
-
-
-SHOWERS = (936, 352, 124, 124)                    # the dry showers of pocket C (layout rect)
-
-
-def p_showers() -> Canvas:
-    """Three dry shower roses on a brass header fed from the ceiling, 124 x 124, on the tile field of
-    pocket C: the fittings sit above every head, and what they left on the wall is limescale."""
-    _x0, _y0, w, h = SHOWERS
-    cv = Canvas(w, h)
-    head = 40
-    for x in range(10, w - 5):                               # the header
-        cv.put(x, head, "brass_05")
-        cv.put(x, head + 1, "brass_03")
-        cv.put(x, head + 2, "brass_01")
-    for y in range(0, head + 3):                             # the riser from the ceiling
-        cv.put(w - 8, y, "brass_05")
-        cv.put(w - 7, y, "brass_03")
-        cv.put(w - 6, y, "brass_01")
-    for y in (0, 1):
-        for x in range(w - 10, w - 4):
-            cv.put(x, y, "iron_03")                          # the ceiling collar
-    for bx in (36, 78, w - 14):                              # wall clamps
-        for y in range(head - 2, head + 5):
-            cv.put(bx, y, "iron_02")
-            cv.put(bx + 1, y, "iron_04" if y in (head - 2, head + 4) else "iron_02")
-    rose = ["...bB...", "...bB...", "...bB...", "..bBBb..", ".bBHHBb.", "bBHHHHBb", "bbbbbbbb", "i.i.i.i."]
-    for k, rx in enumerate((14, 56, 98)):
-        art(cv, rx, head + 3, rose, {"b": "brass_02", "B": "brass_04", "H": "brass_06", "i": "iron_01"})
-        # What the water left: a pale run down the glaze under each rose, thinning out.
-        for y in range(head + 14, h):
-            t = (y - head - 14) / (h - head - 14)
-            for dx in range(1, 7):
-                r = hn(rx + dx, y, 140 + k)
-                if r < (0.75 - 0.6 * t) * (1.0 if dx in (3, 4) else 0.55):
-                    cv.put(rx + dx, y, "tile_04" if dx in (3, 4) and r < 0.3 else "tile_03")
-        cv.put(rx + 3, head + 12, "iron_05")
-        cv.put(rx + 4, head + 13, "iron_05")
-    return cv
-
-
-def p_shelf_shadow(w: int) -> Canvas:
-    """The shadow a shelf casts on the wainscot under it (the wainscot's own tones, one and two steps down)."""
-    cv = Canvas(w, 7)
-    for x in range(w):
-        cv.put(x, 0, "marble_02")
-        cv.put(x, 1, "marble_03")
-        cv.put(x, 2, "marble_03")
-        if x % 2 == 0:
-            cv.put(x, 3, "marble_03")
-        if x % 2 == 1:
-            cv.put(x, 4, "marble_03")
-        if x % 2 == 0:
-            cv.put(x, 5, "marble_03")
-        if x % 4 == 1:
-            cv.put(x, 6, "marble_03")
     return cv
 
 
@@ -764,7 +1074,7 @@ STEEL = {"L": "tile_05", "M": "marble_03", "D": "marble_01"}
 
 
 def p_ladder_top() -> Canvas:
-    """A pool ladder's handrails, 21 x 34, foreground: two steel canes that come up out of the pool, arc
+    """The pool ladder's handrails, 21 x 34, foreground: two steel canes that come up out of the pool, arc
     over the coping and come down on the surround behind it."""
     cv = Canvas(21, 34)
     for ox in (0, 14):
@@ -800,6 +1110,33 @@ def p_ladder_low() -> Canvas:
     return cv
 
 
+def p_ring_post() -> Canvas:
+    """A life ring on its post at the pool's edge, 16 x 44, foreground: faded red and cream, an iron post
+    with a hook. Nobody climbs it."""
+    cv = Canvas(16, 44)
+    for y in range(2, 44):
+        cv.put(7, y, "iron_03")
+        cv.put(8, y, "iron_05")
+        cv.put(9, y, "iron_01")
+    for x in range(4, 13):
+        cv.put(x, 42, "iron_04")
+        cv.put(x, 43, "iron_01")
+    for x in range(6, 11):
+        cv.put(x, 2, "iron_04")
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if 3.6 <= d < 8.0:
+                ang = math.degrees(math.atan2(y - 7.5, x - 7.5)) % 360
+                red = int((ang + 45) // 90) % 2 == 0
+                if d > 7.0 or d < 4.4:
+                    c = "brick_05" if red else "tile_02"
+                else:
+                    c = "brick_08" if red else "tile_05"
+                cv.put(x, 6 + y, c)
+    return cv
+
+
 # ---------------------------------------------------------------------------
 # Atlases
 # ---------------------------------------------------------------------------
@@ -812,7 +1149,7 @@ class Atlas:
         self.items: list[tuple[str, Canvas, int, int]] = []
         self.x = self.y = self.shelf = 0
 
-    def add(self, name: str, cv: Canvas, tidy: bool = True) -> None:
+    def add(self, name: str, cv: Canvas, tidy: bool = False) -> None:
         if tidy:
             clean(cv)
         if self.x + cv.w > self.width:
@@ -831,70 +1168,62 @@ class Atlas:
         return {name: [x, y, cv.w, cv.h] for name, cv, x, y in self.items}
 
 
-def cut(cv: Canvas, x0: int, y0: int, w: int, h: int) -> Canvas:
-    out = Canvas(w, h)
-    for y in range(h):
-        for x in range(w):
-            out.p[y][x] = cv.p[y0 + y][x0 + x]
-    return out
+WALL_PANELS: list[tuple[str, int]] = []        # (piece id, layout x), filled by build()
+DECK_PANELS: list[tuple[str, int]] = []
+POOL_PANELS: list[tuple[str, int]] = []
+FLOOR_PANEL_W = 224
 
 
 def build() -> dict:
-    """Everything the kit is made of: atlases (canvas, tile ids or piece rects) and the contract."""
-    # --- backwall tileset: the wall swatch (8 x 13 cells) plus the void above the ceiling.
-    wall = wall_swatch()
-    wall_cols = SW_W // T
-    wall_cv = Canvas(SW_W, SW_H + T)
-    wall_cv.blit(wall, 0, 0)
-    wall_ids: list[str] = []
-    for r in range(WALL_ROWS):
-        for c in range(wall_cols):
-            wall_ids.append(f"bath_wall_r{r:02d}_{c + 1}")
-    for c in range(wall_cols):
-        for y in range(T):
-            for x in range(T):
-                wall_cv.put(c * T + x, SW_H + y, C("gal", 0))
-        wall_ids.append(f"bath_void_{c + 1}")
-
-    # --- collision tileset: the floor swatch (4 x 6 cells) and the shelf (6 cells).
-    floor = floor_swatch()
-    floor_cv = Canvas(6 * T, FL_H + T)
-    floor_cv.blit(floor, 0, 0)
-    for y in range(FL_H):                   # the two spare columns of the floor rows repeat the first
-        for x in range(2 * T):
-            floor_cv.put(4 * T + x, y, floor.p[y][x])
-    floor_cv.blit(shelf_tiles(), 0, FL_H)
+    """Everything the kit is made of: the two tilesets (canvas, tile ids) and the piece atlases."""
+    wall_ids = [f"bath_wall_r{r:02d}" for r in range(WALL_ROWS)] + ["bath_void"]
     floor_ids: list[str] = []
     for fam in FLOOR_FAMILIES:
-        for c in range(6):
-            floor_ids.append(f"bath_{fam}_{c + 1}")
-    floor_ids += ["bath_shelf_l", "bath_shelf_m_1", "bath_shelf_m_2", "bath_shelf_m_3", "bath_shelf_m_4",
-                  "bath_shelf_r"]
+        floor_ids += [f"bath_{fam}_{c + 1}" for c in range(3)]
+    floor_ids += ["bath_shelf_l", "bath_shelf_m", "bath_shelf_r"]
 
-    # --- pieces
-    structure = Atlas(256)
-    structure.add("bath_ceiling", p_ceiling(), tidy=False)
-    structure.add("bath_soffit", p_soffit(), tidy=False)
-    structure.add("bath_bracket_l", p_bracket(False))
-    structure.add("bath_bracket_r", p_bracket(True))
-    structure.add("bath_ladder_low", p_ladder_low(), tidy=False)
-    structure.add("bath_pool_niche", p_niche(), tidy=False)
-    structure.add("bath_wall_edge_l", p_wall_edge("l"), tidy=False)
-    structure.add("bath_wall_edge_r", p_wall_edge("r"), tidy=False)
-    structure.add("bath_shelf_shadow_a", p_shelf_shadow(48), tidy=False)
-    structure.add("bath_shelf_shadow_b", p_shelf_shadow(128), tidy=False)
-    structure.add("bath_soffit_shadow", p_soffit_shadow(), tidy=False)
-    structure.add("bath_showers", p_showers(), tidy=False)
+    wallart = Atlas(1011)
+    WALL_PANELS.clear()
+    for i, (x, cv) in enumerate(p_wall_panels()):
+        WALL_PANELS.append((f"bath_wall_panel_{i + 1}", x))
+        wallart.add(f"bath_wall_panel_{i + 1}", cv)
+
+    floorart = Atlas(5 * FLOOR_PANEL_W + 4)
+    deck, pool = paint_deck(), paint_pool()
+    DECK_PANELS.clear()
+    POOL_PANELS.clear()
+    for i in range(5):
+        x = FLOOR_X0 + i * FLOOR_PANEL_W
+        DECK_PANELS.append((f"bath_deck_panel_{i + 1}", x))
+        floorart.add(f"bath_deck_panel_{i + 1}", deck.panel(x, FLOOR_PANEL_W))
+    for i in range(5):
+        x = FLOOR_X0 + i * FLOOR_PANEL_W
+        POOL_PANELS.append((f"bath_pool_panel_{i + 1}", x))
+        floorart.add(f"bath_pool_panel_{i + 1}", pool.panel(x, FLOOR_PANEL_W))
+
+    structure = Atlas(512)
+    structure.add("bath_ceiling", p_ceiling())
+    structure.add("bath_entry_brick", p_entry_brick())
+    structure.add("bath_cistern", p_cistern())
+    structure.add("bath_pool_niche", p_niche())
+    structure.add("bath_ladder_low", p_ladder_low())
+    structure.add("bath_corbel_l", p_corbel(False))
+    structure.add("bath_corbel_r", p_corbel(True))
+    structure.add("bath_showers", p_showers())
     props = Atlas(128)
-    props.add("bath_lamp", p_lamp())
-    props.add("bath_grate", p_grate())
-    props.add("bath_ladder", p_ladder_top(), tidy=False)
+    props.add("bath_lamp", p_lamp(), tidy=True)
+    props.add("bath_grate", p_grate(), tidy=True)
+    props.add("bath_ladder", p_ladder_top())
+    props.add("bath_bulkhead", p_bulkhead())
+    props.add("bath_ring_post", p_ring_post())
     far = Atlas(FAR_W)
-    far.add("bath_hall_far", p_far(), tidy=False)
+    far.add("bath_hall_far", p_far())
 
     return {
-        "wall": (wall_cv, wall_ids),
-        "floor": (floor_cv, floor_ids),
+        "wall": (wall_tiles(), wall_ids),
+        "floor": (floor_tiles(), floor_ids),
+        "wallart": wallart,
+        "floorart": floorart,
         "structure": structure,
         "props": props,
         "far": far,
@@ -906,72 +1235,97 @@ def build() -> dict:
 # ---------------------------------------------------------------------------
 ATLASES = {
     "floor01_baths_wall": ("assets/source/terrain/floor01/baths_wall", "tileset",
-                           "the Dry Baths backwall tiles: bullnose cap, cream glazed tile field, dado rail, "
-                           "marble wainscot slabs and skirting"),
+                           "the Dry Baths backwall tiles (the plain wall under the wall panels)"),
     "floor01_baths_floor": ("assets/source/terrain/floor01/baths_floor", "tileset",
-                            "the Dry Baths collision tiles: the pool surround, its coping, the gutter course, "
-                            "the drained pool's wall and the stone shelves"),
+                            "the Dry Baths collision tiles: the plain floor under the floor panels, and the "
+                            "stone shelves"),
+    "floor01_baths_wallart": ("assets/source/terrain/floor01/baths_wallart", "decor_atlas",
+                              "the Dry Baths wall, one picture across the room in four panels: cap, cream "
+                              "glazed tile with the lamps' light and its wear, dado rail, marble wainscot"),
+    "floor01_baths_floorart": ("assets/source/terrain/floor01/baths_floorart", "decor_atlas",
+                               "the Dry Baths floor, one picture across the room in panels: the pool "
+                               "surround, its coping, the gutter course and the drained pool's wall"),
     "floor01_baths_structure": ("assets/source/props/floor01/baths_structure", "decor_atlas",
                                 "the Dry Baths structure pieces"),
     "floor01_baths_props": ("assets/source/props/floor01/baths_props", "decor_atlas",
                             "the Dry Baths props and foreground pieces"),
     "floor01_baths_far": ("assets/source/terrain/floor01/baths_far", "decor_atlas",
-                          "the Dry Baths far layer: the drained pool hall seen through the niche"),
+                          "the Dry Baths far layer: the drained main pool seen through the niche"),
 }
 
 LAMP_LIGHT = "#d6efe6"
+BULKHEAD_LIGHT = "#e2ecc6"
 PIECES = {
     # id: (atlas, layer, anchor_kind, structural, edge_ok, anchor px, anchor name, extra)
     "bath_ceiling": ("floor01_baths_structure", "structure", "ceiling", True, True, [0, 0],
                      "top_left inside the lane ceiling slab (y 336)", {"opaque": True}),
-    "bath_soffit": ("floor01_baths_structure", "structure", "ceiling", True, False, [0, 0],
-                    "top_left on the ceiling underside, over the ceiling solid of the second Rot track",
-                    {"opaque": True}),
-    "bath_bracket_l": ("floor01_baths_structure", "structure", "wall", False, False, [0, 0],
-                       "top_left under a shelf's left end", {}),
-    "bath_bracket_r": ("floor01_baths_structure", "structure", "wall", False, False, [0, 0],
-                       "top_left under a shelf's right end", {}),
+    "bath_entry_brick": ("floor01_baths_structure", "backwall_decal", "free", False, False, [0, 0],
+                         "top_left on the ceiling underside at x 16: the entry's brick, lit by its torch",
+                         {"opaque": True}),
+    "bath_cistern": ("floor01_baths_structure", "structure", "ceiling", True, False, [0, 0],
+                     "top_left on the ceiling underside, over the ceiling solid of the second Rot track", {}),
+    "bath_corbel_l": ("floor01_baths_structure", "structure", "wall", False, False, [0, 0],
+                      "top_left under a shelf's left end", {}),
+    "bath_corbel_r": ("floor01_baths_structure", "structure", "wall", False, False, [0, 0],
+                      "top_left under a shelf's right end", {}),
+    "bath_showers": ("floor01_baths_structure", "structure", "wall", False, False, [0, 0],
+                     "top_left at the cistern's outlet (the header's line less 4 px)", {}),
     "bath_lamp": ("floor01_baths_props", "prop", "hang", False, False, [12, 0],
                   "top centre on the ceiling underside (the rod is part of the piece)", {
                       "lights": [
+                          {"id": "wall", "offset": [12, 84], "colour": LAMP_LIGHT, "radius": 120,
+                           "intensity": 0.5, "squash_y": 0.9, "group": "scene"},
                           {"id": "cone", "offset": [12, 166], "colour": LAMP_LIGHT, "radius": 180,
-                           "intensity": 0.7, "squash_y": 0.62, "group": "scene"},
+                           "intensity": 0.6, "squash_y": 0.62, "group": "scene"},
                           {"id": "floor_pool", "offset": [12, 27], "project": "walk_line", "project_dy": -6,
                            "squash_y": 0.3, "colour": LAMP_LIGHT, "radius": 150, "intensity": 0.4,
                            "group": "scene"},
                           {"id": "bulb", "offset": [12, 27], "colour": LAMP_LIGHT, "radius": 48,
                            "intensity": 0.3, "glow": {"radius": 20, "additive": 0.22}, "group": "scene"},
                       ]}),
+    "bath_bulkhead": ("floor01_baths_props", "prop", "wall", False, False, [7, 3],
+                      "centre on the tile field over pocket B's shelf", {
+                          "lights": [
+                              {"id": "pool", "offset": [7, 44], "colour": BULKHEAD_LIGHT, "radius": 120,
+                               "intensity": 0.55, "squash_y": 0.8, "group": "scene"},
+                              {"id": "glass", "offset": [7, 3], "colour": BULKHEAD_LIGHT, "radius": 40,
+                               "intensity": 0.3, "glow": {"radius": 12, "additive": 0.12}, "group": "scene"},
+                          ]}),
     "bath_grate": ("floor01_baths_props", "prop", "floor", False, False, [14, 3],
                    "centre on the surround", {}),
     "bath_ladder": ("floor01_baths_props", "foreground", "floor", False, False, [10, 33],
                     "bottom centre on the coping's front edge (walking line + 4)", {}),
+    "bath_ring_post": ("floor01_baths_props", "foreground", "floor", False, False, [8, 43],
+                       "bottom centre on the coping's front edge (walking line + 4)", {}),
     "bath_ladder_low": ("floor01_baths_structure", "structure", "floor", True, False, [10, 0],
                         "top centre on the walking line: a skin of the pool wall under bath_ladder", {}),
     "bath_pool_niche": ("floor01_baths_structure", "structure", "wall", True, False, [80, 160],
                         "bottom centre on the deck's back edge; whole cells (its backwall cells are empty)",
                         {}),
-    "bath_wall_edge_l": ("floor01_baths_structure", "backwall_decal", "free", False, False, [0, 0],
-                         "top_left on the ceiling underside, on the first brick column left of the tile", {}),
-    "bath_wall_edge_r": ("floor01_baths_structure", "backwall_decal", "free", False, False, [0, 0],
-                         "top_left on the ceiling underside, on the first brick column right of the tile", {}),
-    "bath_shelf_shadow_a": ("floor01_baths_structure", "backwall_decal", "free", False, False, [0, 0],
-                            "top_left under the 48 px shelf's slab", {}),
-    "bath_shelf_shadow_b": ("floor01_baths_structure", "backwall_decal", "free", False, False, [0, 0],
-                            "top_left under the 128 px shelf's slab", {}),
-    "bath_showers": ("floor01_baths_structure", "structure", "wall", False, False, [0, 0],
-                     "top_left on the ceiling underside, on the tile field", {}),
-    "bath_soffit_shadow": ("floor01_baths_structure", "backwall_decal", "free", False, False, [0, 0],
-                           "top_left on the ceiling underside, 14 px left of the downstand", {}),
     "bath_hall_far": ("floor01_baths_far", "parallax_far", "free", False, True, [0, 0],
                       "strip top at layout y 400", {
                           "tile_x": True,
                           "lights": [
-                              {"id": "far_lamp", "offset": [132, 44], "colour": LAMP_LIGHT, "radius": 90,
+                              {"id": "far_lamp", "offset": [150, 44], "colour": LAMP_LIGHT, "radius": 90,
                                "intensity": 0.5, "glow": {"radius": 9, "additive": 0.2},
                                "group": "parallax_far"},
                           ]}),
 }
+
+
+def panel_pieces() -> dict:
+    out = {}
+    for i, (pid, _x) in enumerate(WALL_PANELS):
+        extra = {"opaque": True} if i >= 2 else {}        # panels 1 and 2 hold the niche's opening
+        out[pid] = ("floor01_baths_wallart", "backwall_decal", "free", False, False, [0, 0],
+                    "top_left on the ceiling underside; the four panels butt from x 64", extra)
+    for pid, _x in DECK_PANELS:
+        out[pid] = ("floor01_baths_floorart", "structure", "floor", False, True, [0, 0],
+                    "top_left on the deck's back edge; its bottom is the walking line", {"opaque": True})
+    for pid, _x in POOL_PANELS:
+        out[pid] = ("floor01_baths_floorart", "structure", "floor", True, True, [0, 0],
+                    "top_left on the walking line: a skin of the floor solid's face", {"opaque": True})
+    return out
 
 
 def tile_defs(built: dict) -> list[dict]:
@@ -999,18 +1353,18 @@ def tile_defs(built: dict) -> list[dict]:
 
 def piece_defs(built: dict) -> list[dict]:
     rects = {}
-    for key in ("structure", "props", "far"):
+    for key in ("wallart", "floorart", "structure", "props", "far"):
         rects.update(built[key].rects())
+    pieces = dict(PIECES)
+    pieces.update(panel_pieces())
     out = []
-    for pid, (atlas, layer, kind, structural, edge_ok, anchor, anchor_name, extra) in PIECES.items():
+    for pid, (atlas, layer, kind, structural, edge_ok, anchor, anchor_name, extra) in pieces.items():
         d = {"id": pid, "atlas": atlas, "rect": rects[pid], "role": "prop" if layer == "prop" else layer,
              "layer": layer, "collidable": False, "anchor": anchor, "anchor_name": anchor_name,
              "grid_snap": 1, "grammar": ["A"]}
         if layer == "backwall_decal":
             d["role"] = "backwall"
             d["decal"] = True
-        if layer == "parallax_far":
-            d["role"] = "parallax_far"
         d.update(extra)
         d.update({"anchor_kind": kind, "structural": structural, "edge_ok": edge_ok})
         out.append(d)
@@ -1019,10 +1373,9 @@ def piece_defs(built: dict) -> list[dict]:
 
 # --- the room ---------------------------------------------------------------
 
-# One legend character per tile id (the grids of the room_backdrop block).
 def legend_of(ids: list[str]) -> dict[str, str]:
-    chars = [chr(c) for c in range(0x30, 0x7f) if chr(c) not in '.="\\'] + \
-            [chr(c) for c in range(0xa1, 0x180)]
+    """One printable ASCII character per tile id (the grids of the room_backdrop block)."""
+    chars = [chr(c) for c in range(0x30, 0x7f) if chr(c) not in '.="\\']
     assert len(ids) <= len(chars), len(ids)
     return {tid: chars[i] for i, tid in enumerate(ids)}
 
@@ -1035,16 +1388,16 @@ def room_grids(built: dict) -> tuple[dict[str, str], list[str], list[str]]:
     for r in range(2, ROW_WALL1 + 1):
         for c in range(1, COLS - 1):
             if r < ROW_WALL0:
-                back[r][c] = leg[f"bath_void_{c % 8 + 1}"]
+                back[r][c] = leg["bath_void"]
             elif ENTRY_COLS[0] <= c <= ENTRY_COLS[1] or EXIT_COLS[0] <= c <= EXIT_COLS[1]:
                 back[r][c] = "="
             elif (NICHE[0] <= c * T < NICHE[0] + NICHE[2]) and (NICHE[1] <= r * T < NICHE[1] + NICHE[3]):
                 continue                           # the niche piece draws these cells; the far strip shows
             else:
-                back[r][c] = leg[f"bath_wall_r{r - ROW_WALL0:02d}_{(c - 4) % 8 + 1}"]
+                back[r][c] = leg[f"bath_wall_r{r - ROW_WALL0:02d}"]
     skin = [["."] * COLS for _ in range(ROWS)]
     for c in range(1, COLS - 1):
-        k = (c - 1) % 4 + 1
+        k = c % 3 + 1
         for fam, r in zip(FLOOR_FAMILIES, range(FR - 1, FR + 5)):
             skin[r][c] = leg[f"bath_{fam}_{k}"]
         for r in range(FR + 5, ROWS):               # under the 640x360 view (a 16:10 view shows a row more)
@@ -1053,21 +1406,9 @@ def room_grids(built: dict) -> tuple[dict[str, str], list[str], list[str]]:
         r = (y - 4) // T
         c0, c1 = x // T, (x + w) // T
         for c in range(c0, c1):
-            if c == c0:
-                skin[r][c] = leg["bath_shelf_l"]
-            elif c == c1 - 1:
-                skin[r][c] = leg["bath_shelf_r"]
-            else:
-                skin[r][c] = leg[f"bath_shelf_m_{(c - c0 - 1) % 4 + 1}"]
+            skin[r][c] = leg["bath_shelf_l" if c == c0 else ("bath_shelf_r" if c == c1 - 1 else "bath_shelf_m")]
     return ({ch: tid for tid, ch in leg.items()},
             ["".join(row) for row in back], ["".join(row) for row in skin])
-
-
-SHELVES = [(160, 516, 48), (496, 500, 128)]       # the room's two shelf platforms (x, top, w)
-LAMPS = [352, 888]                                # lamp centres (x)
-TORCH_X = 40                                      # the entry torch's flame column
-GRATES = [144, 420, 700, 990]                    # floor gullies on the surround (centre x)
-LADDERS = [456, 1024]                        # pool ladders on the coping (centre x)
 
 
 def dressing() -> dict:
@@ -1076,26 +1417,30 @@ def dressing() -> dict:
     def put(layer, piece, x, y, **kw):
         place.append({"layer": layer, "piece": piece, "x": x, "y": y, **kw})
 
+    put("backwall_decal", "bath_entry_brick", 16, CEIL)
+    for pid, x in WALL_PANELS:
+        put("backwall_decal", pid, x, CEIL)
     for x in list(range(16, 1072, 64)) + [1072]:   # 64 px runs between the end walls; the last overlaps
         put("structure", "bath_ceiling", x, CEIL - 16)
+    for pid, x in DECK_PANELS:
+        put("structure", pid, x, BACK)
+    for pid, x in POOL_PANELS:
+        put("structure", pid, x, WALK)
     put("structure", "bath_pool_niche", NICHE[0], NICHE[1])
-    put("structure", "bath_soffit", SOFFIT[0], SOFFIT[1])
-    put("backwall_decal", "bath_soffit_shadow", SOFFIT[0] - 14, CEIL)
+    put("structure", "bath_cistern", TANK[0], TANK[1])
     put("structure", "bath_showers", SHOWERS[0], SHOWERS[1])
-    put("backwall_decal", "bath_wall_edge_l", WALL_X0, CEIL)
-    put("backwall_decal", "bath_wall_edge_r", EXIT_COLS[0] * T, CEIL)
-    for (sx, sy, sw), name in zip(SHELVES, ("a", "b")):
-        put("backwall_decal", f"bath_shelf_shadow_{name}", sx, sy + 12)
-        put("structure", "bath_bracket_l", sx + 2, sy + 12)
-        put("structure", "bath_bracket_r", sx + sw - 14, sy + 12)
+    for sx, sy, sw in SHELVES:
+        put("structure", "bath_corbel_l", sx, sy + 12)
+        put("structure", "bath_corbel_r", sx + sw - 8, sy + 12)
+    put("structure", "bath_ladder_low", LADDER_X - 10, WALK)
     for lx in LAMPS:
         put("prop", "bath_lamp", lx - 12, CEIL)
-    put("prop", "torch_wall", TORCH_X - 8, WALK - 148, frame_offset=0)
+    put("prop", "bath_bulkhead", BULKHEAD[0] - 7, BULKHEAD[1] - 3)
+    put("prop", "torch_wall", TORCH[0] - 8, TORCH[1] - 18, frame_offset=0)
     for gx in GRATES:
         put("prop", "bath_grate", gx - 14, WALK - 15)
-    for lx in LADDERS:
-        put("structure", "bath_ladder_low", lx - 10, WALK)
-        put("foreground", "bath_ladder", lx - 10, WALK + 4 - 34)
+    put("foreground", "bath_ladder", LADDER_X - 10, WALK + 4 - 34)
+    put("foreground", "bath_ring_post", RING_POST_X - 8, WALK + 4 - 44)
     return {
         "remove": ["pier_l", "pier_r", "arch_ring_a", "arch_ring_b", "arch_threshold", "arch_chain",
                    "pilaster_plain", "torch_wall", "torch_pool_a", "torch_pool_b", "torch_pool_a_m",
@@ -1107,7 +1452,7 @@ def dressing() -> dict:
 
 def lighting() -> dict:
     return {
-        "profile_id": "floor01_dry_baths_v1",
+        "profile_id": "floor01_dry_baths_v2",
         "presentation_only": True,
         "groups": {
             "parallax_far": {"ambient": [0.62, 0.70, 0.78], "haze": {"colour": "#5d7a7c", "amount": 0.34}},
@@ -1136,9 +1481,10 @@ def contract(built: dict) -> dict:
                   "art review pending; not owner-approved",
         "extension_note": "Inherits layers, draw order, coordinates, walking-line rule and lighting schema "
                           "from the ENV-01 contract through the opening kit. Adds the Dry Baths tiles and "
-                          "pieces of Floor 01 room `hazards` and the room's backdrop (BD-TILE). The collision "
-                          "tiles are skins: each has the collision data of the ENV-01 tile it replaces "
-                          "(src/room_backdrop.rs refuses any other). `palette_extra` adds four ramps to the "
+                          "pieces of Floor 01 room `hazards` and the room's backdrop (BD-TILE). The wall and "
+                          "the floor are authored pictures in panels over plain tiles. The collision tiles "
+                          "are skins: each has the collision data of the ENV-01 tile it replaces "
+                          "(src/room_backdrop.rs refuses any other). `palette_extra` adds five ramps to the "
                           "floor palette for this zone.",
         "palette_extra": [{"name": kit.colour_name(r, i), "rgba": RAMPS[r][i] + "ff", "ramp": r, "index": i}
                           for r in NEW_RAMPS for i in range(len(NEW_RAMPS[r]))],
@@ -1160,8 +1506,9 @@ def contract(built: dict) -> dict:
             "lighting": lighting(),
         }},
         "usage_rules": {
-            "hazards": "room `hazards` only. The backdrop block is written for the composer's 72 x 42 grid "
-                       "of that room; the skin never adds, drops or changes a collision cell.",
+            "hazards": "room `hazards` only. The backdrop block and the panels are written for the "
+                       "composer's 72 x 42 grid of that room; the skin never adds, drops or changes a "
+                       "collision cell.",
         },
     }
 
