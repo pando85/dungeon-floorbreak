@@ -150,6 +150,7 @@ mod ring_c_wire_tests;
 pub mod ring_fixtures;
 pub mod ring_kit;
 pub mod ring_shutter_art;
+pub mod room_backdrop;
 pub mod room_exit_art;
 pub mod room_pilots;
 pub mod rot_sticker;

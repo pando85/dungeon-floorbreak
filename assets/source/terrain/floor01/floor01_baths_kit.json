@@ -1,0 +1,3972 @@
+{
+ "format": "env-kit-v2",
+ "kit_id": "floor01_baths",
+ "extends": "assets/source/terrain/floor01/floor01_opening_kit.json",
+ "status": "built - TARGET-FRAME-01, the Dry Baths (docs/02-art/target-frame-dry-baths.md); art review pending; not owner-approved",
+ "extension_note": "Inherits layers, draw order, coordinates, walking-line rule and lighting schema from the ENV-01 contract through the opening kit. Adds the Dry Baths tiles and pieces of Floor 01 room `hazards` and the room's backdrop (BD-TILE). The collision tiles are skins: each has the collision data of the ENV-01 tile it replaces (src/room_backdrop.rs refuses any other). `palette_extra` adds four ramps to the floor palette for this zone.",
+ "palette_extra": [
+  {
+   "name": "tile_00",
+   "rgba": "#4a4d48ff",
+   "ramp": "tile",
+   "index": 0
+  },
+  {
+   "name": "tile_01",
+   "rgba": "#7b7e74ff",
+   "ramp": "tile",
+   "index": 1
+  },
+  {
+   "name": "tile_02",
+   "rgba": "#a9aa9cff",
+   "ramp": "tile",
+   "index": 2
+  },
+  {
+   "name": "tile_03",
+   "rgba": "#c9c8b6ff",
+   "ramp": "tile",
+   "index": 3
+  },
+  {
+   "name": "tile_04",
+   "rgba": "#e2dfcbff",
+   "ramp": "tile",
+   "index": 4
+  },
+  {
+   "name": "tile_05",
+   "rgba": "#f6f0dcff",
+   "ramp": "tile",
+   "index": 5
+  },
+  {
+   "name": "tile_green_00",
+   "rgba": "#12241dff",
+   "ramp": "tile_green",
+   "index": 0
+  },
+  {
+   "name": "tile_green_01",
+   "rgba": "#1d3d30ff",
+   "ramp": "tile_green",
+   "index": 1
+  },
+  {
+   "name": "tile_green_02",
+   "rgba": "#2a5a44ff",
+   "ramp": "tile_green",
+   "index": 2
+  },
+  {
+   "name": "tile_green_03",
+   "rgba": "#3f7d5cff",
+   "ramp": "tile_green",
+   "index": 3
+  },
+  {
+   "name": "tile_green_04",
+   "rgba": "#74b08cff",
+   "ramp": "tile_green",
+   "index": 4
+  },
+  {
+   "name": "tile_mid_00",
+   "rgba": "#62655eff",
+   "ramp": "tile_mid",
+   "index": 0
+  },
+  {
+   "name": "tile_mid_01",
+   "rgba": "#92958aff",
+   "ramp": "tile_mid",
+   "index": 1
+  },
+  {
+   "name": "tile_mid_02",
+   "rgba": "#b9b9a9ff",
+   "ramp": "tile_mid",
+   "index": 2
+  },
+  {
+   "name": "marble_00",
+   "rgba": "#3e3a44ff",
+   "ramp": "marble",
+   "index": 0
+  },
+  {
+   "name": "marble_01",
+   "rgba": "#5f5a66ff",
+   "ramp": "marble",
+   "index": 1
+  },
+  {
+   "name": "marble_02",
+   "rgba": "#827c88ff",
+   "ramp": "marble",
+   "index": 2
+  },
+  {
+   "name": "marble_03",
+   "rgba": "#a39da6ff",
+   "ramp": "marble",
+   "index": 3
+  },
+  {
+   "name": "marble_04",
+   "rgba": "#c1bbc0ff",
+   "ramp": "marble",
+   "index": 4
+  },
+  {
+   "name": "marble_05",
+   "rgba": "#dcd6d6ff",
+   "ramp": "marble",
+   "index": 5
+  },
+  {
+   "name": "glass_00",
+   "rgba": "#8fb8b0ff",
+   "ramp": "glass",
+   "index": 0
+  },
+  {
+   "name": "glass_01",
+   "rgba": "#cfe8e0ff",
+   "ramp": "glass",
+   "index": 1
+  },
+  {
+   "name": "glass_02",
+   "rgba": "#f4fffbff",
+   "ramp": "glass",
+   "index": 2
+  }
+ ],
+ "atlases": {
+  "floor01_baths_wall": {
+   "grid": "assets/source/terrain/floor01/baths_wall.grid.json",
+   "manifest": "assets/manifests/floor01_baths_wall.json",
+   "image": "generated/art/floor01_baths_wall.png",
+   "metadata": "generated/art/floor01_baths_wall.json"
+  },
+  "floor01_baths_floor": {
+   "grid": "assets/source/terrain/floor01/baths_floor.grid.json",
+   "manifest": "assets/manifests/floor01_baths_floor.json",
+   "image": "generated/art/floor01_baths_floor.png",
+   "metadata": "generated/art/floor01_baths_floor.json"
+  },
+  "floor01_baths_structure": {
+   "grid": "assets/source/props/floor01/baths_structure.grid.json",
+   "manifest": "assets/manifests/floor01_baths_structure.json",
+   "image": "generated/art/floor01_baths_structure.png",
+   "metadata": "generated/art/floor01_baths_structure.json"
+  },
+  "floor01_baths_props": {
+   "grid": "assets/source/props/floor01/baths_props.grid.json",
+   "manifest": "assets/manifests/floor01_baths_props.json",
+   "image": "generated/art/floor01_baths_props.png",
+   "metadata": "generated/art/floor01_baths_props.json"
+  },
+  "floor01_baths_far": {
+   "grid": "assets/source/terrain/floor01/baths_far.grid.json",
+   "manifest": "assets/manifests/floor01_baths_far.json",
+   "image": "generated/art/floor01_baths_far.png",
+   "metadata": "generated/art/floor01_baths_far.json"
+  }
+ },
+ "tiles": [
+  {
+   "id": "bath_wall_r00_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 0,
+   "rect": [
+    0,
+    0,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r00_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 1,
+   "rect": [
+    16,
+    0,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r00_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 2,
+   "rect": [
+    32,
+    0,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r00_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 3,
+   "rect": [
+    48,
+    0,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r00_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 4,
+   "rect": [
+    64,
+    0,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r00_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 5,
+   "rect": [
+    80,
+    0,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r00_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 6,
+   "rect": [
+    96,
+    0,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r00_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 7,
+   "rect": [
+    112,
+    0,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r01_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 8,
+   "rect": [
+    0,
+    16,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r01_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 9,
+   "rect": [
+    16,
+    16,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r01_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 10,
+   "rect": [
+    32,
+    16,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r01_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 11,
+   "rect": [
+    48,
+    16,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r01_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 12,
+   "rect": [
+    64,
+    16,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r01_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 13,
+   "rect": [
+    80,
+    16,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r01_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 14,
+   "rect": [
+    96,
+    16,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r01_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 15,
+   "rect": [
+    112,
+    16,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r02_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 16,
+   "rect": [
+    0,
+    32,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r02_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 17,
+   "rect": [
+    16,
+    32,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r02_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 18,
+   "rect": [
+    32,
+    32,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r02_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 19,
+   "rect": [
+    48,
+    32,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r02_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 20,
+   "rect": [
+    64,
+    32,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r02_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 21,
+   "rect": [
+    80,
+    32,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r02_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 22,
+   "rect": [
+    96,
+    32,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r02_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 23,
+   "rect": [
+    112,
+    32,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r03_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 24,
+   "rect": [
+    0,
+    48,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r03_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 25,
+   "rect": [
+    16,
+    48,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r03_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 26,
+   "rect": [
+    32,
+    48,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r03_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 27,
+   "rect": [
+    48,
+    48,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r03_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 28,
+   "rect": [
+    64,
+    48,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r03_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 29,
+   "rect": [
+    80,
+    48,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r03_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 30,
+   "rect": [
+    96,
+    48,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r03_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 31,
+   "rect": [
+    112,
+    48,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r04_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 32,
+   "rect": [
+    0,
+    64,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r04_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 33,
+   "rect": [
+    16,
+    64,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r04_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 34,
+   "rect": [
+    32,
+    64,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r04_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 35,
+   "rect": [
+    48,
+    64,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r04_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 36,
+   "rect": [
+    64,
+    64,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r04_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 37,
+   "rect": [
+    80,
+    64,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r04_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 38,
+   "rect": [
+    96,
+    64,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r04_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 39,
+   "rect": [
+    112,
+    64,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r05_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 40,
+   "rect": [
+    0,
+    80,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r05_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 41,
+   "rect": [
+    16,
+    80,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r05_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 42,
+   "rect": [
+    32,
+    80,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r05_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 43,
+   "rect": [
+    48,
+    80,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r05_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 44,
+   "rect": [
+    64,
+    80,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r05_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 45,
+   "rect": [
+    80,
+    80,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r05_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 46,
+   "rect": [
+    96,
+    80,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r05_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 47,
+   "rect": [
+    112,
+    80,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r06_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 48,
+   "rect": [
+    0,
+    96,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r06_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 49,
+   "rect": [
+    16,
+    96,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r06_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 50,
+   "rect": [
+    32,
+    96,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r06_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 51,
+   "rect": [
+    48,
+    96,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r06_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 52,
+   "rect": [
+    64,
+    96,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r06_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 53,
+   "rect": [
+    80,
+    96,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r06_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 54,
+   "rect": [
+    96,
+    96,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r06_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 55,
+   "rect": [
+    112,
+    96,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r07_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 56,
+   "rect": [
+    0,
+    112,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r07_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 57,
+   "rect": [
+    16,
+    112,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r07_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 58,
+   "rect": [
+    32,
+    112,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r07_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 59,
+   "rect": [
+    48,
+    112,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r07_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 60,
+   "rect": [
+    64,
+    112,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r07_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 61,
+   "rect": [
+    80,
+    112,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r07_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 62,
+   "rect": [
+    96,
+    112,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r07_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 63,
+   "rect": [
+    112,
+    112,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r08_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 64,
+   "rect": [
+    0,
+    128,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r08_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 65,
+   "rect": [
+    16,
+    128,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r08_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 66,
+   "rect": [
+    32,
+    128,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r08_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 67,
+   "rect": [
+    48,
+    128,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r08_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 68,
+   "rect": [
+    64,
+    128,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r08_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 69,
+   "rect": [
+    80,
+    128,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r08_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 70,
+   "rect": [
+    96,
+    128,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r08_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 71,
+   "rect": [
+    112,
+    128,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r09_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 72,
+   "rect": [
+    0,
+    144,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r09_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 73,
+   "rect": [
+    16,
+    144,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r09_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 74,
+   "rect": [
+    32,
+    144,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r09_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 75,
+   "rect": [
+    48,
+    144,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r09_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 76,
+   "rect": [
+    64,
+    144,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r09_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 77,
+   "rect": [
+    80,
+    144,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r09_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 78,
+   "rect": [
+    96,
+    144,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r09_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 79,
+   "rect": [
+    112,
+    144,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r10_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 80,
+   "rect": [
+    0,
+    160,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r10_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 81,
+   "rect": [
+    16,
+    160,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r10_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 82,
+   "rect": [
+    32,
+    160,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r10_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 83,
+   "rect": [
+    48,
+    160,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r10_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 84,
+   "rect": [
+    64,
+    160,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r10_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 85,
+   "rect": [
+    80,
+    160,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r10_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 86,
+   "rect": [
+    96,
+    160,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r10_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 87,
+   "rect": [
+    112,
+    160,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r11_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 88,
+   "rect": [
+    0,
+    176,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r11_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 89,
+   "rect": [
+    16,
+    176,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r11_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 90,
+   "rect": [
+    32,
+    176,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r11_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 91,
+   "rect": [
+    48,
+    176,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r11_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 92,
+   "rect": [
+    64,
+    176,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r11_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 93,
+   "rect": [
+    80,
+    176,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r11_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 94,
+   "rect": [
+    96,
+    176,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r11_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 95,
+   "rect": [
+    112,
+    176,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r12_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 96,
+   "rect": [
+    0,
+    192,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r12_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 97,
+   "rect": [
+    16,
+    192,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r12_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 98,
+   "rect": [
+    32,
+    192,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r12_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 99,
+   "rect": [
+    48,
+    192,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r12_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 100,
+   "rect": [
+    64,
+    192,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r12_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 101,
+   "rect": [
+    80,
+    192,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r12_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 102,
+   "rect": [
+    96,
+    192,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_wall_r12_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 103,
+   "rect": [
+    112,
+    192,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_void_1",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 104,
+   "rect": [
+    0,
+    208,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_void_2",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 105,
+   "rect": [
+    16,
+    208,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_void_3",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 106,
+   "rect": [
+    32,
+    208,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_void_4",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 107,
+   "rect": [
+    48,
+    208,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_void_5",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 108,
+   "rect": [
+    64,
+    208,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_void_6",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 109,
+   "rect": [
+    80,
+    208,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_void_7",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 110,
+   "rect": [
+    96,
+    208,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_void_8",
+   "atlas": "floor01_baths_wall",
+   "grid_index": 111,
+   "rect": [
+    112,
+    208,
+    16,
+    16
+   ],
+   "role": "backwall",
+   "collidable": false,
+   "grammar": [
+    "A"
+   ]
+  },
+  {
+   "id": "bath_deck_back_1",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 0,
+   "rect": [
+    0,
+    0,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": false,
+   "deck_back": true
+  },
+  {
+   "id": "bath_deck_back_2",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 1,
+   "rect": [
+    16,
+    0,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": false,
+   "deck_back": true
+  },
+  {
+   "id": "bath_deck_back_3",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 2,
+   "rect": [
+    32,
+    0,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": false,
+   "deck_back": true
+  },
+  {
+   "id": "bath_deck_back_4",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 3,
+   "rect": [
+    48,
+    0,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": false,
+   "deck_back": true
+  },
+  {
+   "id": "bath_deck_back_5",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 4,
+   "rect": [
+    64,
+    0,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": false,
+   "deck_back": true
+  },
+  {
+   "id": "bath_deck_back_6",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 5,
+   "rect": [
+    80,
+    0,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": false,
+   "deck_back": true
+  },
+  {
+   "id": "bath_deck_front_1",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 6,
+   "rect": [
+    0,
+    16,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  },
+  {
+   "id": "bath_deck_front_2",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 7,
+   "rect": [
+    16,
+    16,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  },
+  {
+   "id": "bath_deck_front_3",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 8,
+   "rect": [
+    32,
+    16,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  },
+  {
+   "id": "bath_deck_front_4",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 9,
+   "rect": [
+    48,
+    16,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  },
+  {
+   "id": "bath_deck_front_5",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 10,
+   "rect": [
+    64,
+    16,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  },
+  {
+   "id": "bath_deck_front_6",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 11,
+   "rect": [
+    80,
+    16,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  },
+  {
+   "id": "bath_face_a_1",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 12,
+   "rect": [
+    0,
+    32,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_face_a_2",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 13,
+   "rect": [
+    16,
+    32,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_face_a_3",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 14,
+   "rect": [
+    32,
+    32,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_face_a_4",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 15,
+   "rect": [
+    48,
+    32,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_face_a_5",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 16,
+   "rect": [
+    64,
+    32,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_face_a_6",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 17,
+   "rect": [
+    80,
+    32,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_face_b_1",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 18,
+   "rect": [
+    0,
+    48,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_face_b_2",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 19,
+   "rect": [
+    16,
+    48,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_face_b_3",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 20,
+   "rect": [
+    32,
+    48,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_face_b_4",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 21,
+   "rect": [
+    48,
+    48,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_face_b_5",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 22,
+   "rect": [
+    64,
+    48,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_face_b_6",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 23,
+   "rect": [
+    80,
+    48,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_1_1",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 24,
+   "rect": [
+    0,
+    64,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_1_2",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 25,
+   "rect": [
+    16,
+    64,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_1_3",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 26,
+   "rect": [
+    32,
+    64,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_1_4",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 27,
+   "rect": [
+    48,
+    64,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_1_5",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 28,
+   "rect": [
+    64,
+    64,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_1_6",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 29,
+   "rect": [
+    80,
+    64,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_2_1",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 30,
+   "rect": [
+    0,
+    80,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_2_2",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 31,
+   "rect": [
+    16,
+    80,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_2_3",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 32,
+   "rect": [
+    32,
+    80,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_2_4",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 33,
+   "rect": [
+    48,
+    80,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_2_5",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 34,
+   "rect": [
+    64,
+    80,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_fill_2_6",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 35,
+   "rect": [
+    80,
+    80,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "bath_shelf_l",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 36,
+   "rect": [
+    0,
+    96,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  },
+  {
+   "id": "bath_shelf_m_1",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 37,
+   "rect": [
+    16,
+    96,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  },
+  {
+   "id": "bath_shelf_m_2",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 38,
+   "rect": [
+    32,
+    96,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  },
+  {
+   "id": "bath_shelf_m_3",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 39,
+   "rect": [
+    48,
+    96,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  },
+  {
+   "id": "bath_shelf_m_4",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 40,
+   "rect": [
+    64,
+    96,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  },
+  {
+   "id": "bath_shelf_r",
+   "atlas": "floor01_baths_floor",
+   "grid_index": 41,
+   "rect": [
+    80,
+    96,
+    16,
+    16
+   ],
+   "role": "collision",
+   "grammar": [
+    "A"
+   ],
+   "collidable": true,
+   "collider": [
+    0,
+    4,
+    16,
+    12
+   ],
+   "walkable_top": true,
+   "walk_line_y": 4
+  }
+ ],
+ "pieces": [
+  {
+   "id": "bath_ceiling",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    0,
+    0,
+    64,
+    16
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left inside the lane ceiling slab (y 336)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "opaque": true,
+   "anchor_kind": "ceiling",
+   "structural": true,
+   "edge_ok": true
+  },
+  {
+   "id": "bath_soffit",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    65,
+    0,
+    80,
+    144
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left on the ceiling underside, over the ceiling solid of the second Rot track",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "opaque": true,
+   "anchor_kind": "ceiling",
+   "structural": true,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_bracket_l",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    146,
+    0,
+    12,
+    14
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left under a shelf's left end",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "anchor_kind": "wall",
+   "structural": false,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_bracket_r",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    159,
+    0,
+    12,
+    14
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left under a shelf's right end",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "anchor_kind": "wall",
+   "structural": false,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_lamp",
+   "atlas": "floor01_baths_props",
+   "rect": [
+    0,
+    0,
+    24,
+    29
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    12,
+    0
+   ],
+   "anchor_name": "top centre on the ceiling underside (the rod is part of the piece)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "lights": [
+    {
+     "id": "cone",
+     "offset": [
+      12,
+      166
+     ],
+     "colour": "#d6efe6",
+     "radius": 180,
+     "intensity": 0.7,
+     "squash_y": 0.62,
+     "group": "scene"
+    },
+    {
+     "id": "floor_pool",
+     "offset": [
+      12,
+      27
+     ],
+     "project": "walk_line",
+     "project_dy": -6,
+     "squash_y": 0.3,
+     "colour": "#d6efe6",
+     "radius": 150,
+     "intensity": 0.4,
+     "group": "scene"
+    },
+    {
+     "id": "bulb",
+     "offset": [
+      12,
+      27
+     ],
+     "colour": "#d6efe6",
+     "radius": 48,
+     "intensity": 0.3,
+     "glow": {
+      "radius": 20,
+      "additive": 0.22
+     },
+     "group": "scene"
+    }
+   ],
+   "anchor_kind": "hang",
+   "structural": false,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_grate",
+   "atlas": "floor01_baths_props",
+   "rect": [
+    25,
+    0,
+    28,
+    6
+   ],
+   "role": "prop",
+   "layer": "prop",
+   "collidable": false,
+   "anchor": [
+    14,
+    3
+   ],
+   "anchor_name": "centre on the surround",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_ladder",
+   "atlas": "floor01_baths_props",
+   "rect": [
+    54,
+    0,
+    21,
+    34
+   ],
+   "role": "foreground",
+   "layer": "foreground",
+   "collidable": false,
+   "anchor": [
+    10,
+    33
+   ],
+   "anchor_name": "bottom centre on the coping's front edge (walking line + 4)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "anchor_kind": "floor",
+   "structural": false,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_ladder_low",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    172,
+    0,
+    21,
+    72
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    10,
+    0
+   ],
+   "anchor_name": "top centre on the walking line: a skin of the pool wall under bath_ladder",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "anchor_kind": "floor",
+   "structural": true,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_pool_niche",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    0,
+    145,
+    160,
+    160
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    80,
+    160
+   ],
+   "anchor_name": "bottom centre on the deck's back edge; whole cells (its backwall cells are empty)",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "anchor_kind": "wall",
+   "structural": true,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_wall_edge_l",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    161,
+    145,
+    16,
+    208
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left on the ceiling underside, on the first brick column left of the tile",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_wall_edge_r",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    178,
+    145,
+    16,
+    208
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left on the ceiling underside, on the first brick column right of the tile",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_shelf_shadow_a",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    195,
+    145,
+    48,
+    7
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left under the 48 px shelf's slab",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_shelf_shadow_b",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    0,
+    354,
+    128,
+    7
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left under the 128 px shelf's slab",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_showers",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    0,
+    507,
+    124,
+    124
+   ],
+   "role": "structure",
+   "layer": "structure",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left on the ceiling underside, on the tile field",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "anchor_kind": "wall",
+   "structural": false,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_soffit_shadow",
+   "atlas": "floor01_baths_structure",
+   "rect": [
+    129,
+    354,
+    14,
+    152
+   ],
+   "role": "backwall",
+   "layer": "backwall_decal",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "top_left on the ceiling underside, 14 px left of the downstand",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "decal": true,
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": false
+  },
+  {
+   "id": "bath_hall_far",
+   "atlas": "floor01_baths_far",
+   "rect": [
+    0,
+    0,
+    384,
+    112
+   ],
+   "role": "parallax_far",
+   "layer": "parallax_far",
+   "collidable": false,
+   "anchor": [
+    0,
+    0
+   ],
+   "anchor_name": "strip top at layout y 400",
+   "grid_snap": 1,
+   "grammar": [
+    "A"
+   ],
+   "tile_x": true,
+   "lights": [
+    {
+     "id": "far_lamp",
+     "offset": [
+      132,
+      44
+     ],
+     "colour": "#d6efe6",
+     "radius": 90,
+     "intensity": 0.5,
+     "glow": {
+      "radius": 9,
+      "additive": 0.2
+     },
+     "group": "parallax_far"
+    }
+   ],
+   "anchor_kind": "free",
+   "structural": false,
+   "edge_ok": true
+  }
+ ],
+ "room_dressing": {
+  "hazards": {
+   "remove": [
+    "pier_l",
+    "pier_r",
+    "arch_ring_a",
+    "arch_ring_b",
+    "arch_threshold",
+    "arch_chain",
+    "pilaster_plain",
+    "torch_wall",
+    "torch_pool_a",
+    "torch_pool_b",
+    "torch_pool_a_m",
+    "torch_pool_b_m",
+    "grime_a",
+    "pier_spill_l",
+    "door_timber"
+   ],
+   "place": [
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 16,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 80,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 144,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 208,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 272,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 336,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 400,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 464,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 528,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 592,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 656,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 720,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 784,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 848,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 912,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 976,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 1040,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ceiling",
+     "x": 1072,
+     "y": 336
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_pool_niche",
+     "x": 272,
+     "y": 400
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_soffit",
+     "x": 744,
+     "y": 352
+    },
+    {
+     "layer": "backwall_decal",
+     "piece": "bath_soffit_shadow",
+     "x": 730,
+     "y": 352
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_showers",
+     "x": 936,
+     "y": 352
+    },
+    {
+     "layer": "backwall_decal",
+     "piece": "bath_wall_edge_l",
+     "x": 64,
+     "y": 352
+    },
+    {
+     "layer": "backwall_decal",
+     "piece": "bath_wall_edge_r",
+     "x": 1072,
+     "y": 352
+    },
+    {
+     "layer": "backwall_decal",
+     "piece": "bath_shelf_shadow_a",
+     "x": 160,
+     "y": 528
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_bracket_l",
+     "x": 162,
+     "y": 528
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_bracket_r",
+     "x": 194,
+     "y": 528
+    },
+    {
+     "layer": "backwall_decal",
+     "piece": "bath_shelf_shadow_b",
+     "x": 496,
+     "y": 512
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_bracket_l",
+     "x": 498,
+     "y": 512
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_bracket_r",
+     "x": 610,
+     "y": 512
+    },
+    {
+     "layer": "prop",
+     "piece": "bath_lamp",
+     "x": 340,
+     "y": 352
+    },
+    {
+     "layer": "prop",
+     "piece": "bath_lamp",
+     "x": 876,
+     "y": 352
+    },
+    {
+     "layer": "prop",
+     "piece": "torch_wall",
+     "x": 32,
+     "y": 432,
+     "frame_offset": 0
+    },
+    {
+     "layer": "prop",
+     "piece": "bath_grate",
+     "x": 130,
+     "y": 565
+    },
+    {
+     "layer": "prop",
+     "piece": "bath_grate",
+     "x": 406,
+     "y": 565
+    },
+    {
+     "layer": "prop",
+     "piece": "bath_grate",
+     "x": 686,
+     "y": 565
+    },
+    {
+     "layer": "prop",
+     "piece": "bath_grate",
+     "x": 976,
+     "y": 565
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ladder_low",
+     "x": 446,
+     "y": 580
+    },
+    {
+     "layer": "foreground",
+     "piece": "bath_ladder",
+     "x": 446,
+     "y": 550
+    },
+    {
+     "layer": "structure",
+     "piece": "bath_ladder_low",
+     "x": 1014,
+     "y": 580
+    },
+    {
+     "layer": "foreground",
+     "piece": "bath_ladder",
+     "x": 1014,
+     "y": 550
+    }
+   ],
+   "parallax": {}
+  }
+ },
+ "room_backdrop": {
+  "hazards": {
+   "backdrop": "BD-TILE",
+   "grid_size": [
+    72,
+    42
+   ],
+   "legend": {
+    "0": "bath_wall_r00_1",
+    "1": "bath_wall_r00_2",
+    "2": "bath_wall_r00_3",
+    "3": "bath_wall_r00_4",
+    "4": "bath_wall_r00_5",
+    "5": "bath_wall_r00_6",
+    "6": "bath_wall_r00_7",
+    "7": "bath_wall_r00_8",
+    "8": "bath_wall_r01_1",
+    "9": "bath_wall_r01_2",
+    ":": "bath_wall_r01_3",
+    ";": "bath_wall_r01_4",
+    "<": "bath_wall_r01_5",
+    ">": "bath_wall_r01_6",
+    "?": "bath_wall_r01_7",
+    "@": "bath_wall_r01_8",
+    "A": "bath_wall_r02_1",
+    "B": "bath_wall_r02_2",
+    "C": "bath_wall_r02_3",
+    "D": "bath_wall_r02_4",
+    "E": "bath_wall_r02_5",
+    "F": "bath_wall_r02_6",
+    "G": "bath_wall_r02_7",
+    "H": "bath_wall_r02_8",
+    "I": "bath_wall_r03_1",
+    "J": "bath_wall_r03_2",
+    "K": "bath_wall_r03_3",
+    "L": "bath_wall_r03_4",
+    "M": "bath_wall_r03_5",
+    "N": "bath_wall_r03_6",
+    "O": "bath_wall_r03_7",
+    "P": "bath_wall_r03_8",
+    "Q": "bath_wall_r04_1",
+    "R": "bath_wall_r04_2",
+    "S": "bath_wall_r04_3",
+    "T": "bath_wall_r04_4",
+    "U": "bath_wall_r04_5",
+    "V": "bath_wall_r04_6",
+    "W": "bath_wall_r04_7",
+    "X": "bath_wall_r04_8",
+    "Y": "bath_wall_r05_1",
+    "Z": "bath_wall_r05_2",
+    "[": "bath_wall_r05_3",
+    "]": "bath_wall_r05_4",
+    "^": "bath_wall_r05_5",
+    "_": "bath_wall_r05_6",
+    "`": "bath_wall_r05_7",
+    "a": "bath_wall_r05_8",
+    "b": "bath_wall_r06_1",
+    "c": "bath_wall_r06_2",
+    "d": "bath_wall_r06_3",
+    "e": "bath_wall_r06_4",
+    "f": "bath_wall_r06_5",
+    "g": "bath_wall_r06_6",
+    "h": "bath_wall_r06_7",
+    "i": "bath_wall_r06_8",
+    "j": "bath_wall_r07_1",
+    "k": "bath_wall_r07_2",
+    "l": "bath_wall_r07_3",
+    "m": "bath_wall_r07_4",
+    "n": "bath_wall_r07_5",
+    "o": "bath_wall_r07_6",
+    "p": "bath_wall_r07_7",
+    "q": "bath_wall_r07_8",
+    "r": "bath_wall_r08_1",
+    "s": "bath_wall_r08_2",
+    "t": "bath_wall_r08_3",
+    "u": "bath_wall_r08_4",
+    "v": "bath_wall_r08_5",
+    "w": "bath_wall_r08_6",
+    "x": "bath_wall_r08_7",
+    "y": "bath_wall_r08_8",
+    "z": "bath_wall_r09_1",
+    "{": "bath_wall_r09_2",
+    "|": "bath_wall_r09_3",
+    "}": "bath_wall_r09_4",
+    "~": "bath_wall_r09_5",
+    "¡": "bath_wall_r09_6",
+    "¢": "bath_wall_r09_7",
+    "£": "bath_wall_r09_8",
+    "¤": "bath_wall_r10_1",
+    "¥": "bath_wall_r10_2",
+    "¦": "bath_wall_r10_3",
+    "§": "bath_wall_r10_4",
+    "¨": "bath_wall_r10_5",
+    "©": "bath_wall_r10_6",
+    "ª": "bath_wall_r10_7",
+    "«": "bath_wall_r10_8",
+    "¬": "bath_wall_r11_1",
+    "­": "bath_wall_r11_2",
+    "®": "bath_wall_r11_3",
+    "¯": "bath_wall_r11_4",
+    "°": "bath_wall_r11_5",
+    "±": "bath_wall_r11_6",
+    "²": "bath_wall_r11_7",
+    "³": "bath_wall_r11_8",
+    "´": "bath_wall_r12_1",
+    "µ": "bath_wall_r12_2",
+    "¶": "bath_wall_r12_3",
+    "·": "bath_wall_r12_4",
+    "¸": "bath_wall_r12_5",
+    "¹": "bath_wall_r12_6",
+    "º": "bath_wall_r12_7",
+    "»": "bath_wall_r12_8",
+    "¼": "bath_void_1",
+    "½": "bath_void_2",
+    "¾": "bath_void_3",
+    "¿": "bath_void_4",
+    "À": "bath_void_5",
+    "Á": "bath_void_6",
+    "Â": "bath_void_7",
+    "Ã": "bath_void_8",
+    "Ä": "bath_deck_back_1",
+    "Å": "bath_deck_back_2",
+    "Æ": "bath_deck_back_3",
+    "Ç": "bath_deck_back_4",
+    "È": "bath_deck_back_5",
+    "É": "bath_deck_back_6",
+    "Ê": "bath_deck_front_1",
+    "Ë": "bath_deck_front_2",
+    "Ì": "bath_deck_front_3",
+    "Í": "bath_deck_front_4",
+    "Î": "bath_deck_front_5",
+    "Ï": "bath_deck_front_6",
+    "Ð": "bath_face_a_1",
+    "Ñ": "bath_face_a_2",
+    "Ò": "bath_face_a_3",
+    "Ó": "bath_face_a_4",
+    "Ô": "bath_face_a_5",
+    "Õ": "bath_face_a_6",
+    "Ö": "bath_face_b_1",
+    "×": "bath_face_b_2",
+    "Ø": "bath_face_b_3",
+    "Ù": "bath_face_b_4",
+    "Ú": "bath_face_b_5",
+    "Û": "bath_face_b_6",
+    "Ü": "bath_fill_1_1",
+    "Ý": "bath_fill_1_2",
+    "Þ": "bath_fill_1_3",
+    "ß": "bath_fill_1_4",
+    "à": "bath_fill_1_5",
+    "á": "bath_fill_1_6",
+    "â": "bath_fill_2_1",
+    "ã": "bath_fill_2_2",
+    "ä": "bath_fill_2_3",
+    "å": "bath_fill_2_4",
+    "æ": "bath_fill_2_5",
+    "ç": "bath_fill_2_6",
+    "è": "bath_shelf_l",
+    "é": "bath_shelf_m_1",
+    "ê": "bath_shelf_m_2",
+    "ë": "bath_shelf_m_3",
+    "ì": "bath_shelf_m_4",
+    "í": "bath_shelf_r"
+   },
+   "backwall": [
+    "........................................................................",
+    "........................................................................",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂÃ¼½¾¿ÀÁÂ.",
+    ".====12345670123456701234567012345670123456701234567012345670123456====.",
+    ".====9:;<>?@89:;<>?@89:;<>?@89:;<>?@89:;<>?@89:;<>?@89:;<>?@89:;<>?====.",
+    ".====BCDEFGHABCDEFGHABCDEFGHABCDEFGHABCDEFGHABCDEFGHABCDEFGHABCDEFG====.",
+    ".====JKLMNOPIJKLM..........PIJKLMNOPIJKLMNOPIJKLMNOPIJKLMNOPIJKLMNO====.",
+    ".====RSTUVWXQRSTU..........XQRSTUVWXQRSTUVWXQRSTUVWXQRSTUVWXQRSTUVW====.",
+    ".====Z[]^_`aYZ[]^..........aYZ[]^_`aYZ[]^_`aYZ[]^_`aYZ[]^_`aYZ[]^_`====.",
+    ".====cdefghibcdef..........ibcdefghibcdefghibcdefghibcdefghibcdefgh====.",
+    ".====klmnopqjklmn..........qjklmnopqjklmnopqjklmnopqjklmnopqjklmnop====.",
+    ".====stuvwxyrstuv..........yrstuvwxyrstuvwxyrstuvwxyrstuvwxyrstuvwx====.",
+    ".===={|}~¡¢£z{|}~..........£z{|}~¡¢£z{|}~¡¢£z{|}~¡¢£z{|}~¡¢£z{|}~¡¢====.",
+    ".====¥¦§¨©ª«¤¥¦§¨..........«¤¥¦§¨©ª«¤¥¦§¨©ª«¤¥¦§¨©ª«¤¥¦§¨©ª«¤¥¦§¨©ª====.",
+    ".====­®¯°±²³¬­®¯°..........³¬­®¯°±²³¬­®¯°±²³¬­®¯°±²³¬­®¯°±²³¬­®¯°±²====.",
+    ".====µ¶·¸¹º»´µ¶·¸..........»´µ¶·¸¹º»´µ¶·¸¹º»´µ¶·¸¹º»´µ¶·¸¹º»´µ¶·¸¹º====.",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................"
+   ],
+   "collision_skin": [
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "........................................................................",
+    "...............................èéêëìéêí.................................",
+    "..........èéí...........................................................",
+    "........................................................................",
+    "........................................................................",
+    ".ÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅÆÇÄÅ.",
+    ".ÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊËÌÍÊË.",
+    ".ÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑÒÓÐÑ.",
+    ".Ö×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×ØÙÖ×.",
+    ".ÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝÞßÜÝ.",
+    ".âãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâã.",
+    ".âãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâãäåâã."
+   ],
+   "parallax_layers": {
+    "parallax_far": {
+     "piece": "bath_hall_far",
+     "x_origin": 256,
+     "y": 400
+    }
+   },
+   "lighting": {
+    "profile_id": "floor01_dry_baths_v1",
+    "presentation_only": true,
+    "groups": {
+     "parallax_far": {
+      "ambient": [
+       0.62,
+       0.7,
+       0.78
+      ],
+      "haze": {
+       "colour": "#5d7a7c",
+       "amount": 0.34
+      }
+     },
+     "parallax_mid": {
+      "ambient": [
+       0.5,
+       0.6,
+       0.7
+      ],
+      "haze": {
+       "colour": "#1d2a47",
+       "amount": 0.15
+      }
+     },
+     "scene": {
+      "ambient": [
+       0.4,
+       0.46,
+       0.56
+      ]
+     },
+     "actors": {
+      "ambient": [
+       0.9,
+       0.92,
+       1.0
+      ],
+      "light_scale": 0.3
+     },
+     "foreground": {
+      "ambient": [
+       0.42,
+       0.46,
+       0.56
+      ],
+      "light_scale": 0.5
+     }
+    },
+    "actor_contact_shadow": {
+     "width_scale": 1.3,
+     "half_height": 8.0,
+     "strength": 0.7
+    },
+    "bloom": {
+     "emissive_layers": [
+      "prop",
+      "parallax_mid",
+      "parallax_far"
+     ],
+     "emissive_colours": [
+      "#8a2a12",
+      "#d4501a",
+      "#f58a26",
+      "#ffc048",
+      "#ffe98a",
+      "#fffbe6",
+      "#cfe8e0",
+      "#f4fffb"
+     ],
+     "threshold": 214,
+     "intensity": 0.9,
+     "radius_virtual": 2.5,
+     "downsample_per_virtual_px": 0.5
+    }
+   }
+  }
+ },
+ "usage_rules": {
+  "hazards": "room `hazards` only. The backdrop block is written for the composer's 72 x 42 grid of that room; the skin never adds, drops or changes a collision cell."
+ }
+}
