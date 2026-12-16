@@ -1,0 +1,1921 @@
+{
+ "format": "zone4-design-placements-v1",
+ "note": "Presentation data of the design composites. x, y: top-left corner in room px (room y = layout y + 272; walking line 580, floor back line 560, ceiling underside 352). 'existing' marks exported art that is already in the game.",
+ "light_profile": {
+  "scene_ambient": [
+   0.44,
+   0.53,
+   0.68
+  ],
+  "actors_ambient": [
+   0.88,
+   0.92,
+   0.96
+  ],
+  "actors_light_scale": 0.5,
+  "foreground_ambient": [
+   0.46,
+   0.5,
+   0.56
+  ],
+  "emissive_colours_added": [
+   "#eee98a",
+   "#fbfad2"
+  ]
+ },
+ "piece_lights": {
+  "vault_bulb": [
+   {
+    "id": "shade_pool",
+    "offset": [
+     9,
+     124
+    ],
+    "colour": "#f2e27c",
+    "radius": 180,
+    "intensity": 1.1,
+    "group": "scene"
+   },
+   {
+    "id": "floor_pool",
+    "offset": [
+     9,
+     80
+    ],
+    "project": "walk_line",
+    "project_dy": -8,
+    "squash_y": 0.3,
+    "colour": "#f2e27c",
+    "radius": 170,
+    "intensity": 0.32,
+    "group": "scene"
+   },
+   {
+    "id": "glass",
+    "offset": [
+     9,
+     80
+    ],
+    "colour": "#f2e27c",
+    "radius": 36,
+    "intensity": 0.35,
+    "glow": {
+     "radius": 18,
+     "additive": 0.34
+    },
+    "group": "scene"
+   }
+  ],
+  "vault_bulb_short": [
+   {
+    "id": "shade_pool",
+    "offset": [
+     9,
+     86
+    ],
+    "colour": "#f2e27c",
+    "radius": 180,
+    "intensity": 1.1,
+    "group": "scene"
+   },
+   {
+    "id": "floor_pool",
+    "offset": [
+     9,
+     42
+    ],
+    "project": "walk_line",
+    "project_dy": -8,
+    "squash_y": 0.3,
+    "colour": "#f2e27c",
+    "radius": 170,
+    "intensity": 0.32,
+    "group": "scene"
+   },
+   {
+    "id": "glass",
+    "offset": [
+     9,
+     42
+    ],
+    "colour": "#f2e27c",
+    "radius": 36,
+    "intensity": 0.35,
+    "glow": {
+     "radius": 18,
+     "additive": 0.34
+    },
+    "group": "scene"
+   }
+  ],
+  "vault_lair_mouth": [
+   {
+    "id": "pavement_light",
+    "offset": [
+     150,
+     66
+    ],
+    "colour": "#9db9ea",
+    "radius": 110,
+    "intensity": 1.0,
+    "glow": {
+     "radius": 10,
+     "additive": 0.1
+    },
+    "group": "scene"
+   },
+   {
+    "id": "pavement_floor",
+    "offset": [
+     132,
+     150
+    ],
+    "project": "walk_line",
+    "project_dy": -8,
+    "squash_y": 0.3,
+    "colour": "#9db9ea",
+    "radius": 120,
+    "intensity": 0.3,
+    "group": "scene"
+   }
+  ]
+ },
+ "floor_tiles": {
+  "vault_deck_back_1": [
+   0,
+   0,
+   16,
+   16
+  ],
+  "vault_deck_back_2": [
+   16,
+   0,
+   16,
+   16
+  ],
+  "vault_deck_back_3": [
+   32,
+   0,
+   16,
+   16
+  ],
+  "vault_deck_back_4": [
+   48,
+   0,
+   16,
+   16
+  ],
+  "vault_deck_back_5": [
+   64,
+   0,
+   16,
+   16
+  ],
+  "vault_deck_back_6": [
+   80,
+   0,
+   16,
+   16
+  ],
+  "vault_deck_back_7": [
+   96,
+   0,
+   16,
+   16
+  ],
+  "vault_deck_back_8": [
+   112,
+   0,
+   16,
+   16
+  ],
+  "vault_deck_front_1": [
+   0,
+   16,
+   16,
+   16
+  ],
+  "vault_deck_front_2": [
+   16,
+   16,
+   16,
+   16
+  ],
+  "vault_deck_front_3": [
+   32,
+   16,
+   16,
+   16
+  ],
+  "vault_deck_front_4": [
+   48,
+   16,
+   16,
+   16
+  ],
+  "vault_deck_front_5": [
+   64,
+   16,
+   16,
+   16
+  ],
+  "vault_deck_front_6": [
+   80,
+   16,
+   16,
+   16
+  ],
+  "vault_deck_front_7": [
+   96,
+   16,
+   16,
+   16
+  ],
+  "vault_deck_front_8": [
+   112,
+   16,
+   16,
+   16
+  ],
+  "vault_face_a_1": [
+   0,
+   32,
+   16,
+   16
+  ],
+  "vault_face_a_2": [
+   16,
+   32,
+   16,
+   16
+  ],
+  "vault_face_a_3": [
+   32,
+   32,
+   16,
+   16
+  ],
+  "vault_face_a_4": [
+   48,
+   32,
+   16,
+   16
+  ],
+  "vault_face_a_5": [
+   64,
+   32,
+   16,
+   16
+  ],
+  "vault_face_a_6": [
+   80,
+   32,
+   16,
+   16
+  ],
+  "vault_face_a_7": [
+   96,
+   32,
+   16,
+   16
+  ],
+  "vault_face_a_8": [
+   112,
+   32,
+   16,
+   16
+  ],
+  "vault_face_b_1": [
+   0,
+   48,
+   16,
+   16
+  ],
+  "vault_face_b_2": [
+   16,
+   48,
+   16,
+   16
+  ],
+  "vault_face_b_3": [
+   32,
+   48,
+   16,
+   16
+  ],
+  "vault_face_b_4": [
+   48,
+   48,
+   16,
+   16
+  ],
+  "vault_face_b_5": [
+   64,
+   48,
+   16,
+   16
+  ],
+  "vault_face_b_6": [
+   80,
+   48,
+   16,
+   16
+  ],
+  "vault_face_b_7": [
+   96,
+   48,
+   16,
+   16
+  ],
+  "vault_face_b_8": [
+   112,
+   48,
+   16,
+   16
+  ],
+  "vault_fill_1": [
+   0,
+   64,
+   16,
+   16
+  ],
+  "vault_fill_2": [
+   16,
+   64,
+   16,
+   16
+  ],
+  "vault_fill_3": [
+   32,
+   64,
+   16,
+   16
+  ],
+  "vault_fill_4": [
+   48,
+   64,
+   16,
+   16
+  ],
+  "vault_fill_5": [
+   64,
+   64,
+   16,
+   16
+  ],
+  "vault_fill_6": [
+   80,
+   64,
+   16,
+   16
+  ],
+  "vault_fill_7": [
+   96,
+   64,
+   16,
+   16
+  ],
+  "vault_fill_8": [
+   112,
+   64,
+   16,
+   16
+  ]
+ },
+ "rooms": {
+  "warren": [
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 0,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 256,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 512,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 768,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 1024,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 1280,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 1536,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 1792,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 0,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 0,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 64,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 64,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 128,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 128,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 192,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 192,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 256,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 256,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 320,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 320,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 384,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 384,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 448,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 448,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 512,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 512,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 576,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 576,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 640,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 640,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 704,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 704,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 768,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 768,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 832,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 832,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 896,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 896,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 960,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 960,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1024,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1024,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1088,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1088,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1152,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1152,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1216,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1216,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1280,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1280,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1344,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1344,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1408,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1408,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1472,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1472,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1536,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1536,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1600,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1600,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1664,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1664,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1728,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1728,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1792,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1792,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1856,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1856,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1920,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1920,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1984,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1984,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier",
+    "layer": "structure",
+    "x": 166,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier_worn",
+    "layer": "structure",
+    "x": 422,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier",
+    "layer": "structure",
+    "x": 678,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier",
+    "layer": "structure",
+    "x": 934,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier_worn",
+    "layer": "structure",
+    "x": 1190,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier",
+    "layer": "structure",
+    "x": 1446,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier",
+    "layer": "structure",
+    "x": 1702,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier_worn",
+    "layer": "structure",
+    "x": 1958,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_bay_a",
+    "layer": "structure",
+    "x": 198,
+    "y": 406,
+    "w": 244,
+    "h": 154,
+    "existing": false
+   },
+   {
+    "piece": "vault_bay_b",
+    "layer": "structure",
+    "x": 454,
+    "y": 406,
+    "w": 244,
+    "h": 154,
+    "existing": false
+   },
+   {
+    "piece": "vault_bay_a",
+    "layer": "structure",
+    "x": 710,
+    "y": 406,
+    "w": 244,
+    "h": 154,
+    "existing": false
+   },
+   {
+    "piece": "vault_bay_b",
+    "layer": "structure",
+    "x": 966,
+    "y": 406,
+    "w": 244,
+    "h": 154,
+    "existing": false
+   },
+   {
+    "piece": "vault_bay_a",
+    "layer": "structure",
+    "x": 1222,
+    "y": 406,
+    "w": 244,
+    "h": 154,
+    "existing": false
+   },
+   {
+    "piece": "vault_bay_burst",
+    "layer": "structure",
+    "x": 1478,
+    "y": 406,
+    "w": 244,
+    "h": 154,
+    "existing": false
+   },
+   {
+    "piece": "vault_bay_b",
+    "layer": "structure",
+    "x": 1734,
+    "y": 406,
+    "w": 244,
+    "h": 154,
+    "existing": false
+   },
+   {
+    "piece": "vault_bulb",
+    "layer": "prop",
+    "x": 135,
+    "y": 356,
+    "w": 18,
+    "h": 86,
+    "existing": false
+   },
+   {
+    "piece": "vault_bulb",
+    "layer": "prop",
+    "x": 631,
+    "y": 356,
+    "w": 18,
+    "h": 86,
+    "existing": false
+   },
+   {
+    "piece": "vault_bulb_dead",
+    "layer": "prop",
+    "x": 1091,
+    "y": 356,
+    "w": 18,
+    "h": 86,
+    "existing": false
+   },
+   {
+    "piece": "vault_bulb",
+    "layer": "prop",
+    "x": 1535,
+    "y": 356,
+    "w": 18,
+    "h": 86,
+    "existing": false
+   },
+   {
+    "piece": "vault_bulb",
+    "layer": "prop",
+    "x": 1983,
+    "y": 356,
+    "w": 18,
+    "h": 86,
+    "existing": false
+   },
+   {
+    "piece": "vault_rack_a",
+    "layer": "prop",
+    "x": 232,
+    "y": 464,
+    "w": 48,
+    "h": 96,
+    "existing": false
+   },
+   {
+    "piece": "vault_rack_c",
+    "layer": "prop",
+    "x": 284,
+    "y": 464,
+    "w": 48,
+    "h": 96,
+    "existing": false
+   },
+   {
+    "piece": "vault_rack_b",
+    "layer": "prop",
+    "x": 480,
+    "y": 464,
+    "w": 48,
+    "h": 96,
+    "existing": false
+   },
+   {
+    "piece": "vault_rack_b",
+    "layer": "prop",
+    "x": 792,
+    "y": 464,
+    "w": 48,
+    "h": 96,
+    "existing": false
+   },
+   {
+    "piece": "vault_rack_a",
+    "layer": "prop",
+    "x": 844,
+    "y": 464,
+    "w": 48,
+    "h": 96,
+    "existing": false
+   },
+   {
+    "piece": "vault_rack_c",
+    "layer": "prop",
+    "x": 1000,
+    "y": 464,
+    "w": 48,
+    "h": 96,
+    "existing": false
+   },
+   {
+    "piece": "vault_rack_a",
+    "layer": "prop",
+    "x": 1052,
+    "y": 464,
+    "w": 48,
+    "h": 96,
+    "existing": false
+   },
+   {
+    "piece": "vault_rack_b",
+    "layer": "prop",
+    "x": 1368,
+    "y": 464,
+    "w": 48,
+    "h": 96,
+    "existing": false
+   },
+   {
+    "piece": "vault_rack_c",
+    "layer": "prop",
+    "x": 1790,
+    "y": 464,
+    "w": 48,
+    "h": 96,
+    "existing": false
+   },
+   {
+    "piece": "burrow_mouth_a",
+    "layer": "prop",
+    "x": 551,
+    "y": 542,
+    "w": 46,
+    "h": 25,
+    "existing": false
+   },
+   {
+    "piece": "burrow_mouth_b",
+    "layer": "prop",
+    "x": 624,
+    "y": 542,
+    "w": 36,
+    "h": 25,
+    "existing": false
+   },
+   {
+    "piece": "burrow_mouth_a",
+    "layer": "prop",
+    "x": 737,
+    "y": 542,
+    "w": 46,
+    "h": 25,
+    "existing": false
+   },
+   {
+    "piece": "vault_nest_spill",
+    "layer": "prop",
+    "x": 1512,
+    "y": 556,
+    "w": 176,
+    "h": 16,
+    "existing": false
+   },
+   {
+    "piece": "egg_clutch",
+    "layer": "prop",
+    "x": 1576,
+    "y": 548,
+    "w": 48,
+    "h": 32,
+    "existing": true
+   },
+   {
+    "piece": "vault_stock_bank",
+    "layer": "prop",
+    "x": 1280,
+    "y": 532,
+    "w": 64,
+    "h": 48,
+    "existing": false
+   },
+   {
+    "piece": "vault_stock_bank",
+    "layer": "prop",
+    "x": 1856,
+    "y": 532,
+    "w": 64,
+    "h": 48,
+    "existing": false
+   },
+   {
+    "piece": "vault_fg_boxes",
+    "layer": "foreground",
+    "x": 384,
+    "y": 592,
+    "w": 104,
+    "h": 60,
+    "existing": false
+   },
+   {
+    "piece": "vault_fg_trolley",
+    "layer": "foreground",
+    "x": 936,
+    "y": 594,
+    "w": 88,
+    "h": 58,
+    "existing": false
+   },
+   {
+    "piece": "vault_fg_trolley",
+    "layer": "foreground",
+    "x": 1300,
+    "y": 594,
+    "w": 88,
+    "h": 58,
+    "existing": false
+   },
+   {
+    "piece": "vault_fg_boxes",
+    "layer": "foreground",
+    "x": 1816,
+    "y": 592,
+    "w": 104,
+    "h": 60,
+    "existing": false
+   }
+  ],
+  "hoarder": [
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 0,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 256,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 512,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 768,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_wall",
+    "layer": "backwall_decal",
+    "x": 1024,
+    "y": 344,
+    "w": 256,
+    "h": 216,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 0,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 0,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 64,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 64,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 128,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 128,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 192,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 192,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 256,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 256,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 320,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 320,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 384,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 384,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 448,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 448,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 512,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 512,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 576,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 576,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 640,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 640,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 704,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 704,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 768,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 768,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 832,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 832,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 896,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 896,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 960,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 960,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_ceiling",
+    "layer": "structure",
+    "x": 1024,
+    "y": 272,
+    "w": 64,
+    "h": 80,
+    "existing": false
+   },
+   {
+    "piece": "vault_conduit",
+    "layer": "structure",
+    "x": 1024,
+    "y": 354,
+    "w": 64,
+    "h": 6,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier",
+    "layer": "structure",
+    "x": 190,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier_worn",
+    "layer": "structure",
+    "x": 446,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier",
+    "layer": "structure",
+    "x": 718,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_pier",
+    "layer": "structure",
+    "x": 910,
+    "y": 468,
+    "w": 52,
+    "h": 92,
+    "existing": false
+   },
+   {
+    "piece": "vault_bay_a",
+    "layer": "structure",
+    "x": 222,
+    "y": 406,
+    "w": 244,
+    "h": 154,
+    "existing": false
+   },
+   {
+    "piece": "vault_lair_mouth",
+    "layer": "structure",
+    "x": 478,
+    "y": 395,
+    "w": 260,
+    "h": 165,
+    "existing": false
+   },
+   {
+    "piece": "vault_lift_front",
+    "layer": "structure",
+    "x": 768,
+    "y": 352,
+    "w": 144,
+    "h": 208,
+    "existing": false
+   },
+   {
+    "piece": "vault_rack_a",
+    "layer": "prop",
+    "x": 252,
+    "y": 464,
+    "w": 48,
+    "h": 96,
+    "existing": false
+   },
+   {
+    "piece": "vault_rack_b",
+    "layer": "prop",
+    "x": 392,
+    "y": 464,
+    "w": 48,
+    "h": 96,
+    "existing": false
+   },
+   {
+    "piece": "vault_floor_hazard",
+    "layer": "prop",
+    "x": 752,
+    "y": 560,
+    "w": 128,
+    "h": 24,
+    "existing": false
+   },
+   {
+    "piece": "vault_bulb_short",
+    "layer": "prop",
+    "x": 831,
+    "y": 356,
+    "w": 18,
+    "h": 48,
+    "existing": false
+   },
+   {
+    "piece": "hoarder_heap_a",
+    "layer": "prop",
+    "x": 440,
+    "y": 540,
+    "w": 48,
+    "h": 24,
+    "existing": true
+   },
+   {
+    "piece": "hoarder_bank_a",
+    "layer": "prop",
+    "x": 352,
+    "y": 532,
+    "w": 80,
+    "h": 48,
+    "existing": true
+   },
+   {
+    "piece": "hoarder_mound_opened",
+    "layer": "prop",
+    "x": 520,
+    "y": 508,
+    "w": 176,
+    "h": 72,
+    "existing": true
+   },
+   {
+    "piece": "hoarder_post_b",
+    "layer": "prop",
+    "x": 808,
+    "y": 516,
+    "w": 16,
+    "h": 64,
+    "existing": true
+   },
+   {
+    "piece": "hoarder_stack_b",
+    "layer": "prop",
+    "x": 752,
+    "y": 420,
+    "w": 128,
+    "h": 104,
+    "existing": true
+   },
+   {
+    "piece": "hoarder_door_closed",
+    "layer": "prop",
+    "x": 928,
+    "y": 352,
+    "w": 16,
+    "h": 228,
+    "existing": true
+   },
+   {
+    "piece": "vault_fg_trolley",
+    "layer": "foreground",
+    "x": 24,
+    "y": 594,
+    "w": 88,
+    "h": 58,
+    "existing": false
+   },
+   {
+    "piece": "vault_fg_boxes",
+    "layer": "foreground",
+    "x": 320,
+    "y": 592,
+    "w": 104,
+    "h": 60,
+    "existing": false
+   }
+  ]
+ }
+}

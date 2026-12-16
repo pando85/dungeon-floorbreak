@@ -1,0 +1,61 @@
+{
+ "schema_version": 1,
+ "id": "floor01_baths_floor_v1",
+ "type": "tileset",
+ "source_path": "assets/source/terrain/floor01/baths_floor.ase",
+ "grid_source": "assets/source/terrain/floor01/baths_floor.grid.json",
+ "output_atlas": "generated/art/floor01_baths_floor.png",
+ "output_metadata": "generated/art/floor01_baths_floor.json",
+ "palette_id": "floor01-catacomb-v2",
+ "frame_size": [
+  48,
+  112
+ ],
+ "tile_size": [
+  16,
+  16
+ ],
+ "tiles": [
+  "bath_deck_back_1",
+  "bath_deck_back_2",
+  "bath_deck_back_3",
+  "bath_deck_front_1",
+  "bath_deck_front_2",
+  "bath_deck_front_3",
+  "bath_face_a_1",
+  "bath_face_a_2",
+  "bath_face_a_3",
+  "bath_face_b_1",
+  "bath_face_b_2",
+  "bath_face_b_3",
+  "bath_fill_1_1",
+  "bath_fill_1_2",
+  "bath_fill_1_3",
+  "bath_fill_2_1",
+  "bath_fill_2_2",
+  "bath_fill_2_3",
+  "bath_shelf_l",
+  "bath_shelf_m",
+  "bath_shelf_r"
+ ],
+ "pivot": [
+  0,
+  0
+ ],
+ "animation_tags": [],
+ "required_alpha": false,
+ "kit_contract": "assets/source/terrain/floor01/floor01_baths_kit.json",
+ "owner": "AI-authored environment pixel art (TARGET-FRAME-01: design, pixels and in-engine tuning by the top-tier art director; independent review pending)",
+ "tool_version": "LibreSprite=1.3 / Aseprite-compatible",
+ "license": "Original repo-specific environment art; no standalone asset reuse license; no game/asset-pack distribution rights",
+ "review_status": "prototype_fixture_unapproved",
+ "provenance": {
+  "origin": "Original pixel-grid-v1 art, the Dry Baths collision tiles: the plain floor under the floor panels, and the stone shelves, for Floor 1 room `hazards` (TARGET-FRAME-01, on the ZONE-DESIGN-A design keys); drawn from named palette colours and tuned by eye on captures of the running game; nothing cropped, traced or resampled from any image; no text, logos, brands or likenesses",
+  "generator": "Deterministic authoring script scripts/author_baths_kit.py written by an AI agent; no image-model raster output",
+  "generated_art": true,
+  "input_reference_ids": [
+   "floor01-catacomb-kit/env-kit-v2 (owner-approved ENV-01 kit, 2026-11-16)",
+   "zone-design-a/zone6_dry_baths (design mock-up, not owner-approved; design reference only)"
+  ]
+ }
+}

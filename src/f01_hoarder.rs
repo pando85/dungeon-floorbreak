@@ -45,6 +45,8 @@ use crate::story_unlock::{SceneKind, StorySetup, StoryTable};
 pub const SCENE_NAME: &str = "f01_hoarder";
 /// The id of the room's scenario in its file.
 pub const ROOM_ID: &str = "F01-HOARDER";
+/// The room's id in the run manifest and in `room_layout_v1.json`.
+pub const LAYOUT_ROOM_ID: &str = "hoarder";
 /// FNV-1a 64 of the room file and of the sidecar. The files live under
 /// `assets/levels`, which a compiled-in `include_str!` may not reach, so the hash
 /// is a constant ([`crate::f01_boiler::ROOM_HASH`] is the precedent).
@@ -105,7 +107,9 @@ pub fn launch(root: &Path) -> Result<HoarderRun, String> {
             loaded.encounter.story_pin
         ));
     }
-    let mut kit = crate::f01_boiler::compose_kit(root, &loaded.room)?;
+    // ZONE4-WIRE: the room's backdrop type comes from `room_layout_v1.json` (the Undercroft, BD-VAULT);
+    // presentation only, the collision tiles are re-skinned, never moved.
+    let mut kit = crate::room_backdrop::compose_room_kit(root, LAYOUT_ROOM_ID, &loaded.room)?;
     if kit.base_walk_line_y != loaded.room.floor_y {
         return Err(format!(
             "the kit's walking line {} is not the room's floor {}",

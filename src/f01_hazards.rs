@@ -43,6 +43,8 @@ use crate::scene_enemy::{SlotRoom, spawn_from_roster};
 pub const SCENE_NAME: &str = "f01_hazards";
 /// The id of the room's scenario in its file.
 pub const ROOM_ID: &str = "F01-HAZARDS";
+/// The room's id in the run manifest and in `room_layout_v1.json`.
+pub const LAYOUT_ROOM_ID: &str = "hazards";
 /// FNV-1a 64 of the room file and of the sidecar (the Boiler's precedent: the
 /// files live under `assets/levels`, so the hash is a constant).
 pub const ROOM_HASH: u64 = 0x3c67_e0f2_adee_5032;
@@ -185,7 +187,9 @@ pub fn launch(root: &Path) -> Result<HazardsRun, String> {
             loaded.encounter.story_pin
         ));
     }
-    let mut kit = crate::f01_boiler::compose_kit(root, &loaded.room)?;
+    // TARGET-FRAME-01: the room's backdrop type comes from `room_layout_v1.json` (the Dry Baths,
+    // BD-TILE); presentation only, the collision tiles are re-skinned, never moved.
+    let mut kit = crate::room_backdrop::compose_room_kit(root, LAYOUT_ROOM_ID, &loaded.room)?;
     if kit.base_walk_line_y != loaded.room.floor_y {
         return Err(format!(
             "the kit's walking line {} is not the room's floor {}",

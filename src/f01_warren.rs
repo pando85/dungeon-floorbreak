@@ -132,7 +132,9 @@ pub fn launch(root: &Path) -> Result<WarrenRun, String> {
         ));
     }
     swarm_only(&loaded.encounter.roster)?;
-    let mut kit = crate::f01_boiler::compose_kit(root, &loaded.room)?;
+    // ZONE4-WIRE: the room's backdrop type comes from `room_layout_v1.json` (the Undercroft, BD-VAULT);
+    // presentation only, the collision tiles are re-skinned, never moved.
+    let mut kit = crate::room_backdrop::compose_room_kit(root, ROOM_ID, &loaded.room)?;
     if kit.base_walk_line_y != loaded.room.floor_y {
         return Err(format!(
             "the kit's walking line {} is not the room's floor {}",
