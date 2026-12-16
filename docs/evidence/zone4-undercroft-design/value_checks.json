@@ -1,0 +1,114 @@
+{
+ "format": "zone4-design-value-checks-v1",
+ "note": "Design composites lit by the art-preview light model, not engine captures. Actor luma against the non-actor pixels within 32 px of its box, by sprite mask.",
+ "zone4_warren_nest": [
+  {
+   "actor": "donut_scale_h40",
+   "room_x": 1432,
+   "frame": 0,
+   "actor_luma": 112.4,
+   "surround_luma": 32.4,
+   "delta": 80.0
+  },
+  {
+   "actor": "carl_book1_h52",
+   "room_x": 1500,
+   "frame": 0,
+   "actor_luma": 104.2,
+   "surround_luma": 52.5,
+   "delta": 51.6
+  },
+  {
+   "actor": "scat-01",
+   "room_x": 1556,
+   "frame": 4,
+   "actor_luma": 70.5,
+   "surround_luma": 47.9,
+   "delta": 22.6
+  },
+  {
+   "actor": "brood-01",
+   "room_x": 1668,
+   "frame": 7,
+   "actor_luma": 54.2,
+   "surround_luma": 35.4,
+   "delta": 18.8
+  },
+  {
+   "actor": "scat-01",
+   "room_x": 1760,
+   "frame": 3,
+   "actor_luma": 55.4,
+   "surround_luma": 24.9,
+   "delta": 30.5
+  }
+ ],
+ "zone4_warren_run": [
+  {
+   "actor": "donut_scale_h40",
+   "room_x": 468,
+   "frame": 0,
+   "actor_luma": 108.2,
+   "surround_luma": 27.4,
+   "delta": 80.8
+  },
+  {
+   "actor": "carl_book1_h52",
+   "room_x": 536,
+   "frame": 0,
+   "actor_luma": 91.2,
+   "surround_luma": 37.7,
+   "delta": 53.4
+  },
+  {
+   "actor": "rat_h18",
+   "room_x": 596,
+   "frame": 18,
+   "actor_luma": 72.7,
+   "surround_luma": 41.3,
+   "delta": 31.4
+  },
+  {
+   "actor": "rat_h18",
+   "room_x": 664,
+   "frame": 0,
+   "actor_luma": 88.3,
+   "surround_luma": 45.3,
+   "delta": 43.0
+  },
+  {
+   "actor": "rat_h18",
+   "room_x": 772,
+   "frame": 4,
+   "actor_luma": 69.2,
+   "surround_luma": 27.2,
+   "delta": 42.0
+  }
+ ],
+ "zone4_hoarder_lair": [
+  {
+   "actor": "hoard-02",
+   "room_x": 716,
+   "frame": 7,
+   "actor_luma": 84.9,
+   "surround_luma": 29.5,
+   "delta": 55.4
+  },
+  {
+   "actor": "carl_book1_h52",
+   "room_x": 852,
+   "frame": 0,
+   "actor_luma": 100.0,
+   "surround_luma": 54.1,
+   "delta": 45.9
+  },
+  {
+   "actor": "donut_scale_h40",
+   "room_x": 900,
+   "frame": 0,
+   "actor_luma": 117.6,
+   "surround_luma": 39.1,
+   "delta": 78.5
+  }
+ ]
+}
