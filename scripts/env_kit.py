@@ -165,6 +165,13 @@ def resolve_extends(contract: dict, path: Path, chain: tuple[Path, ...] = ()) ->
     for key, value in contract.items():
         if key not in ("atlases", "tiles", "pieces", "material_tiles"):
             merged[key] = value
+    # A zone kit may add ramps to the floor palette (art process, section 2: "the floor palette is a
+    # discipline, not a lock"): `palette_extra` entries join the inherited palette for this contract and
+    # the contracts that extend it. validate_contract rejects a duplicate name or colour.
+    extra = contract.get("palette_extra", [])
+    check(isinstance(extra, list), "palette_extra must be a list of palette entries")
+    if extra:
+        merged["palette"] = list(base.get("palette", [])) + list(extra)
     clash = sorted(set(base.get("atlases", {})) & set(contract.get("atlases", {})))
     check(not clash, f"extension contract redefines base atlas(es) {clash}")
     merged["atlases"] = {**base.get("atlases", {}), **contract.get("atlases", {})}
