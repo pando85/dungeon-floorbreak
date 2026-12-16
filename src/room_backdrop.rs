@@ -291,6 +291,54 @@ mod tests {
         );
     }
 
+    const BATHS_KIT: &str = "assets/source/terrain/floor01/floor01_baths_kit.json";
+
+    fn hazards_room() -> Room {
+        encounter::load(root(), HAZARDS_ENCOUNTER_PATH)
+            .expect("the room loads")
+            .room
+    }
+
+    /// The `hazards` room composed as [`compose_room_kit`] does, with the committed block changed by
+    /// `edit` first.
+    fn compose_edited(edit: impl FnOnce(&mut BackdropBlock)) -> Result<EnvKit, String> {
+        let raw = read_json(root(), BATHS_KIT).unwrap();
+        let mut block: BackdropBlock =
+            serde_json::from_value(raw["room_backdrop"]["hazards"].clone()).unwrap();
+        edit(&mut block);
+        let dressing: Dressing = serde_json::from_value(raw["room_dressing"]["hazards"].clone())
+            .expect("the room dressing parses");
+        let contract = load_contract(root(), BATHS_KIT).unwrap();
+        let skin = contract.clone();
+        crate::f01_boiler::compose_kit_hooked(
+            root(),
+            &hazards_room(),
+            &[],
+            Some(contract),
+            |layout| match dress_with(layout, &dressing, BATHS_KIT) {
+                0 => apply(layout, &block, &skin),
+                n => Err(format!("{n} remove_at entries match no piece")),
+            },
+        )
+    }
+
+    /// Replace one character of a grid row.
+    fn put_char(grid: &mut [String], row: usize, col: usize, ch: char) {
+        let mut cells: Vec<char> = grid[row].chars().collect();
+        cells[col] = ch;
+        grid[row] = cells.into_iter().collect();
+    }
+
+    /// The legend character of a tile id.
+    fn char_of(block: &BackdropBlock, id: &str) -> char {
+        *block
+            .legend
+            .iter()
+            .find(|(_, v)| v.as_str() == id)
+            .unwrap_or_else(|| panic!("{id} is not in the legend"))
+            .0
+    }
+
     /// A skin tile with other collision data is refused, and so is a skin on an empty cell.
     #[test]
     fn a_skin_cannot_change_collision() {
@@ -306,5 +354,125 @@ mod tests {
             find("deck_back_mid_a_1")
         ));
         assert!(!same_collision(find("face_b_a_1"), find("brick_mid_a_1")));
+    }
+
+    /// A room without a `backdrop_kit` is not touched: the same kit, field for field, as the plain composer.
+    #[test]
+    fn a_room_without_a_backdrop_kit_is_untouched() {
+        let room = encounter::load(root(), crate::encounter::BOILER_ENCOUNTER_PATH)
+            .expect("the boiler loads")
+            .room;
+        let plain = crate::f01_boiler::compose_kit(root(), &room).unwrap();
+        let routed = compose_room_kit(root(), "boiler", &room).unwrap();
+        assert_eq!(format!("{plain:?}"), format!("{routed:?}"));
+    }
+
+    /// The committed `hazards` block loads and draws the baths: its tiles, its far strip and its lights.
+    #[test]
+    fn the_hazards_backdrop_loads_from_the_committed_data() {
+        let (backdrop, kit) = backdrop_of(root(), "hazards").unwrap();
+        assert_eq!(
+            (backdrop.as_str(), kit.as_deref()),
+            ("BD-TILE", Some(BATHS_KIT))
+        );
+        let baths = compose_room_kit(root(), "hazards", &hazards_room()).unwrap();
+        let on = |layer: &'static str| baths.tiles.iter().filter(move |t| t.layer == layer);
+        // The composer's brick stays at the entry and the exit, so only some backwall cells are baths tiles.
+        assert!(on("backwall").any(|t| t.atlas == "floor01_baths_wall"));
+        assert!(on("collision").any(|t| t.atlas == "floor01_baths_floor"));
+        assert!(
+            baths
+                .strips
+                .iter()
+                .any(|s| s.layer == "parallax_far" && s.piece == "bath_hall_far")
+        );
+        assert!(baths.lighting.is_some());
+        assert!(
+            baths
+                .pieces
+                .iter()
+                .any(|p| p.piece == "bath_pool_niche" && p.atlas == "floor01_baths_structure")
+        );
+    }
+
+    /// The unedited block composes through the same helper, so the refusals below test the data and not
+    /// the helper.
+    #[test]
+    fn the_edited_helper_matches_the_committed_composition() {
+        let direct = compose_room_kit(root(), "hazards", &hazards_room()).unwrap();
+        let edited = compose_edited(|_| {}).unwrap();
+        assert_eq!(format!("{direct:?}"), format!("{edited:?}"));
+    }
+
+    /// A skin tile with other collision data fails the load, and so does a skin on an empty cell.
+    #[test]
+    fn a_collision_cell_is_reskinned_only_by_the_same_collision() {
+        // Row 36 is the deck's front row: a back-deck tile, a face tile and a wall tile are other collision.
+        for wrong in [
+            "bath_deck_back_1",
+            "bath_face_a_1",
+            "bath_wall_r00_1",
+            "bath_void_1",
+        ] {
+            let err = compose_edited(|b| {
+                let ch = char_of(b, wrong);
+                put_char(&mut b.collision_skin, 36, 5, ch);
+            })
+            .unwrap_err();
+            assert!(
+                err.contains("collision_skin (5, 36)") && err.contains(wrong),
+                "{wrong}: {err}"
+            );
+        }
+        // The same collision is accepted.
+        compose_edited(|b| {
+            let ch = char_of(b, "bath_deck_front_2");
+            put_char(&mut b.collision_skin, 36, 5, ch);
+        })
+        .expect("a front-deck tile re-skins a front-deck tile");
+        // An empty cell of the composer's layer takes no tile: a skin adds none.
+        let plain = crate::f01_boiler::compose_kit(root(), &hazards_room()).unwrap();
+        let laid: Vec<(i32, i32)> = plain
+            .tiles
+            .iter()
+            .filter(|t| t.layer == "collision")
+            .map(|t| (t.col, t.row))
+            .collect();
+        let (col, row) = (0..plain.height / plain.tile)
+            .flat_map(|r| (0..plain.width / plain.tile).map(move |c| (c, r)))
+            .find(|cell| !laid.contains(cell))
+            .expect("the room has an empty collision cell");
+        let err = compose_edited(|b| {
+            let ch = char_of(b, "bath_deck_front_1");
+            put_char(&mut b.collision_skin, row as usize, col as usize, ch);
+        })
+        .unwrap_err();
+        assert!(err.contains("the composer laid no tile"), "{err}");
+    }
+
+    /// The backwall takes backwall tiles only, and the grids must be the size of the composed layout.
+    #[test]
+    fn the_block_is_refused_when_it_does_not_fit() {
+        let err = compose_edited(|b| {
+            let ch = char_of(b, "bath_deck_front_1");
+            put_char(&mut b.backwall, 25, 10, ch);
+        })
+        .unwrap_err();
+        assert!(err.contains("is not a backwall tile"), "{err}");
+        let err = compose_edited(|b| b.grid_size = [71, 42]).unwrap_err();
+        assert!(
+            err.contains("the block is written for a 71 x 42 grid"),
+            "{err}"
+        );
+        let err = compose_edited(|b| {
+            b.collision_skin.pop();
+        })
+        .unwrap_err();
+        assert!(
+            err.contains("collision_skin: the grid is not 72 x 42"),
+            "{err}"
+        );
+        let err = compose_edited(|b| put_char(&mut b.backwall, 25, 10, '\u{20ac}')).unwrap_err();
+        assert!(err.contains("no legend entry"), "{err}");
     }
 }
