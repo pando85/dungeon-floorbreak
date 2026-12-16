@@ -122,6 +122,24 @@ OVERRIDES: dict[str, tuple[str, bool, bool]] = {
     "ff_play_posts": ("floor", True, False),
     "ff_tile_seam": ("wall", False, False),
     "ff_counter_canopy": ("free", False, False),
+    # Zone 4, the Undercroft (ZONE4-WIRE): the wall is the backdrop itself and runs off the room edge; the
+    # ceiling and its conduit run the room's length; piers, bay arches, the lair mouth and the lift front
+    # are the masonry LR-2 keeps whole; burrow mouths are gnawed into the wall; bulbs hang on a flex.
+    "vault_wall": ("free", False, True),
+    "vault_ceiling": ("ceiling", True, True),
+    "vault_conduit": ("ceiling", False, True),
+    "vault_pier": ("floor", True, False),
+    "vault_pier_worn": ("floor", True, False),
+    "vault_bay_a": ("floor", True, False),
+    "vault_bay_b": ("floor", True, False),
+    "vault_bay_burst": ("floor", True, False),
+    "vault_lair_mouth": ("floor", True, False),
+    "vault_lift_front": ("floor", True, False),
+    "burrow_mouth_a": ("wall", False, False),
+    "burrow_mouth_b": ("wall", False, False),
+    "vault_bulb": ("hang", False, False),
+    "vault_bulb_dead": ("hang", False, False),
+    "vault_bulb_short": ("hang", False, False),
 }
 
 # Runtime effect frames: they are drawn where the effect happens, never composed into a room layout.

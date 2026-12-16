@@ -151,6 +151,8 @@ pub mod ring_fixtures;
 pub mod ring_kit;
 pub mod ring_shutter_art;
 pub mod room_backdrop;
+#[cfg(test)]
+mod room_backdrop_undercroft_tests;
 pub mod room_exit_art;
 pub mod room_pilots;
 pub mod rot_sticker;
