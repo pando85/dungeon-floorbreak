@@ -60,6 +60,8 @@ Five ramps join `floor01-catacomb-v2` for this zone (the kit contract's `palette
 - The `room_backdrop` block is a grid dump for this one room, not a recipe a second BD-TILE room could reuse.
 - `scripts/author_baths_kit.py` hard-codes the room's 72 x 42 grid, its shelves, the ceiling solid and the niche rect instead of reading the room and sidecar files.
 - The wall and the floor are room-sized pictures: right for the one room of this zone, not a kit another room could be laid from.
+- From the review's list, item 11 is only partly taken: the chipped, crazed and patched tile variety is in; the changing bench and a tank with steps in the hall itself are not (the steps are in the far strip only).
+- The niche's far strip, the single ladder, the life ring post and view 2's bulkhead lamp (review items 5, 8 and 10) were drawn in the same pass as the blockers and looked at in the engine for one to three capture rounds; they have not had a round of their own.
 
 ## Requests (not done here: they are not presentation)
 
