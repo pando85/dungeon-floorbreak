@@ -140,6 +140,17 @@ OVERRIDES: dict[str, tuple[str, bool, bool]] = {
     "vault_bulb": ("hang", False, False),
     "vault_bulb_dead": ("hang", False, False),
     "vault_bulb_short": ("hang", False, False),
+    # TARGET-FRAME-01 (the Dry Baths, scripts/author_baths_kit.py): the kit's own classification, where it
+    # differs from the rules below. A new bath_* piece whose rule value differs is listed here too.
+    "bath_ceiling": ("ceiling", True, True),
+    "bath_soffit": ("ceiling", True, False),
+    "bath_bracket_l": ("wall", False, False),
+    "bath_bracket_r": ("wall", False, False),
+    "bath_lamp": ("hang", False, False),
+    "bath_ladder": ("floor", False, False),
+    "bath_ladder_low": ("floor", True, False),
+    "bath_showers": ("wall", False, False),
+    "bath_soffit_shadow": ("free", False, False),
 }
 
 # Runtime effect frames: they are drawn where the effect happens, never composed into a room layout.
