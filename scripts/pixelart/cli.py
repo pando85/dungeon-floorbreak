@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import compare, evidence, packet, review, validators
+from . import compare, evidence, look, packet, reduce, review, validators
 from .common import ROOT, ToolkitError, load_json, pg, rel
 from .config import FORMAT, AssetConfig, default_config, load_config
 
@@ -123,6 +123,20 @@ def cmd_compare(a) -> int:
     return 0
 
 
+def cmd_reduce(a) -> int:
+    info = reduce.run(Path(a.recipe), Path(a.out), Path(a.preview) if a.preview else None,
+                      Path(a.mask) if a.mask else None)
+    print(json.dumps(info, sort_keys=True))
+    return 0
+
+
+def cmd_look(a) -> int:
+    out = look.run(Path(a.look), Path(a.out), a.columns.split(",") if a.columns else None,
+                   a.labels.split(",") if a.labels else None)
+    print(f"wrote {out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python3 -m scripts.pixelart", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -178,6 +192,20 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--scale", type=int, default=4)
     s.add_argument("--all-frames", action="store_true")
     s.set_defaults(fn=cmd_compare)
+
+    s = sub.add_parser("reduce", help="concept crop -> raw pixel-grid-v1 start (method C: reduce, then clean up by hand)")
+    s.add_argument("recipe", help="pixelart-reduce-v1 recipe JSON")
+    s.add_argument("--out", required=True, help="grid JSON to write")
+    s.add_argument("--preview", help="8x PNG of the result on neutral grey")
+    s.add_argument("--mask", help="2x PNG of the crop with the removed background tinted green")
+    s.set_defaults(fn=cmd_reduce)
+
+    s = sub.add_parser("look", help="review image of a key frame: grey, real room captures, concept crop")
+    s.add_argument("look", help="pixelart-look-v1 JSON")
+    s.add_argument("--out", required=True)
+    s.add_argument("--columns", help="comma-separated column ids to show, in order (default: all)")
+    s.add_argument("--labels", help="comma-separated labels replacing the column labels")
+    s.set_defaults(fn=cmd_look)
     return p
 
 

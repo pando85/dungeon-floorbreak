@@ -1,0 +1,198 @@
+{
+ "format": "pixelart-reduce-v1",
+ "source": "assets/concept/floor-01/enemies/floor01-enemy-lineup-approved.png",
+ "source_sha256": "22e44bcb4e336e07b5041c36b802c7a8d56e9ccd921b3519c201f3ec42779378",
+ "crop": [
+  36,
+  176,
+  200,
+  304
+ ],
+ "background": {
+  "flood": {
+   "reference": [
+    "#11171d",
+    "#13191f",
+    "#0d1116",
+    "#0a0d11"
+   ],
+   "tolerance": 0.045,
+   "gap": 1
+  },
+  "drop": [
+   [
+    [
+     36,
+     297
+    ],
+    [
+     200,
+     304
+    ]
+   ]
+  ],
+  "min_island": 12
+ },
+ "target_height": 36,
+ "canvas": [
+  64,
+  56
+ ],
+ "pivot": [
+  28,
+  55
+ ],
+ "anchor_x": 95,
+ "downscale": "group",
+ "palette": {
+  "grid": "assets/source/characters/goblin/goblin_b_h36.grid.json",
+  "skip": [
+   "V",
+   "v"
+  ],
+  "override": {
+   "K": {
+    "match": [
+     "#0f0a06",
+     "#110f10",
+     "#0f0e11",
+     "#0b0603",
+     "#090a0e",
+     "#0c0c10",
+     "#030304",
+     "#160c06"
+    ]
+   },
+   "a": {
+    "match": [
+     "#3d341d",
+     "#433822",
+     "#30280e",
+     "#3c3119"
+    ]
+   },
+   "s": {
+    "match": [
+     "#5b5e20",
+     "#5c5425",
+     "#524f17",
+     "#4d4d1e",
+     "#564817"
+    ]
+   },
+   "m": {
+    "match": [
+     "#a09a2f",
+     "#aaa839",
+     "#85882a",
+     "#817726",
+     "#918e2e",
+     "#907c25",
+     "#84711e"
+    ]
+   },
+   "l": {
+    "match": [
+     "#bdb846",
+     "#c9c54b",
+     "#e4d46a",
+     "#dccc60",
+     "#bc9e2e"
+    ]
+   },
+   "r": {
+    "match": [
+     "#2b1912",
+     "#341e11",
+     "#361210",
+     "#1f0b0e"
+    ]
+   },
+   "t": {
+    "match": [
+     "#502316",
+     "#3e1913"
+    ]
+   },
+   "u": {
+    "match": [
+     "#774716",
+     "#73524a"
+    ]
+   },
+   "R": {
+    "match": [
+     "#d2282d",
+     "#cd1224",
+     "#c91e28",
+     "#c12e2f",
+     "#da1c29"
+    ]
+   },
+   "B": {
+    "match": [
+     "#980f1e",
+     "#460a11",
+     "#8d141c",
+     "#561914"
+    ],
+    "group": "red"
+   },
+   "e": {
+    "match": [
+     "#ffd23a",
+     "#ee8512"
+    ]
+   },
+   "w": {
+    "match": [
+     "#f9dfaa",
+     "#efe4c4",
+     "#ffffff"
+    ]
+   },
+   "o": {
+    "match": [
+     "#491108",
+     "#39150c",
+     "#4e2214"
+    ]
+   },
+   "x": {
+    "match": [
+     "#48190e",
+     "#483514",
+     "#632c17"
+    ]
+   },
+   "y": {
+    "match": [
+     "#8c3f1e",
+     "#7d4c21",
+     "#8c5c32"
+    ]
+   },
+   "G": {
+    "match": [
+     "#b26130",
+     "#b2510e"
+    ]
+   },
+   "H": {
+    "match": [
+     "#e6a362",
+     "#d5a05b"
+    ]
+   }
+  }
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "despeckle": 0,
+ "weights": {
+  "w": 2.5,
+  "e": 2,
+  "R": 1.3
+ }
+}
